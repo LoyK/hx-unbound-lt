@@ -42,8 +42,12 @@ FORMAT = 1
 # "bridge-busy" or "bridge-gone" (auto/hx/hx_link.py). 4, floor_look.py live: the live look through the bridge (the
 # Floor's look read once, each change written to RAM at once and saved to the eMMC just after; hx-edit-unbound
 # docs/LIVE_LOOK.md). 5, floor_look.py live --paint off|layer|all (a paint asked after each RAM change) and --hold
-# SECONDS (the bridge stream kept between quick changes), and floor_look.py paint (one paint asked, nothing else).
-CONTRACT = 5
+# SECONDS (the bridge stream kept between quick changes), and floor_look.py paint (one paint asked, nothing else). 6, live
+# takes two looks: {"do": "look", "input": the look shown, "saved": the look the card must hold}; RAM follows input, the
+# save follows saved, so a preset's look not saved yet in HX Edit shows on the Floor at once and never reaches its card
+# ("live" says "draft": true while they differ). An ask without "saved" is one look, as before (hx-edit-unbound
+# docs/LIVE_LOOK.md section 11).
+CONTRACT = 6
 MAX_PICTURE_SIZE = 256          # the picture store's limit (docs/PICTURE_STORE.md)
 MAX_ICON_SIZE = 44              # the signal-flow frame's inside
 

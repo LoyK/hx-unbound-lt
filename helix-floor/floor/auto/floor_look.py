@@ -36,6 +36,10 @@
         one paint asked and nothing else, by the link HX_LINK names: the first try of --paint on a Floor.
   floor_look.py plan --input store.json [--look-a | --no-look-a] [--json]
         what a send would write (pieces, MB, pictures, backgrounds), without a Floor.
+  floor_look.py scenes [--record FILE] [--json]
+        read only: each preset's own background in the scene table on the card (eMMC) and in Focus View's RAM copy (what
+        the screen shows), two peek windows, nothing written. Look sync's check that a preset's look not saved in HX Edit
+        (a draft) is on the screen and not on the card. With RECORD the scenes are named.
   floor_look.py status [--record FILE] [--backfill] [--full] [--json]
         what the Floor holds: its manifest (what the last finished send put there: auto/floor_manifest.py), the picture
         store, icons, scene table, whether they are the ones RECORD says were sent, and what the firmware says of itself.
@@ -833,12 +837,55 @@ def read_state(p, gap=None, seen=None):
     return LiveState(hdr, icons, stb, manifest, ram_hdr, ram_stb, icon_ram, ram, icons_ram, bulk)
 
 
-def live_plan(inp, rec, st):
+def live_plan(inp, rec, st, saved=None):
     """What the file's look changes against the state, with no reads: {"ram": [(address, bytes)] for the RAM copies that
     are this store's ("live"), "emmc": [(what, sector, bytes)] for the save, "hdr" / "icons" / "stb": the eMMC copies
     after the save, "slots": the record's new capture slots (None: unchanged), "caps": the capture pictures not on the
     Floor (those slots keep what they show), "mode"}. Stop 3 when a scene is not on the Floor (nothing written), Stop 4
-    when the Floor's store is not the recorded one."""
+    when the Floor's store is not the recorded one.
+    saved (CONTRACT 6, look sync: hx-edit-unbound docs/LIVE_LOOK.md section 11): a second look, the one the card must
+    hold. inp is then the look shown: the RAM copies follow inp, the save (emmc, hdr / icons / stb, slots) follows saved,
+    so a preset's look not saved in HX Edit (a draft) shows on the Floor at once and never reaches its card. "draft":
+    the two differ; "shown": inp's header, scene table and chain icon table (_catch_up puts them in a RAM copy read
+    late). None: one look, shown and saved alike, as before."""
+    shown = _target(inp, rec, st)
+    kept = shown
+    if saved is not None:
+        before, fea.STORE_INPUT = fea.STORE_INPUT, saved     # (the file's own NAM block id and slots, as a look of its own)
+        try:
+            kept = _target(saved, rec, st)
+        finally:
+            fea.STORE_INPUT = before
+    hdr, icons = st.emmc_hdr, st.emmc_icons
+    emmc = []
+    if kept["icon_tab"] is not None and icons[ICON_SLOTS:ICON_SLOTS + 256] != kept["icon_tab"]:
+        new_icons = bytearray(icons)
+        new_icons[ICON_SLOTS:ICON_SLOTS + 256] = kept["icon_tab"]
+        lo, hi = ICON_SLOTS // 512, (ICON_SLOTS + 256 + 511) // 512
+        emmc.append(("icon header", fea.ICON_STORE + lo, bytes(new_icons[lo * 512:hi * 512])))
+        icons = bytes(new_icons)
+    new = kept["hdr"]
+    changed = [s for s in range(fea.HDR_SECTORS) if new[s * 512:(s + 1) * 512] != hdr[s * 512:(s + 1) * 512]]
+    if changed:
+        lo, hi = changed[0], changed[-1] + 1
+        emmc.append(("header", fea.STORE + lo, new[lo * 512:hi * 512]))
+    if st.emmc_stb != kept["table"]:
+        import bg_store
+        emmc.append(("scene table", bg_store.STORED_SEC, kept["table"]))
+    nam_slots = kept["nam_slots"]
+    slots = nam_slots if nam_slots is not None and nam_slots != rec["captures"]["slots"] else None
+    ram = _ram_plan(shown, st)
+    draft = any(shown[k] != kept[k] for k in ("hdr", "table", "icon_tab"))
+    return {"ram": ram, "emmc": emmc, "hdr": new, "icons": icons, "stb": kept["table"], "slots": slots,
+            "caps": shown["caps"], "mode": shown["mode"], "nam_slots": shown["nam_slots"], "draft": draft,
+            "shown": {"hdr": shown["hdr"], "stb": shown["table"], "icon_tab": shown["icon_tab"],
+                      "nam_slots": shown["nam_slots"]}}
+
+
+def _target(inp, rec, st):
+    """One look's bytes against the state: {"hdr": the picture store header it makes (from the eMMC copy), "table": its
+    scene table, "icon_tab": its chain icon slot table (None: unchanged), "nam_slots", "caps", "mode", "set_b",
+    "has_nam"}. The checks (Stop 3 / 4) as live_plan's."""
     import bg_store
     slots_a, slots_b, mode, table = look_bytes(inp, rec)
     nam_tab, icon_tab, nam_slots, caps = capture_slots(inp, rec)
@@ -854,7 +901,6 @@ def live_plan(inp, rec, st):
             raise Stop(4, "The pictures on the Floor have no capture pictures: Send to Floor again.")
         nam_tab = None
     new = patched_header(hdr, slots_a, slots_b, mode, nam_tab)
-    emmc = []
     icons = st.emmc_icons
     if icon_tab is not None:
         cap = rec["captures"]
@@ -862,22 +908,18 @@ def live_plan(inp, rec, st):
             raise Stop(4, "The chain icons on the Floor are not the ones last sent from here: Send to Floor again.")
         if any(v != 0xFFFF and v >= cap["icon_pictures"] for v in struct.unpack("<128H", icon_tab)):
             raise Stop(4, "This PC's record names a chain icon the Floor's store does not have: Send to Floor again.")
-        if icons[ICON_SLOTS:ICON_SLOTS + 256] != icon_tab:
-            new_icons = bytearray(icons)
-            new_icons[ICON_SLOTS:ICON_SLOTS + 256] = icon_tab
-            lo, hi = ICON_SLOTS // 512, (ICON_SLOTS + 256 + 511) // 512
-            emmc.append(("icon header", fea.ICON_STORE + lo, bytes(new_icons[lo * 512:hi * 512])))
-            icons = bytes(new_icons)
-    changed = [s for s in range(fea.HDR_SECTORS) if new[s * 512:(s + 1) * 512] != hdr[s * 512:(s + 1) * 512]]
-    if changed:
-        lo, hi = changed[0], changed[-1] + 1
-        emmc.append(("header", fea.STORE + lo, new[lo * 512:hi * 512]))
-    if st.emmc_stb != table:
-        emmc.append(("scene table", bg_store.STORED_SEC, table))
-    slots = nam_slots if nam_slots is not None and nam_slots != rec["captures"]["slots"] else None
+    return {"hdr": new, "table": table, "icon_tab": icon_tab, "nam_slots": nam_slots, "caps": caps, "mode": mode,
+            "set_b": slots_b is not None, "has_nam": has_nam}
+
+
+def _ram_plan(look, st):
+    """The RAM writes that make the RAM copies that are this store's ("live") show one look (_target's), against what the
+    state says they hold now. With the fast transfer, a run a region (_bulk_runs)."""
+    import bg_store
+    new, table, icon_tab = look["hdr"], look["table"], look["icon_tab"]
     ram = []
     if st.ram == "live":
-        ram += ram_writes(st.ram_hdr, st.ram_stb, new, table, slots_b is not None, nam_slots is not None and has_nam)
+        ram += ram_writes(st.ram_hdr, st.ram_stb, new, table, look["set_b"], look["nam_slots"] is not None and look["has_nam"])
     if icon_tab is not None and st.icons_ram == "live":
         ram += _diff(ICON_RAM, ICON_SLOTS, st.icon_ram[ICON_SLOTS:ICON_SLOTS + 256], icon_tab)
     if st.bulk:
@@ -887,8 +929,7 @@ def live_plan(inp, rec, st):
                                (HDR + bg_store.SETB_SLOT, new[bg_store.SETB_SLOT:bg_store.SETB_SLOT + n]),
                                (STB + 4, table[4:8 + FULL_N])] +
                          ([(ICON_RAM + ICON_SLOTS, icon_tab)] if icon_tab is not None else []))
-    return {"ram": ram, "emmc": emmc, "hdr": new, "icons": icons, "stb": table, "slots": slots, "caps": caps,
-            "mode": mode, "nam_slots": nam_slots}
+    return ram
 
 
 def _bulk_runs(runs, regions):
@@ -1012,17 +1053,19 @@ def saved_as(st, spans):
 
 def _catch_up(p, st, plan):
     """After a save: a RAM copy that was not read at the change ("next-open") may have been read since, from the eMMC as
-    it was before the save. Read it again; a copy of this store now gets the change. -> the copies caught up."""
+    it was before the save. Read it again; a copy of this store now gets the change: the look shown (plan["shown"], a
+    draft included), not only the one saved. -> the copies caught up."""
     import bg_store
     import floor_peek
     out = []
+    shown = plan.get("shown") or {"hdr": plan["hdr"], "stb": plan["stb"], "icon_tab": None, "nam_slots": plan["nam_slots"]}
     if st.ram == "next-open":
         ram_hdr, ram_stb = ram_state(p)
         kind = _ram_kind(ram_hdr, st.emmc_hdr, [(0, SLOTS), (bg_store.BG_HDR, bg_store.BG_HDR + 12)])
         if kind == "live":
             st.ram_hdr, st.ram_stb, st.ram = ram_hdr, ram_stb, "live"
-            writes = ram_writes(ram_hdr, ram_stb, plan["hdr"], plan["stb"], plan["hdr"][bg_store.SETB_SLOT:bg_store.SETB_SLOT + 4]
-                                != b"\0\0\0\0", plan["nam_slots"] is not None and bool(struct.unpack_from("<H", plan["hdr"], SLOTS - 8)[0]))
+            writes = ram_writes(ram_hdr, ram_stb, shown["hdr"], shown["stb"], shown["hdr"][bg_store.SETB_SLOT:bg_store.SETB_SLOT + 4]
+                                != b"\0\0\0\0", shown["nam_slots"] is not None and bool(struct.unpack_from("<H", shown["hdr"], SLOTS - 8)[0]))
             live_write(p, st, {"ram": writes})
             out.append("focus")
         st.ram = kind
@@ -1036,7 +1079,8 @@ def _catch_up(p, st, plan):
         kind = _ram_kind(icon_ram, st.emmc_icons, [(0, ICON_SLOTS)])
         if kind == "live":
             st.icon_ram, st.icons_ram = icon_ram, "live"
-            live_write(p, st, {"ram": _diff(ICON_RAM, ICON_SLOTS, icon_ram[ICON_SLOTS:], st.emmc_icons[ICON_SLOTS:ICON_SLOTS + 256])})
+            tab = shown["icon_tab"] if shown["icon_tab"] is not None else st.emmc_icons[ICON_SLOTS:ICON_SLOTS + 256]
+            live_write(p, st, {"ram": _diff(ICON_RAM, ICON_SLOTS, icon_ram[ICON_SLOTS:], tab)})
             out.append("icons")
         st.icons_ram = kind
     return out
@@ -1115,29 +1159,31 @@ class Live:
         say("state", "The Floor's look is read: changes go there at once.", seconds=round(self.clock() - t0, 1),
             **self.st.summary())
 
-    def look(self, store=None, look=None):
+    def look(self, store=None, look=None, saved=None):
         """One change: the store file's look (store: this change's own file, else --input) against the state, to RAM
         now; the save waits (due()). look: the asker's name for this look (its hash), said back in "live" and in the
-        "saved" that saves it, so the asker marks exactly that one applied."""
+        "saved" that saves it, so the asker marks exactly that one applied. saved (CONTRACT 6): a second store file, the
+        look the card must hold (live_plan's saved): RAM shows store's, the save writes saved's."""
         try:
             inp = store_input.load(store or self.store)
+            kept = store_input.load(saved) if saved else None
         except store_input.StoreInputError as e:
             raise Stop(1, f"--input: {e}", look=look) from None
-        self.asked = (inp, look)
-        self._look(inp, look)
+        self.asked = (inp, look, kept)
+        self._look(inp, look, kept)
 
     def again(self):
         """The last look asked once more, as it was read then (after a stale save: the state read again)."""
         if self.asked is not None:
             self._look(*self.asked)
 
-    def _look(self, inp, look):
+    def _look(self, inp, look, saved=None):
         if self.st is None:
             self.read()
         fea.STORE_INPUT = inp
         rec = load_record(self.record_path)
         try:
-            plan = live_plan(inp, rec, self.st)
+            plan = live_plan(inp, rec, self.st, saved)
         except Stop as e:
             e.extra.setdefault("look", look)
             raise
@@ -1179,8 +1225,10 @@ class Live:
             text += f" Not on the Floor yet, so those slots show what they did: {', '.join(plan['caps'])}."
         if self.not_saving is not None:
             text += " Not saved on the Floor: Apply now saves it."
+        # (draft: the look shown is not the one saved: on the screen, not on the card; the asker says so)
         say("live", text, look=look, ram=self.st.ram, icons_ram=self.st.icons_ram, writes=n, bytes=nbytes, requests=requests,
             ms=round((now - t0) * 1000), saving=self.st.waiting is not None, not_saving=self.not_saving, painted=painted,
+            draft=plan["draft"],
             missing_captures=plan["caps"], mode=plan["mode"],
             slots={k: v["ident"] or v["picture"] for k, v in plan["nam_slots"].items()} if plan["nam_slots"] is not None else None)
 
@@ -1223,7 +1271,7 @@ class Live:
                 self.deferred.append(ask)
                 return
             try:
-                self.look(ask.get("input"), ask.get("look"))
+                self.look(ask.get("input"), ask.get("look"), ask.get("saved"))
             except Stop as e:
                 say("error", str(e), code=e.code, **e.extra)
                 continue
@@ -1250,12 +1298,12 @@ class Live:
                 return
             _pause(p, min(0.02, left))
 
-    def _replan(self, inp, look, first, last):
+    def _replan(self, inp, look, saved, first, last):
         """The latest change of a save's time, planned again against the eMMC as just saved: what is left to save."""
         fea.STORE_INPUT = inp
         rec = load_record(self.record_path)
         try:
-            plan = live_plan(inp, rec, self.st)
+            plan = live_plan(inp, rec, self.st, saved)
         except Stop as e:
             e.extra.setdefault("look", look)
             self.st.waiting = self.st.first = self.st.last = None
@@ -1404,7 +1452,7 @@ def live(store, record_path, commands, once=False, paint="off", hold=None):
         try:
             if do == "look":
                 retried = False
-                w.look(ask.get("input"), ask.get("look"))
+                w.look(ask.get("input"), ask.get("look"), ask.get("saved"))
             elif do == "forget":
                 w.forget()
                 w.read()
@@ -1517,6 +1565,39 @@ def status(record_path, backfill=False, full=False):
     return _report(out)
 
 
+def scenes(record_path=None):
+    """floor_look.py scenes: one "scenes" event, read only. {"card": {preset: scene}, "ram": {preset: scene} or None (Focus
+    View has not read its table since the Floor started), "differ": [presets where they differ]}; preset is setlist *
+    128 + preset, scene the record's name for it (its index without a record), presets with no background of their own
+    left out."""
+    import bg_store
+    names = None
+    if record_path:
+        try:
+            names = load_record(record_path).get("scenes")
+        except Stop:
+            names = None
+
+    def entries(blob):
+        if blob is None or blob[:4] != bg_store.STORED_MAGIC:
+            return None
+        n = min(struct.unpack_from("<H", blob, 4)[0], FULL_N)
+        name = lambda k: names[k] if names and k < len(names) else k
+        return {str(p): name(blob[8 + p]) for p in range(n) if blob[8 + p] != 0xFF}
+    p = connect(bulk=False)
+    try:
+        card = fea.floor_emmc.read_many(p, [(bg_store.STORED_SEC, 2)])[0]
+        _pause(p, LIVE_GAP)
+        _, ram_stb = ram_state(p)
+    finally:
+        p.close()
+    card, ram = entries(card), entries(ram_stb)
+    differ = sorted({k for k in (card or {}) | (ram or {}) if (card or {}).get(k) != (ram or {}).get(k)}, key=int) \
+        if ram is not None else []
+    say("scenes", f"{len(card or {})} presets with a background of their own on the card"
+        + (f", {len(differ)} shown otherwise on the screen" if differ else ""), card=card, ram=ram, differ=differ)
+
+
 def _from_manifest(out, man, rec):
     st = man.get("store") if isinstance(man.get("store"), dict) else {}
     out.update(store=True, pictures=st.get("pictures"), size=st.get("size"), backgrounds=st.get("backgrounds"),
@@ -1603,7 +1684,7 @@ def _main(argv):
     a = [x for x in a if x != "--json"]
     flag = lambda f: a[a.index(f) + 1] if f in a and a.index(f) + 1 < len(a) else None
     try:
-        if not a or a[0] not in ("send", "look", "status", "plan", "live", "paint"):
+        if not a or a[0] not in ("send", "look", "status", "plan", "live", "paint", "scenes"):
             raise Stop(1, __doc__)
         how = flag("--paint") or "off"
         if how not in PAINTS:
@@ -1625,6 +1706,9 @@ def _main(argv):
             return 0
         if a[0] == "paint":
             paint_once(how)
+            return 0
+        if a[0] == "scenes":
+            scenes(record)
             return 0
         if a[0] != "plan" and (not record or not flag("--input")):
             raise Stop(1, f"{a[0]} needs --input store.json and --record FILE")

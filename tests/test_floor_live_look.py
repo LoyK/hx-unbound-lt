@@ -1020,3 +1020,180 @@ def test_saved_says_nothing_waits_when_the_newer_look_is_the_one_saved(world, mo
     saved = [e for e in events(world) if e["event"] == "saved"]
     assert [(e["look"], e["saving"], e["waiting"]) for e in saved] == [("A", False, None)]
     assert w.st.waiting is None
+
+
+# ---- look sync, stage 2: two looks, the one shown (RAM) and the one saved (the card) -------------------------------------
+# (hx-edit-unbound docs/LIVE_LOOK.md section 11: a preset's own look is a draft until the preset is saved in HX Edit)
+
+def _look(world, name, stored, default="studio"):
+    """A store file of its own: the defaults `default`, and the presets' own backgrounds {setlist * 128 + preset: scene}."""
+    obj = json.loads(Path(world.input(SLOTS, default=default)).read_text(encoding="utf-8"))
+    obj["backgrounds"]["assign"]["stored"] = {str(k): v for k, v in stored.items()}
+    path = world.tmp / f"{name}.json"
+    path.write_text(json.dumps(obj), encoding="utf-8")
+    return str(path)
+
+
+def _stb_ram(world):
+    return bytes(world.floor.mem[fl.STB - LO:fl.STB - LO + 1024])
+
+
+def _stb_card(world):
+    import bg_store
+    return world.floor.sectors(bg_store.STORED_SEC, 2)
+
+
+def _scene(blob, preset):
+    return blob[8 + preset]
+
+
+SCENE = {"studio": 0, "dusk": 1}
+
+
+def _two_look_worker(world):
+    sent(world)
+    w = worker(world, SLOTS, "studio")
+    w.read()
+    events(world)
+    return w
+
+
+def test_a_draft_shows_at_once_and_is_not_saved(world):
+    w = _two_look_worker(world)
+    card, writes = _stb_card(world), len(world.floor.writes)
+    w.look(_look(world, "draft", {5: "dusk"}), "D", _look(world, "saved", {}))
+    live = events(world)[-1]
+    assert _scene(_stb_ram(world), 5) == SCENE["dusk"], "on the Floor's screen now"
+    assert live["draft"] is True and live["saving"] is False and live["writes"] >= 1
+    assert w.due() is None and len(world.floor.writes) == writes and _stb_card(world) == card, "nothing for the card"
+
+
+def test_save_preset_saves_the_draft_with_no_ram_write(world):
+    w = _two_look_worker(world)
+    w.look(_look(world, "draft", {5: "dusk"}), "D", _look(world, "saved", {}))
+    events(world)
+    ram = _stb_ram(world)
+    w.look(_look(world, "shown", {5: "dusk"}), "S", _look(world, "kept", {5: "dusk"}))
+    live = events(world)[-1]
+    assert live["writes"] == 0 and live["draft"] is False and live["saving"] is True, "RAM shows it already"
+    assert _stb_ram(world) == ram
+    import bg_store
+    writes = len(world.floor.writes)
+    w.save()
+    saved = events(world)[-1]
+    assert saved["event"] == "saved" and saved["look"] == "S" and saved["emmc"] == ["scene table"]
+    assert world.floor.writes[writes:] == [(bg_store.STORED_SEC, 2)], "the scene table's two sectors, nothing else"
+    assert _scene(_stb_card(world), 5) == SCENE["dusk"] and _stb_card(world) == _stb_ram(world)
+
+
+def test_discard_puts_the_saved_look_back_on_the_screen_and_saves_nothing(world):
+    w = _two_look_worker(world)
+    before_ram, card, writes = _stb_ram(world), _stb_card(world), len(world.floor.writes)
+    w.look(_look(world, "draft", {5: "dusk"}), "D", _look(world, "saved", {}))
+    w.look(_look(world, "back", {}), "B", _look(world, "saved2", {}))
+    live = events(world)[-1]
+    assert live["draft"] is False and live["saving"] is False and live["writes"] >= 1
+    assert _stb_ram(world) == before_ram and w.due() is None
+    assert len(world.floor.writes) == writes and _stb_card(world) == card
+
+
+def test_a_default_change_with_a_draft_open_saves_only_the_default(world):
+    w = _two_look_worker(world)
+    card_stb = _stb_card(world)
+    w.look(_look(world, "draft", {5: "dusk"}), "D", _look(world, "saved", {}))
+    w.look(_look(world, "draft-dusk", {5: "dusk"}, default="dusk"), "E", _look(world, "saved-dusk", {}, default="dusk"))
+    live = events(world)[-1]
+    assert live["draft"] is True and live["saving"] is True
+    assert ram_slots(world) == {SCENE["dusk"]} and _scene(_stb_ram(world), 5) == SCENE["dusk"]
+    writes = len(world.floor.writes)
+    w.save()
+    saved = events(world)[-1]
+    assert saved["emmc"] == ["header"] and world.floor.writes[writes:] == [(fl.fea.STORE + 4, 1)]
+    assert emmc_slots(world) == {SCENE["dusk"]}, "the default is on the card"
+    assert _stb_card(world) == card_stb, "the draft did not ride along"
+
+
+def test_a_draft_never_reaches_the_card(world):
+    """Draft, a default change, another draft, a discard, a save: after each step the card's scene table is the saved
+    one, and the only scene table write is the save's."""
+    import bg_store
+    w = _two_look_worker(world)
+    empty = _stb_card(world)
+    start = len(world.floor.writes)
+    steps = [({5: "dusk"}, {}, "studio"),                   # a draft
+             ({5: "dusk"}, {}, "dusk"),                     # a default change while it is open
+             ({5: "dusk", 6: "studio"}, {}, "dusk"),        # more of the draft
+             ({}, {}, "dusk"),                              # discarded
+             ({6: "dusk"}, {}, "dusk"),                     # another draft
+             ({6: "dusk"}, {6: "dusk"}, "dusk")]            # saved
+    for k, (shown, kept, default) in enumerate(steps):
+        w.look(_look(world, f"s{k}", shown, default), f"L{k}", _look(world, f"k{k}", kept, default))
+        assert [_scene(_stb_ram(world), p) for p in (5, 6)] == \
+            [SCENE.get(shown.get(p), 0xFF) for p in (5, 6)], f"step {k}: the screen shows the draft"
+        if w.due() is not None:
+            w.save()
+        card = _stb_card(world)
+        assert [_scene(card, p) for p in (5, 6)] == [SCENE.get(kept.get(p), 0xFF) for p in (5, 6)], f"step {k}"
+    stb_writes = [x for x in world.floor.writes[start:] if x[0] == bg_store.STORED_SEC]
+    assert stb_writes == [(bg_store.STORED_SEC, 2)], "the scene table written once: at the save"
+    assert _stb_card(world) != empty and _scene(_stb_card(world), 6) == SCENE["dusk"]
+
+
+def test_one_look_as_before(world):
+    """An ask without "saved" (an editor before CONTRACT 6): one look, shown and saved alike."""
+    w = _two_look_worker(world)
+    w.look(_look(world, "one", {5: "dusk"}), "O")
+    live = events(world)[-1]
+    assert live["draft"] is False and live["saving"] is True
+    w.save()
+    assert _scene(_stb_card(world), 5) == SCENE["dusk"] == _scene(_stb_ram(world), 5)
+
+
+def test_the_loop_takes_the_saved_look(world, monkeypatch):
+    w = _two_look_worker(world)
+    card = _stb_card(world)
+    code, _ = _loop(world, monkeypatch, w, [{"do": "look", "look": "D", "input": _look(world, "draft", {5: "dusk"}),
+                                             "saved": _look(world, "saved", {})}, {"do": "quit"}])
+    evs = events(world)
+    assert code == 0 and [e["event"] for e in evs if e["event"] in ("live", "saved")] == ["live"]
+    assert _scene(_stb_ram(world), 5) == SCENE["dusk"] and _stb_card(world) == card, "quit saves nothing of a draft"
+
+
+def test_a_late_focus_view_gets_the_draft_not_only_the_saved_look(world):
+    """Focus View not opened at the change, opened before the save: it is caught up with what is shown (the draft too)."""
+    world.usb()
+    code, _ = world.send(SLOTS)
+    assert code == 0
+    w = worker(world, SLOTS, "studio")
+    w.read()
+    w.look(_look(world, "draft", {5: "dusk"}, default="dusk"), "D", _look(world, "saved", {}, default="dusk"))
+    opened(world.floor)
+    w.save()
+    saved = events(world)[-1]
+    assert "focus" in saved["late"]
+    assert _scene(_stb_ram(world), 5) == SCENE["dusk"] and _scene(_stb_card(world), 5) == 0xFF
+    assert ram_slots(world) == {SCENE["dusk"]} == emmc_slots(world)
+
+
+def test_contract_6_says_live_takes_two_looks():
+    import store_input
+    assert store_input.CONTRACT >= 6
+
+
+def test_scenes_reads_the_card_and_the_screen_and_writes_nothing(world):
+    """floor_look.py scenes (the live checklist's read-only check): a draft is on the screen, not on the card."""
+    w = _two_look_worker(world)
+    w.look(_look(world, "draft", {5: "dusk"}), "D", _look(world, "saved", {6: "studio"}))
+    w.save()
+    events(world)
+    f = world.floor
+    writes, mem = len(f.writes), bytes(f.mem)
+    stub = slice(fl.fea.floor_emmc.STUB - LO, fl.fea.floor_emmc.BUF - LO + 0x20000)
+    fl.scenes(world.record)
+    ev = events(world)[-1]
+    assert ev["event"] == "scenes" and ev["card"] == {"6": "studio"}
+    assert ev["ram"] == {"5": "dusk"} and ev["differ"] == ["5", "6"]
+    assert len(f.writes) == writes, "nothing written to the card"
+    outside = bytearray(f.mem)
+    outside[stub] = mem[stub]                       # (the read's own stub and window: free SDRAM, below Look A)
+    assert bytes(outside) == mem, "no RAM written outside the read's stub and window"
