@@ -193,6 +193,91 @@ def test_full_table_writes_nothing(blocks_world):
     assert len(blocks_world.floor.writes) == writes and w.st.waiting is None
 
 
+# ---- live: the table not in RAM yet (Focus View not drawn a block since the Floor started) --------------------------------
+
+def _before_the_table(world):
+    """Sent, the header's RAM copy read (Focus View drew no block with a model yet), no block table in RAM: the edge where
+    the header's state says "live" and the table's is not there."""
+    sent(world)
+    w = worker(world, SLOTS, "studio")
+    clock = [1000.0]
+    w.clock = lambda: clock[0]
+    w.read()
+    events(world)
+    assert w.st.ram == "live" and w.st.ram_blt is None and w.st.blt_fw is None
+    return w, clock
+
+
+def test_a_block_draft_waits_for_the_table_then_goes_there_while_idle(blocks_world):
+    w, clock = _before_the_table(blocks_world)
+    draft = look_file(blocks_world, "draft", {"5": {"HD2_AmpB": {"scene": "dusk"}}})
+    windows = blocks_world.floor.windows
+    w.look(draft, "D", look_file(blocks_world, "saved", {}))
+    live = events(blocks_world)[-1]
+    assert live["blocks"] == "next-open" and live["draft"] is True and "when Focus View opens" in live["message"]
+    assert blocks_world.floor.windows == windows + 1, "one RAM read for the table, on the change"
+    assert ram_blt(blocks_world) is None and card_blt(blocks_world) is None, "a draft: nowhere yet, not on the card"
+    assert len(blocks_world.asked) == 1 and w.st.blt_fw is True, "the identify query says the firmware has it"
+    w.watch_blocks()
+    assert blocks_world.floor.windows == windows + 1, f"at most one read every {fl.BLT_RECHECK} s"
+    clock[0] += fl.BLT_RECHECK
+    assert w.watch_blocks() is False and blocks_world.floor.windows == windows + 2, "read again: still not there"
+    focus_reads_blocks(blocks_world)                            # Focus View draws a block: the card's table (none: empty)
+    assert ram_blt(blocks_world) == {}, "the card's look, without the draft"
+    clock[0] += fl.BLT_RECHECK
+    assert w.watch_blocks() is True
+    live = events(blocks_world)[-1]
+    assert live["event"] == "live" and live["look"] == "D" and live["blocks"] == "live" and live["draft"] is True
+    assert ram_blt(blocks_world) == {key(5, 5): val(1)}, "the draft on the screen now"
+    assert card_blt(blocks_world) is None, "and still not on the card"
+    clock[0] += fl.BLT_RECHECK
+    windows = blocks_world.floor.windows
+    assert w.watch_blocks() is False and blocks_world.floor.windows == windows, "the table read: no more reads"
+
+
+def test_a_block_draft_waits_for_the_table_then_the_next_change_puts_it_there(blocks_world):
+    w, clock = _before_the_table(blocks_world)
+    saved = look_file(blocks_world, "saved", {})
+    w.look(look_file(blocks_world, "d1", {"5": {"HD2_AmpB": {"scene": "dusk"}}}), "D1", saved)
+    assert events(blocks_world)[-1]["blocks"] == "next-open"
+    focus_reads_blocks(blocks_world)
+    clock[0] += fl.BLT_RECHECK
+    w.look(look_file(blocks_world, "d2", {"5": {"HD2_AmpB": {"scene": "dusk"}}, "6": {"HD2_AmpB": {"scene": "studio"}}}),
+           "D2", saved)
+    live = events(blocks_world)[-1]
+    assert live["look"] == "D2" and live["blocks"] == "live"
+    assert ram_blt(blocks_world) == {key(5, 5): val(1), key(6, 5): val(0)}
+
+
+def test_the_save_catches_the_table_up_when_the_header_was_already_read(blocks_world):
+    w, clock = _before_the_table(blocks_world)
+    look = look_file(blocks_world, "b", {"5": {"HD2_AmpB": {"scene": "dusk"}}}, stored={5: "dusk"})
+    draft = look_file(blocks_world, "d", {"5": {"HD2_AmpB": {"scene": "dusk"}}, "6": {"HD2_AmpB": {"scene": "dusk"}}},
+                      stored={5: "dusk"})
+    w.look(draft, "D", look)                                    # shown: two block looks; saved: one, and a preset scene
+    assert events(blocks_world)[-1]["blocks"] == "next-open"
+    focus_reads_blocks(blocks_world)                            # drawn before the save, within BLT_RECHECK: no tick read
+    w.save()
+    saved = events(blocks_world)[-1]
+    assert saved["event"] == "saved" and "blocks" in saved["late"], "the header was live: the table caught up anyway"
+    assert ram_blt(blocks_world) == {key(5, 5): val(1), key(6, 5): val(1)}, "the look shown, the draft's blocks too"
+    assert card_blt(blocks_world) == {key(5, 5): val(1)}, "the card: the saved look only"
+
+
+def test_block_looks_that_are_the_cards_need_no_read(blocks_world):
+    w, clock = _before_the_table(blocks_world)
+    look = look_file(blocks_world, "b", {"5": {"HD2_AmpB": {"scene": "dusk"}}})
+    w.look(look, "A", look)
+    w.save()                                                    # the card holds them now
+    events(blocks_world)
+    clock[0] += fl.BLT_RECHECK
+    windows = blocks_world.floor.windows
+    w.look(look, "B", look)
+    assert events(blocks_world)[-1]["blocks"] == "next-open"
+    clock[0] += fl.BLT_RECHECK
+    assert w.watch_blocks() is False and blocks_world.floor.windows == windows, "Focus View reads them from the card"
+
+
 # ---- a firmware without the table (the one on the Floor before it) -------------------------------------------------------
 
 def test_old_firmware_gets_no_block_writes(blocks_world, monkeypatch):

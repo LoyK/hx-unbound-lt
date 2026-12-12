@@ -58,6 +58,10 @@ Per-block looks (CONTRACT 7, store_input assign.blocks): the block table, 6 sect
 RAM copy at 0x29902400 (block_look.BLT). Written only on a firmware that has it: its RAM copy holds "HXBL" (the firmware
 puts an empty one there when Focus View first draws), or, before that, the identify query says ver 2 with "art". RAM at
 0x29902400 is never written unless it already holds "HXBL". A file without assign.blocks leaves the table as it is.
+Not there yet (Focus View has drawn no block since the Floor started; the header's copy may be read already): a look whose
+block looks are not the card's says blocks "next-open", and live reads RAM again (one peek window, at most every
+BLT_RECHECK s) on the next change and while idle; once "HXBL" is there the last look goes there whole, a draft included.
+A save's catch-up checks the table on its own as well.
 A send's last step writes the manifest (8 sectors at 0x45fff0, cleared first with the headers).
 
 The link (hx/hx_link.py): HX_LINK=usb is the Floor's own USB link, which HX Edit must not hold (close it first);
@@ -821,6 +825,8 @@ SAVE_LATEST = 30.0      # ... and at the latest this long after the first change
                         # leaves it to the launcher's close, which applies the look over USB)
 PIPE_CHECK = 0.5        # s between two looks for the bridge's pipe while nothing is asked (gone: HX Edit closed, or lost the Floor)
 LIVE_HOLD = 2.0         # s the bridge stream stays open after a change, so the next quick one needs no new stream (--hold)
+BLT_RECHECK = 10.0      # s between two reads (one peek window) for a block table Focus View has not put in RAM yet, while a
+                        # block look not on the card waits for it (Live.watch_blocks: on a change, or while idle)
 
 # The paint after a change (--paint; docs/LIVE_LOOK.md section 9). A RAM write never repaints: Focus View draws in the home
 # view's paint, which the render task runs when woken. 0x2808a060(a, b) is the stock's request: under the request lock
@@ -1158,7 +1164,7 @@ def live_save(p, st, record_path, rec, between=None, commit=None, gap=None):
     if st.waiting is plan:
         st.waiting = st.first = st.last = None
     late = []
-    if "next-open" in (st.ram, st.icons_ram):
+    if "next-open" in (st.ram, st.icons_ram) or blocks_waiting(st, (plan.get("shown") or {}).get("blt")):
         _pause(p, LIVE_GAP)
         late = _catch_up(p, st, plan)
     return {"emmc": what, "manifest": manifest, "late": late, "ram": st.ram, "icons_ram": st.icons_ram}
@@ -1199,20 +1205,18 @@ def _catch_up(p, st, plan):
     import floor_peek
     out = []
     shown = plan.get("shown") or {"hdr": plan["hdr"], "stb": plan["stb"], "icon_tab": None, "nam_slots": plan["nam_slots"]}
-    if st.ram == "next-open":
-        ram_hdr, ram_stb, ram_blt = ram_state(p)
-        if ram_blt is not None and st.ram_blt is None and st.blt_fw and shown.get("blt") is not None:
-            st.ram_blt = ram_blt                        # (Focus View read the block table meanwhile: the look shown too)
-            live_write(p, st, {"ram": blt_writes(ram_blt, shown["blt"])})
+    # (the block table on its own: Focus View may have read the header and not the table yet, when its first paints were
+    # blocks with no model slot, so the header's state alone does not say)
+    if st.ram == "next-open" or blocks_waiting(st, shown.get("blt")):
+        joined = ram_join(p, st)
+        if "blocks" in joined and shown.get("blt") is not None:
+            live_write(p, st, {"ram": blt_writes(st.ram_blt, shown["blt"])})     # (the look shown too)
             out.append("blocks")
-        kind = _ram_kind(ram_hdr, st.emmc_hdr, [(0, SLOTS), (bg_store.BG_HDR, bg_store.BG_HDR + 12)])
-        if kind == "live":
-            st.ram_hdr, st.ram_stb, st.ram = ram_hdr, ram_stb, "live"
-            writes = ram_writes(ram_hdr, ram_stb, shown["hdr"], shown["stb"], shown["hdr"][bg_store.SETB_SLOT:bg_store.SETB_SLOT + 4]
+        if "focus" in joined:
+            writes = ram_writes(st.ram_hdr, st.ram_stb, shown["hdr"], shown["stb"], shown["hdr"][bg_store.SETB_SLOT:bg_store.SETB_SLOT + 4]
                                 != b"\0\0\0\0", shown["nam_slots"] is not None and bool(struct.unpack_from("<H", shown["hdr"], SLOTS - 8)[0]))
             live_write(p, st, {"ram": writes})
             out.append("focus")
-        st.ram = kind
     if st.icons_ram == "next-open":
         pk = floor_peek.Peek(p.ctl)
         try:
@@ -1227,6 +1231,30 @@ def _catch_up(p, st, plan):
             live_write(p, st, {"ram": _diff(ICON_RAM, ICON_SLOTS, icon_ram[ICON_SLOTS:], tab)})
             out.append("icons")
         st.icons_ram = kind
+    return out
+
+
+def blocks_waiting(st, shown_blt):
+    """A look with block looks waits for Focus View's block table: the firmware has one, it is not in RAM yet (not drawn
+    since the Floor started), and the look shown has one."""
+    return bool(st.blt_fw) and st.ram_blt is None and shown_blt is not None
+
+
+def ram_join(p, st):
+    """One peek window (ram_state): Focus View's RAM copies the state has as not read yet that are there now join it; the
+    header's state becomes "live" or "restart". Nothing written. -> what joined: "blocks", "focus"."""
+    import bg_store
+    ram_hdr, ram_stb, ram_blt = ram_state(p)
+    out = []
+    if st.ram_blt is None and st.blt_fw and ram_blt is not None:
+        st.ram_blt = ram_blt
+        out.append("blocks")
+    if st.ram == "next-open":
+        kind = _ram_kind(ram_hdr, st.emmc_hdr, [(0, SLOTS), (bg_store.BG_HDR, bg_store.BG_HDR + 12)])
+        if kind == "live":
+            st.ram_hdr, st.ram_stb = ram_hdr, ram_stb
+            out.append("focus")
+        st.ram = kind
     return out
 
 
@@ -1264,6 +1292,8 @@ class Live:
         self.not_saving = None          # why saving stopped for this worker: a save failed for a reason a retry would
                                         # meet again (save-failed, stale-again, no-developer-file). Changes still go to
                                         # RAM, the state kept when it is still good; Apply now saves them
+        self.shown_blt = None           # the last look's block table (live_plan's shown["blt"]): watch_blocks
+        self.blt_checked = None         # when watch_blocks last read RAM for it (clock)
 
     def release(self):
         """Close the stream kept after a change: before any read window, save, or the end (a send window waits for the
@@ -1328,11 +1358,14 @@ class Live:
         rec = load_record(self.record_path)
         self._blocks_known(inp, saved)
         try:
+            if self.st.blt_fw and self.st.ram_blt is None:    # (has Focus View put its block table in RAM since?)
+                self.watch_blocks(block_bytes(inp, rec, self.st.emmc_hdr)[0], again=False)
             plan = live_plan(inp, rec, self.st, saved)
         except Stop as e:
             e.extra.setdefault("look", look)
             raise
         plan["look"] = look
+        self.shown_blt = plan["shown"]["blt"]
         t0 = self.clock()
         n = nbytes = requests = 0
         painted = None
@@ -1372,6 +1405,8 @@ class Live:
             text += " Not saved on the Floor: Apply now saves it."
         if plan["blocks"] == "no-firmware":
             text += " Block looks are not on the Floor: its firmware can't show a look for one block."
+        elif plan["blocks"] == "next-open" and self.st.ram == "live":
+            text += " Block looks show when Focus View opens."
         # (draft: the look shown is not the one saved: on the screen, not on the card; the asker says so)
         say("live", text, look=look, ram=self.st.ram, icons_ram=self.st.icons_ram, writes=n, bytes=nbytes, requests=requests,
             ms=round((now - t0) * 1000), saving=self.st.waiting is not None, not_saving=self.not_saving, painted=painted,
@@ -1390,6 +1425,36 @@ class Live:
         finally:
             if p is not self.link:
                 p.close()
+
+    def watch_blocks(self, shown_blt=None, again=True):
+        """A block look not on the card waits for Focus View's block table (blocks_waiting): one RAM read (ram_join) at most
+        every BLT_RECHECK s, on a change (shown_blt: that look's table, again False: the change then writes it) or while
+        idle (the loop's tick: the last look's). Once the table is there, the last look is asked again (again()): all of
+        it, a draft's block looks included, goes to RAM. No read for a firmware without the table, a table already read, or
+        block looks that are the card's (Focus View reads them when it opens). -> True when the table joined the state."""
+        st = self.st
+        blt = self.shown_blt if shown_blt is None else shown_blt
+        if st is None or not blocks_waiting(st, blt) or (block_look.parse(blt) or {}) == (block_look.parse(st.emmc_blt) or {}):
+            return False
+        now = self.clock()
+        if self.blt_checked is not None and now - self.blt_checked < BLT_RECHECK:
+            return False
+        self.blt_checked = now
+        p = self.link or live_connect(st)
+        try:
+            joined = ram_join(p, st)
+        except hx_link.BridgeError:
+            raise
+        except Exception:                       # noqa: BLE001  (a read that failed: as not there yet, tried again later)
+            return False
+        finally:
+            if p is not self.link:
+                p.close()
+        if "blocks" not in joined:
+            return False
+        if again:
+            self.again()                        # (the last look, now with the table in RAM: says "live" again)
+        return True
 
     def due(self):
         """Seconds until the waiting save is due (0: now), or None with nothing waiting."""
@@ -1617,6 +1682,8 @@ def live(store, record_path, commands, once=False, paint="off", hold=None):
                 w.read()
             elif do in ("save", "quit"):
                 w.save()
+            elif do == "tick":
+                w.watch_blocks()
             if do == "quit":
                 w.release()
                 return 0
