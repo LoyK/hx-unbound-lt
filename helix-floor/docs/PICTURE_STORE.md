@@ -93,6 +93,11 @@ free SDRAM at `0x29902400` at the first Focus View paint, by firmware built with
 identify `ver` 2 with `"art"`). On Focus View the last of these wins: the model's own slot, the preset's scene (the scene
 table), the block's entry.
 
+Before that first paint the RAM holds whatever power-on left there: on Nick's Floor (read 2026-12-11, firmware without
+the table) it was mostly `0xaa` with stray bits (`ab`, `ba`, `a2`, `2a`), not `00` or `ff`; the card's sectors were all
+`00`. The firmware never takes that for a table: the first paint reads the card and writes an empty `HXBL` when the read
+fails or the magic is wrong (`test_block_look.py`). The tools write the RAM copy only once it starts with `HXBL`.
+
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | `"HXBL"` |

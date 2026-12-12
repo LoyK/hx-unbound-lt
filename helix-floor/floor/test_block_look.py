@@ -221,7 +221,13 @@ def main():
     assert bg_of(run(5, preset=3)) == 2
     assert bytes(st["mu"].mem_read(block_look.BLT, 8)) == b"HXBL" + struct.pack("<HH", 0, 1)
     assert bg_of(run(5, preset=3)) == 2 and len(st["blreads"]) == 1
-    print("block_look: count 384, format 2, stored 1016, failed read: no entries; read once: OK")
+    # RAM nobody wrote since power-on (read on Nick's Floor 2026-12-11: 0xaa with stray bits, not 00/ff) and a blank card:
+    # the first paint reads the card and leaves an empty table, the garbage is never taken for one
+    run, st = machine(blocks=None, stored=stored)
+    st["mu"].mem_write(block_look.BLT, bytes([0xaa, 0xab, 0xba, 0xa2, 0x2a, 0xaa, 0xaa, 0xaa]) * 384)
+    assert bg_of(run(5, preset=3)) == 2
+    assert bytes(st["mu"].mem_read(block_look.BLT, 8)) == b"HXBL" + struct.pack("<HH", 0, 1)
+    print("block_look: count 384, format 2, stored 1016, failed read, power-on RAM: no entries; read once: OK")
 
     # the tools change the RAM copy (floor_look.py live): the next paint shows it, nothing read again
     run, st = machine(blocks=None, stored=stored)
