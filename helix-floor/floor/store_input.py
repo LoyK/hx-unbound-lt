@@ -7,7 +7,8 @@ so the tool imports no editor code and reads no editor memory file. Pure Python,
       "format": 1,
       "pictures": {"size": 256, "models_dir": "<folder with HX Edit's picture file names, or null: HX Edit's own res>"},
       "backgrounds": {"scenes_dir": "<folder of <name>.png, 800 x 480>",
-                      "assign": {"scenes": [], "default": null, "category": {}, "preset": {}, "stored": {}}, "theme": null,
+                      "assign": {"scenes": [], "default": null, "category": {}, "preset": {}, "stored": {}, "blocks": {}},
+                      "theme": null,
                       "cutout": false, "mode": 0},
       "nam": {"preset_ids": [380],
               "set": {"small_blackface_combo": "<png>", "tweed_bassman": "<png>", ...},
@@ -30,6 +31,12 @@ today, so the first is used. `packs` is what the editor knows of the art packs i
 Floor's manifest, auto/floor_manifest.py): `gear` ({base, overlay} or null), `names` ("real" / "helix"), `by`, and of `captures` only
 the set's `id` and `version`; anything else in it (the editor's capture slots and scenes) is ignored, because the tool records
 what it really sent. `format` changes only when a key changes meaning. Unknown keys are ignored.
+
+`assign.blocks` (CONTRACT 7, per-block looks: docs/PICTURE_STORE.md "The block table") is
+{"<setlist * 128 + preset>": {"<model symbol>" | "slot:<capture slot>": {"scene"?: name, "picture"?: "model:<symbol>" |
+"capture:<ident of nam.set>", "default"?: true}}}: one block's look inside one stored preset. "default": the model's
+own scene even in a preset with a scene of its own. A symbol without "Mono" / "Stereo" covers both. Left out (null):
+the Floor's block looks stay as they are; {} clears them. Written only to a Floor whose firmware has the table.
 """
 import json
 import os
@@ -47,7 +54,11 @@ FORMAT = 1
 # save follows saved, so a preset's look not saved yet in HX Edit shows on the Floor at once and never reaches its card
 # ("live" says "draft": true while they differ). An ask without "saved" is one look, as before (hx-edit-unbound
 # docs/LIVE_LOOK.md section 11).
-CONTRACT = 6
+# 7, per-block looks: assign.blocks (above); floor_look.py look / live / send write the block table on a firmware that
+# has it (identify ver 2 with "art"; its RAM copy only once Focus View has read it), never on one without; more than
+# block_look.MAX entries stops with why "block-table-full" and nothing written; "live" / "look" say "blocks" and
+# "missing_pictures"; scenes says the block looks on the card and on the screen.
+CONTRACT = 7
 MAX_PICTURE_SIZE = 256          # the picture store's limit (docs/PICTURE_STORE.md)
 MAX_ICON_SIZE = 44              # the signal-flow frame's inside
 
@@ -75,7 +86,62 @@ def _assign(value, what):
         raise StoreInputError(f"{what}: an assignment {{scenes: [...], default, category, preset}} is expected")
     out = {"scenes": [str(x) for x in value["scenes"]], "default": value.get("default"),
            "category": dict(value.get("category") or {}), "preset": dict(value.get("preset") or {}),
-           "stored": {str(k): v for k, v in dict(value.get("stored") or {}).items()}}
+           "stored": {str(k): v for k, v in dict(value.get("stored") or {}).items()},
+           "blocks": None if value.get("blocks") is None else _blocks(value["blocks"], f"{what}.blocks")}
+    return out
+
+
+STORED_MAX = 1016               # bg_store.STORED_MAX: stored presets setlist * 128 + preset, 0..1015
+SYMBOL_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def _who(key):
+    """"slot:<n>" (1..128) or a model symbol, else None."""
+    if not isinstance(key, str):
+        return None
+    if key.startswith("slot:"):
+        return key if key[5:].isdigit() and 1 <= int(key[5:]) <= 128 and str(int(key[5:])) == key[5:] else None
+    return key if 1 <= len(key) <= 64 and set(key) <= SYMBOL_CHARS else None
+
+
+def _blocks(value, what):
+    """assign.blocks as the tool uses it: {"<stored>": {who: {"scene"?, "picture"?, "default"?}}}, entries that say
+    nothing left out."""
+    if not isinstance(value, dict):
+        raise StoreInputError(f"{what}: an object {{stored preset: {{block: look}}}} is expected")
+    out = {}
+    for stored, row in value.items():
+        if not str(stored).isdigit() or not 0 <= int(stored) < STORED_MAX:
+            raise StoreInputError(f"{what}: stored preset {stored!r}: setlist * 128 + preset, 0..{STORED_MAX - 1}")
+        if not isinstance(row, dict):
+            raise StoreInputError(f"{what}[{stored}]: an object {{block: look}} is expected")
+        kept = {}
+        for who, look in row.items():
+            if _who(who) is None:
+                raise StoreInputError(f"{what}[{stored}]: {who!r} is not a model symbol or slot:<1..128>")
+            if not isinstance(look, dict):
+                raise StoreInputError(f"{what}[{stored}][{who}]: an object {{scene, picture, default}} is expected")
+            one = {}
+            if look.get("scene") is not None:
+                if not isinstance(look["scene"], str) or not look["scene"]:
+                    raise StoreInputError(f"{what}[{stored}][{who}].scene: a scene name is expected")
+                one["scene"] = look["scene"]
+            if look.get("default") is not None:
+                if look["default"] is not True or "scene" in one:
+                    raise StoreInputError(f"{what}[{stored}][{who}].default: true, and no scene with it")
+                one["default"] = True
+            if look.get("picture") is not None:
+                kind, _, name = str(look["picture"]).partition(":")
+                if kind == "model" and _who(name) is not None and not name.startswith("slot:"):
+                    one["picture"] = f"model:{name}"
+                elif kind == "capture":
+                    one["picture"] = f"capture:{_ident(name, f'{what}[{stored}][{who}].picture')}"
+                else:
+                    raise StoreInputError(f"{what}[{stored}][{who}].picture: \"model:<symbol>\" or \"capture:<ident>\"")
+            if one:
+                kept[who] = one
+        if kept:
+            out[str(int(stored))] = kept
     return out
 
 

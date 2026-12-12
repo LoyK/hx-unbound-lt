@@ -180,11 +180,13 @@ import hashlib as _h  # noqa: E402
 def plan_id(jobs):
     h = _h.sha256()
     for what, sector, blob in jobs:
-        h.update(struct.pack("<I", sector) + (what.encode() if what in ("header", "scene table", "icon header") else _h.sha256(blob).digest()))
+        h.update(struct.pack("<I", sector) + (what.encode() if what in ("header", "scene table", "icon header", "block table")
+                                              else _h.sha256(blob).digest()))
     return h.hexdigest()
 a = [("pictures", 1, b"x" * 512), ("scene table", 2, b"a" * 512), ("header", 3, b"b" * 512)]
 b = [("pictures", 1, b"x" * 512), ("scene table", 2, b"c" * 512), ("header", 3, b"d" * 512)]
 assert plan_id(a) == plan_id(b) and plan_id(a) != plan_id([("pictures", 1, b"y" * 512)] + a[1:])
 src = open(os.path.join(HERE, "auto", "floor_look.py"), encoding="utf-8").read()
-assert 'what.encode() if what in ("header", "scene table", "icon header")' in src, "floor_look.plan hashes the plan this way"
+assert 'what.encode() if what in ("header", "scene table", "icon header", "block table")' in src, \
+    "floor_look.plan hashes the plan this way"
 print("floor_look: resume after a look change: OK")
