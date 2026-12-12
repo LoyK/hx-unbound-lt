@@ -31,6 +31,7 @@ import ir_title  # noqa: E402
 import screen_mirror  # noqa: E402
 import dsp_meter  # noqa: E402
 import focus_emmc  # noqa: E402
+import block_look  # noqa: E402
 import clk_stop  # noqa: E402
 import unbound_info  # noqa: E402
 import ir_filter  # noqa: E402
@@ -396,6 +397,18 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             fbase = tail_end + (((len(ui[1]) + 3) & ~3) if ui else 0)
             assert fbase + len(fcode) <= focus_emmc.END, "the IR filter does not fit after segment 1"
             filt = (fbase, fcode, fsyms)
+    blk = None
+    if block_look.ENABLED:                             # per-block looks (block_look.py): the cave when it has room, else
+        blen = len(block_look.load()[0])               # after segment 1, behind every other module there
+        if CAVE + len(cave) + blen <= CAVE_END:
+            bbase = put(bytes(blen))
+            cave[bbase - CAVE:bbase - CAVE + blen] = block_look.build(bbase)
+        else:
+            bbase = (filt[0] + len(filt[1]) if filt and filt[0] >= focus_emmc.VA else
+                     ui[0] + len(ui[1]) if ui else tail_end)
+            bbase += (-bbase) & 3
+            assert bbase + blen <= focus_emmc.END, "the block-look module does not fit after segment 1"
+        blk = (bbase, block_look.build(bbase))
     assert CAVE + len(cave) <= CAVE_END, f"cave {len(cave)} bytes, room {CAVE_END - CAVE}"
     fe = None
     if focus_emmc.ENABLED:                             # NAM_EMMC_ART=1: Focus View's pictures from the eMMC store
@@ -407,7 +420,10 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             cave[meter[0] - CAVE + off:meter[0] - CAVE + off + len(jb)] = jb
             dpatched[off:off + len(jb)] = jb
         meter = (meter[0], bytes(dpatched), meter[2])   # verify() reads the module back with the patches in
-        fe = (focus_emmc.with_literals(focus_emmc.load(), meter[0] + meter[2]["dm_cfg"], focus_fill,
+        fcode = focus_emmc.load()
+        if blk:                                        # (fe_bg's bl fe_stored and fe_img's movw at fe_nonam: to the block module)
+            fcode = block_look.patched_focus(fcode, blk[0])
+        fe = (focus_emmc.with_literals(fcode, meter[0] + meter[2]["dm_cfg"], focus_fill,
                                        pre_ret),
               [(meter[0] + off, jb) for off, jb in mpatch.items()])
     # pointers and counts (all in seg2: the file offsets don't move with seg0's growth... they do,
@@ -462,7 +478,8 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     struct.pack_into('<I', out, 4, len(out))
     mtail = bool(mirror and PEDAL)                     # (NAM_PEDAL: the mirror module after segment 1)
     ftail = bool(filt and filt[0] >= focus_emmc.VA)    # (the IR filter after segment 1 when the cave is full)
-    if fe or ck or ui or mtail or ftail:               # code after segment 1's bytes: the Focus View reader, the clock-stop wrappers, the mirror, the info, the filter
+    btail = bool(blk and blk[0] >= focus_emmc.VA)      # (the block-look module after segment 1 when the cave is full)
+    if fe or ck or ui or mtail or ftail or btail:               # code after segment 1's bytes: the Focus View reader, the clock-stop wrappers, the mirror, the info, the filter
         tail = (fe[0] + bytes((-len(fe[0])) & 3)) if fe else b""
         if ck:
             assert focus_emmc.VA + len(tail) == ck[0], "clock-stop wrappers are not where the sites point"
@@ -477,6 +494,10 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             tail += bytes((-len(tail)) & 3)
             assert focus_emmc.VA + len(tail) == filt[0], "the IR filter is not where its patches point"
             tail += filt[1]
+        if btail:
+            tail += bytes((-len(tail)) & 3)
+            assert focus_emmc.VA + len(tail) == blk[0], "the block-look module is not where the Focus module points"
+            tail += blk[1]
         out = bytearray(focus_emmc.append_to_seg1(bytes(out), segments, tail))
         if fe:
             log.append(f"Focus View from the eMMC store: {len(fe[0])} B at {focus_emmc.VA:#x} (after segment 1); "
@@ -487,6 +508,9 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             log.append(f"unbound info appended after segment 1 at {ui[0]:#x} ({len(ui[1])} B)")
         if ftail:
             log.append(f"IR filter appended after segment 1 at {filt[0]:#x} ({len(filt[1])} B)")
+    if blk:
+        log.append(f"block looks: {len(blk[1])} B at {blk[0]:#x} ({'after segment 1' if btail else 'seg0 cave'}); "
+                   "fe_bg -> fe_choose, fe_img's picture -> fe_pick")
     out = l6ia.fix_internal_crcs(bytes(out))
     log.append(f"seg0 {l0:#x} -> {l0 + delta:#x} bytes (cave {CAVE:#x}..{CAVE + delta:#x}, "
                f"{CAVE_END - CAVE - delta} bytes left); Entry 0 {len(e0):#x} -> {len(out):#x}")
@@ -496,7 +520,7 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     log.append(f"tables at Table 1 {a1:#x}, Table 2 {a2:#x}, lists " + ", ".join(f"({i // 4},{i % 4}) {v:#x}" for i, _, v in la)
                + (f" (SDRAM, the Entry 2 copy); cave hole {hole[0]:#x}..{hole[1]:#x} ({hole[1] - hole[0]} B) free"
                   if hole else ""))
-    return out, pid, log, (a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole)
+    return out, pid, log, (a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk)
 
 
 def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
@@ -506,7 +530,7 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
     n_t1 = 823 if E555 else 824 + nx
     ours = [new_ni] + [x[0] for x in extras]            # NAM A2 Lite's and the extra models' name indexes, in order
     im = Image(e0)
-    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole = addrs
+    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk = addrs
     if hole:                                           # NAM_TABLES_SDRAM: the tables inside the Entry 2 copy, zeros in the cave
         n = hole[1] - hole[0]
         assert all(TABLES_HOME <= va < TABLES_HOME + n for va in [a1, a2] + [va for _, _, va in la])
@@ -520,6 +544,11 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
             assert im.rd(va, len(b)) == b, f"IR filter patch at {va:#x}"
     if fe:
         assert im.rd(focus_emmc.VA, len(fe[0])) == fe[0], "Focus View eMMC reader"
+    if blk:
+        assert fe, "the block-look module without the Focus View reader"
+        assert im.rd(blk[0], len(blk[1])) == blk[1], "block-look module"
+        for off, b in block_look.patches(blk[0]).items():
+            assert im.rd(focus_emmc.VA + off, 4) == b, f"Focus module site {off:#x} not pointed at the block-look module"
         assert all(im.rd(va, len(b)) == b for va, b in fe[1]), "Focus View eMMC reader's patches in the DSP meter"
     for va, b in ir_title.site_patches(ca, cb).items():
         assert im.rd(va, len(b)) == b

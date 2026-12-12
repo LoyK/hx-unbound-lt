@@ -14,7 +14,8 @@ reply begins and sends them after the table, as they are. The PC checks them (ma
 manifest". So HX Edit Unbound learns what art is on the Floor in one request over its own link, with no developer file. A
 reply without "mf" (older builds) or no reply (stock) cannot say. Whether the Floor shows pictures at all is "art" in
 `feat`. `ver` is VERSION, the HX Unbound firmware's release number for HX Edit: 1 is the first with the identify query;
-it goes up when something HX Edit relies on changes. "real" in `feat`: the build has a names list (NAM_NAMES, the
+it goes up when something HX Edit relies on changes: 2 says the build has the block table (block_look.py; with "art"
+in `feat`, as it is only built with the eMMC pictures). "real" in `feat`: the build has a names list (NAM_NAMES, the
 builder's "Show real-gear names"). (Room is short after segment 1 in the pedal + meter + Look A mixes: the module and its
 table may grow by at most what tests/test_floor_emulator.py's budget check allows.)
 
@@ -45,6 +46,7 @@ FORMAT = 1
 REGALL = 0x280ee594
 MAX_TABLE = 200                         # the reply stays far below an editor message's size (the manifest adds 4 KB)
 VERSION = 1                             # the HX Unbound firmware's release number for HX Edit (1: the identify query)
+VERSION_BLOCKS = 2                      # 2: built with the block table (block_look.py: NAM_EMMC_ART=1, NAM_BLOCK_LOOK not 0)
 MANIFEST = (0x45FFF0, 8)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512)
 MFBUF = 0x29904000                      # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache
 
@@ -103,7 +105,7 @@ def table(blocks, env=None):
             "feat": [name for name, flag in FEATURES if env.get(flag) == "1"
                      or (name == "focus" and env.get("NAM_EMMC_ART") == "1")     # the eMMC pictures imply Focus View
                      or (name == "real" and env.get(flag))],
-            "ver": VERSION}
+            "ver": VERSION_BLOCKS if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") != "0" else VERSION}
     raw = pack(data)
     raw = bytes([raw[0] + 1]) + raw[1:] + pack("mf") + b"\xc5" + struct.pack(">H", MANIFEST[1] * 512)
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"

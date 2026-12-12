@@ -314,7 +314,7 @@ def test_backfill_then_identify(floor, tmp_path):
     out = fl.status(path)
     assert out["via"] == "identify" and out["manifest"] == man and out["matches_record"] is True
     assert out["store"] is True and out["pictures"] == 3 and out["verified"] is False
-    assert out["firmware"] == {"artPacks": True, "answers": True, "identify": True, "version": unbound_info.VERSION,
+    assert out["firmware"] == {"artPacks": True, "answers": True, "identify": True, "version": unbound_info.VERSION_BLOCKS,
                                "names": "helix", "feat": ["mirror", "meter", "focus", "art"]}
     assert floor.windows == 0 and floor.requests == 1
     floor.windows = 0
