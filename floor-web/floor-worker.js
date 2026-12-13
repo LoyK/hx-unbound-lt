@@ -43,13 +43,29 @@ var REFERENCE = {        // mix -> MD5 of the PC build of the same mix (build_fl
   "SMNL": "48d0f2d65227aabe12042893a6f16a94",
   "PMNL": "0ec352c9db127e9e6961b7a3a64ca77d",
   "SPMNL": "369da1767d4ecf34cf7b35abd7ea64f6",
+  "MV": "96a3d44a9db73cdbebce3812ffd30dbf",
+  "SMV": "afb67693bd3e6d741f400ab08e7dfeb7",
+  "PMV": "a4efb837fbaf28cb0963700c3fa72ea3",
+  "SPMV": "797215dbb8d260d9e1f47d23c971994d",
+  "MNV": "0239245994e5809d250b09c02646466e",
+  "SMNV": "c9236d8d33acb575bcb21a8ed7b409ed",
+  "PMNV": "f2a8c3c8e19f4322e73f44353b99a7ad",
+  "SPMNV": "de980e0aabae9d377b8ab1eccb550ada",
+  "MLV": "825d5fff5dd4467b7efe79a02553817c",
+  "SMLV": "1f5010dbe4c9cf3dd2985eca86232d8d",
+  "PMLV": "510163078074f9536508da61029bbf99",
+  "SPMLV": "e7057379ba460259b13e16528cbcd370",
+  "MNLV": "3ea56576f1a3afbb8f0556eb3ce11fe7",
+  "SMNLV": "c8342e291cea4ebaf73d31c1bf6a6b9d",
+  "PMNLV": "b7fe7efc43427742719ea6367edd9446",
+  "SPMNLV": "cf306c00151df7d41bc3455ce9073db1",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
   // (none of these images yet: dropping DSP_OPT's nonlin_taps_a/_b (#66) changed every image; SPMN c4cdd52b was play-tested 2026-11-29)
 };
 // The fingerprint of what the builds read (SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py) when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
-var INPUTS_SHA256 = "ef3ec246d0ce4ec6ed2f5a951b3148d22a56fc186bc4be06ee0d7a90f77af2bd";
+var INPUTS_SHA256 = "f5f47d7ccf3bc2ccb9a63652d1b849004f43566da79f2607059283c9c1f58888";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix.
 var BASE_ENV = {

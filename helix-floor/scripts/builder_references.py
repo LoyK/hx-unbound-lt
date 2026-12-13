@@ -2,13 +2,13 @@
 """The browser builder's reference builds (floor-web/floor-worker.js REFERENCE): rebuild every mix on a PC and write
 their MD5s, and the fingerprint of the files the builds read (INPUTS_SHA256), into the worker.
 
-  python builder_references.py STOCK.hxf [--out DIR] [--check]   build all 24 mixes from the stock Floor 3.80.0 file
+  python builder_references.py STOCK.hxf [--out DIR] [--check]   build all 40 mixes from the stock Floor 3.80.0 file
                                                                   (into DIR, default build/references); --check only
                                                                   compares them with the table and writes nothing
   python builder_references.py --check                            only check that the fingerprint is current
 
 A mix is built as the table says: build_floor2.py with the worker's environment (BASE_ENV, the toggles' TOGGLE_ENV,
-the DSP rewrites, NAM_SPLASH for S), and stage_look.py on that build for L. The fingerprint covers every file the
+the DSP rewrites, NAM_SPLASH for S; V is the "live" toggle), and stage_look.py for L on the same mix built without L. The fingerprint covers every file the
 worker fetches (SOURCES, NAMES_CSV, SPLASH, read from the worker itself) and build_floor2.py, with git's line endings,
 and the worker's BASE_ENV and TOGGLE_ENV; tests/test_floor_web_build.py fails when it no longer matches, as the table is then stale."""
 import hashlib
@@ -68,16 +68,17 @@ def fingerprint(text=None):
 
 def recorded(text=None):
     text = text or worker_text()
-    ref = dict(re.findall(r'"([SPMNL]*)": "([0-9a-f]{32})"', block(text, "REFERENCE")))
+    ref = dict(re.findall(r'"([SPMNLV]*)": "([0-9a-f]{32})"', block(text, "REFERENCE")))
     m = re.search(r'var INPUTS_SHA256 = "([0-9a-f]{64})"', text)
     return ref, m and m.group(1)
 
 
 def mixes():
     out = [""]
-    for c in "SPMN":                                   # the worker's order: S P M N, then L (needs M)
+    for c in "SPMN":                                   # the worker's order: S P M N, then L and V (both need M)
         out += [m + c for m in out]
-    return out + [m + "L" for m in out if "M" in m]
+    out += [m + "L" for m in out if "M" in m]
+    return out + [m + "V" for m in out if "M" in m]    # (each L mix after its base: MLV after MV)
 
 
 def payload(path):
@@ -95,14 +96,14 @@ def build(stock, mix, out_dir, log):
     """One mix, as the table says (build_floor2.py, the worker's environment); returns the .hxf's path."""
     out = os.path.join(out_dir, "Helix_Floor_v3.80.0_UNBOUND" + (f"_{mix}" if mix else "") + ".hxf")
     if "L" in mix:
-        base = os.path.join(out_dir, f"Helix_Floor_v3.80.0_UNBOUND_{mix[:-1]}.hxf")     # (built before: mixes() order)
+        base = os.path.join(out_dir, f"Helix_Floor_v3.80.0_UNBOUND_{mix.replace('L', '')}.hxf")   # (built before: mixes())
         argv = [os.path.join(FLOOR, "stage_look.py"), base, out, "--donor", stock]
         env = {k: v for k, v in os.environ.items() if not k.startswith("NAM_")}
     else:
         base_env, toggles = env_of()
         env = {k: v for k, v in os.environ.items() if not k.startswith("NAM_")}
         env.update(base_env, NAM_DSP_OPT="1")
-        for letter, name in (("P", "pedal"), ("M", "meter"), ("N", "names")):
+        for letter, name in (("P", "pedal"), ("M", "meter"), ("N", "names"), ("V", "live")):
             if letter in mix:
                 env.update(toggles[name])
         if "N" in mix:
@@ -121,7 +122,10 @@ def write(ref, fp):
     text = open(WORKER, encoding="utf-8", newline="").read()     # (keeps the checkout's line endings)
     head, rest = text.split("var REFERENCE", 1)
     table, tail = rest.split("};", 1)
-    table = re.sub(r'"([SPMNL]*)": "[0-9a-f]{32}"', lambda m: f'"{m.group(1)}": "{ref[m.group(1)]}"', table)
+    table = re.sub(r'"([SPMNLV]*)": "[0-9a-f]{32}"', lambda m: f'"{m.group(1)}": "{ref[m.group(1)]}"', table)
+    nl = "\r\n" if "\r\n" in table else "\n"
+    have = set(re.findall(r'"([SPMNLV]*)": "', table))
+    table = table.rstrip(" ") + "".join(f'  "{m}": "{ref[m]}",{nl}' for m in ref if m not in have)   # (a new toggle's mixes)
     tail = re.sub(r'var INPUTS_SHA256 = "[0-9a-f]{64}"', f'var INPUTS_SHA256 = "{fp}"', tail, count=1)
     open(WORKER, "w", encoding="utf-8", newline="").write(head + "var REFERENCE" + table + "};" + tail)
 
