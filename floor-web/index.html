@@ -85,6 +85,7 @@ pre { background: var(--code); padding: 10px; border-radius: 6px; overflow-x: au
       <label><input type="checkbox" data-opt="meter" checked><div><b>DSP meter and Focus View</b><span>DSP load on screen and a large view of one block. Focus View's pictures are loaded separately from a PC.</span></div></label>
       <label><input type="checkbox" data-opt="names" checked><div><b>Real-gear names</b><span>Amps, cabs and effects named after the real gear. Text only.</span></div></label>
       <label><input type="checkbox" data-opt="look"><div><b>New screens (Look A), preview</b><span>The Floor's own screens in HX Edit Unbound's style: block tiles and knob dials, input and output level meters, the model list as pictures, and a keyboard for names. Needs the DSP meter. Tried on one Floor with an earlier build; these builds have not run on a Floor yet. Note your Global Settings first: on that Floor some went back to their defaults. The gear pictures load separately: <a href="https://github.com/Suddl3/hx-unbound-floor/blob/main/helix-floor/docs/PICTURES.md">how</a>.</span></div></label>
+      <label><input type="checkbox" data-opt="live"><div><b>Live look (preview)</b><span>HX Edit Unbound changes Focus View's background and picture as you edit, while HX Edit stays connected, and each block can have a look of its own. Adds a second editor port that only HX Edit Unbound's tools use. Needs the DSP meter. Only the build with every option on has run on a Floor (one Floor, with an earlier build); the other mixes are checked in an emulator only.</span></div></label>
     </div>
     <div class="row noprint"><input type="file" id="stock" accept=".hxf" aria-label="Stock firmware file"></div>
     <label class="noprint"><input type="checkbox" id="agree"> I know the recovery (footswitches <b>6 + 12</b> at power-on) and accept the risk.</label>
@@ -154,8 +155,10 @@ function ready() { buildBtn.disabled = busy || !stock.files.length || !agree.che
 stock.addEventListener("change", ready); agree.addEventListener("change", ready);
 toggles.forEach(function (t) { t.addEventListener("change", function () { document.getElementById("dlRow").hidden = true; document.getElementById("devBox").hidden = true; bst.textContent = ""; }); });
 var lookOpt = document.querySelector('[data-opt="look"]'), meterOpt = document.querySelector('[data-opt="meter"]');
+var liveOpt = document.querySelector('[data-opt="live"]');
 lookOpt.addEventListener("change", function () { if (lookOpt.checked) meterOpt.checked = true; });     // Look A needs the meter
-meterOpt.addEventListener("change", function () { if (!meterOpt.checked) lookOpt.checked = false; });
+liveOpt.addEventListener("change", function () { if (liveOpt.checked) meterOpt.checked = true; });     // so does live look
+meterOpt.addEventListener("change", function () { if (!meterOpt.checked) { lookOpt.checked = false; liveOpt.checked = false; } });
 buildBtn.addEventListener("click", async function () {
   busy = true; ready(); prog.hidden = false; prog.value = 0; logEl.textContent = "";
   document.getElementById("dlRow").hidden = true; document.getElementById("devBox").hidden = true;

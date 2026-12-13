@@ -1,4 +1,5 @@
-"""Per-block looks on Focus View, built in with the Focus View reader (NAM_EMMC_ART=1; env NAM_BLOCK_LOOK=0 leaves it out).
+"""Per-block looks on Focus View, built in with the Focus View reader (NAM_EMMC_ART=1) when env NAM_BLOCK_LOOK=1 (off by
+default: the browser builder's "Live look (preview)" toggle turns it on, with the bridge port, bridge_port.py).
 
 The block table (docs/PICTURE_STORE.md "The block table"): "in stored preset P, the block with model M (a NAM block: its
 capture slot) shows background B and picture X". 6 sectors on the card at BL_SEC, between the Art packs manifest and the
@@ -30,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "block_look.s")
 BIN = os.path.join(HERE, "m4", "block_look.bin")
 SYMS = os.path.join(HERE, "m4", "block_look.json")
-ENABLED = focus_emmc.ENABLED and os.environ.get("NAM_BLOCK_LOOK") != "0"
+ENABLED = focus_emmc.ENABLED and os.environ.get("NAM_BLOCK_LOOK") == "1"
 BLT = 0x29902400                    # the table's copy in SDRAM (m4/block_look.s)
 BL_SEC, BL_SECS = 0x45FFF8, 6       # on the card
 MAGIC = b"HXBL"

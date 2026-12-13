@@ -89,8 +89,9 @@ then `preset` (the model), then `category`, then `default`.
 
 A block can have its own scene, and its own picture, inside one preset: "in stored preset P, the block with model M shows
 scene B and picture X". The table is **6 sectors at `0x45fff8`** (between the manifest and the scene table), read once into
-free SDRAM at `0x29902400` at the first Focus View paint, by firmware built with it (`block_look.py`, `m4/block_look.s`;
-identify `ver` 2 with `"art"`). On Focus View the last of these wins: the model's own slot, the preset's scene (the scene
+free SDRAM at `0x29902400` at the first Focus View paint, by firmware built with it (`block_look.py`, `m4/block_look.s`,
+`NAM_BLOCK_LOOK=1`: off by default, the builder's "Live look (preview)" toggle; identify `ver` 2 with `"art"`). A block's
+picture is used only when its index is below the store's picture count (the header's +6). On Focus View the last of these wins: the model's own slot, the preset's scene (the scene
 table), the block's entry.
 
 Before that first paint the RAM holds whatever power-on left there: on Nick's Floor (read 2026-12-11, firmware without

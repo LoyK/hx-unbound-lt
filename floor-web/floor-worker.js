@@ -2,7 +2,7 @@
 // Pyodide runs the repository's own Python on the user's stock Helix Floor 3.80.0 file, without the SHARC simulator check
 // (minutes here), then compares the result's MD5 with the same mix built on a PC.
 //
-// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look } }
+// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look, live } }
 // Out: { type: "progress", step, of, text } | { type: "log", text }
 //      { type: "done", file, bytes: ArrayBuffer, md5, mix, reference, tested, live } | { type: "error", text }
 //      live: the developer file (<file>.live.json, as build_floor2.py writes it) for helix-floor/floor/auto's live tools, or null
@@ -15,7 +15,8 @@ var NAMES_CSV = "helix-floor/names/real_names.csv";
 var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 
 // A mix is a letter per toggle that is on: S boot screen, P NAM Pedal + NAM Lite 16 / 14, M meter and Focus View,
-// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M).
+// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M), V live look, a preview (the
+// bridge port 0x03F1 with its reply lock, bridge_port.py, and per-block looks, block_look.py; needs M).
 // (P builds the extra NAM blocks together: the layer code is laid out for the pedal kernel.)
 var REFERENCE = {        // mix -> MD5 of the PC build of the same mix (build_floor2.py, same environment)
   "": "a739f2c31de12b8963c8131a3df8843b",
@@ -60,6 +61,7 @@ var TOGGLE_ENV = {
   pedal: { NAM_PEDAL: "1", NAM_LAYERS: "1" },        // NAM Pedal, NAM Lite 16 and NAM Lite 14
   meter: { NAM_DSP_METER: "1", NAM_FOCUS_VIEW: "1", NAM_EMMC_ART: "1" },
   names: { NAM_NAMES: "/work/names.csv" },
+  live: { NAM_BRIDGE_PORT: "1", NAM_BLOCK_LOOK: "1" },  // live look: HX Edit Unbound's tools beside HX Edit, per-block looks
 };
 
 // What the build reads, relative to the repository root (the page sits in floor-web/).
@@ -71,6 +73,7 @@ var SOURCES = [
   "helix-floor/floor/dsp_meter.py",
   "helix-floor/floor/focus_emmc.py",
   "helix-floor/floor/block_look.py",
+  "helix-floor/floor/bridge_port.py",
   "helix-floor/floor/clk_stop.py",
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/partition_guard.py",
@@ -103,6 +106,8 @@ var SOURCES = [
   "helix-floor/floor/m4/focus_emmc.bin",
   "helix-floor/floor/m4/block_look.bin",
   "helix-floor/floor/m4/block_look.json",
+  "helix-floor/floor/m4/bridge_port.bin",
+  "helix-floor/floor/m4/bridge_port.json",
   "helix-floor/floor/m4/ir_filter.bin",
   "helix-floor/floor/m4/ir_filter.json",
   "helix-floor/floor/m4/unbound_info.bin",
@@ -184,11 +189,13 @@ async function boot() {
 }
 
 function mixOf(o) {
-  return (o.splash ? "S" : "") + (o.pedal ? "P" : "") + (o.meter ? "M" : "") + (o.names ? "N" : "") + (o.look ? "L" : "");
+  return (o.splash ? "S" : "") + (o.pedal ? "P" : "") + (o.meter ? "M" : "") + (o.names ? "N" : "") + (o.look ? "L" : "") +
+         (o.live ? "V" : "");
 }
 
 async function build(stock, options) {
   if (options.look && !options.meter) throw new Error("The new screens need the DSP meter and Focus View: switch it on too.");
+  if (options.live && !options.meter) throw new Error("Live look needs the DSP meter and Focus View: switch it on too.");
   var mix = mixOf(options), total = 8 + (options.splash ? 1 : 0) + (options.look ? 1 : 0), n = 0;
   function step(text) { post({ type: "progress", step: ++n, of: total, text: text }); }
   step("Loading Python and the build tools (first time: about a minute)");

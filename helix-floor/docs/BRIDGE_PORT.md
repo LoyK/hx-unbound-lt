@@ -1,9 +1,10 @@
 # A second editor port for the link bridge (`NAM_BRIDGE_PORT`)
 
-Status: experimental, **off by default**, not in the browser builder. Built and tested offline (2026-12-06), and
+Status: experimental, **off by default**. In the browser builder it is part of the "Live look (preview)" toggle (mix
+letter V, with per-block looks, `NAM_BLOCK_LOOK`; needs the meter). Built and tested offline (2026-12-06), and
 **passed live on one Floor (2026-12-07)**: see "Live result" at the end. Later that day a faster live test found
-replies from the two ports mixed when built at the same moment; "The reply lock" below fixes it (offline-tested, not yet
-run on a Floor).
+replies from the two ports mixed when built at the same moment; "The reply lock" below fixes it, and has run on that
+Floor since 2026-12-08 (SPMNL images built with this flag).
 
 ## Why
 

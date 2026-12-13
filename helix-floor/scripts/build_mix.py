@@ -1,4 +1,6 @@
-"""The browser builder's pipeline (floor-web/floor-worker.js at 6e7b23e) on the PC, for one mix, optionally with extra env.
+"""The browser builder's pipeline (floor-web/floor-worker.js) on the PC, for one mix, optionally with extra env.
+Mix letters as the page's toggles: S boot screen, P pedal + Lite blocks, M meter + Focus View, N real-gear names,
+L Look A (needs M), V live look (the bridge port and per-block looks; needs M).
 usage: build_mix.py REPO STOCK.hxf OUT.hxf MIX [KEY=VALUE ...]"""
 import hashlib, json, os, shutil, subprocess, sys, tempfile
 
@@ -6,7 +8,9 @@ repo, stock, out, mix = sys.argv[1:5]
 extra = dict(a.split("=", 1) for a in sys.argv[5:])
 BASE = dict(NAM_KERNEL="nam_floor5", NAM_MAX_BLOCKS="16", NAM_DIAG="1", NAM_PAIR="1", NAM_NOSENT="1", NAM_LB_B0="2",
             NAM_DSP_COST="3250", NAM_SCREEN_MIRROR="1", NAM_CLK_STOP="1")
-TOGGLE = {"P": dict(NAM_PEDAL="1", NAM_LAYERS="1"), "M": dict(NAM_DSP_METER="1", NAM_FOCUS_VIEW="1", NAM_EMMC_ART="1")}
+TOGGLE = {"P": dict(NAM_PEDAL="1", NAM_LAYERS="1"), "M": dict(NAM_DSP_METER="1", NAM_FOCUS_VIEW="1", NAM_EMMC_ART="1"),
+          "V": dict(NAM_BRIDGE_PORT="1", NAM_BLOCK_LOOK="1")}
+assert not ({"L", "V"} & set(mix)) or "M" in mix, "Look A and live look need the meter (M)"
 assert hashlib.md5(open(stock, "rb").read()).hexdigest() == "805caa03e8a30fd6ff7892f32ed5a9f4", "not stock 3.80.0"
 w = tempfile.mkdtemp(prefix="mix-")
 env = dict(BASE)
