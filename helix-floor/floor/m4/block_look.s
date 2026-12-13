@@ -59,16 +59,21 @@ fc_stored:
 
 @ fe_pick (fe_img's `movw r1, #0xffff` at fe_nonam): r8 the model's preset id, r9 its picture, r11 the selected block's id
 @ -> r9 the block entry's picture when it has one, r1 0xffff (the replaced instruction). Keeps r4-r11 but r9.
+@ Only a picture the store has: its index below the header's picture count (HDR+6, auto/floor_emmc_art.py build); a
+@ larger one would read other sectors of the store, or past the card's end. 0xffff (no say; -1, no entry, gives it too)
+@ is never below the count.
 .thumb_func
 fe_pick:
     push {r4, lr}
     mov r0, r8
     bl fe_look
     lsrs r0, r0, #16
-    movw r1, #0xffff
+    ldr r1, =HDR
+    ldrh r1, [r1, #6]               @ the store's picture count
     cmp r0, r1
-    it ne
-    movne r9, r0                    @ (-1, no entry, gives 0xffff too)
+    it lo
+    movlo r9, r0
+    movw r1, #0xffff
     pop {r4, pc}
 
 @ fe_look: r0 the model's preset id, r11 the selected block's id -> r0 the block's entry value, -1 none. A NAM block (the

@@ -53,7 +53,8 @@ def machine(patched=True, blocks=None, stored=None, nam=True, image=None):
     emmc = {}
     mp = [0xffff] * N
     mp[5], mp[9], mp[7] = 2, 0, 1
-    hdr = b"HXPC" + bytes(12) + struct.pack("<HHI", S, N, FIRST) + struct.pack(f"<{N}H", *mp)
+    # (+4 u16 1, +6 u16 the picture count, as auto/floor_emmc_art.py build writes them: fe_pick takes no index past it)
+    hdr = b"HXPC" + struct.pack("<HH", 1, 4) + bytes(8) + struct.pack("<HHI", S, N, FIRST) + struct.pack(f"<{N}H", *mp)
     hdr += bytes(12 * 512 - len(hdr))
     hdr = hdr[:2048] + bg_section() + hdr[2048 + len(bg_section()):]
     if nam:                                       # pid 9 is the NAM block: capture slot 3 -> picture 1
@@ -183,7 +184,8 @@ def main():
     # block > preset > model; 0xfe the model's own over the preset's; another preset's or another model's entry: no say
     stored = stored_table({3: 2, 4: 0xFF})
     blocks = block_look.table({key(3, 5): value(3), key(4, 5): value(0), key(3, 7): value(0xFE), key(3, 9): value(1),
-                               key(5, 5): value(0xFE, 3), key(6, 5): value(0xFF, 3)})
+                               key(5, 5): value(0xFE, 3), key(6, 5): value(0xFF, 3), key(7, 5): value(0xFF, 4),
+                               key(8, 5): value(0xFF, 0xFFFE)})
     run, st = machine(blocks=blocks, stored=stored)
     assert bg_of(run(5, preset=3)) == 3 and pic_of(run(5, preset=3)) == 2       # block (3) over the preset's (2) and the model's (1)
     assert bg_of(run(5, preset=4)) == 0                                          # block over the model (the preset has none)
@@ -192,8 +194,9 @@ def main():
     assert bg_of(run(5, preset=5)) == 1 and pic_of(run(5, preset=5)) == 3       # 0xfe and a picture of its own
     assert bg_of(run(5, preset=6)) == 1 and pic_of(run(5, preset=6)) == 3       # no say on the background, a picture
     assert bg_of(run(10, preset=3)) is None and pic_of(run(10, preset=3)) is None
+    assert pic_of(run(5, preset=7)) == 2 and pic_of(run(5, preset=8)) == 2     # past the store's 4 pictures: the model's own
     assert len(st["blreads"]) == 1
-    print("block_look: block over preset over model, 0xfe, another preset's / model's entry ignored, pictures: OK")
+    print("block_look: block over preset over model, 0xfe, another preset's / model's entry ignored, pictures (only the store's): OK")
 
     # the NAM block (the store's FNAM_PID): its capture slot's entry first, then its model's; slot out of range: the model's
     blocks = block_look.table({key(3, 0x8000 | 3): value(2, 3), key(3, 9): value(1), key(4, 0x8000 | 4): value(3)})
