@@ -2237,6 +2237,7 @@ Memory section's table of measured sizes. Groups:
 | `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:606 |  |  |
 | `NAM_BLOCK_LOOK` | experimental | off unless '1' (with NAM_EMMC_ART) | Per-block looks on Focus View: the block table (block_look.py); identify reply "blk" in feat. The builder's "Live look (preview)" toggle, with NAM_BRIDGE_PORT | NAM_EMMC_ART | helix-floor/floor/block_look.py:30 | test_block_look.py | block-look-20261212-SPMNL.hxf (027b603, before fe_pick's range check) on the owner's Floor 2026-12-12 |
 | `NAM_BRIDGE_PORT` | experimental | off | Second editor port 0x03F1 for HX Edit Unbound's link bridge (docs/BRIDGE_PORT.md). The builder's "Live look (preview)" toggle, with NAM_BLOCK_LOOK |  | helix-floor/floor/bridge_port.py:25 | helix-floor/floor/test_bridge_port.py; tests/test_bridge_port_firmware.py | passed live 2026-12-07 on the owner's Floor (SPMNL + the flag): state words 1 0 0x15, step 1 PASS plain and pipelined |
+| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:462 | test_floor_link.py |  |
 <!-- END TABLE -->
 
 Everyday flags. "Default" is the stage's own default; the builder's value follows in brackets.
