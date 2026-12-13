@@ -56,7 +56,7 @@ capture slot table at +1792), the scene table at 0x29902000 (STB), the icon stor
 header (its 248 background rows, look_boot.c background()) is never written over.
 Per-block looks (CONTRACT 7, store_input assign.blocks): the block table, 6 sectors at 0x45fff8 (block_look.BL_SEC) and its
 RAM copy at 0x29902400 (block_look.BLT). Written only on a firmware that has it: its RAM copy holds "HXBL" (the firmware
-puts an empty one there when Focus View first draws), or, before that, the identify query says ver 2 with "art". RAM at
+puts an empty one there when Focus View first draws), or, before that, the identify query has "blk" in feat. RAM at
 0x29902400 is never written unless it already holds "HXBL". A file without assign.blocks leaves the table as it is.
 Not there yet (Focus View has drawn no block since the Floor started; the header's copy may be read already): a look whose
 block looks are not the card's says blocks "next-open", and live reads RAM again (one peek window, at most every
@@ -601,15 +601,16 @@ def blt_writes(old, new, bulk=False):
 
 
 def firmware_has_blocks(p):
-    """The identify query says this firmware has the block table (unbound_info ver 2 with "art"). Read only, one request."""
+    """The identify query says this firmware has the block table: "blk" in feat (unbound_info; only built with "art").
+    ver says nothing about it: no build means the block table by a version number. Read only, one request."""
     try:
         reply = floor_info.identify(p.ctl)
     except hx_link.BridgeError:
         raise
     except Exception:                           # noqa: BLE001  (no answer: as a firmware without it)
         return False
-    ver = (reply or {}).get("ver")
-    return isinstance(ver, int) and not isinstance(ver, bool) and ver >= 2 and "art" in ((reply or {}).get("feat") or [])
+    feat = (reply or {}).get("feat")
+    return isinstance(feat, list) and "blk" in feat and "art" in feat
 
 
 def ram_writes(ram_hdr, ram_stb, new_hdr, table, set_b, nam_slots=False):

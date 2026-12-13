@@ -2,7 +2,7 @@
 
 The Floor: test_floor_manifest's USB stand-in, with the world and stores of test_floor_link_look / test_floor_live_look.
 A firmware with the block table puts "HXBL" in its RAM copy when Focus View first draws (`opened`: the card's table, or
-an empty one); a firmware without it leaves that RAM alone and its identify query says ver 1."""
+an empty one); a firmware without it leaves that RAM alone and its identify query has no "blk" in feat."""
 import json
 import struct
 import sys
@@ -12,11 +12,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_floor_live_look import world, sent, events, worker, SLOTS  # noqa: E402,F401  (world: the fixture)
+import test_floor_manifest  # noqa: E402
 from test_floor_manifest import LO, fl  # noqa: E402
 from test_capture_set import N, MODELS  # noqa: E402
 import block_look  # noqa: E402
 import store_input  # noqa: E402
-import unbound_info  # noqa: E402
 
 SYMS = [None] * N
 SYMS[3], SYMS[4], SYMS[5] = "HD2_AmpAMono", "HD2_AmpAStereo", "HD2_AmpB"
@@ -30,12 +30,13 @@ def blocks_world(world, monkeypatch):
     asked = []
     real = fl.floor_info.identify
     monkeypatch.setattr(fl.floor_info, "identify", lambda ctl: asked.append(1) or real(ctl))
+    monkeypatch.setitem(test_floor_manifest.FLOOR_ENV, "NAM_BLOCK_LOOK", "1")        # built with per-block looks: "blk"
     world.asked = asked
     return world
 
 
 def old_firmware(monkeypatch):
-    monkeypatch.setattr(unbound_info, "VERSION_BLOCKS", 1)
+    monkeypatch.delitem(test_floor_manifest.FLOOR_ENV, "NAM_BLOCK_LOOK", raising=False)    # no "blk" in feat
 
 
 def focus_reads_blocks(world):

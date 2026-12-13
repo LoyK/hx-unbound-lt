@@ -37,6 +37,10 @@ FIRMWARE_KEYS = {"artPacks", "answers", "identify", "version", "names", "feat"}
 
 # ---- the stand-in Floor ---------------------------------------------------------------------------------------------------
 
+# The build the stand-in Floor answers the identify query for (unbound_info.table). Tests patch it: per-block looks
+# (test_floor_block_look_tools) add NAM_BLOCK_LOOK, which puts "blk" in the reply's feat.
+FLOOR_ENV = {"NAM_SCREEN_MIRROR": "1", "NAM_DSP_METER": "1", "NAM_EMMC_ART": "1"}
+
 class Floor:
     def __init__(self, identify=True, answers=True, poke=True, developer_file=True, busy=False):
         self.mem = bytearray(0x2000000)
@@ -59,9 +63,8 @@ class Floor:
         the map without "ver" and "mf"."""
         if not self.answers:
             raise hx_ctl.HxError("cmd 0x4f refused: status 1, error None")
-        env = {"NAM_SCREEN_MIRROR": "1", "NAM_DSP_METER": "1", "NAM_EMMC_ART": "1"}
         if self.identify:
-            raw = unbound_info.table([(380, 3250)], env) + self.sectors(fm.SECTOR, fm.SECTORS)
+            raw = unbound_info.table([(380, 3250)], FLOOR_ENV) + self.sectors(fm.SECTOR, fm.SECTORS)
         else:
             raw = unbound_info.pack({"fmt": 1, "blocks": [[380, 3250]], "feat": ["mirror", "meter", "focus", "art"]})
         return msgpack.unpackb(raw, raw=True, strict_map_key=False)
