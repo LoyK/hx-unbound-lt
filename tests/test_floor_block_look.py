@@ -23,6 +23,7 @@ sys.path.insert(0, str(FLOOR))
 import block_look  # noqa: E402
 import focus_emmc  # noqa: E402
 import stage_main as sm  # noqa: E402
+import unbound_info  # noqa: E402
 
 TOOLS = ROOT / "tools"
 NAMES = ROOT / "helix-floor" / "names" / "real_names.csv"
@@ -95,13 +96,20 @@ def test_off_is_the_image_before(builds, mix):
 @pytest.mark.firmware
 def without_blk(va, y, at):
     """A segment of the image with block looks, with the identify reply's "blk" taken out of its "feat" array (one
-    fixstr of 4 bytes, the array's count one less) -> (bytes, the module's address in them)."""
+    fixstr of 4 bytes, the array's count one less, the info module's ui_len 4 less) -> (bytes, the module's address in
+    them)."""
     i = y.find(b"\xa3blk")
     if i < 0:
         return y, at
     f = y.rfind(b"\xa4feat", 0, i)
     assert f >= 0 and 0x91 <= y[f + 5] <= 0x9f and i - (f + 6) < 64, "blk is not in the identify reply's feat"
-    y = y[:f + 5] + bytes([y[f + 5] - 1]) + y[f + 6:i] + y[i + 4:]
+    _, syms = unbound_info.load()
+    head = y.rfind(b"\xa3fmt", 0, f) - 1                       # the table's map head: the module starts ui_table before it
+    ln = head - syms["ui_table"] + syms["ui_len"]
+    assert head >= 0 and 0 < struct.unpack_from("<I", y, ln)[0] <= unbound_info.MAX_TABLE, "ui_len is not where it should be"
+    y = bytearray(y)
+    struct.pack_into("<I", y, ln, struct.unpack_from("<I", y, ln)[0] - 4)
+    y = bytes(y[:f + 5]) + bytes([y[f + 5] - 1]) + bytes(y[f + 6:i]) + bytes(y[i + 4:])
     return y, (at - 4 if at > va + i else at)
 
 
