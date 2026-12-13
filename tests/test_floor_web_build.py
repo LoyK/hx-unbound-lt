@@ -82,6 +82,29 @@ def test_every_toggle_mix_has_a_reference():
     assert set(re.findall(r'"([SPMNL]*)": "[0-9a-f]{32}"', table)) == mixes
 
 
+def test_references_are_for_these_build_inputs():
+    """REFERENCE was built from the files the worker fetches as they are now (issue #67: #66 changed every image and the
+    table stayed, so every browser build said "not the same file"). CI has no stock firmware to rebuild with, so it
+    checks the inputs' fingerprint instead."""
+    import sys
+    sys.path.insert(0, str(ROOT / "helix-floor/scripts"))
+    import builder_references as br
+    _, recorded = br.recorded()
+    now = br.fingerprint()
+    assert recorded == now, (f"the build inputs changed (INPUTS_SHA256 {recorded}, now {now}): regenerate the references "
+                             "with python helix-floor/scripts/builder_references.py <stock Helix_Floor_v3.80.0 .hxf>")
+
+
+def test_fingerprint_covers_what_the_worker_fetches():
+    import sys
+    sys.path.insert(0, str(ROOT / "helix-floor/scripts"))
+    import builder_references as br
+    fetched = listed() | {re.search(rf'var {n} = "([^"]+)"', WORKER).group(1) for n in ("NAMES_CSV", "SPLASH")}
+    assert set(br.inputs()) == fetched
+    assert set(re.findall(r'(?<!function )\bput\((\w+)', WORKER)) <= {"SOURCES", "NAMES_CSV", "SPLASH"}
+    assert br.mixes() and set(br.mixes()) == set(re.findall(r'"([SPMNL]*)": "[0-9a-f]{32}"', WORKER.split("var REFERENCE")[1].split("};")[0]))
+
+
 def test_page_toggles_match_the_worker():
     page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
     assert re.findall(r'data-opt="(\w+)" checked', page) == ["splash", "pedal", "meter", "names"]
