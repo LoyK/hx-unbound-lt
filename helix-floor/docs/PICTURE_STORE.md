@@ -90,7 +90,7 @@ then `preset` (the model), then `category`, then `default`.
 A block can have its own scene, and its own picture, inside one preset: "in stored preset P, the block with model M shows
 scene B and picture X". The table is **6 sectors at `0x45fff8`** (between the manifest and the scene table), read once into
 free SDRAM at `0x29902400` at the first Focus View paint, by firmware built with it (`block_look.py`, `m4/block_look.s`,
-`NAM_BLOCK_LOOK=1`: off by default, the builder's "Live look (preview)" toggle; identify `ver` 2 with `"art"`). A block's
+`NAM_BLOCK_LOOK=1`: off by default, the builder's "Live look (preview)" toggle; identify `"blk"` in `feat`). A block's
 picture is used only when its index is below the store's picture count (the header's +6). On Focus View the last of these wins: the model's own slot, the preset's scene (the scene
 table), the block's entry.
 
@@ -206,7 +206,8 @@ map. From firmware `ver` 1 it is:
 ```
 
 - `ver`: the HX Unbound firmware's release number for HX Edit, an integer. 1 is the first with this query. It goes up
-  when something HX Edit relies on changes: 2 has the block table (with `"art"` in `feat`).
+  when something every build relies on changes. An optional feature never changes it: it says itself in `feat` (the
+  block table: `"blk"`, only with `"art"`), so builds of different branches never disagree on what a number means.
 - `mf`: the manifest's 8 sectors, read from the eMMC when the command comes and sent as they are (blank sectors when there
   is no manifest). The firmware does no checks; the PC parses them like the eMMC way in (magic, length, CRC).
 - `feat` has `"art"` when the build has the Floor's pictures (Art packs work at all), and `"real"` when it was built with
@@ -322,7 +323,7 @@ instead of a send.
 - `fe_img` (Focus View): the selected block's preset id gives the picture, via `map` (set A, or set B when the mode word is
   1). For the NAM block (preset id at 1784, minus 1) it asks the block's knob 0 for the capture slot and takes `nam[slot-1]`
   when that is not `0xffff`. The background comes from `slot[preset id]`. The header is read once, at the first call.
-- The block table (`ver` 2): the selected block's entry in the stored preset, if any, overrides the scene and the picture
+- The block table (`"blk"` in `feat`): the selected block's entry in the stored preset, if any, overrides the scene and the picture
   (above).
 - `fe_hook` (signal-flow view): each block's frame gets its picture from the icon store, dimmed 0 % on a bypassed frame,
   with a category-coloured outline.

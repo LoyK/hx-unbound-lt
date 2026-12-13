@@ -3,7 +3,7 @@
 Builds stage_main from the stock Floor 3.80.0 file (HX_FLOOR_HXF, not in the repo) for the builder's meter mix (M: the
 module goes after segment 1) and the pedal + meter mix (PM: the seg0 cave), with NAM_BLOCK_LOOK=0 and with it on, and:
   - NAM_BLOCK_LOOK=0 is byte for byte the image from before per-block looks (pinned MD5, as test_floor_tables_sdram)
-  - on: only segment 1's length, the module's bytes, the Focus module's two sites and the identify reply's "ver" (2)
+  - on: only segment 1's length, the module's bytes, the Focus module's two sites and the identify reply's "blk" in "feat"
     differ
   - Focus View run from the built image's own bytes (helix-floor/floor/test_block_look.py's harness): with no block
     table on the card it draws, reads and asks exactly what the NAM_BLOCK_LOOK=0 image does; with one it follows it
@@ -93,6 +93,18 @@ def test_off_is_the_image_before(builds, mix):
 
 
 @pytest.mark.firmware
+def without_blk(va, y, at):
+    """A segment of the image with block looks, with the identify reply's "blk" taken out of its "feat" array (one
+    fixstr of 4 bytes, the array's count one less) -> (bytes, the module's address in them)."""
+    i = y.find(b"\xa3blk")
+    if i < 0:
+        return y, at
+    f = y.rfind(b"\xa4feat", 0, i)
+    assert f >= 0 and 0x91 <= y[f + 5] <= 0x9f and i - (f + 6) < 64, "blk is not in the identify reply's feat"
+    y = y[:f + 5] + bytes([y[f + 5] - 1]) + y[f + 6:i] + y[i + 4:]
+    return y, (at - 4 if at > va + i else at)
+
+
 @pytest.mark.parametrize("mix", MIXES)
 def test_on_differs_only_where_it_should(builds, mix):
     off, on, log = builds(mix)
@@ -102,14 +114,15 @@ def test_on_differs_only_where_it_should(builds, mix):
     assert [x[0] for x in a] == [x[0] for x in b]
     module = block_look.build(at)
     sites = {focus_emmc.VA + o: v for o, v in block_look.patches(at).items()}
+    assert sum(y.count(b"\xa3blk") for _, y in b) == 1 and not any(b"\xa3blk" in x for _, x in a)
     for (va, x), (_, y) in zip(a, b):
+        y, mod_at = without_blk(va, y, at)                    # the identify reply's "feat" gains "blk": taken out again
         n = min(len(x), len(y))
         for i in (i for i in range(n) if x[i] != y[i]):
             v = va + i
-            ver = x[i - 4:i] == b"\xa3ver" and (x[i], y[i]) == (1, 2)      # the identify reply's "ver": 1 -> 2
-            assert ver or at <= v < at + len(module) or any(s <= v < s + 4 for s in sites), hex(v)
+            assert mod_at <= v < mod_at + len(module) or any(s <= v < s + 4 for s in sites), hex(v)
         if len(y) > len(x):                                   # segment 1 grew: by the module, at its end
-            assert va + len(x) <= at and y[at - va:] == module and not any(y[len(x):at - va])
+            assert va + len(x) <= mod_at and y[mod_at - va:] == module and not any(y[len(x):mod_at - va])
     im = sm.Image(on)
     assert im.rd(at, len(module)) == module
     for s, v in sites.items():

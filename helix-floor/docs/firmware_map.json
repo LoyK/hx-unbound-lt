@@ -16410,7 +16410,7 @@
   {
    "name": "NAM_BLOCK_LOOK",
    "default": "off unless '1' (with NAM_EMMC_ART)",
-   "what": "Per-block looks on Focus View: the block table (block_look.py); identify reply ver 2. The builder's \"Live look (preview)\" toggle, with NAM_BRIDGE_PORT",
+   "what": "Per-block looks on Focus View: the block table (block_look.py); identify reply \"blk\" in feat. The builder's \"Live look (preview)\" toggle, with NAM_BRIDGE_PORT",
    "needs": [
     "NAM_EMMC_ART"
    ],
@@ -17879,7 +17879,7 @@
      ],
      [
       "0x10088a30",
-      "0x3de8"
+      "0x3dec"
      ],
      [
       "0x28000000",
@@ -17929,16 +17929,16 @@
      {
       "module": "unbound-info",
       "start": "0x1008c544",
-      "end": "0x1008c6c0"
+      "end": "0x1008c6c4"
      },
      {
       "module": "block-look",
-      "start": "0x1008c6c0",
-      "end": "0x1008c818"
+      "start": "0x1008c6c4",
+      "end": "0x1008c81c"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1256,
+    "before_look_a": 1252,
     "look_a_fits": true,
     "note": "the builder page: meter + live look"
    },
@@ -17962,203 +17962,6 @@
      "NAM_BLOCK_LOOK": "1"
     },
     "look_a": false,
-    "segments": [
-     [
-      "0x10000000",
-      "0x1fda0"
-     ],
-     [
-      "0x10088a30",
-      "0x42c8"
-     ],
-     [
-      "0x28000000",
-      "0x156d20"
-     ],
-     [
-      "0x20000000",
-      "0x66c4"
-     ]
-    ],
-    "placements": [
-     {
-      "module": "guard-hook",
-      "start": "0x10011870",
-      "end": "0x100119a4"
-     },
-     {
-      "module": "model-tables",
-      "start": "0x100119a4",
-      "end": "0x1001f40c"
-     },
-     {
-      "module": "ir-title",
-      "start": "0x1001f40c",
-      "end": "0x1001f484"
-     },
-     {
-      "module": "dsp-meter",
-      "start": "0x1001f484",
-      "end": "0x1001fc48"
-     },
-     {
-      "module": "block-look",
-      "start": "0x1001fc48",
-      "end": "0x1001fda0"
-     },
-     {
-      "module": "focus-view-reader",
-      "start": "0x1008ba38",
-      "end": "0x1008c494"
-     },
-     {
-      "module": "clk-stop",
-      "start": "0x1008c494",
-      "end": "0x1008c544"
-     },
-     {
-      "module": "screen-mirror",
-      "start": "0x1008c544",
-      "end": "0x1008cb68"
-     },
-     {
-      "module": "unbound-info",
-      "start": "0x1008cb68",
-      "end": "0x1008ccf8"
-     }
-    ],
-    "cave_free": 608,
-    "before_look_a": 8,
-    "look_a_fits": true,
-    "note": "pedal + meter + live look: the block look module in the seg0 cave"
-   },
-   "MLV": {
-    "env": {
-     "NAM_KERNEL": "nam_floor5",
-     "NAM_MAX_BLOCKS": "16",
-     "NAM_DIAG": "1",
-     "NAM_PAIR": "1",
-     "NAM_NOSENT": "1",
-     "NAM_LB_B0": "2",
-     "NAM_DSP_COST": "3250",
-     "NAM_SCREEN_MIRROR": "1",
-     "NAM_CLK_STOP": "1",
-     "NAM_DSP_METER": "1",
-     "NAM_FOCUS_VIEW": "1",
-     "NAM_EMMC_ART": "1",
-     "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
-    },
-    "look_a": true,
-    "segments": [
-     [
-      "0x10000000",
-      "0x1fff0"
-     ],
-     [
-      "0x10088a30",
-      "0x3de8"
-     ],
-     [
-      "0x28000000",
-      "0x156d20"
-     ],
-     [
-      "0x20000000",
-      "0x66c4"
-     ]
-    ],
-    "placements": [
-     {
-      "module": "guard-hook",
-      "start": "0x10011870",
-      "end": "0x100119a4"
-     },
-     {
-      "module": "model-tables",
-      "start": "0x100119a4",
-      "end": "0x1001f1b4"
-     },
-     {
-      "module": "ir-title",
-      "start": "0x1001f1b4",
-      "end": "0x1001f208"
-     },
-     {
-      "module": "screen-mirror",
-      "start": "0x1001f208",
-      "end": "0x1001f82c"
-     },
-     {
-      "module": "dsp-meter",
-      "start": "0x1001f82c",
-      "end": "0x1001fff0"
-     },
-     {
-      "module": "focus-view-reader",
-      "start": "0x1008ba38",
-      "end": "0x1008c494"
-     },
-     {
-      "module": "clk-stop",
-      "start": "0x1008c494",
-      "end": "0x1008c544"
-     },
-     {
-      "module": "unbound-info",
-      "start": "0x1008c544",
-      "end": "0x1008c6c0"
-     },
-     {
-      "module": "block-look",
-      "start": "0x1008c6c0",
-      "end": "0x1008c818"
-     }
-    ],
-    "cave_free": 16,
-    "before_look_a": 1256,
-    "look_a_fits": true,
-    "segments_with_look_a": [
-     [
-      "0x10000000",
-      "0x1fff0"
-     ],
-     [
-      "0x10088a30",
-      "0x859c"
-     ],
-     [
-      "0x28000000",
-      "0x175940"
-     ],
-     [
-      "0x20000000",
-      "0x6754"
-     ]
-    ],
-    "note": "meter + Look A + live look: the block look module after segment 1, before Look A"
-   },
-   "PMNLV": {
-    "env": {
-     "NAM_KERNEL": "nam_floor5",
-     "NAM_MAX_BLOCKS": "16",
-     "NAM_DIAG": "1",
-     "NAM_PAIR": "1",
-     "NAM_NOSENT": "1",
-     "NAM_LB_B0": "2",
-     "NAM_DSP_COST": "3250",
-     "NAM_SCREEN_MIRROR": "1",
-     "NAM_CLK_STOP": "1",
-     "NAM_PEDAL": "1",
-     "NAM_LAYERS": "1",
-     "NAM_DSP_METER": "1",
-     "NAM_FOCUS_VIEW": "1",
-     "NAM_EMMC_ART": "1",
-     "NAM_NAMES": "real_names.csv",
-     "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
-    },
-    "look_a": true,
     "segments": [
      [
       "0x10000000",
@@ -18227,6 +18030,203 @@
     "cave_free": 608,
     "before_look_a": 4,
     "look_a_fits": true,
+    "note": "pedal + meter + live look: the block look module in the seg0 cave"
+   },
+   "MLV": {
+    "env": {
+     "NAM_KERNEL": "nam_floor5",
+     "NAM_MAX_BLOCKS": "16",
+     "NAM_DIAG": "1",
+     "NAM_PAIR": "1",
+     "NAM_NOSENT": "1",
+     "NAM_LB_B0": "2",
+     "NAM_DSP_COST": "3250",
+     "NAM_SCREEN_MIRROR": "1",
+     "NAM_CLK_STOP": "1",
+     "NAM_DSP_METER": "1",
+     "NAM_FOCUS_VIEW": "1",
+     "NAM_EMMC_ART": "1",
+     "NAM_BRIDGE_PORT": "1",
+     "NAM_BLOCK_LOOK": "1"
+    },
+    "look_a": true,
+    "segments": [
+     [
+      "0x10000000",
+      "0x1fff0"
+     ],
+     [
+      "0x10088a30",
+      "0x3dec"
+     ],
+     [
+      "0x28000000",
+      "0x156d20"
+     ],
+     [
+      "0x20000000",
+      "0x66c4"
+     ]
+    ],
+    "placements": [
+     {
+      "module": "guard-hook",
+      "start": "0x10011870",
+      "end": "0x100119a4"
+     },
+     {
+      "module": "model-tables",
+      "start": "0x100119a4",
+      "end": "0x1001f1b4"
+     },
+     {
+      "module": "ir-title",
+      "start": "0x1001f1b4",
+      "end": "0x1001f208"
+     },
+     {
+      "module": "screen-mirror",
+      "start": "0x1001f208",
+      "end": "0x1001f82c"
+     },
+     {
+      "module": "dsp-meter",
+      "start": "0x1001f82c",
+      "end": "0x1001fff0"
+     },
+     {
+      "module": "focus-view-reader",
+      "start": "0x1008ba38",
+      "end": "0x1008c494"
+     },
+     {
+      "module": "clk-stop",
+      "start": "0x1008c494",
+      "end": "0x1008c544"
+     },
+     {
+      "module": "unbound-info",
+      "start": "0x1008c544",
+      "end": "0x1008c6c4"
+     },
+     {
+      "module": "block-look",
+      "start": "0x1008c6c4",
+      "end": "0x1008c81c"
+     }
+    ],
+    "cave_free": 16,
+    "before_look_a": 1252,
+    "look_a_fits": true,
+    "segments_with_look_a": [
+     [
+      "0x10000000",
+      "0x1fff0"
+     ],
+     [
+      "0x10088a30",
+      "0x859c"
+     ],
+     [
+      "0x28000000",
+      "0x175940"
+     ],
+     [
+      "0x20000000",
+      "0x6754"
+     ]
+    ],
+    "note": "meter + Look A + live look: the block look module after segment 1, before Look A"
+   },
+   "PMNLV": {
+    "env": {
+     "NAM_KERNEL": "nam_floor5",
+     "NAM_MAX_BLOCKS": "16",
+     "NAM_DIAG": "1",
+     "NAM_PAIR": "1",
+     "NAM_NOSENT": "1",
+     "NAM_LB_B0": "2",
+     "NAM_DSP_COST": "3250",
+     "NAM_SCREEN_MIRROR": "1",
+     "NAM_CLK_STOP": "1",
+     "NAM_PEDAL": "1",
+     "NAM_LAYERS": "1",
+     "NAM_DSP_METER": "1",
+     "NAM_FOCUS_VIEW": "1",
+     "NAM_EMMC_ART": "1",
+     "NAM_NAMES": "real_names.csv",
+     "NAM_BRIDGE_PORT": "1",
+     "NAM_BLOCK_LOOK": "1"
+    },
+    "look_a": true,
+    "segments": [
+     [
+      "0x10000000",
+      "0x1fda0"
+     ],
+     [
+      "0x10088a30",
+      "0x42d0"
+     ],
+     [
+      "0x28000000",
+      "0x156d20"
+     ],
+     [
+      "0x20000000",
+      "0x66c4"
+     ]
+    ],
+    "placements": [
+     {
+      "module": "guard-hook",
+      "start": "0x10011870",
+      "end": "0x100119a4"
+     },
+     {
+      "module": "model-tables",
+      "start": "0x100119a4",
+      "end": "0x1001f40c"
+     },
+     {
+      "module": "ir-title",
+      "start": "0x1001f40c",
+      "end": "0x1001f484"
+     },
+     {
+      "module": "dsp-meter",
+      "start": "0x1001f484",
+      "end": "0x1001fc48"
+     },
+     {
+      "module": "block-look",
+      "start": "0x1001fc48",
+      "end": "0x1001fda0"
+     },
+     {
+      "module": "focus-view-reader",
+      "start": "0x1008ba38",
+      "end": "0x1008c494"
+     },
+     {
+      "module": "clk-stop",
+      "start": "0x1008c494",
+      "end": "0x1008c544"
+     },
+     {
+      "module": "screen-mirror",
+      "start": "0x1008c544",
+      "end": "0x1008cb68"
+     },
+     {
+      "module": "unbound-info",
+      "start": "0x1008cb68",
+      "end": "0x1008cd00"
+     }
+    ],
+    "cave_free": 608,
+    "before_look_a": 0,
+    "look_a_fits": true,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -18276,7 +18276,7 @@
      ],
      [
       "0x10088a30",
-      "0x42cc"
+      "0x42d0"
      ],
      [
       "0x28000000",
@@ -18331,7 +18331,7 @@
      {
       "module": "unbound-info",
       "start": "0x1008cb68",
-      "end": "0x1008ccfc"
+      "end": "0x1008cd00"
      },
      {
       "module": "model-tables",
@@ -18340,7 +18340,7 @@
      }
     ],
     "cave_free": 608,
-    "before_look_a": 4,
+    "before_look_a": 0,
     "look_a_fits": true,
     "segments_with_look_a": [
      [
@@ -18388,7 +18388,7 @@
      ],
      [
       "0x10088a30",
-      "0x4034"
+      "0x4038"
      ],
      [
       "0x28000000",
@@ -18438,21 +18438,21 @@
      {
       "module": "unbound-info",
       "start": "0x1008c544",
-      "end": "0x1008c6c8"
+      "end": "0x1008c6cc"
      },
      {
       "module": "ir-filter",
-      "start": "0x1008c6c8",
-      "end": "0x1008c90c"
+      "start": "0x1008c6cc",
+      "end": "0x1008c910"
      },
      {
       "module": "block-look",
-      "start": "0x1008c90c",
-      "end": "0x1008ca64"
+      "start": "0x1008c910",
+      "end": "0x1008ca68"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 668,
+    "before_look_a": 664,
     "look_a_fits": true,
     "segments_with_look_a": [
      [
@@ -18503,7 +18503,7 @@
      ],
      [
       "0x10088a30",
-      "0x42d8"
+      "0x42dc"
      ],
      [
       "0x28000000",
@@ -18563,11 +18563,11 @@
      {
       "module": "unbound-info",
       "start": "0x1008cb68",
-      "end": "0x1008cd08"
+      "end": "0x1008cd0c"
      }
     ],
     "cave_free": 28,
-    "before_look_a": -8,
+    "before_look_a": -12,
     "look_a_fits": false,
     "note": "PMNLV with the IR filter (not a builder mix; Look A did not fit before either)"
    }
