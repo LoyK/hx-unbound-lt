@@ -33,7 +33,7 @@ PEDAL = {"NAM_KERNEL": "nam_floor5", "NAM_DIAG": "1", "NAM_PEDAL": "1", "NAM_LAY
 MODEL_KEYS = ("NAM_KERNEL", "NAM_DIAG", "NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_PEDAL", "NAM_LAYERS", "NAM_DSP_COST")
 # mix -> (stage_main environment, Entry 0's MD5 with NAM_BLOCK_LOOK=0 = the image before per-block looks, or None)
 MIXES = {
-    "web_MN": (WEB, "72ae5b85892147e9a184b17a909dd764"),           # test_floor_tables_sdram's pin (flag off)
+    "web_MN": (WEB, "dc4fed330dc3fb300335eeb13c6887ab"),           # test_floor_tables_sdram's pin (flag off)
     "web_PMN": ({**WEB, **PEDAL}, None),                            # the module in the seg0 cave
 }
 
@@ -96,8 +96,9 @@ def test_off_is_the_image_before(builds, mix):
 @pytest.mark.firmware
 def without_blk(va, y, at):
     """A segment of the image with block looks, with the identify reply's "blk" taken out of its "feat" array (one
-    fixstr of 4 bytes, the array's count one less, the info module's ui_len 4 less) -> (bytes, the module's address in
-    them)."""
+    fixstr of 4 bytes, the array's count one less, the info module's ui_len 4 less) and 4 zero bytes put back at the
+    table's end, so what follows the info module (the settings module at its fixed place, the block-look module)
+    keeps its address -> (bytes, the module's address in them)."""
     i = y.find(b"\xa3blk")
     if i < 0:
         return y, at
@@ -108,9 +109,11 @@ def without_blk(va, y, at):
     ln = head - syms["ui_table"] + syms["ui_len"]
     assert head >= 0 and 0 < struct.unpack_from("<I", y, ln)[0] <= unbound_info.MAX_TABLE, "ui_len is not where it should be"
     y = bytearray(y)
+    end = head + struct.unpack_from("<I", y, ln)[0]           # the table's end: the info module's end
+    assert not va + i < at < va + end, "the block-look module is inside the identify table"
     struct.pack_into("<I", y, ln, struct.unpack_from("<I", y, ln)[0] - 4)
-    y = bytes(y[:f + 5]) + bytes([y[f + 5] - 1]) + bytes(y[f + 6:i]) + bytes(y[i + 4:])
-    return y, (at - 4 if at > va + i else at)
+    y = bytes(y[:f + 5]) + bytes([y[f + 5] - 1]) + bytes(y[f + 6:i]) + bytes(y[i + 4:end]) + bytes(4) + bytes(y[end:])
+    return y, at
 
 
 @pytest.mark.parametrize("mix", MIXES)

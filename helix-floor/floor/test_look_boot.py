@@ -1,4 +1,4 @@
-"""Emulator test of a build with Look A (stage_look.py). Needs the owner's base build and the one made from it:
+"""Emulator test of a build with Look A (stage_look.py). Needs your own base build and the one made from it:
 
   python test_look_boot.py BASE.hxf BUILT.hxf          (BASE.hxf.live.json beside BASE)
 
@@ -52,7 +52,9 @@ def image():
         assert len(new) >= len(old)
         changed[k] = sorted({d + i & ~3 for i in range(len(old)) if old[i] != new[i]})
     assert changed[0] == [stage_look.RESET_CALL[0]], [hex(a) for a in changed[0]]
-    assert changed[1] == [], "segment 1's old bytes changed"
+    # (a build with a module in the reserve left zeros where Look A's parts go: only those may change)
+    assert all(lh.VA <= a < stage_look.RESERVE and not any(BASE[1][1][a - BASE[1][0]:a - BASE[1][0] + 4])
+               for a in changed[1]), "segment 1's old bytes changed"
     assert changed[2] == [stage_look.DELAY_SLOT], [hex(a) for a in changed[2]]
     assert set(changed[3]) <= {0x200034B4, 0x200009B8, 0x200009A4, 0x200009A8}, [hex(a) for a in changed[3]]
     at = lambda k, a, n: bytes(BUILT[k][1][a - BUILT[k][0]:a - BUILT[k][0] + n])
@@ -61,7 +63,8 @@ def image():
         assert at(1, a, len(code)) == code, name + " not as built"
     assert at(1, lb.RESET_VA, len(lb.reset())) == lb.reset()
     assert at(3, lb.M0_AT, len(M0)) == M0
-    assert BUILT[1][0] + len(BUILT[1][1]) <= 0x10091000 and BUILT[3][0] + len(BUILT[3][1]) <= lb.M0_END
+    assert PARTS["panel"][0] + len(PARTS["panel"][1]) <= stage_look.RESERVE and BUILT[3][0] + len(BUILT[3][1]) <= lb.M0_END
+    assert BUILT[1][1][stage_look.RESERVE - BUILT[1][0]:] == BASE[1][1][stage_look.RESERVE - BASE[1][0]:]   # the reserve
     print("image: only the reset call, the delay word and the audio core's three places changed; parts in place")
 
 

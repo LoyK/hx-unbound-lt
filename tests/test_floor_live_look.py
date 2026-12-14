@@ -166,6 +166,29 @@ def test_a_capture_slot_change(world):
     assert rec["captures"]["slots"]["29"]["ident"] == "tweed_bassman"
 
 
+def test_an_empty_slot_gets_the_blocks_own_icon(world, tmp_path, monkeypatch):
+    """As look's (test_capture_set): a slot a change leaves with no icon of its own shows the NAM block's own icon (its
+    map entry in the icon header), in the chain icons' RAM copy at once and in the eMMC at the save."""
+    import test_capture_set
+    monkeypatch.setattr(test_capture_set, "LITE_OWN", 1)
+    own = tmp_path / "own.png"
+    own.write_bytes(b"my own picture")
+    sent(world, dict(SLOTS, **{"5": {"picture": str(own), "icon": str(own)}}))
+    f = world.floor
+    itab = table(f.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920)
+    assert itab.count(1) == 126 and itab[20] == 3 and itab[4] == 5
+    w = worker(world, dict(SLOTS, **{"7": {"ident": "tweed_bassman"}, "5": None}), "studio")    # 5 unlinked, 7 linked
+    w.read()
+    w.look()
+    want = [1] * 128
+    want[20], want[6] = 3, 4
+    assert table(f.mem, fl.ICON_RAM - LO + 1920) == want, "slot 5: the block's own icon, not the stock frame"
+    assert table(f.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920) == itab, "not saved yet"
+    w.save()
+    assert table(f.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920) == want
+    assert table(f.mem, fl.HDR - LO + 1792)[4] == 0xFFFF, "Focus View's slot table keeps 0xFFFF (its own fallback)"
+
+
 def test_a_capture_picture_not_on_the_floor(world, tmp_path):
     sent(world)
     own = tmp_path / "own.png"

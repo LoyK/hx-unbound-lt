@@ -1,4 +1,4 @@
-"""ssim keeps EMUCLK at 0; for meter/profile images in the simulator, make it read the sim's cycle count.
+"""ssim's EMUCLK is its cycle count plus emu_bias; for meter/profile images in the simulator, make it read the bare cycle count.
 (Importing a kernel module such as nam_floor5p for this would also swap its kernel into nam_floor5.)"""
 import os
 import sys

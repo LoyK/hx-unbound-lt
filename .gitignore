@@ -13,3 +13,6 @@ __pycache__/
 
 # local custom names (not shared)
 helix-floor/names/names.csv
+
+# zig global cache (helix-floor/floor/zig_env.py)
+.zig-cache-global/

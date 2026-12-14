@@ -3,7 +3,7 @@ python look_panel.py). Run directly:
 
   python test_look_panel.py BUILT.hxf [preview.png]
 
-Needs the owner's own image (nothing of it is shipped). Stock setters and layout routines run as they are; only the
+Needs your own image (nothing of it is shipped). Stock setters and layout routines run as they are; only the
 screen lock, unlock, dirty mark and widget registration are stubbed.
 """
 import os
@@ -348,10 +348,22 @@ def preset_widgets(segs):
     print("preset list widgets: placed as it shows, the title into the header and back, folders and arrow not drawn")
 
 
+def grid(f, seven):
+    """The stock's Global Settings grid as the build has it: the stock 3 x 2 (six categories), or settings.py's 4 x 2
+    with Unbound (seven): its map and its places by category."""
+    import settings as S
+    stock, ours = S.TAB_CODE[S.GRID_MAP]
+    f.mu.mem_write(S.GRID_MAP, ours if seven else stock)
+    for k, at in enumerate((S.GRID_X, S.GRID_ICON_Y, S.GRID_LABEL_Y)):
+        f.mu.mem_write(at, struct.pack("<6I", *(g[k] for g in S.GRID)) if seven else S.TAB_STOCK[at])
+    return S
+
+
 def settings_screen(segs):
     """Global Settings: a bar with the mark, six wide cards each with a black box for its picture, the chosen one purple,
     text boxes filled again."""
     f = Floor(segs, True)
+    grid(f, False)
     mu = f.mu
     labels = 0x28188B10
     card, picked, edge, bar = 2 << 10 | 3 << 5 | 4, 5 << 10 | 3 << 5 | 7, 22 << 10 | 14 << 5 | 28, 2 << 10 | 2 << 5 | 3
@@ -372,6 +384,7 @@ def settings_screen(segs):
     assert (px(280, 120), px(276, 120), px(120, 196), px(660, 196)) == (picked, edge, card, card)
     assert (px(37, 92), px(28, 101), px(96, 100), px(40, 148)) == (0, 0, card, card), "the picture's box"
     assert (px(28, 92), px(95, 92), px(28, 147), px(95, 147)) == (card,) * 4, "the box's corners rounded"
+    assert not any(mu.mem_read(FB0 + 2 * 800 * 288, 2 * 800 * (480 - 288))), "drawn under the cards' rows"
     once = bytes(mu.mem_read(FB0, 768000))
     run()
     assert bytes(mu.mem_read(FB0, 768000)) == once, "a second paint changed the cards"
@@ -398,6 +411,7 @@ def settings_widgets(segs):
     number beside the knobs' title."""
     import look_header as lh
     f = Floor(segs, True)
+    grid(f, False)
     mu = f.mu
     pictures, labels, title, version = 0x28188948, 0x28188B10, 0x281888F0, 0x28188870
     for i in range(6):
@@ -439,6 +453,115 @@ def settings_widgets(segs):
     f.call(lp.VA + lp.PRESENT_AT, FB0, count=20_000_000)
     assert not any(mu.mem_read(FB0 + 2 * (319 * 800 + 660), 260)), "a page number off the settings"
     print("settings widgets: placed while shown, stock after; the page number follows the marker")
+
+
+SEVEN_BOX, SEVEN_NAME = (57, 10), (91, 74)     # in a card of the 4 x 2 layout: the picture's box (68 x 56), the name
+
+
+def seven_card(i):
+    """The 4 x 2 layout's card i: x, y, w, h."""
+    return 16 + 195 * (i % 4), 68 + 116 * (i // 4), 183, 104
+
+
+def settings_seven(segs, shot=None):
+    """Global Settings with the build's Unbound category (settings.py's 4 x 2 grid, seven categories): four narrower
+    cards a row, each picture's box over its name, the seventh (Unbound) in its cell and purple when no stock name
+    is white, the eighth cell empty, nothing from row 288 down. Shown, the six stock widgets go to their cards; hidden,
+    back to the grid's places (its arrays, not the stock's 3 x 2); the build's settings module (fs_show7, entered by
+    its trampoline) puts the Unbound picture and name into the seventh card."""
+    f = Floor(segs, True)
+    S = grid(f, True)
+    mu = f.mu
+    labels, pictures = 0x28188B10, 0x28188948
+    card, picked, edge, bar = 2 << 10 | 3 << 5 | 4, 5 << 10 | 3 << 5 | 7, 22 << 10 | 14 << 5 | 28, 2 << 10 | 2 << 5 | 3
+    mu.mem_write(0x281753B8, struct.pack("<I", 1))
+    for i in range(6):
+        mu.mem_write(labels + 0x30 * i + 0x1C, struct.pack("<I", 0x666666))         # none white: Unbound chosen
+    mu.mem_write(lp.VA + lp.OLD_SETTINGS_AT, struct.pack("<I", OLD | 1))
+    mu.mem_write(FB0, bytes(768000))
+    px = lambda x, y: struct.unpack("<H", mu.mem_read(FB0 + 2 * (y * 800 + x), 2))[0]
+    run = lambda: f.call(lp.VA + lp.SETTINGS_AT, FB0, 0, 0, count=90_000_000)
+    assert run() == 0x77
+    pix = struct.unpack("<384000H", mu.mem_read(FB0, 768000))
+    cards = [seven_card(i) for i in range(7)]
+    for y in range(55, 480):
+        for x in range(800):
+            if pix[y * 800 + x]:
+                assert sum(cx <= x < cx + w and cy <= y < cy + h for cx, cy, w, h in cards) == 1, f"drawn at {x},{y}"
+    assert not any(pix[288 * 800:]), "drawn under the cards' rows"
+    assert (px(360, 2), px(700, 54), px(700, 55)) == (bar, bar, 0), "the bar"
+    bx, by = SEVEN_BOX
+    for i, (x, y, w, h) in enumerate(cards):
+        c = picked if i == 6 else card
+        assert (px(x + 4, y + 52), px(x + w - 5, y + 100), px(x + w // 2, y + 3), px(x + 20, y + 86)) == (c,) * 4, i
+        assert (px(x - 1, y + 52), px(x + w, y + 52)) == (0, 0), ("past the card", i)
+        assert (px(x + bx + 20, y + by + 28), px(x + bx + 34, y + by + 2)) == (0, 0), ("the picture's box", i)
+        assert (px(x + bx, y + by), px(x + bx + 67, y + by + 55), px(x + bx - 1, y + by + 28),
+                px(x + bx + 68, y + by + 28), px(x + bx + 34, y + by + 56)) == (c,) * 5, ("the box's corners, sides", i)
+    assert (px(406, 236), px(410, 236)) == (edge, picked), "Unbound's card chosen"
+    assert not any(pix[y * 800 + x] for y in range(184, 288) for x in range(601, 800)), "the empty cell"
+    once = bytes(mu.mem_read(FB0, 768000))
+    run()
+    assert bytes(mu.mem_read(FB0, 768000)) == once, "a second paint changed the cards"
+    x6, y6 = cards[6][:2]
+    nx, ny = SEVEN_NAME
+    mu.mem_write(FB0 + 2 * ((y6 + ny + 12) * 800 + x6 + 30), bytes(16))  # a letter's black box in Unbound's name
+    run()
+    assert px(x6 + 30, y6 + ny + 12) == picked, "black box left in the seventh card"
+    mu.mem_write(SP, struct.pack("<3I", 20, 0, 0))             # the stock clears Unbound's name, and its picture
+    f.call(lp.HOOKS["fill"][0], FB0, x6 + 40, y6 + ny, 100)
+    assert px(x6 + 40, y6 + ny) == picked
+    mu.mem_write(SP, struct.pack("<3I", 20, 0, 0))
+    mu.ctl_flush_tb()
+    f.call(lp.HOOKS["fill"][0], FB0, x6 + bx + 10, y6 + by + 10, 40)
+    assert px(x6 + bx + 10, y6 + by + 10) == 0
+    if shot:
+        from PIL import Image
+        im = Image.new("RGB", (800, 480))
+        im.putdata([((p >> 10 & 31) * 255 // 31, (p >> 5 & 31) * 255 // 31, (p & 31) * 255 // 31)
+                    for p in struct.unpack("<384000H", mu.mem_read(FB0, 768000))])
+        im.save(shot)
+    mu.mem_write(labels + 0x30 + 0x1C, struct.pack("<I", 0xFFFFFF))                # Preferences chosen
+    run()
+    assert (px(cards[1][0] + 4, 120), px(x6 + 4, y6 + 52)) == (picked, card), "the chosen card moved"
+    # the widgets: placed into the cards as the view shows, back to the grid's places as it hides
+    for i in range(6):
+        x, y, name_y = S.GRID[i]
+        mu.mem_write(pictures + 0x24 * i + 0xC, struct.pack("<2i", x, y))
+        mu.mem_write(labels + 0x30 * i + 8, struct.pack("<2i", x, name_y))
+    mu.mem_write(lp.VA + lp.OLD_GS_AT, struct.pack("<I", OLD | 1))
+    spans = ((pictures, 6 * 0x24), (labels, 6 * 0x30))
+    stock = [bytes(mu.mem_read(*s)) for s in spans]
+    at = lambda w, o: struct.unpack("<2i", mu.mem_read(w + o, 8))
+    for turn in range(2):
+        mu.ctl_flush_tb()
+        assert f.call(lp.VA + lp.GS_AT, 0, 1, 0x2818884C, count=20_000_000) == 0x77
+        for i in range(6):
+            x, y = cards[i][:2]
+            assert (at(pictures + 0x24 * i, 0xC), at(labels + 0x30 * i, 8)) == ((x + bx + 34, y + by + 28),
+                                                                                (x + nx, y + ny)), i
+        mu.ctl_flush_tb()
+        f.call(lp.VA + lp.GS_AT, 0, 0, 0x2818884C, count=20_000_000)
+        assert [bytes(mu.mem_read(*s)) for s in spans] == stock, f"turn {turn}: not at the grid's places again"
+    word = bytes(mu.mem_read(0x280C41F0, 8))
+    if word[:4] in (bytes.fromhex("5ff800f0"), bytes.fromhex("dff800f0")):      # the build's settings module
+        syms = S.load()[1]
+        w7 = struct.unpack("<I", word[4:])[0] - 1 - syms["fs_show7"] + syms["fs_w7"]
+        mu.ctl_flush_tb()
+        f.call(lp.VA + lp.GS_AT, 0, 1, 0x2818884C, count=20_000_000)
+        sp = 0x20007000
+        mu.mem_write(sp + 8, struct.pack("<4I", 4, 5, 6, RET | 1))      # the show handler's end: its pops
+        mu.reg_write(UC_ARM_REG_SP, sp)
+        mu.reg_write(UC_ARM_REG_R1, 1)
+        mu.emu_start(0x280C41F0 | 1, 0x2808A060, count=1_000_000)       # on to the stock redraw
+        assert mu.reg_read(UC_ARM_REG_PC) == 0x2808A060 and mu.reg_read(UC_ARM_REG_SP) == sp + 24
+        x, y = cards[6][:2]
+        assert (at(w7, 0xC), at(w7 + S.W7_LABEL, 8)) == ((x + bx + 34, y + by + 28), (x + nx, y + ny)), "Unbound's"
+        module = "; the module's Unbound widgets in the seventh"
+    else:
+        module = " (no settings module in this build to place Unbound's widgets)"
+    print("settings with Unbound: four cards a row, the seventh in its cell, nothing under them; widgets placed and "
+          "back to the grid's places" + module)
 
 
 def model_cards(segs):
@@ -2169,6 +2292,7 @@ if __name__ == "__main__":
     preset_widgets(segs)
     settings_screen(segs)
     settings_widgets(segs)
+    settings_seven(segs, os.environ.get("GS_SHOT"))
     model_cards(segs)
     settings_knobs(segs)
     thumbnails(segs)

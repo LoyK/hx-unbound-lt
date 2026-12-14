@@ -6,7 +6,9 @@
   bigger seg0 needs the hardware test). The cave holds, in order: the guard HOOK
   (floor/arm_guards.py, fixed at 0x10011870), then the relocated tables. With NAM_TABLES_SDRAM=1 the tables
   go to SDRAM instead, into seg2's unused copy of Entry 2 (TABLES_HOME), and the cave keeps their bytes as zeros, so
-  every later module keeps its address.
+  every later module keeps its address. With NAM_STORE_CMD=1 and without NAM Full (stage_store.py) that hole also holds
+  the captures store (its modules from the hole's start) and the rooms of the editor info module, the IR filter and
+  the settings module (from its end), so none of them goes after segment 1.
 - The stock budget check 0x28135070 jumps to HOOK (8 bytes).
 - As upstream's add_model_entry0, with the Floor's addresses (no Table 2 "+5" pointer on
   the Floor): Table 1 + the NAM row (a free preset id), Table 2 + the NAM row (short name,
@@ -15,7 +17,9 @@
 
 usage: stage_main.py <in.l6ia> <out.l6ia>
 """
+import collections
 import hashlib
+import importlib
 import json
 import struct
 import sys
@@ -35,11 +39,13 @@ import block_look  # noqa: E402
 import clk_stop  # noqa: E402
 import unbound_info  # noqa: E402
 import ir_filter  # noqa: E402
+import settings  # noqa: E402
 import nam_pedal  # noqa: E402
 import nam_cost  # noqa: E402
 import bridge_port  # noqa: E402
 
 E_MAIN, E_COPY, E_DB = 0, 1, 4
+E_PICTURES, E_PIXELS = 8, 9                          # the picture index and pixel store
 TAB1_BASE_PTRS = (0x28134D70, 0x28134DBC, 0x28134DD4, 0x28134EC8, 0x28134F80)
 TAB1_END_PTR = 0x28134DB8
 TAB1_CNT_INSN = 0x28134DC0
@@ -48,6 +54,11 @@ TAB2_BASE_PTR, TAB2_CNT_INSN = 0x280E027C, 0x280E01DC
 BLIST_PTR_TAB, BLIST_CNT_TAB = 0x28134220, 0x28134350
 SUBCAT_CNT, SUBCAT_NAMES = 0x28134480, 0x281344CC
 CAVE, CAVE_END = 0x10011870, 0x10020000
+# Segment 1's tail (local SRAM bank 2, focus_emmc.VA .. focus_emmc.END) is shared with Look A (stage_look.py), which puts
+# its parts at LOOK_A .. RESERVE after the build and refuses a build whose segment 1 runs into them. A module that would
+# end past LOOK_A goes to RESERVE instead (the 4 KB Look A leaves free, up to focus_emmc.END), and the bytes between stay
+# zero: Look A writes its parts there (tests/test_floor_settings.py checks these against Look A's own)
+LOOK_A, RESERVE = 0x1008CD00, 0x10091000
 SEG0 = (0x10000000, 0x11870)
 # NAM_TABLES_SDRAM=1: seg2 (SDRAM, loaded with the program) starts with a byte-identical copy of stock Entry 2 that no
 # code reads (FINDINGS.md, "Where the relocated tables go"). The tables go there, clear of its first 4 KB.
@@ -60,6 +71,27 @@ TABLES_HOME, E2_COPY, E2_COPY_MD5 = 0x28001000, (0x28000000, 0x2807BDC0), "3d5ce
 # needs, and admits ~3,700 units of effects beside one. Floor calibration still to measure.
 DSP_COST = int(os.environ.get("NAM_DSP_COST", nam_cost.DEFAULTS["NAM_DSP_COST"]))   # 11-07: measured ~35% a call on the unit (meter 52.8K of ~150K cycles)
 NAME, DISPLAY, SHORT, FOLDER = 'HD2_AmpNAMLite', 'NAM A2 Lite', 'NAM A2 Lite', (12, 'NAM')
+# NAM_FULL=1: NAM Full's part of this stage (NAM_DISPLAY, the record-reset guard and the budget pre-hook in the cave, the
+# FN6a layout NAM_FN6A, and the ARM modules after the lock) is stage_full.py, loaded only then
+FULL = os.environ.get("NAM_FULL") == "1"
+sf = importlib.import_module("stage_full") if FULL else None
+assert FULL or not [k for k in ("NAM_FULL_COST", "NAM_FN6A", "NAM_FN6B") if os.environ.get(k) == "1"], \
+    "NAM_FULL_COST=1, NAM_FN6A=1 and NAM_FN6B=1 need NAM_FULL=1"
+# NAM Full's models (Lite, Full, the engine; with every NAM block, stage_full.fn_all_blocks, also NAM Pedal and NAM Lite
+# 16 / 14: six): the extras and the title differ
+FN6A = bool(sf and sf.FN6A)
+# NAM_STORE_LITE=1 (both profiles: fn_profile.LITE; not with NAM_FN_FULL_ONLY): the store also holds Lite / Pedal captures, so
+# the title module (nam_title_lite) names every block it serves and ir_title's caves take no preset id of their own, and the
+# IR / NAM slot filter is the lite variant (stage_full.lite_filter_build: stage_full.filter_ktab()'s blocks, each
+# stepping its own kind)
+# (without NAM Full: the store's builds, stage_store, always the lite store: its title module in the tables' hole, the
+# lite filter for the build's own NAM blocks)
+LITE = os.environ.get("NAM_STORE_LITE") == "1"
+assert not LITE or FN6A or (not FULL and os.environ.get("NAM_STORE_CMD") == "1"), \
+    "NAM_STORE_LITE=1 needs NAM Full's models (NAM_FULL=1 and NAM_FN6A=1; six with every NAM block) or, without NAM Full, " \
+    "the store (NAM_STORE_CMD=1)"
+assert not (FULL and not FN6A and ir_filter.ENABLED), \
+    "NAM_IR_FILTER=1 with NAM_FULL=1 needs NAM_FN6A=1: without it the main NAM row is the Full block, which is never filtered"
 # NAM_PEDAL=1 (nam_pedal.py): a second model, 'NAM Pedal', beside the NAM block (stage_model adds both). Its
 # cost measured on the unit (2026-11-18, meter build, cycles a call): 9,888 median / 12,448 worst against a NAM block's 47,272 /
 # 56,656 at cost 3250, so 680-710 by ratio; 750 leaves a margin.
@@ -78,8 +110,9 @@ PEDAL_NAME, PEDAL_DISPLAY, PEDAL_COST, PEDAL_PID = 'HD2_AmpNAMPedal', 'NAM Pedal
 LAYERS = os.environ.get("NAM_LAYERS") == "1"
 LITE_MODELS = (('HD2_AmpNAMLite16', 'NAM Lite 16', 516, int(os.environ.get("NAM_LITE16_COST", nam_cost.DEFAULTS["NAM_LITE16_COST"]))),
                ('HD2_AmpNAMLite14', 'NAM Lite 14', 572, int(os.environ.get("NAM_LITE14_COST", nam_cost.DEFAULTS["NAM_LITE14_COST"]))))
-# the models beside NAM A2 Lite, in stage_model's order: (internal name, display name, preset id, DSP cost). Their preset
-# ids are fixed (the editor's catalog and saved presets name them) and must be Thumb-2 immediates.
+# the models beside NAM A2 Lite, in stage_model's order: (internal name, display name, preset id, DSP cost[, only in the NAM
+# folder, Table 2 display count]). Their preset ids are fixed (the editor's catalog and saved presets name them) and must
+# be Thumb-2 immediates.
 EXTRAS = ([(PEDAL_NAME, PEDAL_DISPLAY, PEDAL_PID, PEDAL_COST)] if PEDAL else []) + (list(LITE_MODELS) if LAYERS else [])
 E555 = bool(os.environ.get("NAM_555"))     # EXPERIMENT build/EXPERIMENT-555: preset id 555, a Distortion-type item
 XENO, XENO_PID = 'HD2_DistXenomorphFuzzMono', 555
@@ -89,6 +122,29 @@ XENO, XENO_PID = 'HD2_DistXenomorphFuzzMono', 555
 #   fx:     Xenomorph's item + Xenomorph's row (category 4, class 0) + its model DB record (stage_model)
 V555 = os.environ.get("NAM_555_VARIANT", "hybrid")
 assert V555 in ("hybrid", "amp", "fx"), V555
+if sf:
+    DISPLAY, EXTRAS = sf.configure(PEDAL, LAYERS, E555, DSP_COST, DISPLAY, NAME, EXTRAS)
+    SHORT = DISPLAY
+    sf.check_mix(TABLES_SDRAM)
+    # NAM Full with every NAM block is the lite store's build: the plain IR / NAM slot filter and ir_title know the NAM
+    # A2 Lite only beside NAM Full, and the Lite kernels of the other blocks read the pool the lite store's feed fills
+    assert not (FN6A and sf.fn_all_blocks() and not LITE), \
+        ("NAM Full with every NAM block (fn1_arm_facts.FN_ALL_BLOCKS) needs NAM_STORE_LITE=1 (the lite profile): "
+         "without the lite store the build is the three-model one")
+# NAM_STORE_CMD=1 without NAM_FULL: the captures store in the tables' hole, with the rooms of the info module, the IR
+# filter and the settings module there (stage_store.py, loaded only then; NAM Full's store is stage_full's, after the lock)
+ss = importlib.import_module("stage_store") if not FULL and os.environ.get("NAM_STORE_CMD") == "1" else None
+if ss:
+    ss.switches(TABLES_SDRAM)
+    assert unbound_info.ENABLED and not E555, "the store needs the editor info module (its ui_more registers 0x13)"
+
+
+def pool_check(env=None):
+    """Without NAM Full, NAM_LITE_POOL only with the store (build_e0 checks it; a stage that only imports this module
+    in another stage's environment is not a build): the Lite kernels would read a pool no feed fills."""
+    env = os.environ if env is None else env
+    assert FULL or ss or env.get("NAM_LITE_POOL") != "1", \
+        "NAM_LITE_POOL=1 needs the captures store (NAM_STORE_CMD=1 with NAM_STORE_LITE=1): the Lite kernels would read a pool no feed fills"
 
 
 def segments(e0):
@@ -127,7 +183,9 @@ class Image:
 
 def tables(im, src_ni, new_ni, n_params, xeno_ni=None, extras=()):
     """The new Table 1, Table 2 and browser lists (upstream add_model_entry0's steps 1-3). extras: (name index, display
-    name, preset id, DSP cost) of each model beside NAM A2 Lite (EXTRAS'), after it in each table and list."""
+    name, preset id, DSP cost[, folder only, Table 2 display count]) of each model beside NAM A2 Lite (EXTRAS'), after it
+    in each table and list; a folder-only model's item is in the NAM folder only, after every other item there (NAM
+    Full's engine: stage_full.hide_engine)."""
     log = []
     tab1 = im.u32(TAB1_BASE_PTRS[0])
     assert all(im.u32(p) == tab1 for p in TAB1_BASE_PTRS)
@@ -148,10 +206,11 @@ def tables(im, src_ni, new_ni, n_params, xeno_ni=None, extras=()):
         n1 -= 1
     t1 += struct.pack('<IHHI', new_ni, pid, 0, DSP_COST)
     pids = [pid]
-    for xni, xdisp, xpid, xcost in extras:    # NAM Pedal 768, NAM Lite 16 516: fixed preset ids (Thumb-2 immediates)
+    for xni, xdisp, xpid, xcost, *_ in extras:    # NAM Pedal 768, NAM Lite 16 516: fixed preset ids (Thumb-2 immediates)
         assert not E555
-        # the editor's catalog and saved presets assume these ids: no fallback to another id
-        assert xpid in free and xpid != pid and pa._thumb_modimm(xpid) is not None, f"preset id {xpid} is not free on this firmware (free: {free[:12]}...)"
+        # the editor's catalog and saved presets assume these ids: no fallback to another id (NAM Full's 383 / 517 are
+        # not Thumb-2 immediates; nothing in its code names them as one: the route / lock load them as literals)
+        assert xpid in free and xpid != pid and (FN6A or pa._thumb_modimm(xpid) is not None), f"preset id {xpid} is not free on this firmware (free: {free[:12]}...)"
         t1 += struct.pack('<IHHI', xni, xpid, 0, xcost)
         pids.append(xpid)
         n1 += 1
@@ -171,10 +230,12 @@ def tables(im, src_ni, new_ni, n_params, xeno_ni=None, extras=()):
     struct.pack_into('<3I', row, 24, n_params, n_params, n_params)
     t2 += row
     n2x = 1
-    for xni, xdisp, _, _ in extras:
+    for xni, xdisp, _, _, *xo in extras:
         prow = bytearray(row)
         struct.pack_into('<I', prow, 0, xni)
         prow[4:20] = xdisp.encode('latin1')[:16].ljust(16, b'\0')
+        if len(xo) > 1 and xo[1] is not None:              # knobs shown (Table 2 +24), e.g. 1: Model
+            struct.pack_into('<I', prow, 24, xo[1])
         t2 += prow
         n2x += 1
     log.append(f"Table 2: {n2} -> {n2 + n2x} rows (row from model {row_ni}: category {row[21]}, class {row[22]})")
@@ -205,11 +266,18 @@ def tables(im, src_ni, new_ni, n_params, xeno_ni=None, extras=()):
                 struct.pack_into('<IIiH', item, 0, bt, new_ni, ci, pid if ci == -1 else u12)
                 item[14:40] = dname
                 struct.pack_into('<2I', item, 40, 1, 0)
-                for j, (xni, xdisp, _, _) in enumerate(extras):     # each extra model's item beside it (its own model
-                    pitem = bytearray(item[:48])                     # and preset id)
+                last = b''                            # (a folder-only model's item: after every other item)
+                for j, (xni, xdisp, _, _, *xo) in enumerate(extras):    # each extra model's item beside it (its own
+                    if xo and xo[0] and idx // 4 != FOLDER[0]:     # model and preset id); folder only: the NAM folder
+                        continue
+                    pitem = bytearray(item[:48])
                     struct.pack_into('<IIiH', pitem, 0, bt, xni, ci, pids[1 + j] if ci == -1 else u12)
                     pitem[14:40] = xdisp.encode('latin1')[:25].ljust(26, b'\0')
-                    item += pitem
+                    if xo and xo[0]:
+                        last += pitem
+                    else:
+                        item += pitem
+                item += last
                 break
         if item is None:
             continue
@@ -302,7 +370,8 @@ def cost_labels(im, t1, t2, lists):
 
 def sdram_tables(im, cave, a1, a2, la):
     """Move the tables just laid out in the cave (from a1 to the cave's end) to TABLES_HOME, in the same layout, and
-    leave zeros in their place. Returns the new a1, a2, la and the hole (start, end, MD5 of the Entry 2 copy as built)."""
+    leave zeros in their place. Returns the new a1, a2, la and the hole (start, end, MD5 of the Entry 2 copy as built,
+    the tables' bytes: the hole's size, but with NAM Full and every NAM block, whose hole is cut at stage_full.HOLE_END)."""
     copy = im.rd(E2_COPY[0], E2_COPY[1] - E2_COPY[0])
     assert hashlib.md5(copy).hexdigest() == E2_COPY_MD5, "seg2 does not start with 3.80.0's unused copy of Entry 2"
     lo, hi = a1, CAVE + len(cave)
@@ -310,12 +379,41 @@ def sdram_tables(im, cave, a1, a2, la):
     assert TABLES_HOME + len(blob) <= E2_COPY[1]
     im.wr(TABLES_HOME, blob)
     cave[lo - CAVE:hi - CAVE] = bytes(hi - lo)
+    if sf and FN6A:                                    # NAM Full: the hole's end is stage_full's (every NAM block: the
+        hi = sf.hole_end(hi)                           # three-model end, so the title and the meter stay where they were)
+        del cave[hi - CAVE:]
     at = TABLES_HOME - E2_COPY[0]
     built = hashlib.md5(copy[:at] + blob + copy[at + len(blob):]).hexdigest()
-    return (TABLES_HOME, TABLES_HOME + a2 - lo, [(i, c, TABLES_HOME + va - lo) for i, c, va in la], (lo, hi, built))
+    return (TABLES_HOME, TABLES_HOME + a2 - lo, [(i, c, TABLES_HOME + va - lo) for i, c, va in la],
+            (lo, hi, built, len(blob)))
+
+
+def filter_pids(pids, extras):
+    """NAM_IR_FILTER's ids: (the NAM capture blocks' preset ids, the NAM Pedal block's id or 0). pids: tables()' (the NAM
+    model's, then each extra's); extras: build_e0's. NAM Full (NAM_FN6A): the NAM A2 Lite only. Full and the engine are
+    never filtered by the slot classes: Full picks its model from the store, not from knob 1's slots of one kind, and
+    the engine has no slots. (With the store title, the FN6c step lets the Full's knob step through the store's filled
+    numbers instead: ir_filter's if_full / if_sb, stage_full.filter_full_words.) NAM Full with every NAM block
+    (fn1_arm_facts.fn_all_blocks()) is the lite store's build only, whose filter is the lite variant: its blocks are
+    stage_full.filter_ktab()'s, not this list."""
+    if FN6A:
+        return [pids[0]], 0
+    return ([pids[0]] + [pids[1 + j] for j, x in enumerate(extras) if x[1] != PEDAL_DISPLAY],
+            next((pids[1 + j] for j, x in enumerate(extras) if x[1] == PEDAL_DISPLAY), 0))
+
+
+# build_e0's places, read by name (verify, live_addresses, main, scripts/firmware_map.py): Table 1 / Table 2 / the lists,
+# the IR title (its caves and code), the screen mirror, the DSP meter, the Focus View reader, the clock-stop wrappers, the
+# info module, the IR filter (each (address, code, ...) or None), the tables' hole (NAM_TABLES_SDRAM), NAM Full's cave
+# items (stage_full.cave_items: the guard, PRE, the hole's allocator), the settings module (settings.py) and, without
+# NAM Full, the store's hole allocator and placement (stage_store: sh, st; None otherwise) and the block-look module
+# (block_look.py: (address, code) or None)
+Addrs = collections.namedtuple("Addrs", "a1 a2 la ca cb tcode mirror meter fe ck ui filt hole fx sett sh st blk",
+                               defaults=(None, None, None))
 
 
 def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
+    pool_check()
     im = Image(e0)
     name_log = rename(im, names) if names else None
     assert (im.segs[0][3], im.segs[0][2]) == SEG0, "seg0 is not the stock one"
@@ -344,10 +442,19 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     hole = None
     if TABLES_SDRAM:                                   # NAM_TABLES_SDRAM=1: the tables in SDRAM, a hole of zeros here
         a1, a2, la, hole = sdram_tables(im, cave, a1, a2, la)
+    ublocks = [(pids[0], DSP_COST)] + [(pids[1 + j], x[3]) for j, x in enumerate(extras)]   # the info module's blocks
+    sh = st = None
+    if ss:                                             # the store (no NAM Full): its hole's rooms, its modules from the start
+        sh = ss.new_hole(hole[1], ublocks)
+        st = ss.place(sh, *unbound_info.unpack_table(unbound_info.table(ublocks)))
+        ss.write(cave, st)
     title_base = CAVE + len(cave)
     # 555 amp: Model is knob 6, a float (ir_title knob_pids); hybrid/fx: the item is an effect, not CAT_AMP: no title
+    tpids = pids[:1] if FN6A else pids                 # (NAM Full: the NAM A2 Lite's id only)
     tcode, ca, cb = (ir_title.build(title_base, [], [pid], 6) if E555 and V555 == "amp" else
-                     ir_title.build(title_base, [] if E555 else pids))
+                     ir_title.build(title_base, [] if E555 or LITE else tpids))
+    if st:                                             # the store's title module takes the caves' two exit words
+        tcode = ss.title_words(title_base, tcode, st)
     put(tcode)
     mirror = None
     if screen_mirror.ENABLED:                          # NAM_SCREEN_MIRROR=1: editor command 0x52 (screen_mirror.py)
@@ -356,6 +463,10 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
         # only the trampoline at REGALL names it) goes after segment 1's bytes instead, behind the Focus View reader
         # and the clock-stop wrappers
         mirror = (None if extras else put(mcode), mcode, msyms)
+    if sf:                                             # NAM Full: the meter at Look A's prebuilt place (none without it)
+        put(sf.meter_pad(CAVE + len(cave), dsp_meter.ENABLED))
+    elif ss:                                           # the store's builds: the same pin (stage_store.meter_pin)
+        put(ss.meter_pin(CAVE + len(cave), dsp_meter.ENABLED, bool(extras)))
     meter = None
     if dsp_meter.ENABLED:                              # NAM_DSP_METER=1: block costs on the home view (dsp_meter.py)
         dcode, dsyms = dsp_meter.load()
@@ -378,36 +489,88 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
         mirror = (tail_end, mirror[1], mirror[2])
         tail_end += (len(mirror[1]) + 3) & ~3
     ui = None
-    if unbound_info.ENABLED:                           # NAM_UNBOUND_INFO=1: editor command 0x53, which firmware this is
-        # after segment 1 too (the seg0 cave is full with the mirror and the meter), behind the reader and the wrappers
-        ubase = tail_end
-        ublocks = [(pids[0], DSP_COST)] + [(pids[1 + j], x[3]) for j, x in enumerate(extras)]
-        ucode = unbound_info.build(ubase, ublocks, (mirror[0] + mirror[2]["fm_regall"]) if mirror else None)
-        assert ubase + len(ucode) <= focus_emmc.END, "the unbound info module does not fit after segment 1"
+    if unbound_info.ENABLED:                           # NAM_UNBOUND_INFO=1: editor command 0x4f, which firmware this is
+        # after segment 1 too (the seg0 cave is full with the mirror and the meter), behind the reader and the wrappers;
+        # NAM Full: in its room in the tables' hole (stage_full.put_info), never after segment 1 (Look A's header)
+        # the store's builds (no NAM Full): its FN6c variant in its room in the tables' hole (stage_store.info_module)
+        ubase = sf.info_place(hole) if FN6A else sh.at("info") if sh else tail_end
+        mregall = (mirror[0] + mirror[2]["fm_regall"]) if mirror else None
+        ucode = unbound_info.build(ubase, ublocks, mregall)
+        if FN6A:
+            uput = sf.put_info(cave, hole, ucode)      # (the write is outside the assert: it runs under python -O)
+            assert uput == ubase
+        elif sh:
+            ucode = ss.info_module(ubase, ss.info_room(ublocks), mregall and mregall | 1, st)
+            ss.into(cave, ubase, ucode)
+        else:
+            assert ubase + len(ucode) <= focus_emmc.END, "the unbound info module does not fit after segment 1"
         ui = (ubase, ucode, ublocks)
+    # the next free word after segment 1's appended code (NAM Full: the info module is in the tables' hole, not there)
+    tail_next = tail_end + (((len(ui[1]) + 3) & ~3) if ui and ui[0] >= focus_emmc.VA else 0)
     filt = None
     if ir_filter.ENABLED:                              # NAM_IR_FILTER=1: knob 1 keeps to slots of the block's kind (ir_filter.py)
         assert not E555, "NAM_IR_FILTER is for the NAM blocks whose Model is knob 1 (not the 555 experiment)"
-        nam_pids = [pids[0]] + [pids[1 + j] for j, x in enumerate(extras) if x[1] != PEDAL_DISPLAY]
-        pedal_pid = next((pids[1 + j] for j, x in enumerate(extras) if x[1] == PEDAL_DISPLAY), 0)
-        fcode, fsyms = ir_filter.build(nam_pids, pedal_pid)
-        if CAVE + len(cave) + len(fcode) <= CAVE_END:
+        nam_pids, pedal_pid = filter_pids(pids, extras)
+        if ss:                                         # the store's builds: the lite filter for the build's own blocks
+            fcode, fsyms = ss.filter_build(pids)
+        else:
+            fcode, fsyms = sf.lite_filter_build() if LITE else ir_filter.build(nam_pids, pedal_pid)
+        if FN6A:                                       # NAM Full: the hole's last bytes, never after segment 1 (Look A's 20 B)
+            filt = (sf.put_filter(cave, hole, fcode), fcode, fsyms)
+        elif sh:                                       # the store's builds: the hole's last bytes, as NAM Full's
+            ss.into(cave, sh.at("filter"), fcode)
+            filt = (sh.at("filter"), fcode, fsyms)
+        elif CAVE + len(cave) + len(fcode) <= CAVE_END:
             filt = (put(fcode), fcode, fsyms)
         else:                                          # the cave is full (NAM_PEDAL): after segment 1, behind the info module
-            fbase = tail_end + (((len(ui[1]) + 3) & ~3) if ui else 0)
+            fbase = tail_next
             assert fbase + len(fcode) <= focus_emmc.END, "the IR filter does not fit after segment 1"
             filt = (fbase, fcode, fsyms)
+            tail_next = fbase + ((len(fcode) + 3) & ~3)
+    fx = sf.cave_items(cave, put, new_ni, extras, pids, hole) if sf else None   # NAM Full: the guard, PRE
+    sett = None
+    feats = settings.loaded_features()                 # every imported feature module that declares SETTINGS
+    decl = settings.collect(feats)                     # the enabled ones' on-unit settings (settings.py)
+    if decl:                                           # (after NAM Full's block: FN's modules are placed first; NAM Full:
+                                                       # in the tables' hole, else #38's rule: cave, segment 1, reserve)
+        view = im                                      # (the other features' patches touch no label, slot or page table the placement reads)
+        placement = settings.place(view, decl)
+        pages = settings.page_tables({c: settings.table(view, c) for c in placement.new_pages}, placement)
+        counts = [len(pages[c]) // settings.PER_PAGE if c in pages else len(settings.table(view, c)) // settings.PER_PAGE
+                  for c in settings.CATEGORIES]
+        ub = settings.unbound_pages(feats)             # the Unbound category: a page per feature
+        text_next = 0                                  # (no feature keeps its own value text)
+        size = len(settings.build(decl, text_next, pages, ub, 0, counts)[0])   # (the module holds pointers to itself)
+        sbase = sf.settings_place(fx, size) if sf else ss.settings_room(sh, size) if sh else None
+        if sbase is not None:                          # NAM Full / the store: its room in the tables' hole, below the info
+            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)   # module's
+            assert len(scode) == size
+            if sf:
+                sput = sf.put_settings(cave, fx, sbase, scode)   # (the write is outside the assert: it runs under -O)
+                assert sput == sbase
+            else:
+                ss.into(cave, sbase, scode)
+        elif CAVE + len(cave) + size <= CAVE_END:
+            sbase = CAVE + len(cave)
+            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            sput = put(scode)                              # (the write is outside the assert: it runs under python -O)
+            assert sput == sbase
+        else:                                          # the cave is full: after segment 1, behind the others,
+            sbase = tail_next if tail_next + size <= LOOK_A else max(tail_next, RESERVE)   # or above Look A's place
+            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            assert sbase + len(scode) <= focus_emmc.END, "the settings module does not fit after segment 1"
+            tail_next = sbase + ((len(scode) + 3) & ~3)
+        sett = (sbase, scode, ssyms, decl, placement)
     blk = None
     if block_look.ENABLED:                             # per-block looks (block_look.py): the cave when it has room, else
-        blen = len(block_look.load()[0])               # after segment 1, behind every other module there
-        if CAVE + len(cave) + blen <= CAVE_END:
+        blen = len(block_look.load()[0])               # after segment 1, behind every other module there (stage_look
+        if CAVE + len(cave) + blen <= CAVE_END:        # refuses Look A when segment 1 then runs into its place)
             bbase = put(bytes(blen))
             cave[bbase - CAVE:bbase - CAVE + blen] = block_look.build(bbase)
         else:
-            bbase = (filt[0] + len(filt[1]) if filt and filt[0] >= focus_emmc.VA else
-                     ui[0] + len(ui[1]) if ui else tail_end)
-            bbase += (-bbase) & 3
+            bbase = tail_next
             assert bbase + blen <= focus_emmc.END, "the block-look module does not fit after segment 1"
+            tail_next = bbase + ((blen + 3) & ~3)
         blk = (bbase, block_look.build(bbase))
     assert CAVE + len(cave) <= CAVE_END, f"cave {len(cave)} bytes, room {CAVE_END - CAVE}"
     fe = None
@@ -444,6 +607,10 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     stock_check = im.rd(arm_guards.TRAMP, 16)
     assert stock_check[:4] == bytes.fromhex("42f22830"), f"0x28135070 is not the stock budget check: {stock_check.hex()}"
     im.wr(arm_guards.TRAMP, arm_guards.tramp_bytes())
+    if fx:
+        sf.patch_sites(im, fx)
+    if st:                                             # the store's boot hook (stage_store.patch_boot)
+        ss.patch_boot(im, st)
     for va, want in ir_title.STOCK.items():
         assert im.rd(va, len(want)) == want, f"title site {va:#x} is not stock: {im.rd(va, len(want)).hex()}"
     assert im.rd(ir_title.RELAY, 8) == ir_title.RELAY_BEFORE, "the relay's 8 bytes are not the old check's tail"
@@ -460,13 +627,18 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             im.wr(va, b)
         log.append(f"clock-stop Transparent fix: wrappers {ck[0]:#x} ({len(ck[1])} B), {len(clk_stop.SITES)} sites")
     if ui:                                             # after the mirror: its trampoline is replaced, fm_regall still runs
-        log.append(unbound_info.apply(im, ui[0], ui[2], mirror))
+        line = unbound_info.apply(im, ui[0], ui[2], mirror)
+        if st:                                         # (the store's FN6c variant: its table is the store's, logged below)
+            line = line.split(", table ")[0] + ", the FN6c variant (ui_more nc_register, ui_tabp the store's table)"
+        log.append(line)
     if filt:
         log.append(ir_filter.apply(im, filt[0], filt[2]))
+    if sett:
+        log.append(settings.apply(im, sett[0], sett[2], sett[3], sett[4]))
     if bridge_port.ENABLED:                            # NAM_BRIDGE_PORT=1: a second editor port, 0x03F1 (bridge_port.py)
         log.append(bridge_port.apply(im))              # (in seg2's DSP-program copy, clear of NAM_TABLES_SDRAM's tables)
         if hole:                                       # the copy as built now holds the module too
-            hole = (hole[0], hole[1], hashlib.md5(im.rd(E2_COPY[0], E2_COPY[1] - E2_COPY[0])).hexdigest())
+            hole = (hole[0], hole[1], hashlib.md5(im.rd(E2_COPY[0], E2_COPY[1] - E2_COPY[0])).hexdigest(), *hole[3:])
     # splice the cave after seg0's bytes and move every later segment
     b, segs = im.b, im.segs
     h0, p0, l0, d0, n0 = segs[0]
@@ -476,10 +648,13 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     for h, p, l, d, n in segs[1:]:
         struct.pack_into('<3I', out, h + delta, l, d, n + delta)
     struct.pack_into('<I', out, 4, len(out))
-    mtail = bool(mirror and PEDAL)                     # (NAM_PEDAL: the mirror module after segment 1)
+    # (NAM_PEDAL: the mirror module after segment 1; NAM Full's models, NAM_FN6A: wherever it was placed)
+    mtail = bool(mirror and (mirror[0] >= focus_emmc.VA if FN6A else PEDAL))
     ftail = bool(filt and filt[0] >= focus_emmc.VA)    # (the IR filter after segment 1 when the cave is full)
+    utail = bool(ui and ui[0] >= focus_emmc.VA)        # (the info module after segment 1; NAM Full: in the tables' hole)
+    stail = bool(sett and sett[0] >= focus_emmc.VA)    # (the settings module too)
     btail = bool(blk and blk[0] >= focus_emmc.VA)      # (the block-look module after segment 1 when the cave is full)
-    if fe or ck or ui or mtail or ftail or btail:               # code after segment 1's bytes: the Focus View reader, the clock-stop wrappers, the mirror, the info, the filter
+    if fe or ck or utail or mtail or ftail or stail or btail:   # code after segment 1's bytes: the Focus View reader, the clock-stop wrappers, the mirror, the info, the filter, the settings, the block looks
         tail = (fe[0] + bytes((-len(fe[0])) & 3)) if fe else b""
         if ck:
             assert focus_emmc.VA + len(tail) == ck[0], "clock-stop wrappers are not where the sites point"
@@ -487,15 +662,19 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
         if mtail:
             assert focus_emmc.VA + len(tail) == mirror[0], "the mirror module is not where its trampoline points"
             tail += mirror[1] + bytes((-len(mirror[1])) & 3)
-        if ui:
+        if utail:
             assert focus_emmc.VA + len(tail) == ui[0], "the unbound info module is not where the trampoline points"
             tail += ui[1]
         if ftail:
             tail += bytes((-len(tail)) & 3)
             assert focus_emmc.VA + len(tail) == filt[0], "the IR filter is not where its patches point"
             tail += filt[1]
+        if stail:
+            tail += bytes(sett[0] - focus_emmc.VA - len(tail))     # (word alignment, or the zeros up to the reserve)
+            assert focus_emmc.VA + len(tail) == sett[0], "the settings module is not where its patches point"
+            tail += sett[1]
         if btail:
-            tail += bytes((-len(tail)) & 3)
+            tail += bytes(blk[0] - focus_emmc.VA - len(tail))      # (word alignment)
             assert focus_emmc.VA + len(tail) == blk[0], "the block-look module is not where the Focus module points"
             tail += blk[1]
         out = bytearray(focus_emmc.append_to_seg1(bytes(out), segments, tail))
@@ -504,10 +683,13 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
                        "focus_img -> fe_img, the end of dm_paint -> bl fe_hook (the block icons)")
         if ck:
             log.append(f"clock-stop wrappers appended after segment 1 at {ck[0]:#x} ({len(ck[1])} B)")
-        if ui:
+        if utail:
             log.append(f"unbound info appended after segment 1 at {ui[0]:#x} ({len(ui[1])} B)")
         if ftail:
             log.append(f"IR filter appended after segment 1 at {filt[0]:#x} ({len(filt[1])} B)")
+        if stail:
+            log.append(f"settings module appended after segment 1 at {sett[0]:#x} ({len(sett[1])} B)"
+                       + (" in the reserve above Look A's place" if sett[0] >= RESERVE else ""))
     if blk:
         log.append(f"block looks: {len(blk[1])} B at {blk[0]:#x} ({'after segment 1' if btail else 'seg0 cave'}); "
                    "fe_bg -> fe_choose, fe_img's picture -> fe_pick")
@@ -516,11 +698,18 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
                f"{CAVE_END - CAVE - delta} bytes left); Entry 0 {len(e0):#x} -> {len(out):#x}")
     log.append(f"guards: HOOK {len(hook)} bytes at {CAVE:#x}; 0x28135070 -> ldr.w pc, [pc] ; .word {CAVE | 1:#x}")
     log.append(f"IR-name title: caves {ca:#x} / {cb:#x} ({len(tcode)} B); sites {ir_title.SITE_A:#x}, "
-               f"{ir_title.SITE_B:#x} (via relay {ir_title.RELAY:#x}) for preset ids {pids}")
+               f"{ir_title.SITE_B:#x} (via relay {ir_title.RELAY:#x}) for preset ids {[] if LITE else tpids}")
     log.append(f"tables at Table 1 {a1:#x}, Table 2 {a2:#x}, lists " + ", ".join(f"({i // 4},{i % 4}) {v:#x}" for i, _, v in la)
                + (f" (SDRAM, the Entry 2 copy); cave hole {hole[0]:#x}..{hole[1]:#x} ({hole[1] - hole[0]} B) free"
                   if hole else ""))
-    return out, pid, log, (a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk)
+    if fx:
+        log += sf.log_lines(fx, mtail)
+    if st:
+        log += ss.log_lines(sh, st)
+    if sett and fx and fx.hole and sett[0] == fx.hole.at("settings"):
+        log.append(f"settings module in the tables' hole at {sett[0]:#x} ({len(sett[1])} B, below the info module's "
+                   f"room); {fx.hole.free()} B of the hole free between FN's seg0 block and it")
+    return out, pid, log, Addrs(a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, fx, sett, sh, st, blk)
 
 
 def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
@@ -530,18 +719,52 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
     n_t1 = 823 if E555 else 824 + nx
     ours = [new_ni] + [x[0] for x in extras]            # NAM A2 Lite's and the extra models' name indexes, in order
     im = Image(e0)
-    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk = addrs
+    a1, a2, la, ca, cb, tcode = addrs.a1, addrs.a2, addrs.la, addrs.ca, addrs.cb, addrs.tcode
+    mirror, meter, fe, ck, ui, filt = addrs.mirror, addrs.meter, addrs.fe, addrs.ck, addrs.ui, addrs.filt
+    hole, fx, sett, blk = addrs.hole, addrs.fx, addrs.sett, addrs.blk
     if hole:                                           # NAM_TABLES_SDRAM: the tables inside the Entry 2 copy, zeros in the cave
         n = hole[1] - hole[0]
-        assert all(TABLES_HOME <= va < TABLES_HOME + n for va in [a1, a2] + [va for _, _, va in la])
-        assert not any(im.rd(hole[0], n)), "the cave hole is not zeros"
+        cut = bool(sf and FN6A and sf.fn_all_blocks())     # NAM Full with every NAM block: the hole ends at HOLE_END
+        assert (n < hole[3] and hole[1] == sf.HOLE_END) if cut and n != hole[3] else n == hole[3], \
+            f"the hole ({n} B) is not the tables' span ({hole[3]} B)"
+        assert all(TABLES_HOME <= va < TABLES_HOME + hole[3] for va in [a1, a2] + [va for _, _, va in la])
+        if sf and FN6A:                                    # the image's readers see the same hole as this build
+            sf.check_hole_read_back(im, hole)
+        # zeros but in the rooms the hole's allocator handed out (NAM Full: stage_full.hole_rooms, fn_hole.Hole.used):
+        # the guard, PRE, the route block's place, the settings module's, the info module's and the IR filter's rooms
+        # (the store without NAM Full: its modules from the hole's start and the same three rooms, stage_store)
+        rooms = sf.hole_rooms(fx) if fx else addrs.sh.used() if addrs.sh else []
+        assert all(hole[0] <= lo < hi <= hole[1] for _, lo, hi in rooms) and \
+            all(a[2] <= b[1] for a, b in zip(rooms, rooms[1:])), f"the hole's rooms {rooms} are not disjoint inside it"
+        items = {"guard": fx and fx.guard, "pre": fx and fx.pre, "info": ui, "filter": filt, "settings": sett,
+                 **{n: (va, b) for n, va, b in (addrs.st["parts"] if addrs.st else [])}}
+        for name, lo, hi in rooms:                     # each module at its room's start, zeros after it (the route
+            item = items.get(name)                     # block's place: all zeros, part R writes it)
+            if item:
+                assert lo == item[0] and item[0] + len(item[1]) <= hi, f"{name} {item[0]:#x}+{len(item[1])} is not in its room"
+                lo = item[0] + len(item[1])
+            assert not any(im.rd(lo, hi - lo)), f"the hole's room {name} is not zeros after its module"
+        at = hole[0]
+        for _, lo, hi in rooms + [(None, hole[1], hole[1])]:
+            assert not any(im.rd(at, lo - at)), "the cave hole is not zeros"
+            at = hi
         assert hashlib.md5(im.rd(E2_COPY[0], E2_COPY[1] - E2_COPY[0])).hexdigest() == hole[2], "the Entry 2 copy"
+    if sett:
+        sbase, scode, ssyms, decl, placement = sett
+        assert im.rd(sbase, len(scode)) == scode, "settings module"
+        for va, b in settings.patches(sbase, ssyms, decl, placement).items():
+            assert im.rd(va, len(b)) == b, f"settings patch at {va:#x}"
+        assert im.u32(sbase + ssyms["fs_next"]) == 0, "the settings module's value text goes on to the stock code"
     if bridge_port.ENABLED:
         bridge_port.verify(im)
     if filt:
         assert im.rd(filt[0], len(filt[1])) == filt[1], "IR filter module"
         for va, b in ir_filter.site_patches(filt[0], filt[2]).items():
             assert im.rd(va, len(b)) == b, f"IR filter patch at {va:#x}"
+    if fx:
+        sf.verify(im, fx)                              # NAM Full: the guard and PRE as built
+    if addrs.st:
+        ss.verify(im, addrs.st)                        # the store's modules and its boot hook
     if fe:
         assert im.rd(focus_emmc.VA, len(fe[0])) == fe[0], "Focus View eMMC reader"
         assert all(im.rd(va, len(b)) == b for va, b in fe[1]), "Focus View eMMC reader's patches in the DSP meter"
@@ -581,14 +804,17 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
         mis = [struct.unpack_from('<I', im.rd(va + 48 * k, 48), 4)[0] for k in range(cnt)]
         if E555:                                       # (the Distortion list lost Xenomorph; NAM is in the folder)
             assert xeno_ni not in mis and (new_ni in mis or idx // 4 == 2)
-        else:
-            assert mis[-1 - nx:] == ours
+        else:                                          # (an item that is in the NAM folder only is not in the other lists)
+            want = [new_ni] + [x[0] for x in extras if not (len(x) > 4 and x[4])] + \
+                [x[0] for x in extras if len(x) > 4 and x[4] and idx // 4 == FOLDER[0]]    # (folder-only items last)
+            assert mis[-len(want):] == want, (idx, mis[-len(want):], want)
     if E555:
         pids = [struct.unpack_from('<IHHI', im.rd(a1 + 12 * i, 12))[1] for i in range(n_t1)]
         assert pids.count(XENO_PID) == 1 and pids[-1] == XENO_PID
         assert any(idx // 4 == FOLDER[0] and new_ni in [struct.unpack_from('<I', im.rd(va + 48 * k, 48), 4)[0]
                                                          for k in range(cnt)] for idx, cnt, va in la)
-    assert im.rd(arm_guards.TRAMP, 8) == arm_guards.tramp_bytes()
+    if not (fx and fx.pre):                            # (NAM Full's PRE: sf.verify read its jump back)
+        assert im.rd(arm_guards.TRAMP, 8) == arm_guards.tramp_bytes()
     assert im.rd(CAVE, len(arm_guards.build().assemble())) == arm_guards.build().assemble()
     return "read back: pointers, counts, new rows, trampoline and HOOK bytes as built"
 
@@ -596,8 +822,11 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
 def live_addresses(addrs):
     """What auto/floor_poke.py's live.json holds for this build (the build writes it beside its output, so no tool has to
     guess or keep a stale one): the mirror and meter modules' bases and the words the live tools use."""
-    mirror, meter, filt = addrs[6], addrs[7], addrs[11]
+    mirror, meter, filt, sett = addrs.mirror, addrs.meter, addrs.filt, addrs.sett
     live = {}
+    if sett:                                           # the module, and its table (per ID: the value carried over an install)
+        live["settings"] = hex(sett[0])
+        live["fs_tab"] = hex(sett[0] + sett[2]["fs_tab"])
     if filt:
         live["ir_cls"] = hex(filt[0] + filt[2]["if_cls"])
     if mirror:
@@ -612,6 +841,8 @@ def live_addresses(addrs):
 
 def main():
     nam_cost.check()                 # (a cost below what the block measures lets a DSP be overloaded: issue #21)
+    if sf:
+        sf.check_settings()
     src, out = sys.argv[1], sys.argv[2]
     data, _ = pa.load_l6ia_from_any(src)
     db = pa.parse_entry3_full(pa.get_entry_swapped(data, E_DB))
@@ -620,10 +851,10 @@ def main():
     assert nam['name'] == NAME, "run stage_model first"
     new_ni, n_params = nam['words'][2], len(nam['params'])
     extras = []
-    for xname, xdisp, xpid, xcost in EXTRAS:
+    for xname, xdisp, xpid, xcost, *xo in EXTRAS:
         m = pa.find_model(db, xname)
-        assert m['name'] == xname, f"run stage_model with the same NAM_PEDAL / NAM_LAYERS first ({xname})"
-        extras.append((m['words'][2], xdisp, xpid, xcost))
+        assert m['name'] == xname, f"run stage_model with the same NAM_PEDAL / NAM_LAYERS / NAM_FN6A first ({xname})"
+        extras.append((m['words'][2], xdisp, xpid, xcost, *xo))
     e0 = pa.get_entry_swapped(data, E_MAIN)
     assert e0 == pa.get_entry_swapped(data, E_COPY), "Entries 0 and 1 are not identical"
     xeno_ni = pa.find_model(db, XENO)['words'][2] if E555 else None
@@ -637,7 +868,15 @@ def main():
     msg = verify(new0, src_ni, new_ni, addrs, xeno_ni, extras)
     # Entry 1 stays stock: on the Floor the app itself runs update mode ("Entered Update Mode!"),
     # so an untouched copy may be the way back if the patched one fails; it also shows which copy runs.
-    img, _, _ = l6ia.rebuild_archive(data, {E_MAIN: new0})
+    entries = {E_MAIN: new0}
+    sett = addrs.sett
+    if sett and sett[2].get("ub_pages"):            # the Unbound category's icon, over the stock Info pictures (settings.py)
+        e9 = pa.get_entry_swapped(data, E_PIXELS)
+        entries[E_PIXELS] = settings.icon_patch(pa.get_entry_swapped(data, E_PICTURES), e9)
+        assert len(entries[E_PIXELS]) == len(e9), "Entry 9 changed length"
+        log.append(f"Unbound icon: pictures {settings.ICON_GRID[0]}, {settings.ICON_GRID[1]}, {settings.ICON_PANEL[0]} "
+                   f"(the stock Info set) drawn over in place")
+    img, _, _ = l6ia.rebuild_archive(data, entries)
     assert pa.get_entry_swapped(img, E_COPY) == e0, "Entry 1 changed"
     open(out, 'wb').write(img)
     for line in log + [msg]:

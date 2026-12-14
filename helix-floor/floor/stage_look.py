@@ -7,7 +7,8 @@
                                                                    (zig and LOOK_FONT needed; live.json beside each)
 
 BASE is a Floor 3.80.0 build with the DSP meter and the Focus View pictures. Only Entry 0 changes:
-  - segment 1 grows to hold the header module, the reset copy (m4/look_reset.s) and the screen module;
+  - segment 1 grows to hold the header module, the reset copy (m4/look_reset.s) and the screen module (or, when the build
+    put a module in the reserve above them, RESERVE, they go into the zeros it left: stage_main.LOOK_A);
   - segment 2 gets the SDRAM parts appended (font, screen module's far part, meters, boot code), which the reset copy
     puts in place before the reset code zeroes there;
   - segment 3 (the audio core) gets the receive hooks (m4/m0_idle.s) and their three branches;
@@ -45,6 +46,7 @@ SEG01_BASES = (0x10000000, 0x10088A30)
 SEG23 = ((0x28000000, 0x156D20), (0x20000000, 0x66C4))
 RESET_CALL = (0x10000118, 0x10000144)       # the instruction, and the zeroing it calls
 DELAY_SLOT, DELAY_STOCK = 0x28156AF4, 0x1008971D
+RESERVE = 0x10091000                        # the top 4 KB of the spare local SRAM: Look A leaves it free (a build's own)
 M0_START_CALL, M0_START_STOCK = 0x200034B4, 0x200007A8          # the stream start's mutex take
 M0_STOP_LITERAL, M0_STOP_STOCK = 0x200009B8, 0x200045C9         # the I2S stop pointer the start-up hands out
 M0_END_AT, M0_END_STOCK = 0x200009A6, bytes.fromhex("012003b0")  # movs r0, #1; add sp, #12
@@ -93,7 +95,8 @@ def prebuild(bases):
     for path in bases:
         lay, live = look_layout.of_build(path)
         dm = int(live["dm_cfg"], 16)
-        assert layouts.setdefault(dm, lay) == lay, f"{path}: another layout with the same dm_cfg {dm:#x}"
+        have = layouts.setdefault(dm, lay)
+        assert have == lay, f"{path}: another layout with the same dm_cfg {dm:#x}"
     man = None
     for dm, lay in sorted(layouts.items()):
         p = compiled(dm, lay)
@@ -154,11 +157,12 @@ def add(e0, live, p=None):
     assert len(layout) == 4 and tuple(d for d, _ in layout[:2]) == SEG01_BASES and layout[2:] == SEG23, \
         "not the segments of a Floor build: " + str([(hex(d), hex(n)) for d, n in layout])
     seg1_end = layout[1][0] + layout[1][1]
-    if seg1_end > built["header"][0]:
-        raise SystemExit(f"this build's segment 1 ends at {seg1_end:#x}, past Look A's header module at "
-                         f"{built['header'][0]:#x}: Look A does not fit this mix")
-    assert segs[-1][4] == len(e0), "bytes after the last segment"
     data = [bytearray(e0[q:q + n]) for _, q, n, _, _ in segs]
+    here = built["header"][0]
+    if seg1_end > here and (seg1_end <= RESERVE or any(data[1][here - SEG01_BASES[1]:RESERVE - SEG01_BASES[1]])):
+        raise SystemExit(f"this build's segment 1 ends at {seg1_end:#x}, past Look A's header module at "
+                         f"{here:#x}: Look A does not fit this mix")
+    assert segs[-1][4] == len(e0), "bytes after the last segment"
     bases = [d for d, _ in layout]
     boot, syms, reset = p["boot"], p["symbols"], p["reset"]
     m0, m0_syms = p["m0"], p["m0_symbols"]
@@ -175,15 +179,20 @@ def add(e0, live, p=None):
         seg[o:o + len(new)] = new
 
     def append(k, addr, code, limit):
-        """code at addr, at or after segment k's end, the gap zero."""
+        """code at addr, at or after segment k's end, the gap zero; or into zeros the build left there for it."""
         end = bases[k] + len(data[k])
-        assert end <= addr and addr + len(code) <= limit, f"{addr:#x} + {len(code)}: segment {k} ends at {end:#x}"
-        data[k] += bytes(addr - end) + code
+        assert addr + len(code) <= limit, f"{addr:#x} + {len(code)} past {limit:#x}"
+        if end <= addr:
+            data[k] += bytes(addr - end) + code
+        else:
+            o = addr - bases[k]
+            assert addr + len(code) <= end and not any(data[k][o:o + len(code)]), f"{addr:#x}: segment {k} holds code there"
+            data[k][o:o + len(code)] = code
 
-    # segment 1: header, reset copy, screens (spare local SRAM the live trials ran in; the top 4 KB stay free)
+    # segment 1: header, reset copy, screens (spare local SRAM the live trials ran in; the top 4 KB, RESERVE, stay free)
     append(1, *built["header"], p["reset_va"])
     append(1, p["reset_va"], reset, p["reset_end"])
-    append(1, *built["panel"], 0x10091000)
+    append(1, *built["panel"], RESERVE)
     # segment 2: the SDRAM parts after the program, for the reset copy
     sdram = [built["font"], built["far"], built["meter"], (p["boot_va"], boot)]
     spans = sorted((a, a + len(b)) for a, b in sdram)

@@ -131,11 +131,12 @@ def assemble(check=False):
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         obj, binary = os.path.join(d, "m.o"), os.path.join(d, "m.bin")
-        env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "lc"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "gc"))
+        import zig_env
+        env = zig_env.zig_env(os.path.join(d, "lc"))
         zig = [sys.executable, "-m", "ziglang"]
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", SRC, "-o", obj],
-                       check=True, timeout=60, env=env)
-        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=60, env=env)
+                       check=True, timeout=300, env=env)
+        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=300, env=env)
         code = open(binary, "rb").read()
     if check:
         if open(BIN, "rb").read() != code:

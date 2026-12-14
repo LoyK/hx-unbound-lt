@@ -316,6 +316,35 @@ def tramp_bytes():
     return struct.pack("<HHI", 0xF8DF, 0xF000, CAVE | 1)
 
 
+def branch_targets(seg2_va, seg2):
+    """Every b / bl / b.w / b<cond>(.w) / cbz / cbnz target in seg2 (a linear halfword sweep: over-approximates,
+    data decoded as code included)."""
+    out = set()
+    n = len(seg2) // 2
+    hw = struct.unpack("<%dH" % n, seg2[:2 * n])
+    for k in range(n):
+        h, pc = hw[k], seg2_va + 2 * k
+        if h & 0xF800 == 0xE000:                                         # b
+            off = (h & 0x7FF) << 1
+            out.add(pc + 4 + (off - 0x1000 if off & 0x800 else off))
+        elif h & 0xF000 == 0xD000 and (h >> 8) & 0xF < 0xE:              # b<cond> (T1)
+            off = (h & 0xFF) << 1
+            out.add(pc + 4 + (off - 0x200 if off & 0x100 else off))
+        elif h & 0xF500 == 0xB100:                                       # cbz / cbnz
+            out.add(pc + 4 + (((h >> 9) & 1) << 6 | ((h >> 3) & 0x1F) << 1))
+        elif h & 0xF800 == 0xF000 and k + 1 < n:
+            h2 = hw[k + 1]
+            s, j1, j2 = (h >> 10) & 1, (h2 >> 13) & 1, (h2 >> 11) & 1
+            if h2 & 0xD000 in (0xD000, 0x9000, 0xC000):                  # bl / b.w (T4) / blx
+                i1, i2 = 1 - (j1 ^ s), 1 - (j2 ^ s)
+                off = s << 24 | i1 << 23 | i2 << 22 | (h & 0x3FF) << 12 | (h2 & 0x7FF) << 1
+                out.add(pc + 4 + (off - (1 << 25) if s else off))
+            elif h2 & 0xD000 == 0x8000 and (h >> 6) & 0xF < 0xE:          # b<cond>.w (T3)
+                off = s << 20 | j2 << 19 | j1 << 18 | (h & 0x3F) << 12 | (h2 & 0x7FF) << 1
+                out.add(pc + 4 + (off - (1 << 21) if s else off))
+    return out
+
+
 def show(code, base):
     import capstone                     # (only for the listing; the build itself does not need it)
     md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)

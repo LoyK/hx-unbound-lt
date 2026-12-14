@@ -15,10 +15,11 @@ def assemble(src):
     with tempfile.TemporaryDirectory() as d:
         obj, binf = os.path.join(d, "m.o"), os.path.join(d, "m.bin")
         zig = [sys.executable, "-m", "ziglang"]
-        env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
+        import zig_env
+        env = zig_env.zig_env(os.path.join(d, "l"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", src, "-o", obj],
-                       check=True, timeout=60, env=env)
-        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binf], check=True, timeout=60, env=env)
+                       check=True, timeout=300, env=env)
+        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binf], check=True, timeout=300, env=env)
         code = open(binf, "rb").read()
     out = os.path.splitext(src)[0] + ".bin"
     open(out, "wb").write(code)

@@ -1,3 +1,4 @@
+import faulthandler
 import json
 import os
 import sys
@@ -67,6 +68,27 @@ def no_real_link_bridge(monkeypatch):
     for name in LINK_SETTINGS:
         monkeypatch.delenv(name, raising=False)
     guard_links(monkeypatch)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_configure(config):
+    """On Windows, pytest's faulthandler (enabled for the session) dumps the current thread only.
+
+    unicorn raises and handles one access violation of its own when a new Uc is first used (its first mem_map), and on
+    Windows faulthandler's exception handler sees that handled exception first and writes a traceback dump. With
+    all_threads (the default) the dump walks every thread's frames while the other threads run: in a pytest-xdist
+    worker its execnet thread, so now and then the dump itself faults and that fault reaches the test as an OSError
+    from uc_mem_map (access violation at a random address, or a stack overflow). Measured on tests/test_fn_pre_rules.py
+    at -n 16: 6 of 30 runs with a failure with all threads, 0 of 30 with the current thread only. A real crash still
+    gets its traceback (the crashing thread's)."""
+    if sys.platform != "win32" or not faulthandler.is_enabled():
+        return
+    try:
+        from _pytest.faulthandler import fault_handler_stderr_fd_key     # the file pytest's own plugin writes to
+        fd = config.stash[fault_handler_stderr_fd_key]
+    except (ImportError, KeyError):
+        fd = sys.__stderr__.fileno()
+    faulthandler.enable(file=fd, all_threads=False)
 
 
 def nam_json(weights, slimmable=False, metadata=None, **layer):

@@ -13,7 +13,8 @@
   floor_look.py look --input store.json --record FILE [--pace DUTY] [--json]
         the look only: which background each kind of block (set A), the theme pack (set B), set A or B (backgrounds.mode)
         and each stored preset ("stored") shows, and which capture picture each NAM capture slot shows (nam.slots: the
-        slot tables of the picture and icon stores; only the slots listed change, null takes a slot's picture off). Written to the eMMC headers (a few sectors) and, when Focus View and
+        slot tables of the picture and icon stores; only the slots listed change, null takes a slot's picture off and the
+        NAM block's own picture shows). Written to the eMMC headers (a few sectors) and, when Focus View and
         the chain icons have read the stores already, into their RAM copies, so the Floor changes at the next paint: no
         restart, no firmware change. A changed slot table also rewrites the manifest's slots and RECORD.
         A scene that is not on the Floor yet: nothing is written, exit 3 (send again), with `missing`. A capture picture
@@ -740,7 +741,7 @@ def look(inp, record_path):
                 rec["packs"] = dict(manifest["packs"], names=manifest["names"], by=manifest["by"])
             save_record(record_path, rec)
         if icons is not None:
-            icons_ram = _look_icons_ram(p, icon_tab, *icons)
+            icons_ram = _look_icons_ram(p, *icons)
         ram_hdr, ram_stb, ram_blt = ram_state(p)
         if blt is not None and ram_blt is not None:     # (the block table's copy: only where the firmware put one)
             for addr, blob in blt_writes(ram_blt, blt):
@@ -777,14 +778,16 @@ def look(inp, record_path):
 
 
 def _look_icons_emmc(p, icon_tab, rec, emmc):
-    """The icon store's capture slot table on the eMMC (its header sectors 3..4). -> (the icon header as it was, whether
-    the eMMC had the table already), for _look_icons_ram."""
+    """The icon store's capture slot table on the eMMC (its header sectors 3..4). A slot with no icon of its own gets the
+    NAM block's own icon (its map entry in that header), as a send writes it (floor_emmc_art.icons_build). -> (the table
+    as written, the icon header as it was, whether the eMMC had the table already), for _look_icons_ram."""
     ihdr = fea.floor_emmc.read(p, fea.ICON_STORE, 5)
     cap = rec["captures"]
     if ihdr[:4] != b"HXPI" or struct.unpack_from("<H", ihdr, 12)[0] != cap.get("icon_pictures"):
         raise Stop(4, "The chain icons on the Floor are not the ones last sent from here: Send to Floor again.")
     if any(v != 0xFFFF and v >= cap["icon_pictures"] for v in struct.unpack("<128H", icon_tab)):
         raise Stop(4, "This PC's record names a chain icon the Floor's store does not have: Send to Floor again.")
+    icon_tab = _own_icon_fill(ihdr, icon_tab, cap)
     same = ihdr[ICON_SLOTS:ICON_SLOTS + 256] == icon_tab
     if not same:
         new = bytearray(ihdr)
@@ -792,7 +795,17 @@ def _look_icons_emmc(p, icon_tab, rec, emmc):
         lo, hi = ICON_SLOTS // 512, (ICON_SLOTS + 256 + 511) // 512
         fea.floor_emmc.write(p, fea.ICON_STORE + lo, bytes(new[lo * 512:hi * 512]))
         emmc.append(f"icon header sectors {lo}..{hi - 1}")
-    return ihdr, same
+    return icon_tab, ihdr, same
+
+
+def _own_icon_fill(ihdr, icon_tab, cap):
+    """A capture slot with no icon of its own (0xFFFF) gets the NAM block's own icon: its map entry in the icon header
+    ihdr, as a send writes it (floor_emmc_art.icons_build). The table unchanged when that header has none."""
+    pid, n = struct.unpack_from("<H", ihdr, ICON_SLOTS - 8)[0], struct.unpack_from("<H", ihdr, 6)[0]
+    own = struct.unpack_from("<H", ihdr, 144 + 2 * pid)[0] if pid < n and 144 + 2 * pid < ICON_SLOTS - 8 else 0xFFFF
+    if own < cap["icon_pictures"]:
+        icon_tab = struct.pack("<128H", *[own if v == 0xFFFF else v for v in struct.unpack("<128H", icon_tab)])
+    return icon_tab
 
 
 def _look_icons_ram(p, icon_tab, ihdr, same):
@@ -1051,6 +1064,7 @@ def _target(inp, rec, st):
             raise Stop(4, "The chain icons on the Floor are not the ones last sent from here: Send to Floor again.")
         if any(v != 0xFFFF and v >= cap["icon_pictures"] for v in struct.unpack("<128H", icon_tab)):
             raise Stop(4, "This PC's record names a chain icon the Floor's store does not have: Send to Floor again.")
+        icon_tab = _own_icon_fill(icons, icon_tab, cap)       # (as look's: a slot with no icon shows the block's own)
     return {"hdr": new, "table": table, "icon_tab": icon_tab, "nam_slots": nam_slots, "caps": caps, "mode": mode,
             "set_b": slots_b is not None, "has_nam": has_nam, "blt": blt, "bmiss": bmiss}
 
