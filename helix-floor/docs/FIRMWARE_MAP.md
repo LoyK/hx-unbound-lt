@@ -450,6 +450,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `patch-atomic-stub` | `0x29f02100..0x29f0212c` | 44 B | live-tools | auto/floor_poke.py patch_atomic (most tools) | patch_atomic's interrupt-masked store stub (44 B for 4 words), during a call. | code |
 | · · `look-header-live-stub` | `0x29f02200..0x29f02220` | 32 B | live-tools | auto/look_header_live.py | look_header_live.py local-SRAM copy stub, during a call. | code |
 | · · `look-panel-live-relay` | `0x29f02300..0x29f02320` | 32 B | live-tools | auto/look_panel_live.py | look_panel_live.py widget-setter relay stub, during a call. | code |
+| · · `live-paint-stub` | `0x29f02400..0x29f0240c` | 12 B | live-tools | auto/floor_look.py live --paint layer, floor_look.py paint … | floor_look.py live --paint layer / paint: 12-byte stub calling REPAINT 0x2808a061(1, 0); put by single-byte pokes, checked in a peek window before any call. | code |
 | · · `sharc-stub` | `0x29f03000..0x29f03234` | 564 B | live-tools | auto/floor_sharc.py | sharc_ramboot.bin (564 B); after `spawn` a task sleeps forever inside it until power cycle. Overlaps clk_fix: hazard. | code |
 | · · `clk-fix-w1` | `0x29f03000..0x29f03080` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 1; stock tempo sites jump here until off/power cycle. Overlaps floor_sharc's stub: hazard. | code |
 | · · `clk-fix-w2` | `0x29f03080..0x29f03100` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 2, as W1. | code |
@@ -1105,7 +1106,7 @@ drawn" byte at `+0x24` [code]. Image widget layouts disagree between notes; see 
 | `0x20004569` | M0_I2S_START | function | audio core I2S start (called by idle) | look-a | code |
 | `0x200045c9` | M0_I2S_STOP | function | audio core I2S stop (called by idle; literal at 0x200009B8) | look-a | stock |
 | `0x28089e60` | render_task | function | Paints only the LAST node of view list 0x28175908 whose state bit 0 is set, into framebuffer 0x285a3f50 + 0xbb800 * [0x28173654], then flips (two buffers drawn in turn) | dsp-meter, focus-view | Floor |
-| `0x2808a061` | REPAINT | function | ask for a paint (as the stock's keys do) | live-tools, look-a | emulator |
+| `0x2808a061` | REPAINT | function | ask for a paint (as the stock's keys do): under lock 0x281752f4 ORs r0 into the home layer's request byte 0x28175304 and r1 into 0x281752f0, unlocks, gives semaphore … | live-tools, look-a | emulator |
 | `0x2808a974` | view_register | function | View registrar (Stomp 0x28db8594); node {state, paint, handler, data, prev, next} in list 0x28175908; boot registers 8 views at 0x28093592.. | dsp-meter | code |
 | `0x2808ab56` | boot_lcd_init | function | Boot LCD init: 800 x 480, BPP field 4, first framebuffer 0x285a3f50 (LPC43xx LCD at 0x40008000; local-SRAM init 0x10003360, frame swap 0x10003264) | screen-mirror | code |
 | `0x2808af14` | IMAGE_STORE_LOOKUP | function | image store lookup; dsp_meter list only | dsp-meter, focus-view | code |
@@ -2236,6 +2237,7 @@ Memory section's table of measured sizes. Groups:
 | `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:606 |  |  |
 | `NAM_BLOCK_LOOK` | experimental | off unless '1' (with NAM_EMMC_ART) | Per-block looks on Focus View: the block table (block_look.py); identify reply "blk" in feat. The builder's "Live look (preview)" toggle, with NAM_BRIDGE_PORT | NAM_EMMC_ART | helix-floor/floor/block_look.py:30 | test_block_look.py | block-look-20261212-SPMNL.hxf (027b603, before fe_pick's range check) on the owner's Floor 2026-12-12 |
 | `NAM_BRIDGE_PORT` | experimental | off | Second editor port 0x03F1 for HX Edit Unbound's link bridge (docs/BRIDGE_PORT.md). The builder's "Live look (preview)" toggle, with NAM_BLOCK_LOOK |  | helix-floor/floor/bridge_port.py:25 | helix-floor/floor/test_bridge_port.py; tests/test_bridge_port_firmware.py | passed live 2026-12-07 on the owner's Floor (SPMNL + the flag): state words 1 0 0x15, step 1 PASS plain and pipelined |
+| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:462 | test_floor_link.py |  |
 <!-- END TABLE -->
 
 Everyday flags. "Default" is the stage's own default; the builder's value follows in brackets.
@@ -2471,7 +2473,7 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x28082e00` | INPUT_NAMES | table | input names 0x40 apart by picker index | look-a | code |
 | `0x28083240` | OUTPUT_NAMES | table | output names 0x40 apart by picker index | look-a | code |
 | `0x28089e60` | render_task | function | Paints only the LAST node of view list 0x28175908 whose state bit 0 is set, into framebuffer 0x285a3f50 + 0xbb800 * [0x28173654], then flips (two buffers drawn in turn) | dsp-meter, focus-view | Floor |
-| `0x2808a061` | REPAINT | function | ask for a paint (as the stock's keys do) | live-tools, look-a | emulator |
+| `0x2808a061` | REPAINT | function | ask for a paint (as the stock's keys do): under lock 0x281752f4 ORs r0 into the home layer's request byte 0x28175304 and r1 into 0x281752f0, unlocks, gives semaphore … | live-tools, look-a | emulator |
 | `0x2808a0ac` | INVALIDATE_ALL | function | sets 0x281752f0 / 0x28175304 under lock 0x281752f4, gives semaphore 0x281752e8 | live-tools | Floor |
 | `0x2808a974` | view_register | function | View registrar (Stomp 0x28db8594); node {state, paint, handler, data, prev, next} in list 0x28175908; boot registers 8 views at 0x28093592.. | dsp-meter | code |
 | `0x2808ab56` | boot_lcd_init | function | Boot LCD init: 800 x 480, BPP field 4, first framebuffer 0x285a3f50 (LPC43xx LCD at 0x40008000; local-SRAM init 0x10003360, frame swap 0x10003264) | screen-mirror | code |

@@ -1,9 +1,9 @@
 """The Floor's manifest (HXMF): what the last finished send put on the Floor, kept on the Floor itself, so HX Edit Unbound's
 Art packs tab can say what is on *this* Floor instead of what this PC last sent (docs/PICTURE_STORE.md "Manifest").
 
-8 sectors at SECTOR (0x45fff0), just below the scene table (0x45fffe). Nothing else reads or writes there: the icon store's
-firmware read ends by 0x442800 (10 header + at most 10230 picture sectors), the scene table is 0x45fffe..0x45ffff and the
-backgrounds start at 0x460000. Layout, little-endian:
+8 sectors at SECTOR (0x45fff0), just below the block table (0x45fff8, block_look.py) and the scene table (0x45fffe).
+Nothing else reads or writes there: the icon store's firmware read ends by 0x442800 (10 header + at most 10230 picture
+sectors), the block table is 0x45fff8..0x45fffd, the scene table 0x45fffe..0x45ffff and the backgrounds start at 0x460000. Layout, little-endian:
 
     0  "HXMF"
     4  u16 format (1)
