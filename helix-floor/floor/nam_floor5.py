@@ -317,10 +317,20 @@ n_lev:
 P_LIM, LIM_TAG = npd.P_LIM, npd.LIM_TAG  # the block's layer limit: instance word P_LIM = LIM_TAG | the most layers it runs (as nam_pedal's)
 # (LAYERS) room in Block 3: the kernel never writes B3, so its save and restore go; the exit zeroes only the L registers
 # the kernel sets (L3, L10, L11: zeroed at the entry, never written); the cold code ends 2 words below Block 3's end (the
-# prof images' stamps, nam_multi.PROF_A/B), not 16
-LAYER_TRIM = (("    DM(SAVE + 36) = B3;\n", ""), ("    B3 = DM(SAVE + 36);\n", ""),
-              ("    L0 = 0; L1 = 0; L2 = 0; L3 = 0; L4 = 0; L5 = 0;\n    L8 = 0; L9 = 0; L10 = 0; L11 = 0;\n",
-               "    L0 = 0; L1 = 0; L2 = 0; L4 = 0; L5 = 0;\n    L8 = 0; L9 = 0;\n"))
+# prof images' stamps, nam_multi.PROF_A/B), not 16. B3's save word is SAVE + 36 in a NAM_PEDAL source (its packed
+# saves), SAVE + 34 without.
+LAYER_B3_SAVE = {True: 36, False: 34}
+
+
+def layer_trim(pedal):
+    """LAYER_TRIM for a kernel source with / without NAM_PEDAL: (anchor, replacement) pairs, each found exactly once."""
+    n = LAYER_B3_SAVE[bool(pedal)]
+    return ((f"    DM(SAVE + {n}) = B3;\n", ""), (f"    B3 = DM(SAVE + {n});\n", ""),
+            ("    L0 = 0; L1 = 0; L2 = 0; L3 = 0; L4 = 0; L5 = 0;\n    L8 = 0; L9 = 0; L10 = 0; L11 = 0;\n",
+             "    L0 = 0; L1 = 0; L2 = 0; L4 = 0; L5 = 0;\n    L8 = 0; L9 = 0;\n"))
+
+
+LAYER_TRIM = layer_trim(npd.PEDAL)           # this process's kernel at import (kernel_src asks layer_trim itself)
 LAYER_COLD_END = nm.B3_END - 2
 assert (nm.PROF_A, nm.PROF_B) == (LAYER_COLD_END, LAYER_COLD_END + 1)
 # the NAM Lite n models (stage_model adds each after NAM A2 Lite and the pedal; its graph sets P_LIM = LIM_TAG | n; stage_main
@@ -420,10 +430,11 @@ def kernel_src():
         for a, b in LAYER_PATCHES:
             assert src.count(a) == 1, a[:70]
             src = src.replace(a, b)
-        for a, b in LAYER_TRIM:
+        for a, b in layer_trim(PEDAL):               # this source's own B3 word (PEDAL as it is now)
             assert src.count(a) == 1, a
             src = src.replace(a, b)
         assert not re.search(r"\bL(3|10|11) = (?!0;)", src), "the kernel sets L3, L10 or L11: the exit must zero it"
+        assert not re.search(r"\bB3\b", src), "the kernel names B3: its save and restore must stay"
     if P9_SHARE and not KEEP_POLLS:      # room for it: the wait-poll count (REP R_POLLS /
         n = src.count(POLL_INC)          # R_MAXPOLLS) only fed the simulator's bench and the meters
         src = src.replace(POLL_INC, "")
@@ -1378,6 +1389,7 @@ class Layout(n2.Layout):
                 raise SystemExit(f"no room for {name} ({n} words): {rg.spare()}")
             alloc[name] = rg.take(r, n, even=even)
         self.alloc = alloc
+        self.sizes = sizes                               # {item: words}
         self.slot = [alloc[f"SLOT{j}"] for j in range(slots)]
         self.lb = [alloc["LB"] + 1 + self.lbw * b for b in range(NLB)]     # each buffer's row (its flag at -1)
         self.b3 = alloc["FLAGREP"]
@@ -1755,7 +1767,7 @@ class Rig(nf.Rig):
     def check_dma(self, inst, label):
         """nam_floor's rule, plus channel 0 may read the layer rows in DDR2 (TROWS)."""
         sd = (inst.sdram, inst.sdram + self.lay.sdram_words())
-        ir = (nm.IR_TOP - 0x800 + 1, nm.IR_TOP + 128 * 0x800)
+        ir = nf.lite_span() if nf.LITE_POOL else (nm.IR_TOP - 0x800 + 1, nm.IR_TOP + 128 * 0x800)
         tr = (self.lay.alloc["TROWS"], self.lay.ddr2_to)
         for out, ei, ii, n, em, im in self.dma.log:
             e0, e1 = sorted((ei, ei + (n - 1) * em))

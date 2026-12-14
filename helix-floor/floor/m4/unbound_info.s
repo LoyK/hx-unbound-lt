@@ -12,8 +12,17 @@
 @ ui_impl (the screen mirror's fm_regall when the mirror is built in, which runs the registrations and registers its own
 @ commands; else ui_stock, which runs the registrations the same way), then registers CMD. So the mirror needs no change
 @ and only one trampoline sits at 0x280ee594.
+@
+@ UI_MORE = 1 (the FN6c variant, m4/unbound_info_fn6c.bin; unbound_info.py assembles it with `.equ UI_MORE, 1` in front):
+@ after CMD, ui_regall calls ui_more when the build set it (FN6c: the store's nc_register, command 0x13), and the reply's
+@ table is read through ui_tabp (the build puts it elsewhere, so the module keeps the size of the image it replaces).
+@ UI_MORE = 0 assembles to m4/unbound_info.bin, byte for byte.
 .syntax unified
 .thumb
+
+.ifndef UI_MORE
+.equ UI_MORE, 0
+.endif
 
 .equ CMD, 0x4f                   @ not 0x53: that is a stock command, registered after ours at boot
 .equ SERVICE, 6
@@ -39,6 +48,12 @@ ui_regall:                          @ the registrations (entered by the trampoli
     ldr r3, ui_impl
     blx r3
     bl ui_register
+.if UI_MORE
+    ldr r3, ui_more                 @ FN6c: one more registration, when the build set the word
+    cbz r3, 1f
+    blx r3
+1:
+.endif
     movs r0, #0
     pop {r4, pc}
 
@@ -123,7 +138,11 @@ ui_cmd:                             @ r0 the editor's stream, r1 the request -> 
     mov r1, r7
     ldr r2, [r6]
     bl ui_write
+.if UI_MORE
+    ldr r1, ui_tabp                 @ FN6c: the table where the build put it
+.else
     adr r1, ui_table
+.endif
     ldr r2, ui_len
     bl ui_write
     ldr r1, =MFBUF
@@ -154,4 +173,10 @@ ui_impl:                            @ the build writes the mirror's fm_regall | 
     .word 0
 ui_len:                             @ the table's length, then the table (written by the build)
     .word 0
+.if UI_MORE
+ui_more:                            @ FN6c: a function (| 1) ui_regall calls after CMD's registration; 0 = none
+    .word 0
+ui_tabp:                            @ FN6c: the table's address
+    .word 0
+.endif
 ui_table:

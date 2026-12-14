@@ -226,6 +226,34 @@ def patches(syms):
     return out
 
 
+def site_stock():
+    """{va: the stock bytes} of every site the module writes (the boot's call, the reply lock's 12)."""
+    out = {SITE: bl(SITE, 0x280e9080), PREFIX_RESET: bytes.fromhex("02280c4b"), VT_FLUSH: struct.pack("<I", 0x2810b059)}
+    out.update({va: bytes.fromhex(want) for va, want, _, _ in REPLY_FUNCS})
+    out.update({va: bl(va, 0x281569f8) for va in UNLOCK_SITES})
+    return out
+
+
+def as_stock(im, va, n):
+    """im's n bytes at va, with the module's sites read as their stock bytes when the image has the module as built
+    (verify): another module's stock check that runs on an image built with the bridge port (the captures store's
+    and the info module's, after stage_main) checks the stock code around the sites. The patched functions still run
+    their stock code, under the reply lock. Without the module (or with anything else at a site) the bytes as they are."""
+    got = bytearray(im.rd(va, n))
+    sites = {s: b for s, b in site_stock().items() if s < va + n and va < s + len(b)}
+    if not sites:
+        return bytes(got)
+    try:
+        verify(im)
+    except AssertionError:
+        return bytes(got)
+    for s, b in sites.items():
+        for i, x in enumerate(b):
+            if va <= s + i < va + n:
+                got[s + i - va] = x
+    return bytes(got)
+
+
 def verify(im):
     code, syms = load()
     assert im.rd(REGION[0], len(code)) == code, "bridge port code"

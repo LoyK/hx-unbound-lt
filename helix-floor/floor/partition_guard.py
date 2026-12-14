@@ -23,6 +23,7 @@ import patch_amp as pa  # noqa: E402
 import stage_main  # noqa: E402
 
 INDEX = 0x2811619C
+STORE_RESERVED = (0x3C0000, 0x3C8100)    # sectors, end exclusive: the captures store (rJFS, 129 x 0x100); no partition may touch it
 
 
 def table(e0):
@@ -46,6 +47,9 @@ def check_data(data):
     parts = table(pa.get_entry_swapped(data, 0))
     bad, lines = [], []
     for i, (sec, size) in sorted(parts.items()):
+        if sec < STORE_RESERVED[1] and STORE_RESERVED[0] < sec + max(size, 1):
+            bad.append(f"Entry {i}'s partition ({sec:#x}, {size:#x} sectors) touches the reserved store range "
+                       f"{STORE_RESERVED[0]:#x}..{STORE_RESERVED[1]:#x}")
         n = len(pa.get_entry_swapped(data, i))
         room = size * 512
         lines.append(f"  Entry {i:2d}: {n:>10} B of {room:>10} B (partition {sec:#x}, {size:#x} sectors)")

@@ -25,10 +25,18 @@ builds answer 0x4f with an error status, and the editor then falls back to its o
 from the PC (HX Edit closed).
 
 m4/unbound_info.s goes after segment 1's bytes (local SRAM bank 2, behind the Focus View reader and the clock-stop
-wrappers when they are built in). It owns the trampoline at the editor's command registrations (0x280ee594): it runs
-the screen mirror's fm_regall when the mirror is built in, else its own copy of the stock registrations, then registers
-0x4f. Assembled with zig's clang like the mirror: `python unbound_info.py --assemble` writes m4/unbound_info.bin and
-checks m4/unbound_info.json (symbol offsets); `--check` verifies both without changing them.
+wrappers when they are built in); with NAM Full in its room in the tables' hole instead (fullnam_route.info_place, local
+SRAM bank 0; the code is position independent). It owns the trampoline at the editor's command registrations
+(0x280ee594): it runs the screen mirror's fm_regall when the mirror is built in, else its own copy of the stock
+registrations, then registers 0x4f. Assembled with zig's clang like the mirror: `python unbound_info.py --assemble`
+writes m4/unbound_info.bin and checks m4/unbound_info.json (symbol offsets); `--check` verifies both without changing
+them. Both also do the FN6c variant below (m4/unbound_info_fn6c.bin / .json).
+
+FN6c variant (UI_MORE = 1 in m4/unbound_info.s; build_fn6c, stage_full.fn6c_apply_e0): ui_regall calls the word
+ui_more after CMD's registration (the store's nc_register: command 0x13; 0 = none), and ui_cmd reads the table through
+the word ui_tabp. The build puts the bigger table (FN6C_FEATURES, the `store` map) in the tables' hole with the rest of
+the FN6c ARM tail, and pads the module to its room (NAM Full: fullnam_route.info_room), in place. table() and
+build() are the base module's and do not read the FN6c switches.
 """
 import json
 import os
@@ -41,12 +49,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "unbound_info.s")
 BIN = os.path.join(HERE, "m4", "unbound_info.bin")
 SYMS = os.path.join(HERE, "m4", "unbound_info.json")
+BIN_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.bin")      # UI_MORE = 1
+SYMS_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.json")
+VARIANTS = {False: (BIN, SYMS, ""), True: (BIN_FN6C, SYMS_FN6C, ".equ UI_MORE, 1\n")}
 ENABLED = os.environ.get("NAM_UNBOUND_INFO") != "0"      # on by default; NAM_UNBOUND_INFO=0 leaves it out
 CMD = 0x4f                              # stock uses 0x53; 0x50..0x52 are the mirror's
 FORMAT = 1
 REGALL = 0x280ee594
 MAX_TABLE = 200                         # the reply stays far below an editor message's size (the manifest adds 4 KB)
+MAX_TABLE_LITE = 256                    # a table whose `store` map has the kinds marker (NAM_STORE_LITE, nam_store.STORE_KINDS:
+                                        # 10 B more): its own limit, so the Full store's slot stays 200. Six NAM models on one build
+                                        # (ids 380, 383, 517, 768, 516, 572; 7 B a block) with the kinds marker: 223 B in the
+                                        # debug twin, 228 B with the "pair" feature too; the editor reads the table whole,
+                                        # with no size limit of its own
 VERSION = 1                             # the HX Unbound firmware's release number for HX Edit (1: the identify query)
+FN6C_VERSION = max(VERSION, 2)          # the FN6c table's: 2 = the capture store of format 2 (numbers 1..128), which
+                                        # HX Edit Unbound writes only to a Floor that says ver >= 2
 MANIFEST = (0x45FFF0, 8)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512)
 MFBUF = 0x29904000                      # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache
 
@@ -55,6 +73,11 @@ MFBUF = 0x29904000                      # m4/unbound_info.s: free SDRAM between 
 FEATURES = (("pair", "NAM_PAIR"), ("mirror", "NAM_SCREEN_MIRROR"), ("meter", "NAM_DSP_METER"),
             ("focus", "NAM_FOCUS_VIEW"), ("art", "NAM_EMMC_ART"), ("clk", "NAM_CLK_STOP"), ("irfilter", "NAM_IR_FILTER"),
             ("real", "NAM_NAMES"))
+# FN6c's ARM switches, reported only by the FN6c variant's table (table_fn6c): the base table never names them.
+# "store_debug" is the profile's (fn_profile): build_floor2.py --full sets NAM_STORE_DEBUG in the debug twin only, so
+# the release's table has "afb", "store" and "store_emmc" (and the base table's "mirror") and no "store_debug"
+FN6C_FEATURES = (("afb", "NAM_AFB"), ("store", "NAM_STORE_CMD"), ("store_emmc", "NAM_STORE_EMMC"),
+                 ("store_debug", "NAM_STORE_DEBUG"))
 
 # The addresses unbound_info.s uses, with their stock first bytes (the same ones the screen mirror checks)
 STOCK = (
@@ -108,23 +131,25 @@ def table(blocks, env=None):
                     + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
-    raw = bytes([raw[0] + 1]) + raw[1:] + pack("mf") + b"\xc5" + struct.pack(">H", MANIFEST[1] * 512)
+    raw = bytes([raw[0] + 1]) + raw[1:] + mf_head()
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"
     return raw
 
 
-def assemble(*, check=False, update_symbols=False):
-    """Assemble in temporary files; validate symbol layout before publishing (as screen_mirror.assemble)."""
+def assemble(*, check=False, update_symbols=False, fn6c=False):
+    """Assemble in temporary files; validate symbol layout before publishing (as screen_mirror.assemble).
+    fn6c: the FN6c variant (UI_MORE = 1) into m4/unbound_info_fn6c.bin / .json."""
+    bin_path, syms_path, pre = VARIANTS[fn6c]
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
-            g.write(f.read())
+            g.write(pre.encode("ascii") + f.read())
         zig = [sys.executable, "-m", "ziglang"]
-        env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "local-cache"),
-                   ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "global-cache"))
+        import zig_env
+        env = zig_env.zig_env(os.path.join(d, "local-cache"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", source, "-o", obj],
-                       check=True, timeout=60, env=env)
-        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=60, env=env)
+                       check=True, timeout=300, env=env)
+        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=300, env=env)
         with open(obj, "rb") as f:
             b = f.read()
         with open(binary, "rb") as f:
@@ -142,24 +167,25 @@ def assemble(*, check=False, update_symbols=False):
                 if name.startswith("ui_"):
                     syms[name] = val
     syms = dict(sorted(syms.items()))
-    expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
+    expected = json.load(open(syms_path)) if os.path.isfile(syms_path) else None
     if syms != expected and (check or (expected is not None and not update_symbols)):
         raise ValueError("Assembled unbound-info symbols differ from the committed map; review before --update-symbols.")
     if check:
-        with open(BIN, "rb") as f:
+        with open(bin_path, "rb") as f:
             if f.read() != code:
                 raise ValueError("Assembled unbound-info bytes differ from the committed binary.")
     else:
-        with open(BIN, "wb") as f:
+        with open(bin_path, "wb") as f:
             f.write(code)
         if syms != expected:
-            with open(SYMS, "w") as f:
+            with open(syms_path, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(fn6c=False):
+    bin_path, syms_path, _ = VARIANTS[fn6c]
+    return open(bin_path, "rb").read(), json.load(open(syms_path))
 
 
 def build(code_va, blocks, mirror_regall=None, env=None):
@@ -173,6 +199,91 @@ def build(code_va, blocks, mirror_regall=None, env=None):
     struct.pack_into("<II", out, syms["ui_impl"], impl, len(raw))
     assert syms["ui_len"] == syms["ui_impl"] + 4
     return bytes(out) + raw + bytes(-len(raw) % 4)
+
+
+def unpack(raw):
+    """pack's subset back to Python (the inverse of pack, for the build's own tables) -> (value, bytes used)."""
+    raw = bytes(raw)
+    t = raw[0]
+    if t == 0xc0:
+        return None, 1
+    if t in (0xc2, 0xc3):
+        return t == 0xc3, 1
+    if t < 0x80:
+        return t, 1
+    if t == 0xcd:
+        return struct.unpack(">H", raw[1:3])[0], 3
+    if 0xa0 <= t < 0xc0:
+        n = t & 0x1f
+        return raw[1:1 + n].decode("ascii"), 1 + n
+    if 0x90 <= t < 0xa0 or 0x80 <= t < 0x90:
+        n, at, out = t & 0x0f, 1, []
+        for _ in range(n * (2 if t < 0x90 else 1)):
+            v, k = unpack(raw[at:])
+            out.append(v)
+            at += k
+        return (dict(zip(out[::2], out[1::2])) if t < 0x90 else out), at
+    raise ValueError(f"not in pack's subset: {t:#x}")
+
+
+def mf_head():
+    """The table's last entry: the key "mf" and the head of its value (bin 16), whose bytes the module sends after it."""
+    return pack("mf") + b"\xc5" + struct.pack(">H", MANIFEST[1] * 512)
+
+
+def unpack_table(raw):
+    """The base table's bytes (table()) -> (blocks, feat names), checked to be exactly what table() builds from them:
+    the map with "ver", then the "mf" head, which the map's head counts (pack's subset only)."""
+    raw, tail = bytes(raw), mf_head()
+    assert raw.endswith(tail) and 0x81 <= raw[0] <= 0x8F, "the table does not end with the manifest's head"
+    data, used = unpack(bytes([raw[0] - 1]) + raw[1:-len(tail)])
+    assert used == len(raw) - len(tail) and isinstance(data, dict), "not one map"
+    assert set(data) == {"fmt", "blocks", "feat", "ver"} and data["fmt"] == FORMAT and data["ver"] == VERSION, data
+    blocks, feat = [tuple(b) for b in data["blocks"]], list(data["feat"])
+    again = pack({"fmt": FORMAT, "blocks": [list(b) for b in blocks], "feat": feat, "ver": VERSION})
+    assert bytes([again[0] + 1]) + again[1:] + tail == raw, "the table does not round-trip"
+    return blocks, feat
+
+
+def table_fn6c(blocks, feat, store=None, env=None):
+    """The FN6c variant's table: the base table's blocks and feat, FN6C_FEATURES by the switches, "ver" (FN6C_VERSION),
+    (NAM_STORE_CMD) the `store` map (nam_store.store_table(): ints, and the two ids as hex text, which the client reads
+    either way), then the "mf" head as table()'s (the module sends the manifest after the table in both variants). At
+    most MAX_TABLE bytes."""
+    env = os.environ if env is None else env
+    data = {"fmt": FORMAT, "blocks": [[int(pid), int(cost)] for pid, cost in blocks],
+            "feat": list(feat) + [name for name, flag in FN6C_FEATURES if env.get(flag) == "1"], "ver": FN6C_VERSION}
+    assert not ("store_debug" in data["feat"] and env.get("NAM_RELEASE") == "1"), "store_debug in a release's table"
+    assert (store is not None) == (env.get("NAM_STORE_CMD") == "1"), "the store map goes with NAM_STORE_CMD"
+    if store is not None:
+        data["store"] = dict(store)
+    raw = pack(data)
+    raw = bytes([raw[0] + 1]) + raw[1:] + mf_head()
+    assert raw[0] <= 0x8F
+    limit = max_table(store)
+    assert len(raw) <= limit, f"the FN6c info table is {len(raw)} bytes (its limit {limit})"
+    return raw
+
+
+def max_table(store=None):
+    """The FN6c table's limit: MAX_TABLE, or MAX_TABLE_LITE when the `store` map carries the kinds marker."""
+    import nam_store
+    return MAX_TABLE_LITE if store and nam_store.STORE_KINDS in store else MAX_TABLE
+
+
+def build_fn6c(code_va, size, impl, more, table_va, raw):
+    """The FN6c variant at code_va, `size` bytes (its room, at least the module it replaces; zero padding after the
+    words): ui_impl = impl (as the replaced module's), ui_more = more (| 1, or 0), ui_tabp = table_va, ui_len =
+    len(raw). The table itself (raw) is the caller's to place at table_va."""
+    code, syms = load(fn6c=True)
+    assert len(code) == syms["ui_table"] and code_va % 4 == 0 and table_va % 4 == 0
+    assert syms["ui_len"] == syms["ui_impl"] + 4 and syms["ui_more"] == syms["ui_len"] + 4 \
+        and syms["ui_tabp"] == syms["ui_more"] + 4 and syms["ui_table"] == syms["ui_tabp"] + 4
+    assert impl & 1 and (more == 0 or more & 1), (hex(impl), hex(more))
+    out = bytearray(code)
+    struct.pack_into("<4I", out, syms["ui_impl"], impl, len(raw), more, table_va)
+    assert len(out) <= size, f"the FN6c info module is {len(out)} bytes, the one it replaces {size}"
+    return bytes(out) + bytes(size - len(out))
 
 
 def tramp(target):
@@ -202,14 +313,16 @@ def apply(im, code_va, blocks, mirror):
 
 
 def check_stock_after_mirror(im):
+    import bridge_port                                  # (NAM_BRIDGE_PORT: PREFIX_RESET's entry is the reply lock's b.w)
     for va, want, what in STOCK[1:]:                    # the registrations' first 8 bytes hold the mirror's trampoline
-        got = im.rd(va, len(want) // 2).hex()
+        got = bridge_port.as_stock(im, va, len(want) // 2).hex()
         assert got == want, f"{va:#x} ({what}) is not stock: {got}"
 
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv)
-        print(f"{len(code)} bytes; {syms}")
+        for v in (False, True):
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, fn6c=v)
+            print(f"{'fn6c' if v else 'base'}: {len(code)} bytes; {syms}")
     else:
         print(__doc__)

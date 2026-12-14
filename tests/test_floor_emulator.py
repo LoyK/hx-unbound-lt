@@ -14,7 +14,7 @@ import pytest
 FLOOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "helix-floor", "floor")
 
 EMULATOR = ["test_dsp_meter", "test_focus_emmc", "test_block_look", "test_block_icons", "test_emmc_art", "test_clk_stop", "test_screen_mirror", "test_unbound_info", "test_floor_look",
-            "test_ir_filter"]
+            "test_ir_filter", "test_settings", "test_settings_m4", "test_settings_tab", "test_bridge_port"]
 
 
 def run(*args):
@@ -35,18 +35,19 @@ def test_background_store(script):
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 
-@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "block_look.py", "unbound_info.py", "ir_filter.py"])
+@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "block_look.py", "unbound_info.py", "ir_filter.py",
+                                    "nam_store.py", "nam_afb.py", "settings.py", "nam_title.py"])
 def test_committed_binary_matches_source(module):
     pytest.importorskip("ziglang")
     r = run(module, "--check")
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 
-# The pedal + meter + Look A mixes leave little room after segment 1: Look A's header module is at 0x1008cd00. Before the
-# identify query (2026-12) those mixes had 52 bytes free there; the query took 44 (48 with the names list). The editor
-# info module (code and table) may not grow past this without measuring those mixes again (builder mixes PML..SPMNL).
-# With live look (V) the reply's "feat" gains "blk" (4 bytes): PMNLV then has 0 bytes left before Look A (firmware_map.py
-# measure, 2026-12-13); the block look module itself goes in the seg0 cave in the pedal mixes.
+# The storeless pedal + meter + Look A layout (NAM_TABLES_SDRAM=1 without the captures store, measured PMNL+tables and
+# PMNLV+tables) puts the editor info module last after segment 1, right below Look A's header module at 0x1008cd00:
+# 404 bytes leave 4 there, and with live look (V: "blk" in the reply's "feat", 4 bytes) 408 leave 0. The builder's
+# mixes carry the store, which puts the module in the tables' hole; their room is held by the build's own asserts,
+# test_floor_web_build.py's test_live_look_fits_with_the_store and the worker's REFERENCE.
 INFO_MODULE_MAX = 404
 INFO_MODULE_MAX_LIVE = 408
 LOOK_A_ENV = {"NAM_PAIR": "1", "NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1", "NAM_PEDAL": "1", "NAM_LAYERS": "1",
@@ -61,4 +62,4 @@ def test_info_module_fits_before_look_a(live):
     env = dict(LOOK_A_ENV, NAM_BLOCK_LOOK="1") if live else LOOK_A_ENV
     most = INFO_MODULE_MAX_LIVE if live else INFO_MODULE_MAX
     got = len(unbound_info.build(0x10080000, blocks, None, env))
-    assert got <= most, f"the info module is {got} bytes: measure the P+M+L(+V) builder mixes (Look A) again"
+    assert got <= most, f"the info module is {got} bytes: measure PMNL+tables and PMNLV+tables (Look A) again"
