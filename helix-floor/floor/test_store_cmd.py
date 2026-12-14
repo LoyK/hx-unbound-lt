@@ -1258,6 +1258,37 @@ def test_token_and_continuation():
     assert fl.sb("CMODE") == 1
 
 
+def test_two_ports():
+    """0x13 on both editor ports (HX Edit's and the Live look bridge port, 0x03F1: one command table). Every reply goes
+    to the stream its request came on. The write gate and the staging are the store's, not a port's: an arm on one
+    port opens writes for both, and an upload begun on one can be finished on the other. The arm token is one word: the
+    two ports have their own session tasks, so if a second port's request is validated between a request's nc_valid
+    and its nc_sync, the first gets no reply and does nothing (no write, no other port's reply). The ops themselves
+    never overlap: nc_sync holds IR mutex A for the whole op."""
+    B = T.BRIDGE
+    fl = booted()
+    assert fl.op({1: 0x48, 12: NS.ARM_MAGIC, 13: 1}, port=B) == ("ok", {14: 1})        # armed from the bridge
+    assert fl.reply_streams == [B[0]]
+    d = payload(3)
+    assert fl.op(begin_p(3, k11=-1))[0] == "ok" and fl.reply_streams[-1] == T.STREAM    # begun on HX Edit's port
+    for off in range(0, len(d), NS.PUT_MAX):                                            # sent and committed on the bridge
+        piece = d[off:off + NS.PUT_MAX]
+        assert fl.op({1: OP["PUT"], 2: 9, 3: off, 4: piece}, port=B) == ("ok", {3: off + len(piece)})
+    assert fl.op({1: OP["COMMIT"], 2: 9}, port=B) == ("ok", {11: 1, 7: zlib.crc32(d)})
+    assert fl.op({1: 0})[1][14] == 0                                                    # the commit locked the gate
+    assert fl.op({1: 1})[1][1] == 1 and fl.reply_streams[-1] == T.STREAM                # listed on HX Edit's port
+    assert fl.op({1: 6, 11: 1, 9: cid_of(3)}, port=B) == ("err", -68)                  # locked for both ports
+    # one token: validated on HX Edit's port, then on the bridge's before the first one's sync
+    n = len(fl.replies)
+    assert fl.validate(msgpack.packb({1: 0})) == 0
+    assert fl.validate(msgpack.packb({1: 1}), port=B) == 0
+    assert fl.call(fl.cmd_fn("nc_sync"), T.STREAM, T.CTX) == 0 and len(fl.replies) == n          # the first: nothing
+    assert fl.call(fl.cmd_fn("nc_sync"), B[0], B[1]) == 0 and len(fl.replies) == n + 1           # the second: answered
+    assert fl.reply_streams[-1] == B[0] and fl.replies[-1][0] == "ok"
+    assert fl.call(fl.cmd_fn("nc_sync"), T.STREAM, T.CTX) == 0 and len(fl.replies) == n + 1      # and never later
+    assert not fl.writes or all(NS.BASE_SEC <= s < NS.END_SEC for s, _, _ in fl.writes)
+
+
 def test_put_resend_idempotent():
     fl = booted(armed=True)
     d = payload(4)
