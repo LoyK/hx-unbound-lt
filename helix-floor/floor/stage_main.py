@@ -544,12 +544,12 @@ def verify(e0, src_ni, new_ni, addrs, xeno_ni=None, extras=()):
             assert im.rd(va, len(b)) == b, f"IR filter patch at {va:#x}"
     if fe:
         assert im.rd(focus_emmc.VA, len(fe[0])) == fe[0], "Focus View eMMC reader"
+        assert all(im.rd(va, len(b)) == b for va, b in fe[1]), "Focus View eMMC reader's patches in the DSP meter"
     if blk:
         assert fe, "the block-look module without the Focus View reader"
         assert im.rd(blk[0], len(blk[1])) == blk[1], "block-look module"
         for off, b in block_look.patches(blk[0]).items():
             assert im.rd(focus_emmc.VA + off, 4) == b, f"Focus module site {off:#x} not pointed at the block-look module"
-        assert all(im.rd(va, len(b)) == b for va, b in fe[1]), "Focus View eMMC reader's patches in the DSP meter"
     for va, b in ir_title.site_patches(ca, cb).items():
         assert im.rd(va, len(b)) == b
     assert im.rd(ca, len(tcode)) == tcode

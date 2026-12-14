@@ -65,7 +65,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 };
 // The fingerprint of what the builds read (SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py) when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
-var INPUTS_SHA256 = "f5f47d7ccf3bc2ccb9a63652d1b849004f43566da79f2607059283c9c1f58888";
+var INPUTS_SHA256 = "8734d379257f427a1fe9161270db6291fde4e6780db9bdd32e8a3250248e73e2";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix.
 var BASE_ENV = {
