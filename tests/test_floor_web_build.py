@@ -385,7 +385,7 @@ def test_page_full_unticks_pedal():
     Look A ticks the meter)."""
     page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
     assert 'fullOpt.addEventListener("change", function () { if (fullOpt.checked) pedalOpt.checked = false; });' in page
-    assert 'pedalOpt.addEventListener("change", function () { if (pedalOpt.checked) fullOpt.checked = false; });' in page
+    assert 'pedalOpt.addEventListener("change", function () { if (pedalOpt.checked) { fullOpt.checked = false; setStore(); } });' in page
 
 
 def test_page_says_full_includes_the_other_blocks():
@@ -423,7 +423,7 @@ def test_page_has_no_look_pedal_names_filter_clash():
     assert "function ready() { var n = needsStore(); document.getElementById(\"storeNeeded\").hidden = !n; " \
         "buildBtn.disabled = busy || n || !stock.files.length || !agree.checked;" in page
     assert page.index('toggles.forEach(function (t) { t.addEventListener("change", ready); })') > \
-        max(page.index('pedalOpt.addEventListener("change"'), page.index('storeOpt.checked = true'))
+        max(page.index('pedalOpt.addEventListener("change"'), page.index('fullOpt.addEventListener("change", setStore);'))
     assert "too many" not in WORKER and WORKER.count("throw new Error(\"The new screens, NAM Pedal") == 1
 
 
@@ -433,13 +433,44 @@ def test_store_is_a_preview_off_by_default():
     NAM Full mix without C (build_floor2.py refuses C with F)."""
     page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
     assert re.findall(r"STORE_DEFAULT = (\w+);", page) == ["false"] and page.count("STORE_DEFAULT") == 2
-    assert "storeOpt.checked = STORE_DEFAULT || fullOpt.checked;" in page
+    assert "var storeChoice = STORE_DEFAULT;" in page and "function setStore() { storeOpt.checked = fullOpt.checked || storeChoice; }" in page
     assert 'data-opt="store"><div><b>NAM store (preview)</b>' in page
     store = re.search(r'data-opt="store">.*?</label>', page)[0]
     assert "January 1" in store and "User IR slots" in store, store
-    assert 'fullOpt.addEventListener("change", function () { if (fullOpt.checked) storeOpt.checked = true; });' in page
+    assert 'fullOpt.addEventListener("change", setStore);' in page
     assert "e.disabled = busy || (e === storeOpt && fullOpt.checked);" in page
     assert "if (options.full) options = Object.assign({}, options, { store: false });" in WORKER
+
+
+STORE_BOX_JS = r"""
+function box(c) { var b = { checked: !!c, on: [] }; b.addEventListener = function (e, f) { b.on.push(f); }; return b; }
+function click(b, v) { b.checked = v; b.on.forEach(function (f) { f(); }); }
+var boxes = { store: box(), full: box(), pedal: box(true) };
+var document = { querySelector: function (q) { return boxes[/data-opt="(\w+)"/.exec(q)[1]]; } };
+var storeOpt = boxes.store, fullOpt = boxes.full, pedalOpt = boxes.pedal;
+%s
+var seen = [];
+function look() { seen.push(storeOpt.checked); }
+look();                                               // the default
+click(fullOpt, true); look(); click(fullOpt, false); look();          // Full on, then off: back to the default
+click(storeOpt, true); click(fullOpt, true); look(); click(fullOpt, false); look();   // the user's own tick is kept
+click(storeOpt, false); click(fullOpt, true); click(pedalOpt, true); look();          // ticking Pedal unticks Full
+console.log(JSON.stringify(seen));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_store_box_goes_back_to_the_users_choice():
+    """Ticking NAM Full ticks the NAM store box; unticking it (or ticking NAM Pedal, which unticks NAM Full) puts the box
+    back to what the user had chosen, the default (off) until the user ticks it: the page's own lines, run by node."""
+    page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
+    lines = [l for l in page.splitlines() if l.startswith(("var STORE_DEFAULT", "var storeChoice", "function setStore",
+                                                           "storeOpt.addEventListener", "setStore();",
+                                                           "fullOpt.addEventListener", "pedalOpt.addEventListener"))]
+    assert len(lines) == 8, lines
+    r = subprocess.run(["node", "-e", STORE_BOX_JS % "\n".join(lines)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [False, True, False, True, True, False], r.stdout
 
 
 @pytest.mark.slow

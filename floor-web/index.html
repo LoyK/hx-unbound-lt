@@ -170,10 +170,13 @@ lookOpt.addEventListener("change", function () { if (lookOpt.checked) meterOpt.c
 liveOpt.addEventListener("change", function () { if (liveOpt.checked) meterOpt.checked = true; });     // so does live look
 meterOpt.addEventListener("change", function () { if (!meterOpt.checked) { lookOpt.checked = false; liveOpt.checked = false; } });
 var pedalOpt = document.querySelector('[data-opt="pedal"]');
-storeOpt.checked = STORE_DEFAULT || fullOpt.checked;
+var storeChoice = STORE_DEFAULT;     // the user's own choice for the NAM store box; NAM Full only overrides it while ticked
+function setStore() { storeOpt.checked = fullOpt.checked || storeChoice; }
+storeOpt.addEventListener("change", function () { if (!fullOpt.checked) storeChoice = storeOpt.checked; });
+setStore();
 fullOpt.addEventListener("change", function () { if (fullOpt.checked) pedalOpt.checked = false; });     // NAM Full already includes them
-fullOpt.addEventListener("change", function () { if (fullOpt.checked) storeOpt.checked = true; });      // and the NAM store (ready() locks it)
-pedalOpt.addEventListener("change", function () { if (pedalOpt.checked) fullOpt.checked = false; });
+fullOpt.addEventListener("change", setStore);                                                          // and the NAM store (ready() locks it)
+pedalOpt.addEventListener("change", function () { if (pedalOpt.checked) { fullOpt.checked = false; setStore(); } });
 toggles.forEach(function (t) { t.addEventListener("change", ready); }); ready();     // last, after the boxes above have settled
 buildBtn.addEventListener("click", async function () {
   busy = true; ready(); prog.hidden = false; prog.value = 0; logEl.textContent = "";

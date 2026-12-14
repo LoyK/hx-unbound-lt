@@ -299,7 +299,7 @@ var SOURCES = [
   "helix-floor/floor/m4/bridge_port.json",
   "helix-floor/floor/m4/ir_filter.bin",
   "helix-floor/floor/m4/ir_filter.json",
-  "helix-floor/floor/m4/ir_filter_lite.bin",         // (NAM_STORE_LITE's variant: every build)
+  "helix-floor/floor/m4/ir_filter_lite.bin",         // (NAM_STORE_LITE's variant: every store build)
   "helix-floor/floor/m4/ir_filter_lite.json",
   "helix-floor/floor/m4/ir_filter.s",                // (ir_filter.check_store_constants: the store equates the filter reads)
   "helix-floor/floor/m4/settings.bin",
@@ -315,7 +315,7 @@ var SOURCES = [
   "helix-floor/floor/m4/nam_store_cmd.json",
   "helix-floor/floor/m4/nam_store_emmc.bin",
   "helix-floor/floor/m4/nam_store_emmc.json",
-  "helix-floor/floor/m4/nam_store_cmd_lite.bin",     // (NAM_STORE_LITE's variants: every build)
+  "helix-floor/floor/m4/nam_store_cmd_lite.bin",     // (NAM_STORE_LITE's variants: every store build)
   "helix-floor/floor/m4/nam_store_cmd_lite.json",
   "helix-floor/floor/m4/nam_store_emmc_lite.bin",
   "helix-floor/floor/m4/nam_store_emmc_lite.json",
@@ -466,11 +466,11 @@ function envOf(o) {
 
 async function build(stock, options) {
   if (options.full && options.pedal) throw new Error("NAM Full already includes NAM Pedal and Lite blocks: switch NAM Pedal and Lite blocks off.");
+  if (options.look && !options.meter) throw new Error("The new screens need the DSP meter and Focus View: switch it on too.");
+  if (options.live && !options.meter) throw new Error("Live look needs the DSP meter and Focus View: switch it on too.");
   if (options.look && options.pedal && options.filter && (options.names || options.live) && !options.store && !options.full)
     throw new Error("The new screens, NAM Pedal and Lite blocks and the IR/NAM filter, with real-gear names or live look, do not fit in the firmware's free room together without the NAM store: with the store their modules move into the larger space the store build makes, so switch the NAM store on (or one of them off).");
   if (options.full) options = Object.assign({}, options, { store: false });   // NAM Full already includes the NAM store (no C)
-  if (options.look && !options.meter) throw new Error("The new screens need the DSP meter and Focus View: switch it on too.");
-  if (options.live && !options.meter) throw new Error("Live look needs the DSP meter and Focus View: switch it on too.");
   var mix = mixOf(options), n = 0;
   var total = options.full ? 2 : 8 + (options.splash ? 1 : 0) + (options.look ? 1 : 0);
   function step(text) { post({ type: "progress", step: ++n, of: total, text: text }); }
