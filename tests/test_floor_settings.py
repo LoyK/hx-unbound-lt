@@ -54,7 +54,7 @@ def reference(mix):
 
 # The plain mix (CLI, the worker's environment: the store in the tables' hole, no feature that declares a setting): the
 # worker's REFERENCE for the mix with no option. The framework-adds-nothing check pins the build itself.
-MAIN_PLAIN = "d20181b4bb33c4815fd5836fbf86889a"
+MAIN_PLAIN = "c9a69a985b3dc4fd8291ed899443c0ca"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
 NO_STORE = {"NAM_TABLES_SDRAM": "", "NAM_STORE_CMD": "", "NAM_STORE_EMMC": ""}

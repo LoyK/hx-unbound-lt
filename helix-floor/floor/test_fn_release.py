@@ -191,17 +191,17 @@ OVERLAY_ENV = "NAM_FN_OVERLAY"
 # The release carries the Lite captures in the store (fn_profile.RELEASE: NAM_STORE_LITE, NAM_LITE_POOL);
 # NAM_FN_FULL_ONLY (fn_profile.FULL_ONLY_ENV, FULL_ONLY_EXTRA as a build's extra) builds it without them: the Full-only's bytes, the fallback image.
 FULL_ONLY_EXTRA = ("NAM_FN_FULL_ONLY=1",)
-RELEASE_S4_MD5 = "d7bc645ae7df5a6cc0554dde5bcf8a01"     # the release --full s4 (the blank Full table, tables in SDRAM)
+RELEASE_S4_MD5 = "72c6cd880cfb6c08f2967f7b3faa62a2"     # the release --full s4 (the blank Full table, tables in SDRAM)
 FULL_ONLY_PLAIN_S4_MD5 = "d2f0a9f1edc06beb3e9c080a9d31ab23"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "5d56e7c628ec985284045aa842d449c4"
-LITE_RELEASE_MD5 = "2663570ff48e594ef7243d951ed3fb1b"
-FULL_ONLY_RELEASE_S4_MD5 = "12876d12ed6006deec0a36e543acc50d"
+LITE_RELEASE_S4_MD5 = "11f1c8c27d272b14d74ab3d785ba118a"
+LITE_RELEASE_MD5 = "5c7ca1e079690a1ac7f56d791a0709d8"
+FULL_ONLY_RELEASE_S4_MD5 = "564e9b4fd12446867a79c716dff0fdfc"
 FULL_ONLY_RELEASE_MD5 = "76d2050fe165cfa7c213f2345414f985"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "7e9d794837dcbe096c5c7984f25a91cf"
+LITE_NOFILTER_S4_MD5 = "af23efced7a1541449bd38e62e87bd7f"
 FULL_ONLY_NOFILTER_S4_MD5 = "02150cb1253cd156c910881561523af6"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
@@ -1263,7 +1263,7 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "d20181b4bb33c4815fd5836fbf86889a"   # the web builder's mix with no option (CLI build_floor2.py --mix
+MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's mix with no option (CLI build_floor2.py --mix
                                                      # none: BASE_ENV + NAM_DSP_OPT=1, the store in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
@@ -3327,7 +3327,7 @@ def test_addrs_by_name():
         return
     d = addrs_facts()
     assert d["kind"] == "Addrs" and d["fields"][:12] == ["a1", "a2", "la", "ca", "cb", "tcode", "mirror", "meter", "fe",
-                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st"], d
+                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st", "blk"], d
     assert d["live"]["settings"] == d["sett"][0] == d["own_live"]["settings"], d
     assert d["live"]["fs_tab"] == d["own_live"]["fs_tab"] and d["fs_next"] == 0, d
     print(f"    Addrs {d['fields']}; live.json settings {d['live']['settings']}, fs_tab {d['live']['fs_tab']}")
