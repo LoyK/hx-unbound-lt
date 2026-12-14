@@ -14,7 +14,9 @@ reply begins and sends them after the table, as they are. The PC checks them (ma
 manifest". So HX Edit Unbound learns what art is on the Floor in one request over its own link, with no developer file. A
 reply without "mf" (older builds) or no reply (stock) cannot say. Whether the Floor shows pictures at all is "art" in
 `feat`. `ver` is VERSION, the HX Unbound firmware's release number for HX Edit: 1 is the first with the identify query;
-it goes up when something HX Edit relies on changes. "real" in `feat`: the build has a names list (NAM_NAMES, the
+it goes up only when something every build relies on changes. An optional feature never changes it: it says itself in
+`feat`, so builds of different branches never disagree on what a number means. "blk" in `feat`: the build has the block
+table (block_look.py, NAM_BLOCK_LOOK=1, only with the eMMC pictures, so always with "art"). "real" in `feat`: the build has a names list (NAM_NAMES, the
 builder's "Show real-gear names"). (Room is short after segment 1 in the pedal + meter + Look A mixes: the module and its
 table may grow by at most what tests/test_floor_emulator.py's budget check allows.)
 
@@ -102,7 +104,8 @@ def table(blocks, env=None):
     data = {"fmt": FORMAT, "blocks": [[int(pid), int(cost)] for pid, cost in blocks],
             "feat": [name for name, flag in FEATURES if env.get(flag) == "1"
                      or (name == "focus" and env.get("NAM_EMMC_ART") == "1")     # the eMMC pictures imply Focus View
-                     or (name == "real" and env.get(flag))],
+                     or (name == "real" and env.get(flag))]
+                    + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
     raw = bytes([raw[0] + 1]) + raw[1:] + pack("mf") + b"\xc5" + struct.pack(">H", MANIFEST[1] * 512)

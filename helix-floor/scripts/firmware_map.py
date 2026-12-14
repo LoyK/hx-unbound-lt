@@ -618,7 +618,7 @@ def place(src, look):
                  for r in csv.DictReader(open(os.environ["NAM_NAMES"], encoding="utf-8"))}
     e0 = pa.get_entry_swapped(data, sm.E_MAIN)
     new0, _, _, addrs = sm.build_e0(e0, src_ni, nam["words"][2], len(nam["params"]), None, names, extras)
-    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole = addrs
+    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk = addrs
     im = sm.Image(new0)
     ends = [im.u32(sm.TAB1_END_PTR), a2 + 44 * pa._decode_thumb_movw(im.rd(sm.TAB2_CNT_INSN, 4))[1]]
     ends += [va + 48 * cnt for _, cnt, va in la]
@@ -637,6 +637,8 @@ def place(src, look):
         out.append(("clk-stop", ck[0], len(ck[1])))
     if ui:
         out.append(("unbound-info", ui[0], len(ui[1])))
+    if blk:
+        out.append(("block-look", blk[0], len(blk[1])))
     res = {"segments": [[hex(d), hex(n)] for _, _, n, d, _ in sm.segments(new0)],
            "placements": [{"module": n, "start": hex(s), "end": hex(s + size)} for n, s, size in sorted(out, key=lambda x: x[1])],
            "look": None}

@@ -113,7 +113,10 @@ older figure in FINDINGS (`0x298f03be`) came from reading that copy as code.
 IR-name title, then while there is room the screen mirror, the DSP meter and the IR filter [code]. Whatever does not
 fit, plus the modules that always go there, is appended **after segment 1**, from `0x1008ba38`: the Focus View reader
 (2,652 bytes), the clock-stop wrappers (176 bytes), the screen mirror on pedal builds (1,572 bytes), the editor info
-module (at most 404 bytes, 416 with the IR filter's name) and the IR filter when the cave is full [code]. Look A
+module (at most 404 bytes, 416 with the IR filter's name) and the IR filter when the cave is full [code]. The block-look
+module (336 bytes, `block_look.py`, with the Focus View reader) goes in the cave when it fits (the pedal + meter mixes),
+else last after segment 1 (the meter mixes without the pedal); it changes only two instructions of the Focus View reader,
+whose layout stays fixed [emulator]. Look A
 (savedadodo's) does not move: its header module starts at `0x1008cd00`, its reset stub at `0x1008e4e0`, its panel at
 `0x1008e540`, and it keeps `0x10091000..0x10092000` free [code]. `stage_look.py` refuses to add Look A when the
 appended modules run past `0x1008cd00` [emulator].
@@ -144,6 +147,13 @@ N real names, L Look A.
 | `PMNL+tables` | everything + Look A + NAM_TABLES_SDRAM=1 (PC build only) | 952 | 4 | fits |
 | `ML+filter` | meter + Look A + NAM_IR_FILTER=1 (PC build only) | 16 | 1,012 | fits |
 | `PMNL+filter` | everything + Look A + NAM_IR_FILTER=1 (PC build only): DOES NOT FIT | 372 | -8 | **does not fit** |
+| `MV` | the builder page: meter + live look | 16 | 1,252 | not asked |
+| `PMV` | pedal + meter + live look: the block look module in the seg0 cave | 608 | 4 | not asked |
+| `MLV` | meter + Look A + live look: the block look module after segment 1, before Look A | 16 | 1,252 | fits |
+| `PMNLV` | Nick's mix: every builder toggle on (rc-20261213-SPMNLV.hxf) | 608 | 0 | fits |
+| `PMNLV+tables` | PMNLV with NAM_TABLES_SDRAM (the tables and the bridge port share the Entry 2 copy) | 608 | 0 | fits |
+| `MLV+filter` | MLV with the IR filter (not a builder mix) | 16 | 664 | fits |
+| `PMNLV+filter` | PMNLV with the IR filter (not a builder mix; Look A did not fit before either) | 28 | -12 | **does not fit** |
 <!-- END TABLE -->
 
 The pedal + meter mixes leave 8 and 4 bytes; any mix with pedal, meter and the IR filter is 8 bytes over and cannot
@@ -238,6 +248,72 @@ moves (the freed table hole above, or a smaller module). Where each module lande
 | `PMNL+filter` | clk-stop | `0x1008c494..0x1008c544` | 176 |
 | `PMNL+filter` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PMNL+filter` | unbound-info | `0x1008cb68..0x1008cd08` | 416 |
+| `MV` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `MV` | model-tables | `0x100119a4..0x1001f1b4` | 55,312 |
+| `MV` | ir-title | `0x1001f1b4..0x1001f208` | 84 |
+| `MV` | screen-mirror | `0x1001f208..0x1001f82c` | 1,572 |
+| `MV` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
+| `MV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `MV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `MV` | unbound-info | `0x1008c544..0x1008c6c4` | 384 |
+| `MV` | block-look | `0x1008c6c4..0x1008c81c` | 344 |
+| `PMV` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `PMV` | model-tables | `0x100119a4..0x1001f40c` | 55,912 |
+| `PMV` | ir-title | `0x1001f40c..0x1001f484` | 120 |
+| `PMV` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
+| `PMV` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `PMV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `PMV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
+| `PMV` | unbound-info | `0x1008cb68..0x1008ccfc` | 404 |
+| `MLV` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `MLV` | model-tables | `0x100119a4..0x1001f1b4` | 55,312 |
+| `MLV` | ir-title | `0x1001f1b4..0x1001f208` | 84 |
+| `MLV` | screen-mirror | `0x1001f208..0x1001f82c` | 1,572 |
+| `MLV` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
+| `MLV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `MLV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `MLV` | unbound-info | `0x1008c544..0x1008c6c4` | 384 |
+| `MLV` | block-look | `0x1008c6c4..0x1008c81c` | 344 |
+| `PMNLV` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `PMNLV` | model-tables | `0x100119a4..0x1001f40c` | 55,912 |
+| `PMNLV` | ir-title | `0x1001f40c..0x1001f484` | 120 |
+| `PMNLV` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
+| `PMNLV` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMNLV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `PMNLV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `PMNLV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
+| `PMNLV` | unbound-info | `0x1008cb68..0x1008cd00` | 408 |
+| `PMNLV+tables` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `PMNLV+tables` | tables-hole | `0x100119a4..0x1001f40c` | 55,912 |
+| `PMNLV+tables` | ir-title | `0x1001f40c..0x1001f484` | 120 |
+| `PMNLV+tables` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
+| `PMNLV+tables` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMNLV+tables` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `PMNLV+tables` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `PMNLV+tables` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
+| `PMNLV+tables` | unbound-info | `0x1008cb68..0x1008cd00` | 408 |
+| `PMNLV+tables` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
+| `MLV+filter` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `MLV+filter` | model-tables | `0x100119a4..0x1001f1b4` | 55,312 |
+| `MLV+filter` | ir-title | `0x1001f1b4..0x1001f208` | 84 |
+| `MLV+filter` | screen-mirror | `0x1001f208..0x1001f82c` | 1,572 |
+| `MLV+filter` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
+| `MLV+filter` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `MLV+filter` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `MLV+filter` | unbound-info | `0x1008c544..0x1008c6cc` | 392 |
+| `MLV+filter` | ir-filter | `0x1008c6cc..0x1008c910` | 580 |
+| `MLV+filter` | block-look | `0x1008c910..0x1008ca68` | 344 |
+| `PMNLV+filter` | guard-hook | `0x10011870..0x100119a4` | 308 |
+| `PMNLV+filter` | model-tables | `0x100119a4..0x1001f40c` | 55,912 |
+| `PMNLV+filter` | ir-title | `0x1001f40c..0x1001f484` | 120 |
+| `PMNLV+filter` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
+| `PMNLV+filter` | ir-filter | `0x1001fc48..0x1001fe8c` | 580 |
+| `PMNLV+filter` | block-look | `0x1001fe8c..0x1001ffe4` | 344 |
+| `PMNLV+filter` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
+| `PMNLV+filter` | clk-stop | `0x1008c494..0x1008c544` | 176 |
+| `PMNLV+filter` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
+| `PMNLV+filter` | unbound-info | `0x1008cb68..0x1008cd0c` | 420 |
 <!-- END TABLE -->
 
 </details>
@@ -316,6 +392,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · · `arm-sdram-tables` | `0x28001000..0x28010a68` | 62 KB | nam-core | NAM_TABLES_SDRAM=1 | Table 1, Table 2 and relocated browser lists (55,912 B with NAM Pedal and Lite models; 55,312 B without) placed in the unused Entry 2 copy instead of the seg0 cave. | Floor |
 | · · · · · `nam-tables-sdram-home-4models` | `0x28001000..0x2800ea68` | 54 KB | nam-core | NAM_TABLES_SDRAM=1 NAM_PEDAL=1 NAM_LAYERS=1 | NAM_TABLES_SDRAM=1 with NAM_PEDAL=1 NAM_LAYERS=1 (4 models): Table 1 0x28001000, Table 2 0x280036c4, lists 0x2800c4e8 / 0x2800d748 / folder 0x2800e9a8 (192 B); cave hole … | code |
 | · · · · · · `nam-tables-sdram-home-plain` | `0x28001000..0x2800e810` | 54 KB | nam-core | NAM_TABLES_SDRAM=1 | NAM_TABLES_SDRAM=1, one-model (plain) mix: Table 1 0x28001000, Table 2 0x280036a0, lists 0x2800c440 / 0x2800d610 / folder 0x2800e7e0, copied from the cave (whose 55,312 … | code |
+| · · · · `bridge-port` | `0x28078000..0x2807a800` | 10 KB | bridge-port | NAM_BRIDGE_PORT=1 | NAM_BRIDGE_PORT's module: bp_init and the reply lock's code (632 B) at 0x28078000, then its data, zeros in the image: the service-table copy (+0x400), service 0's buffer … | emulator |
 | · · `stock-sdram-code` | `0x2807bdc0..0x28156d20` | 875 KB | stock |  | Main M4 code, rodata and veneers (rest of seg2). | stock |
 | · · · `stock-settings-long-labels` | `0x28097c58..0x28098acb` | 3,699 B | stock |  | Long setting labels, 27 bytes x IDs 0..0x88 (end computed) | code |
 | · · · `stock-settings-short-labels` | `0x28098acc..0x2809993f` | 3,699 B | stock |  | Short setting labels, 27 bytes x IDs 0..0x88 (end computed) | code |
@@ -354,6 +431,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · `focus-bg-hdr` | `0x29900800..0x29901800` | 4,096 B | focus-view | NAM_EMMC_ART=1 | Background section inside HDR (HDR + BG_HDR 2048); look_panel_live/floor_look/floor_emmc_art rewrite its rows (+14) and mode (+16) in place. | code |
 | · · · · `look-a-bg-header-use` | `0x29900800..0x29900810` | 16 B | look-a | Look A | BG_AT: the focus_emmc picture module's "HXBG" background header in RAM (focus_emmc's HDR copy at 0x29900000 + 2048); Look A reads the magic and rewrites the word at +12 … | code |
 | · · `focus-stb` | `0x29902000..0x29902400` | 1,024 B | focus-view | NAM_EMMC_ART=1 | Per-preset scene table copy (2 sectors), read at the first background. | code |
+| · · `focus-blt` | `0x29902400..0x29903000` | 3,072 B | focus-view | NAM_EMMC_ART=1 (NAM_BLOCK_LOOK=1) | Block table copy (6 sectors), read at the first Focus View paint (an empty format-1 table put there when the card has none); the tools change it live. | code |
 | · · `unbound-info-mfbuf` | `0x29904000..0x29905000` | 4,096 B | unbound-info | NAM_UNBOUND_INFO=1 | Manifest copy (8 sectors) read at every editor command 0x4f; contents stay. | code |
 | · · `focus-cache` | `0x29910000..0x29930000` | 128 KB | focus-view | NAM_EMMC_ART=1 | One Focus View picture, S <= 256 checked: 256 sectors at most. | code |
 | · · `ram-background-cache` | `0x29940000..0x29a00000` | 768 KB | focus-view | NAM_EMMC_ART=1 | BGCACHE: one background (BGMAX 0xc0000 bytes drawn; a read is at most 1,024 sectors = 0x80000 B). | emulator |
@@ -402,6 +480,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | `screen-mirror-module` | (moves) |  | screen-mirror | NAM_SCREEN_MIRROR=1 (set in every browser-builder mix) | screen mirror 1572 B (spy variant 1752 B); seg0 cave, or after seg1 when NAM_PEDAL: e.g. 0x1008c544 in pedal mixes (0x1001f208 in FOCUS15..27); RAM state fm_seq +992 .. | Floor |
 | · · `clk-stop-module` | (moves) |  | clk-stop | NAM_CLK_STOP=1 (set in every browser-builder mix) | two clock-stop wrappers, 176 B, after seg1 behind focus_emmc when present: e.g. 0x1008c494 in pedal/lite/Look A mixes (0x1008c0ac in FOCUS20); no RAM variables | Floor |
 | · · `unbound-info-module` | (moves) |  | unbound-info | NAM_UNBOUND_INFO unset or != 0 (default on) | unbound info (cmd 0x4f): 308 B code + table, 368..404 B measured, budget INFO_MODULE_MAX 404 below Look A at 0x1008cd00; e.g. | code |
+| `block-look-module` | (moves) |  | focus-view | NAM_EMMC_ART=1, NAM_BLOCK_LOOK=1 | per-block looks (fe_choose, fe_pick, the table lookup), 344 B: seg0 cave when it fits (0x1001fc48 in the pedal + meter mixes), else after seg1 behind the other modules … | emulator |
 | `ir-filter-module` | (moves) |  | ir-filter | NAM_IR_FILTER=1 (never set by the builder) | IR / NAM slot filter 580 B (if_cls class table 128 B at +452); seg0 cave if it fits, else after seg1 behind unbound info; no build placement seen in the notes | code |
 | · · `nam-table1` | `0x100119a4..0x10014044` | 9,888 B | nam-core |  | New Table 1 (model -> preset id, DSP cost), 12 B x rows: plain mix 824 rows = 9,888 B at 0x100119a4 (range given); 4-model mix 827 rows = 9,924 B at the same address. | code |
 | · · `nam-table2` | `0x10014044..0x1001cde4` | 35 KB | nam-core |  | New Table 2 (model -> short name, category, class, param counts), 44 B x rows: plain mix 36,256 B at 0x10014044 (range given); 4-model mix 36,388 B at 0x10014068. | code |
@@ -423,6 +502,7 @@ one is fixed, the check fails until it is taken off the list in `firmware_map.js
 | `ram-art-pics` | `focus-bg-hdr` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `look-a-bg-header-use` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `focus-stb` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
+| `ram-art-pics` | `focus-blt` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `unbound-info-mfbuf` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `focus-cache` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `ram-background-cache` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
@@ -570,10 +650,23 @@ the check lists that clash so it is visible until the PR is reconciled (see Glob
 | `0x280d0c78` | 8 | look-a | preset list routine that sets the first preset shown (view+0x5C) and fills the eight, first 8 B 2de9f04700f59756 | ldr.w pc,[pc]; .word 0x1008E5ED (lp_window, screen module VA+172, thumb) | runtime | stock | hash |
 | `0x280e01dc` | 4 | nam-core | TAB2_CNT_INSN movw ip, #823 | movw ip, #824+n | build | stock | hash |
 | `0x280e027c` | 4 | nam-core | literal word TAB2_BASE_PTR = stock Table 2 base 0x280e0280 | new Table 2 address | build | stock | hash |
+| `0x280ed5dc` | 4 | bridge-port | PREFIX_RESET (service): cmp r0, #2; ldr r3, [pc, #0x30] (=0x281c9114), its first two instructions: empties a service's reply head; used by 0x280f3a98, 0x280f42f0 and our … | b.w bp_reset (0x280781a8): for service 6 its caller takes the reply lock (a window, counted at 0x280784b8) until its next flush or port unlock; then the two instructions … | build | emulator | hash |
+| `0x280ed704` | 4 | bridge-port | the streamed reply (push.w {r4-r10, lr}): the first instruction of a stock function that builds a reply in the per-service head buffer (service 6: 0x281c919c, counted at … | b.w bp_r704 (0x280780f2): for a port whose session is on service 6 (port +0x500), the function runs under the reply lock (BP_LOCK, 0x280784b0); other services go … | build | emulator | hash |
+| `0x280ed960` | 4 | bridge-port | the reply (push.w {r4-r11, lr}): the first instruction of a stock function that builds a reply in the per-service head buffer (service 6: 0x281c919c, counted at … | b.w bp_r960 (0x28078110): for a port whose session is on service 6 (port +0x500), the function runs under the reply lock (BP_LOCK, 0x280784b0); other services go … | build | emulator | hash |
+| `0x280edbc4` | 4 | bridge-port | the plain ack (push.w {r4-r10, lr}): the first instruction of a stock function that builds a reply in the per-service head buffer (service 6: 0x281c919c, counted at … | b.w bp_rbc4 (0x2807812c): for a port whose session is on service 6 (port +0x500), the function runs under the reply lock (BP_LOCK, 0x280784b0); other services go … | build | emulator | hash |
+| `0x280ede04` | 4 | bridge-port | the multi-part reply (push.w {r4-r11, lr}): the first instruction of a stock function that builds a reply in the per-service head buffer (service 6: 0x281c919c, counted … | b.w bp_re04 (0x28078148): for a port whose session is on service 6 (port +0x500), the function runs under the reply lock (BP_LOCK, 0x280784b0); other services go … | build | emulator | hash |
 | `0x280ee594` | 8 | screen-mirror | editor command registrations (called once at boot from 0x28093404): push {r3,lr}; bl 0x280f0528; bl 0x280f01a4; ... | ldr.w pc,[pc,#-0]; .word fm_regall\|1 (fm_regall replays 0x280f0528, 0x280f01a4, continues at 0x280ee59e, then registers 0x52/0x51/0x50). | build | Floor | hash |
 | `0x280ee594` | 8 | unbound-info | editor command registrations: push {r3,lr}; bl 0x280f0528; bl 0x280f01a4; ... | ldr.w pc,[pc,#-0]; .word ui_regall\|1 (ui_regall calls ui_impl = fm_regall when the mirror is built, else ui_stock which replays the registrations; then registers 0x4f). | build | emulator | hash |
+| `0x280f3bd0` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f3a98, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x280f4432` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x280f4480` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x280f44ba` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x280f44d2` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x280f44fe` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
+| `0x2810be44` | 4 | bridge-port | MsgStreamPort's vtable (0x2810be38, set by its constructor 0x2810b7f4) +0xc: 0x2810b059, the port's "message complete" (every stream port's) | 0x280781cd (bp_flush): 0x2810b059, then the running task's reply-lock windows end (a load and a compare when it has none) | build | emulator | hash |
 | `0x28114d8c` |  | dfu-probe | reset tail of 0x28114d88 (only internal branches reach it) | jump to the probe, which writes "BootIntoDfu!" to 0x1001ff00, then waits 2 s and resets as stock | build | Floor |  |
 | `0x28114d9c` | 8 | dfu-probe | bl 0x28110b60; b 0x28114d8c; nop (update-mode branch of the reset routine) | ldr.w pc,[pc]; .word 0x10011871 (probe writes "BootIntoDfu!" to 0x1001ff00 then continues as stock) | build | Floor | hash |
+| `0x28115982` | 4 | bridge-port | bl 0x280e9080 (the boot's call of the editor server's init, appEditServer.c: server 0x281bb7d0, port 0xED, its task) | bl 0x28078000 (bp_init: stock's init, its result returned unchanged, then a second editor server bound to 0xF1 = port 0x03F1, with its own service-table copy, mask word … | build | emulator | hash |
 | `0x281342d0` | 4 | nam-core | BLIST_PTR_TAB slot 44 (11,0) list pointer | relocated list address | build | stock | hash |
 | `0x281342d8` | 4 | nam-core | BLIST_PTR_TAB slot 46 (11,2) list pointer | relocated list address | build | stock | hash |
 | `0x281342e8` | 4 | nam-core | BLIST_PTR_TAB slot 50 (12,2) list pointer (empty in stock) | new NAM folder list address | build | stock | hash |
@@ -1785,7 +1878,7 @@ readable names [stock].
 | · · `emmc-icons` | `0x44000a..0x442800` | 10,230 sectors | picture-store |  | Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). | Floor |
 | · · `emmc-unused-after-icons` | `0x442800..0x45fff0` | 120,816 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the manifest. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
 | · · `emmc-manifest` | `0x45fff0..0x45fff8` | 8 sectors | picture-store |  | Art packs manifest "HXMF": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. | Floor |
-| · · `emmc-unused-after-manifest` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Unused 6 sectors between the manifest and the scene table. | code |
+| · · `emmc-block-table` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Block table "HXBL": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 \| who (the model's preset id, or 0x8000 \| NAM capture slot), u32 value = … | emulator |
 | · · `emmc-scene-table` | `0x45fffe..0x460000` | 2 sectors | picture-store |  | Per-preset scene table "HXSB": u16 N (<= 1016), u8 scene[setlist x 128 + preset]; 2 sectors. | emulator |
 | · · `emmc-backgrounds` | `0x460000..0x496ee8` | 225,000 sectors | picture-store |  | Focus View backgrounds: 288 rows of 800 RGB555 pixels = 900 sectors each, up to 250 (the firmware's count limit), so at most 0x496ee8 with 900-sector scenes (a header … | Floor |
 | · · `emmc-unused-after-backgrounds` | `0x496ee8..0x760000` | 2,920,728 sectors | picture-store |  | Unused to the card's end (past the largest background set the firmware accepts at 900 sectors a scene). | code |
@@ -1847,6 +1940,7 @@ manifest, with test vectors in `test_picture_store_doc.py` [emulator].
 | `0x44000a..0x4427ff` | at most 10,230 sectors: 1,705 icons of 36 px | block icons | same | same, with the header, in reads of up to 1,024 sectors |
 | `0x442800..0x45ffef` | about 121,840 sectors | unused | - | - |
 | `0x45fff0..0x45fff7` | 8 sectors | Art packs manifest `HXMF` | `floor_look.py`; cleared by the others | `unbound_info` (command `0x4f`), on request |
+| `0x45fff8..0x45fffd` | 6 sectors: 383 entries | block table `HXBL` (per-block looks) | `floor_look.py` (contract 7, on a firmware with it) | `block_look` (`bl_load`), once |
 | `0x45fffe..0x45ffff` | 2 sectors | per-preset scene table `HXSB` | `floor_emmc_art.py stored`, `floor_look.py` | `fe_stored`, once |
 | `0x460000..` | up to 250 x 900 sectors, ends by `0x496ee8` | backgrounds, 288 rows of 800 px | `floor_emmc_art.py`, `floor_look.py` | `fe_bg`, one per slot change |
 
@@ -1872,7 +1966,9 @@ against the real card [code].
 ### The access path
 
 The stock routines are a sector read at `0x1000504c(buffer, sector, count)` and a sector write at
-`0x10005194(buffer, sector, count)`, both in local SRAM, returning 0 or a negative value; they check bounds against
+`0x10005194(buffer, sector, count)`, both in local SRAM, returning a negative value on error and otherwise >= 0, not
+always 0: the read gave 512 for one sector [Floor, 2026-12-09: the first live-look save, whose chain gated on 0,
+stopped after its first read]; every firmware caller tests < 0 [code]. They check bounds against
 the card's sector count and take the card's lock, and every stream (both SHARC boot streams too) goes through them
 [code], used live since 2026-11-14 [Floor].
 
@@ -2138,6 +2234,8 @@ Memory section's table of measured sizes. Groups:
 | `HX_STOMP_HXF` | tool | the Stomp 3.80.0 .hxf in the repo root | Stomp stock file hx_ctl reads factory presets from |  | helix-floor/floor/auto/hx/hx_ctl.py:202 |  |  |
 | `HX_NO_NOTIFY` | tool | off | hx_ctl: do not open the notify channel |  | helix-floor/floor/auto/hx/hx_ctl.py:594 |  |  |
 | `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:606 |  |  |
+| `NAM_BLOCK_LOOK` | experimental | off unless '1' (with NAM_EMMC_ART) | Per-block looks on Focus View: the block table (block_look.py); identify reply "blk" in feat. The builder's "Live look (preview)" toggle, with NAM_BRIDGE_PORT | NAM_EMMC_ART | helix-floor/floor/block_look.py:30 | test_block_look.py | block-look-20261212-SPMNL.hxf (027b603, before fe_pick's range check) on the owner's Floor 2026-12-12 |
+| `NAM_BRIDGE_PORT` | experimental | off | Second editor port 0x03F1 for HX Edit Unbound's link bridge (docs/BRIDGE_PORT.md). The builder's "Live look (preview)" toggle, with NAM_BLOCK_LOOK |  | helix-floor/floor/bridge_port.py:25 | helix-floor/floor/test_bridge_port.py; tests/test_bridge_port_firmware.py | passed live 2026-12-07 on the owner's Floor (SPMNL + the flag): state words 1 0 0x15, step 1 PASS plain and pipelined |
 <!-- END TABLE -->
 
 Everyday flags. "Default" is the stage's own default; the builder's value follows in brackets.
@@ -2466,6 +2564,11 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x280ed5b8` | PREFIX | function | reply prefix getter | screen-mirror, unbound-info | stock |
 | `0x280ed5dc` | PREFIX_RESET | function | reply prefix reset | screen-mirror, unbound-info | stock |
 | `0x280ed620` | REPLY_HEAD | function | reply map head writer | screen-mirror, unbound-info | stock |
+| `0x280ed704` | EDITOR_REPLY_STREAM | function | (port, transfer, ?, fresh): a reply whose result is read from a file stream in 512-byte chunks (transfer object +0x68); fresh != 0 empties and encodes the head itself | bridge-port | stock |
+| `0x280ed960` | EDITOR_REPLY | function | (port, seq, status, result, [sp] result length): the editor's reply {0x66: seq, 0x67: status, 0x68: result}: empties the service's head buffer, encodes the head into it, … | bridge-port | stock |
+| `0x280edac0` | EDITOR_REPLY_ERROR | function | (port, seq, error): an error reply (status 0xff, result {0x6f: error}) through 0x280ed960 | bridge-port | stock |
+| `0x280edbc4` | EDITOR_REPLY_ACK | function | (port, seq): a reply with status 0 and result nil, built as 0x280ed960's | bridge-port | stock |
+| `0x280ede04` | EDITOR_REPLY_FILES | function | (port, transfer, ?): a reply per file through 0x280ed704, emptying the head buffer between them | bridge-port | stock |
 | `0x280ee19c` | REGISTER | function | editor command table setter | screen-mirror, unbound-info | stock |
 | `0x280ee33a` | editor_first_message | function | Decodes a 3-field msgpack map: key 100 opcode, 101 args, 102 transaction; opcode < 124; 254 / 255 special at 0x280ee50e / 0x280ee568; continued messages 0x280ee2bc |  | code |
 | `0x280ee594` | EDITOR_REGISTRATIONS | function | editor's command registrations, called once at boot from 0x28093404 (trampoline site) | screen-mirror, unbound-info | stock |
@@ -2483,6 +2586,7 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x28108888` | pool_alloc | function | Fixed-block pool allocate. |  | stock |
 | `0x281088c8` | pool_free | function | Fixed-block pool free. |  | stock |
 | `0x28109a84` | err_minus3 | function | returns -3 (0xfffffffd): no store / no limits |  | stock |
+| `0x2810be38` | MSGSTREAMPORT_VTABLE | table | MsgStreamPort's vtable (read 0x2810aa55, write 0x2810a929, 0x2810ab8d, message complete 0x2810b059), set by the constructor 0x2810b7f4; the bridge port's reply lock … | bridge-port | stock |
 | `0x2810be98` | app_dsp_message_layer | function | App-level DSP message layer (task prio 0x3c, queues); per-DSP channels 0x2810bf34 (0x98-byte records at 0x2820093c), enabled by 0x2810bfc8 |  | code |
 | `0x2810fbf0` | usb_midi_receiver | function | USB MIDI receiver registered by init 0x2810ff70; callback 0x2811007c (installed at 0x281106e8) walks listener list +0x0c; list select 0x28110248 (mask bit 0x02 = USB); … |  | code |
 | `0x28110b60` | boot_flag_write | function | Persistent boot flag writer (older notes: 'demo setting writer', demoMode.c) | dfu-probe | Floor |
@@ -2559,11 +2663,12 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x28155f34` | MEMSET | function | memset | dsp-meter, focus-view, live-tools | stock |
 | `0x28156771` | TASK_CREATE | function | creates a task (stopped) | look-a | emulator |
 | `0x281567b0` | DSP_SEND_VENEER | function | veneer whose word is patched | ir-filter | stock |
-| `0x281567e0` | mutex_take | function | takes the settings mutex (GET_VALUE / store get / setter) |  | stock |
+| `0x281567e0` | mutex_take | function | the RTOS's recursive mutex lock (veneer: ldr.w pc, [pc]; .word 0x10089149); a mutex is {owner task, count}, zero = free. |  | stock |
 | `0x28156870` | PRESENT_TRAMPOLINE | function | frame present trampoline in SDRAM (ldr.w pc,[pc]; literal 0x100032F9, body in local SRAM); Look A's draw runs just before it | look-a | stock |
 | `0x281568b8` | SR_FULL_281568b8 | function | sr_full step called by sharc_ramboot sr_full (dev mode) | live-tools | code |
+| `0x281569a8` | current_task | function | () -> the running task's entry in the task table (veneer to 0x100896b5): what a mutex's owner word holds | bridge-port | stock |
 | `0x281569e8` | SR_FULL_281569e8 | function | sr_full step called by sharc_ramboot sr_full (dev mode) | live-tools | code |
-| `0x281569f8` | mutex_give | function | releases the settings mutex |  | stock |
+| `0x281569f8` | mutex_give | function | the RTOS's recursive mutex unlock (veneer: ldr.w pc, [pc]; .word 0x10089169); releases the settings mutex, each editor server's port mutex and the bridge port's reply … |  | stock |
 | `0x28156a48` | SR_FULL_28156a48 | function | sr_full step called by sharc_ramboot sr_full (dev mode) | live-tools | code |
 | `0x28156ac9` | TASK_START | function | starts a task | look-a | emulator |
 | `0x28156af1` | DELAY | function | system delay (SDRAM trampoline at 0x28156AF0 -> 0x1008971D) | look-a | stock |
@@ -2641,6 +2746,8 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x281b9200` | SLIDERS | data | six sliders 0x5C apart (stock y 425): +4 y, +0x1C colour 24-bit, +0x30 value float 0..1, +0x3D shown, +0x58 surface | look-a | code |
 | `0x281b9518` | METER_SCALE | data | the panel level meter's scale picture | look-a | code |
 | `0x281b9630` | PANEL_SLIDERS_2 | data | 3 more sliders 0x5C apart (panel row) | look-a | code |
+| `0x281c9114` | EDITOR_REPLY_HEADS | data | 3 x {length, buffer, 100}: the reply heads per service (2: 0x281c9200, 6: 0x281c919c, others: 0x281c9138), filled at boot by 0x280ed488; one per service, so two sessions … | bridge-port | stock |
+| `0x281c9264` | EDITOR_REPLY_WRITERS | data | 3 x {context (a head), write 0x280ed461}: the encoders into the reply heads (PREFIX_RESET's and REPLY_WRITER's) | bridge-port | stock |
 | `0x281c927c` | EDITOR_CMD_TABLE | table | editor command table (Floor registers 112) | live-tools, screen-mirror, unbound-info | Floor |
 | `0x281c98c4` | CMD_0x50_CHECK_PTR | data | 0x50's params-check pointer, replaced by live_bulk | live-tools | Floor |
 | `0x281db590` | fs_object | data | file-system object used by the Globals reader |  | stock |

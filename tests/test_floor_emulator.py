@@ -13,7 +13,7 @@ import pytest
 
 FLOOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "helix-floor", "floor")
 
-EMULATOR = ["test_dsp_meter", "test_focus_emmc", "test_block_icons", "test_emmc_art", "test_clk_stop", "test_screen_mirror", "test_unbound_info", "test_floor_look",
+EMULATOR = ["test_dsp_meter", "test_focus_emmc", "test_block_look", "test_block_icons", "test_emmc_art", "test_clk_stop", "test_screen_mirror", "test_unbound_info", "test_floor_look",
             "test_ir_filter"]
 
 
@@ -35,7 +35,7 @@ def test_background_store(script):
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 
-@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "unbound_info.py", "ir_filter.py"])
+@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "block_look.py", "unbound_info.py", "ir_filter.py"])
 def test_committed_binary_matches_source(module):
     pytest.importorskip("ziglang")
     r = run(module, "--check")
@@ -45,14 +45,20 @@ def test_committed_binary_matches_source(module):
 # The pedal + meter + Look A mixes leave little room after segment 1: Look A's header module is at 0x1008cd00. Before the
 # identify query (2026-12) those mixes had 52 bytes free there; the query took 44 (48 with the names list). The editor
 # info module (code and table) may not grow past this without measuring those mixes again (builder mixes PML..SPMNL).
+# With live look (V) the reply's "feat" gains "blk" (4 bytes): PMNLV then has 0 bytes left before Look A (firmware_map.py
+# measure, 2026-12-13); the block look module itself goes in the seg0 cave in the pedal mixes.
 INFO_MODULE_MAX = 404
+INFO_MODULE_MAX_LIVE = 408
 LOOK_A_ENV = {"NAM_PAIR": "1", "NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1", "NAM_PEDAL": "1", "NAM_LAYERS": "1",
               "NAM_DSP_METER": "1", "NAM_FOCUS_VIEW": "1", "NAM_EMMC_ART": "1", "NAM_NAMES": "/work/names.csv"}
 
 
-def test_info_module_fits_before_look_a():
+@pytest.mark.parametrize("live", [False, True])
+def test_info_module_fits_before_look_a(live):
     sys.path.insert(0, FLOOR)
     import unbound_info
     blocks = [(380, 3250), (381, 3250), (382, 3250), (383, 3250)]
-    got = len(unbound_info.build(0x10080000, blocks, None, LOOK_A_ENV))
-    assert got <= INFO_MODULE_MAX, f"the info module is {got} bytes: measure the P+M+L builder mixes (Look A) again"
+    env = dict(LOOK_A_ENV, NAM_BLOCK_LOOK="1") if live else LOOK_A_ENV
+    most = INFO_MODULE_MAX_LIVE if live else INFO_MODULE_MAX
+    got = len(unbound_info.build(0x10080000, blocks, None, env))
+    assert got <= most, f"the info module is {got} bytes: measure the P+M+L(+V) builder mixes (Look A) again"
