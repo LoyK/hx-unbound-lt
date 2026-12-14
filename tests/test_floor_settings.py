@@ -30,7 +30,7 @@ def build(tmp_path, mix="", **extra):
     env = dict(os.environ)
     env.update(re.findall(r'(\w+): "([^"]*)"', WORKER.split("var BASE_ENV")[1].split("};")[0]))
     toggles = WORKER.split("var TOGGLE_ENV")[1].split("};\n")[0]
-    for letter, key in (("P", "pedal"), ("M", "meter")):
+    for letter, key in (("P", "pedal"), ("M", "meter"), ("C", "store")):
         if letter in mix:
             env.update(re.findall(r'(\w+): "([^"]*)"', re.search(key + r": \{([^}]*)\}", toggles).group(1)))
     env["NAM_DSP_OPT"] = "1"
@@ -49,11 +49,11 @@ def build(tmp_path, mix="", **extra):
 
 
 def reference(mix):
-    return dict(re.findall(r'"([SPMN]*)": "([0-9a-f]{32})"', WORKER.split("var REFERENCE")[1].split("};")[0]))[mix]
+    return dict(re.findall(r'"([SPMNLCFIV]*)": "([0-9a-f]{32})"', WORKER.split("var REFERENCE")[1].split("};")[0]))[mix]
 
 
-# The plain mix (CLI, the worker's environment: the store in the tables' hole, no feature that declares a setting): the
-# worker's REFERENCE for the mix with no option. The framework-adds-nothing check pins the build itself.
+# The store's plain mix C (CLI, the worker's environment: the store in the tables' hole, no feature that declares a
+# setting): the worker's REFERENCE["C"]. The framework-adds-nothing check pins the build itself.
 MAIN_PLAIN = "c9a69a985b3dc4fd8291ed899443c0ca"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
@@ -62,8 +62,8 @@ PM_NO_STORE = "a13538a3f0b74e6eddbb1fcdd06c9134"
 
 
 def test_no_settings_no_module(tmp_path):
-    md5, log, live, _ = build(tmp_path)
-    assert md5 == MAIN_PLAIN
+    md5, log, live, _ = build(tmp_path, "C")
+    assert md5 == MAIN_PLAIN == reference("C")
     assert "settings:" not in log and "settings" not in live
 
 
@@ -297,10 +297,10 @@ def test_look_a_builds_over_the_settings_module(tmp_path):
 
 
 def test_settings_in_the_hole(tmp_path):
-    """The builder's PM (the store, stage_store): the settings module in its room in the tables' hole, below the info
+    """The builder's PMC (the store, stage_store): the settings module in its room in the tables' hole, below the info
     module's room; segment 1 ends with the screen mirror (no reserve in use); Look A builds on it."""
-    md5, log, live, out = build(tmp_path, "PM")
-    assert md5 == reference("PM")
+    md5, log, live, out = build(tmp_path, "PMC")
+    assert md5 == reference("PMC")
     import patch_amp as pa  # noqa: E402
     import stage_look  # noqa: E402
     import stage_main  # noqa: E402

@@ -720,8 +720,8 @@ def test_meter_places():
     NAM Pedal (after the IR title), 0x1001f82c without it (after the title and the screen mirror); the build's
     live.json names it, and Look A has a boot code for its dm_cfg. A title that grows past the place stops the build."""
     import stage_store as SS
-    for mix, at in (("M", 0x1001F82C), ("PM", 0x1001F484), ("MLI", 0x1001F82C), ("PMNLI", 0x1001F484),
-                    ("SM", 0x1001F82C)):
+    for mix, at in (("MC", 0x1001F82C), ("PMC", 0x1001F484), ("MLCI", 0x1001F82C), ("PMNLCI", 0x1001F484),
+                    ("SMC", 0x1001F82C)):
         live = json.load(open(image(mix) + ".live.json"))
         assert int(live["meter"], 16) == at == SS.METER_AT["P" in mix], (mix, live["meter"])
         assert at in SS.meter_places(), mix
