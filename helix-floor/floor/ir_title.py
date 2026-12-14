@@ -74,6 +74,23 @@ def subw_r3(imm):
 
 def build(base, pids, knob_pids=(), knob=6):
     """pids: Model on knob 0 (an int IR index); knob_pids: Model on knob `knob` (a float)."""
+    a = _caves(base, pids, knob_pids, knob)
+    code = a.assemble()
+    return code, a.labels["caveA"], a.labels["caveB"]
+
+
+def exits(base, pids, knob_pids=(), knob=6):
+    """The addresses of the two caves' exit literals for every other block (build's caves at base): {"w_non_ir": caveA's
+    (NON_IR | 1), "w_b_ret": caveB's (B_RET | 1)}. The store title module (nam_title.py) takes them over."""
+    a, pc, at = _caves(base, pids, knob_pids, knob), base, {}
+    for it in a.items:
+        if it[0] == "word":
+            at[it[1]] = pc
+        pc += a.size(it, pc)
+    return {k: at[k] for k in ("w_non_ir", "w_b_ret")}
+
+
+def _caves(base, pids, knob_pids, knob):
     a = Asm(base)
 
     def hs(lst):
@@ -179,8 +196,7 @@ def build(base, pids, knob_pids=(), knob=6):
                   ("w_empty", EMPTY), ("w_b_redraw", B_REDRAW)]
     for name, v in words:
         a.word(name, v | 1)
-    code = a.assemble()
-    return code, a.labels["caveA"], a.labels["caveB"]
+    return a
 
 
 def site_patches(ca, cb):

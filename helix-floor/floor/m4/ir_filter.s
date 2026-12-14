@@ -23,9 +23,34 @@
 @ NAM capture as an IR); with no empty slot either it stays. So a new IR block starts on the first IR and a new NAM
 @ block on the first NAM capture. Blocks of other kinds see a step of 0 too, which changes nothing.
 @ A knob turn with no slot of the class that way leaves the value as it is (also when there is none at all).
-@ Position independent: the build places it anywhere in RAM and writes if_pids / if_pedal.
+@ Global Settings > Unbound "IR/NAM / Slot Filter" (settings.py, ID 61) switches the knob rule and the settle: Off
+@ (value 0) leaves both stock, the NAM Full block's knob too; any other value is On. if_send keeps the class table
+@ either way.
+@ The NAM Full block (if_full, its preset id; if_sb, the captures store's state block: both 0 unless the build sets
+@ them) is never filtered by these classes: its Model (index 0) is a store number 1..NCAP, and its knob steps only
+@ through the numbers that hold a capture, read lock-free from the store's name cache (if_sb + T_OFF, an entry of
+@ 1 << T_SHIFT bytes per number; filled: the word's top byte T_TAG and bit 0 set, i.e. a named capture or one without a
+@ name). A turn moves on to the next filled number that way, or stays; a step of 0 (the settle) keeps a filled number
+@ and else takes the first filled one, or stays when there is none. Until the store's boot init has written the state
+@ block (SB_MAGIC_V) and the cache holds every number of the mount (SB_TREADY), the Full's knob steps as stock.
+@ No card access, no store call, no lock: one aligned word per number tried.
+@ Position independent: the build places it anywhere in RAM and writes if_pids / if_pedal / if_on (and if_full /
+@ if_sb).
+@
+@ The NAM_STORE_LITE variant (LITE 1; ir_filter.py assembles it as m4/ir_filter_lite.bin): the store holds Full, Lite
+@ and Pedal captures, and the name cache's state byte carries the kind and the layer class (nam_store.TITLE_KIND_SHIFT /
+@ TITLE_CLASS_SHIFT: state | (kind - 1) << 2 | class << 4, class 0 original, 1 = Lite 16, 2 = Lite 14). Every NAM block
+@ the store serves is then in if_ktab (the build writes it: 8 entries of {pid u16, kind u8, class mask u8}, a pid of 0
+@ ends it; if_pedal / if_full / if_pids are not there) and its knob steps only through numbers that hold a capture of
+@ its kind whose class bit is in the entry's mask (bit c = class c; a Full: kind 1; the Lite blocks: kind 2 with the
+@ classes the kernel plays; a Pedal: kind 3), also with a step of 0 (the settle). A pid that is not in the table is not
+@ filtered. IR blocks keep the slot classes.
 .syntax unified
 .thumb
+
+.ifndef LITE
+.equ LITE, 0
+.endif
 
 .equ KERNEL_SEND, 0x1000dfa1        @ the veneer's stock target
 .equ STEP_FN, 0x28122a49            @ the stock parameter step (its stack arguments stay in the caller's frame)
@@ -45,6 +70,14 @@
 .equ F_PID, 0x80                    @ the block's preset id
 .equ F_CAT, 0x88                    @ its category
 .equ F_SUB, 0x89                    @ its subcategory
+.equ SB_MAGIC_V, 0x43364E46         @ the store's state block: word 0 once its boot init ran ("FN6C", nam_store.FN6C_MAGIC)
+.equ SB_TREADY, 0x5C                @ 1 once the name cache holds every number of the mount (nam_store.SB_OFF)
+.equ T_OFF, 0x36000                 @ the name cache from the state block (nam_store.TITLE_OFF)
+.equ T_SHIFT, 6                     @ its entry size, 64 B (nam_store.TITLE_ENTRY)
+.equ T_TAG, 0x4E                    @ an entry word's top byte once read (nam_store.TITLE_TAG)
+.equ T_KSHIFT, 2                    @ the state byte's kind - 1 field, 2 bits (nam_store.TITLE_KIND_SHIFT)
+.equ T_CSHIFT, 4                    @ its layer class field, 2 bits (nam_store.TITLE_CLASS_SHIFT)
+.equ NCAP, 128                      @ store numbers 1..NCAP (nam_store.NCAP)
 
     .text
     .align 2
@@ -110,6 +143,10 @@ if_step:                            @ jumped to from 0x2814ae30; sp is the calle
     blx r12                         @ the stock step
     cmp r0, #0
     blt if_back
+    ldr r12, if_on                  @ the switch Off: the step stays stock
+    ldr r12, [r12]
+    cmp r12, #0
+    beq if_back
     push {r0, r4-r7}
     ldrb r5, [r4, #5]               @ the parameter index (query + 4, read by bytes as the caller does)
     ldrb r6, [r4, #6]
@@ -135,8 +172,27 @@ if_amp:
     cmp r5, #0
     bne if_keep
     ldrh r6, [sp, #SAVED + F_PID]
-    adr r2, if_pedal
+.if LITE
+    adr r2, if_ktab
+if_kscan:
     ldrh r5, [r2]
+    cbz r5, if_keep                 @ not a block the store serves: not filtered
+    cmp r6, r5
+    beq if_kfound
+    adds r2, #4
+    b if_kscan
+if_kfound:
+    ldrb r7, [r2, #2]               @ the kind (1..3) -> the state byte's kind - 1 field
+    subs r7, #1
+    ldrb r3, [r2, #3]               @ the class mask
+    b if_fstep
+.else
+    adr r2, if_pedal
+    ldrh r5, [r2, #2]               @ if_full
+    cbz r5, 1f
+    cmp r6, r5
+    beq if_fstep                    @ the NAM Full block: store numbers that hold a capture
+1:  ldrh r5, [r2]
     movs r7, #3                     @ the NAM Pedal block wants pedal models
     cbz r5, if_nam
     cmp r6, r5
@@ -150,6 +206,7 @@ if_pid:
     cmp r6, r5
     beq if_filter
     b if_pid
+.endif
 
 if_filter:                          @ r7: the class wanted
     movs r3, #0                     @ (r3 = 1 when settling; set before the compare: movs sets the flags)
@@ -203,6 +260,87 @@ if_keep:
 if_back:
     ldr pc, =STEP_RET
 
+if_fstep:                           @ a served block's Model (Full store: the NAM Full's; .if LITE: every if_ktab entry's, by its kind and
+                                    @ class mask): the store numbers that hold a capture of its kind (the name cache)
+    adr r0, if_sb
+    ldr r0, [r0]                    @ the store's state block (0: none in this build)
+    cmp r0, #0
+    beq if_keep
+    ldr r1, [r0]
+    ldr r2, =SB_MAGIC_V
+    cmp r1, r2
+    bne if_keep                     @ the store's boot init never ran: stock stepping
+    ldr r1, [r0, #SB_TREADY]
+    cmp r1, #0
+    beq if_keep                     @ the cache does not hold every number of the mount yet: stock stepping
+    add.w r0, r0, #T_OFF            @ the name cache: entry n - 1 for number n
+    ldr r5, [sp, #SAVED + F_NEW]
+    ldr r6, [sp, #SAVED + F_OLD]
+    cmp r5, r6
+    bne 2f
+    ldr r1, [sp, #SAVED + F_DELTA]  @ no change: only a step of 0 (the settle) goes on
+    cmp r1, #0
+    bne if_keep
+    subs r2, r6, #1
+    cmp r2, #NCAP
+    bhs 1f                          @ (not a store number)
+.if LITE
+    bl if_okn
+    bne if_keep                     @ already on a number that holds a capture of its kind
+.else
+    lsls r2, r2, #T_SHIFT
+    ldr r1, [r0, r2]
+    lsrs r2, r1, #24
+    cmp r2, #T_TAG
+    bne 1f
+    lsls r1, r1, #31
+    bmi if_keep                     @ already on a number that holds a capture
+.endif
+1:  movs r5, #1                     @ from number 1 upwards to the first that holds a capture
+    movs r4, #1
+    b 3f
+2:  ite gt
+    movgt r4, #1                    @ the turn's direction
+    mvnle r4, #0
+3:  cmp r5, #1                      @ r5 the number tried, r4 the direction, r6 the value kept when none is found
+    blt if_stay
+    cmp r5, #NCAP
+    bgt if_stay
+    subs r2, r5, #1
+.if LITE
+    bl if_okn
+    bne if_found                    @ a capture of the block's kind (named or without a name) in its classes
+.else
+    lsls r2, r2, #T_SHIFT
+    ldr r1, [r0, r2]
+    lsrs r2, r1, #24
+    cmp r2, #T_TAG
+    bne 4f
+    lsls r1, r1, #31
+    bmi if_found                    @ a named capture or one without a name (state bit 0)
+.endif
+4:  adds r5, r5, r4
+    b 3b
+.if LITE
+if_okn:                             @ r0 the name cache, r2 the entry (0-based), r7 kind - 1, r3 the class mask
+    lsls r2, r2, #T_SHIFT           @ -> NE when the entry holds a capture of that kind in a class of the mask
+    ldr r1, [r0, r2]
+    lsrs r2, r1, #24
+    cmp r2, #T_TAG
+    bne 1f
+    lsls r2, r1, #31                @ state bit 0: a named capture or one without a name (EMPTY has none)
+    bpl 1f
+    ubfx r2, r1, #T_KSHIFT, #2
+    cmp r2, r7
+    bne 1f
+    ubfx r2, r1, #T_CSHIFT, #2
+    lsr.w r2, r3, r2                @ the class bit (class 3 reaches the mask's bit 3: never set)
+    ands r1, r2, #1
+    bx lr
+1:  movs r1, #0
+    bx lr
+.endif
+
 if_assign:                          @ replaces the stub 0x28148a84 (movs r3,#0; b.w the body): (ctx, block, model)
     movs r3, #0
     b if_assign_any
@@ -216,6 +354,10 @@ if_settle:                          @ r0 the assignment's result; the stack: ctx
     mov r4, r0
     cmp r0, #0
     blt if_assigned
+    ldr r12, if_on                  @ the switch Off: no settle, the assignment stays stock
+    ldr r12, [r12]
+    cmp r12, #0
+    beq if_assigned
     sub sp, #24                     @ [sp] accel; sp+8: the query {-2: the block's model, 0: knob 1, 0}
     movs r2, #1
     str r2, [sp]
@@ -261,11 +403,21 @@ if_core7:                           @ 0x28147e94 (ctx, block, model): the same f
 
     .ltorg
     .align 2
+if_on:
+    .word 0                         @ the address of the switch's value (the build writes it): 0 Off, else On
+.if LITE
+if_ktab:
+    .space 32                       @ the store's NAM blocks: 8 x {pid u16, kind u8, class mask u8} (the build writes it)
+.else
 if_pedal:
     .hword 0                        @ the NAM Pedal block's preset id (the build writes it; 0: none)
-    .hword 0
+if_full:
+    .hword 0                        @ the NAM Full block's preset id (the build writes it with if_sb; 0: none)
 if_pids:
     .hword 0, 0, 0, 0, 0, 0, 0, 0   @ the NAM capture blocks' preset ids (the build writes them; 0 ends the list)
+.endif
+if_sb:
+    .word 0                         @ the captures store's state block (the build writes it with if_full; 0: none)
     .align 2
 if_cls:
     .space 128                      @ per User IR slot (0-based): 0 empty, 1 IR, 2 NAM capture, 3 NAM Pedal model

@@ -18,7 +18,8 @@ HDR_SEC = 10
 FIRST = STORE + HDR_SEC
 
 
-def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP):     # hs / hnpic / hspp: what the header claims (the bounds test)
+def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP, built=None):     # hs / hnpic / hspp: what the header claims (the bounds test)
+    # built: (header, picture data, sectors a picture) from floor_emmc_art.icons_build instead of the hand-made store
     mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     for b, s in ((0x10000000, 0x100000), (0x28000000, 0x2000000), (0x20000000, 0x10000)):
         mu.mem_map(b, s)
@@ -27,7 +28,13 @@ def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP):     # hs / hnpic / hspp: wh
         mu.mem_write(a, b"\x70\x47")
     mu.mem_write(0x20000100, b"\x70\x47")
     emmc = {}
-    if store:
+    if built:
+        hdr, data, spp = built
+        for j in range(HDR_SEC):
+            emmc[STORE + j] = hdr[512 * j:512 * (j + 1)]
+        for j in range(len(data) // 512):
+            emmc[FIRST + j] = data[512 * j:512 * (j + 1)]
+    elif store:
         mp = [0xFFFF] * NIDS
         mp[3], mp[7], mp[9] = 2, 0, 1
         bitmap = bytearray(128)
@@ -298,3 +305,76 @@ assert not any(fb[((126 - 3) * 800 + 188 - 3) * 2:][:6])
 assert not any(fb[((126 - 3) * 800 + 273 - 3) * 2:][:6])
 assert px(fb, 103 - 26, 126 - 8) == (0, 0, 0) and px(fb, 103, 126 - 8 - 26) == (0, 0, 0)    # no second white border
 print("block icons: block ids, 48 x 48 frames only, the lifted block's move frame, map, bypassed frames halved, blanked ring, cache, focus view, no store, bounds: OK")
+
+
+# The NAM types' own pictures (floor_emmc_art.icons_build, NAM_TYPE_ART): the icon store as a send writes it, on the code
+# above. HX Edit's catalog stands in small: picture 0 an I/O sprite (which it gives 383, 516 and 517), picture 1 an amp
+# (preset 3); 380, 572 and 768 have none. The pictures are the committed nam_type_icons/ ones.
+import shutil                                                        # noqa: E402
+import sys                                                           # noqa: E402
+import tempfile                                                      # noqa: E402
+from PIL import Image                                                # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "auto"))
+import art_map                                                       # noqa: E402
+import floor_emmc_art as fea                                         # noqa: E402
+
+TMP = tempfile.mkdtemp()
+COLOURS = {"icons_io.png": (40, 200, 240), "icons_amp.png": (200, 120, 40)}
+art_map.build = lambda res=None: {"symbols": ["x"] * 833, "pictures": list(COLOURS), "ids": {383: 0, 516: 0, 517: 0, 3: 1},
+                                  "missing": [], "kinds": {}}
+art_map.open_picture = lambda rel, res=None: Image.new("RGB", (64, 64), COLOURS[rel])
+for name, rgb in (("capture.png", (250, 250, 250)), ("mine.png", (10, 250, 10))):
+    Image.new("RGB", (64, 64), rgb).save(os.path.join(TMP, name))
+CAPTURE, MINE = os.path.join(TMP, "capture.png"), os.path.join(TMP, "mine.png")
+BLOCKS = {1: 383, 2: 516, 3: 572, 4: 768, 5: 380, 6: 380, 7: 3, 8: 517}     # block id (path 0 slot id - 1) -> preset id
+KNOB = {5: 1, 6: 2}                                                  # the A2 Lite blocks' capture slots: 1 has its own icon
+
+
+def type_icons(note):
+    """Paint the eight blocks with the icon store icons_build makes; -> {block id: the picture index it shows, or None}."""
+    hdr, data, spp = fea.icons_build(S, nam=([CAPTURE], {1: 0}))
+    pics = [data[k * spp * 512:][:S * S * 2] for k in range(len(data) // (spp * 512))]
+    mu, st, widget, run = machine(built=(hdr, data, spp))
+    st["ids"], st["knob"] = dict(BLOCKS), dict(KNOB)
+    for b in BLOCKS:
+        widget(0, b - 1, 10, 103 + 85 * (b - 1), 126)
+    fb = run()
+    shown = {}
+    for b in BLOCKS:
+        cx = 103 + 85 * (b - 1)
+        got = b"".join(fb[((126 - S // 2 + r) * 800 + cx - S // 2) * 2:][:2 * S] for r in range(S))
+        hit = [k for k, px in enumerate(pics) if px == got]
+        assert len(hit) <= 1 and (hit or not any(got)), (note, b, got.hex())
+        shown[b] = hit[0] if hit else None
+    return hdr, pics, shown
+
+
+# before: no type pictures (a store sent by the tools before them): Full, Light 16 and the engine show the I/O arrows, the
+# rest nothing
+keep = fea.NAM_TYPE_ART
+fea.NAM_TYPE_ART = {}
+_, _, shown = type_icons("before")
+assert shown == {1: 0, 2: 0, 3: None, 4: None, 5: 2, 6: None, 7: 1, 8: 0}, shown
+fea.NAM_TYPE_ART = keep
+# with them: each NAM type its own picture, all different; the A2 Lite's capture slot 1 its capture icon, slot 2 (none of
+# its own) the A2 Lite picture; the engine (517) A2 Full's; the amp as before
+hdr, pics, shown = type_icons("types")
+mp = struct.unpack_from("<833H", hdr, 144)
+assert [mp[pid] for pid in sorted(fea.NAM_TYPE_ART)] == [2, 3, 4, 3, 5, 6], "after HX Edit's 2, by preset id, full.png once"
+assert mp[517] == mp[383] and mp[3] == 1
+assert len({pics[2 + k] for k in range(5)}) == 5, "five different pictures"
+lite, cap = mp[380], 7
+assert shown == {1: mp[383], 2: mp[516], 3: mp[572], 4: mp[768], 5: cap, 6: lite, 7: 1, 8: mp[383]}, shown
+tab = struct.unpack_from("<128H", hdr, 1920)
+assert struct.unpack_from("<H", hdr, 1912)[0] == 380 and tab[0] == cap and set(tab[1:]) == {lite}
+# the editor's file (nam.type_pictures): its own picture for 383, none for 768 (the stock frame shows)
+fea.STORE_INPUT = {"type_pictures": {383: MINE, 768: None}}
+hdr, pics, shown = type_icons("file")
+mp = struct.unpack_from("<833H", hdr, 144)
+assert mp[768] == 0xFFFF and shown[4] is None and shown[1] == mp[383] and shown[2] == mp[516] and shown[6] == mp[380]
+assert shown[8] == mp[517] != mp[383], "the engine keeps the tools' full.png"
+assert pics[mp[383]] == pics[mp[383]][:2] * (S * S), "a solid picture: the file's own"
+fea.STORE_INPUT = None
+shutil.rmtree(TMP)
+print("block icons: the NAM types' own pictures (Full and its engine, Light 16, Lighter 14, Pedal; A2 Lite for a capture slot with none), "
+      "no I/O arrows, the editor file's choice: OK")

@@ -20,6 +20,7 @@ MODELS = 2                                  # model pictures before the capture 
 N = 10                                      # preset ids
 NAM_PID = 9
 ICON_FIRST = fl.fea.ICON_STORE + fl.fea.ICON_HDR
+LITE_OWN = 0xFFFF                           # the NAM block's own icon (map[NAM_PID]); a test sets one
 LOOK_A = (0x29F60000, 0x29FA0000)
 
 
@@ -50,7 +51,10 @@ def fake_icons(size, nam=None):
     count = MODELS + len(order)
     hdr = bytearray(fl.fea.ICON_HDR * 512)
     hdr[:16] = struct.pack("<4sHHIHH", b"HXPI", 4, N, ICON_FIRST, count, 1)
-    tab = [0xFFFF] * 128
+    mp = [k % MODELS for k in range(N)]
+    mp[NAM_PID] = LITE_OWN
+    struct.pack_into(f"<{N}H", hdr, 144, *mp)
+    tab = [LITE_OWN] * 128                  # a slot with no icon of its own: the NAM block's own (icons_build)
     for slot, k in tab_of.items():
         tab[slot - 1] = MODELS + k
     struct.pack_into("<H", hdr, 1912, NAM_PID)
@@ -137,7 +141,7 @@ def test_send_puts_the_whole_set_on_the_floor(setup):
 
 
 def test_a_look_points_slots_at_the_set_live(setup):
-    """Nick's slot 29: a capture added after the send, same gear as slot 21: a look, no send."""
+    """A capture's slot 29: a capture added after the send, same gear as slot 21: a look, no send."""
     floor, inp, path, art, own, _ = setup
     fl.send(inp({"21": {"ident": "small_blackface_combo"}, "5": {"picture": str(own), "icon": str(own)}}), path, False)
     opened(floor)
@@ -250,6 +254,28 @@ def test_a_look_changes_only_the_slots_it_lists(setup):
     assert json.loads(Path(path).read_text(encoding="utf-8"))["captures"]["slots"] == {}
 
 
+def test_a_look_keeps_the_nam_blocks_own_icon_for_empty_slots(setup, monkeypatch):
+    """A slot with no icon of its own shows the NAM block's own icon (its map entry in the icon header, as icons_build
+    writes it), not the stock frame: a look that links or unlinks slots keeps that in the eMMC and the RAM copy. Focus
+    View's slot table keeps 0xFFFF there (it falls back to the block's map entry by itself)."""
+    floor, inp, path, art, own, _ = setup
+    monkeypatch.setattr(sys.modules[__name__], "LITE_OWN", 1)
+    fl.send(inp({"21": {"ident": "small_blackface_combo"}, "5": {"picture": str(own), "icon": str(own)}}), path, False)
+    opened(floor)
+    itab = table(floor.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920)
+    assert itab.count(1) == 126 and itab[20] == 3 and itab[4] == 5
+    fl.look(inp({"7": {"ident": "tweed_bassman"}, "5": None}), path)
+    want = [1] * 128
+    want[20], want[6] = 3, 4
+    assert table(floor.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920) == want, "slot 5 unlinked: the block's own icon"
+    assert table(floor.mem, fl.ICON_RAM - LO + 1920) == want, "and in the chain icons' RAM copy"
+    pic = table(floor.sectors(fl.fea.STORE, fl.fea.HDR_SECTORS), 1792)
+    assert pic[4] == 0xFFFF and pic.count(0xFFFF) == 126
+    assert set(fm.parse(floor.sectors(fm.SECTOR, fm.SECTORS))[1]["packs"]["captures"]["slots"]) == {"7", "21"}
+    fl.look(inp({"7": None, "21": None}), path)
+    assert table(floor.sectors(fl.fea.ICON_STORE, fl.fea.ICON_HDR), 1920) == [1] * 128
+
+
 def test_a_store_sent_before_the_set(setup, monkeypatch):
     """A record without "captures" (sent before this): its slots stay; a changed one is named (it needs a send), and the
     rest of the look goes on."""
@@ -271,7 +297,7 @@ def test_a_store_sent_before_the_set(setup, monkeypatch):
 
 
 def test_the_released_editors_look_on_a_store_sent_before_the_set(floor, tmp_path, monkeypatch):
-    """Capture-set review X2: the editor as released before the set (its look file lists every capture slot, by file),
+    """Capture-set review item 2: the editor as released before the set (its look file lists every capture slot, by file),
     a Floor sent before the set (slot 9), a capture added since (slot 29), and a background changed. The background
     change reaches the Floor, as it did with the tools before the set."""
     import art_map

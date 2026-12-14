@@ -138,7 +138,7 @@ anti-aliasing against the scene). A store written without `--cutout` is drawn ex
 | 16 | 128 | bitmap by stock frame image index: 1 = a bypassed ("Off") frame |
 | 144 | u16 x N | `map[preset id]` = picture index, `0xffff` none |
 | 1912 | u16 | the NAM block's preset id |
-| 1920 | u16 x 128 | `nam[capture slot - 1]` = picture index. A look rewrites it ([The capture set](#the-capture-set)) |
+| 1920 | u16 x 128 | `nam[capture slot - 1]` = picture index; a slot with none of its own holds `map[NAM block's id]` ([The NAM blocks' own pictures](#the-nam-blocks-own-pictures)). A look rewrites it ([The capture set](#the-capture-set)) |
 | 2304 | u16 x 1024 | category colour (RGB555) by stock frame image index, 0 none |
 
 ## Manifest (8 sectors at `0x45fff0`)
@@ -340,6 +340,37 @@ instead of a send.
 - The full 108 take 12.8 MB, about 6 minutes: 91 more pictures, **10.8 MB and about 5 minutes more** per send.
 - At 256 px it is 12.2 MB, about 5.6 minutes more.
 - Room is no problem. The picture store holds about 1160 pictures of 240 px before the icon store, and the icon RAM about 1700 icons of 36 px (MAXSEC 10230).
+
+## The NAM blocks' own pictures
+
+HX Edit's catalog has no picture for the NAM models, and it gives Full (383), its engine (517) and Light 16 (516) its
+I/O sprites. So both
+stores put a picture of their own under these preset ids (`floor_emmc_art.NAM_TYPE_ART`; `write`, `icons` and
+`floor_look.py send`). They are stored after HX Edit's pictures and before the capture pictures:
+
+| Preset id | NAM block | Picture (`nam_type_icons/`) |
+|---|---|---|
+| 383 | A2 Full | `full.png`: a head on a 2 x 12 cab |
+| 380 | A2 Lite | `lite.png`: a small combo |
+| 516 | Light 16 | `lite16.png`: a mini amp, "16" on its front |
+| 517 | A2 Full's engine (path 2's block; its item is not listed in the browser) | `full.png`, the same picture as 383 |
+| 572 | Lighter 14 | `lite14.png`: a mini amp, "14" on its front |
+| 768 | Pedal | `pedal.png`: a stompbox |
+
+- The pictures are original art drawn by `nam_type_art.py` (run it to draw them again).
+- The A2 Lite block (the NAM block's id, 380 or the first of `nam.preset_ids`) shows its capture slot's picture. Its own
+  picture shows only for a capture slot with no picture:
+  - in Focus View, `fe_img` takes `map[id]` when `nam[slot-1]` is `0xffff`;
+  - in the icon store, the send writes `map[id]` into the slots with no icon, and a look keeps doing that.
+  - Look A's model list and tiles show no stored picture for this id (they skip the icon header's NAM id, 1912).
+- **Store input:** `nam.type_pictures` = `{"<preset id>": png or null}`. A png replaces the tools' picture for that id, as
+  both the Focus View picture and the chain icon. `null` gives that id no picture, so the stock frame icon shows. An id
+  left out keeps the tools' picture. It is meant for the NAM ids, but it takes any model's id (1..999). An id past the
+  firmware's catalog is skipped, and the tool says so. For example, `"nam": {"type_pictures": {"768": "C:/art/my_pedal.png", "380": null}}`.
+- A png is stored once, however many ids name it (383 and 517 share `full.png`). So `auto/pedal_picture.py --pid N`,
+  which rewrites the picture an id points at in place, changes it for every id that shares it.
+- A send is needed after a change. A store sent before these pictures existed shows the I/O arrows for 383, 516 and 517, and
+  the stock frame for the others.
 
 ## What the firmware does with it
 
