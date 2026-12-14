@@ -68,7 +68,8 @@ a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
 Optional extras (each its own environment flag; none is on by default):
 `NAM_DSP_METER=1` the DSP meter and its two settings (Global Settings > Unbound > DSP Meter: Blocks and Paths; their
 values are **Blocks 0 = On, 1 = Off** and **Paths 0 = Off, 1 = Meters, 2 = Numbers**, defaults Off and Meters, so a fresh
-install shows bars only); `NAM_FOCUS_VIEW=1` Focus View (Home's block-selection key; also hooks the UI event post; implied
+install shows bars only. Builds before the settings framework had them on Preferences page 2: every build with the meter
+or the IR/NAM filter, a PC build too, now has the framework and its Unbound category, so they moved there); `NAM_FOCUS_VIEW=1` Focus View (Home's block-selection key; also hooks the UI event post; implied
 by `NAM_EMMC_ART=1`); `NAM_EMMC_ART=1` the pictures from the eMMC store (needs the meter); `NAM_SCREEN_MIRROR=1` the editor's
 screen mirror; `NAM_IR_FILTER=1` the IR / NAM slot filter: knob 1 of an IR block steps only through User IR slots that
 hold IRs, and knob 1 of a NAM block only through slots that hold NAM captures (the NAM Pedal block: pedal models), or in
@@ -120,8 +121,8 @@ the preset plays as before; this works before or after the firmware install. Goi
 makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
 files as foreign, not as damage.
 
-**What a Floor has shown** (2026-12-13, the builder's `SPMNLI` and `MNLFI`, each the exact file the builder makes; `MNLFI` as
-`2663570f`, and before NAM Full's engine was hidden from the block browser as `09011f5a`):
+**What a Floor has shown** (2026-12-13, earlier files of the builder's `SPMNLI` and `MNLFI`; the files the builder makes now
+are not marked tested yet):
 
 - The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures
   play from their store numbers.
@@ -135,6 +136,20 @@ files as foreign, not as damage.
   plays silence and takes no more DSP than with no Lite block.
 - The release's Full follows its **Model** knob: the capture at that number plays, and still does after a power cycle.
 - A preset with a NAM Full and a NAM Lite 16 plays about 2 s after power-on.
+
+Known behaviour of the store (by design of this version, from the code):
+
+- A rewrite (REPLACE) deletes the old file before it writes the new one (`m4/nam_store_emmc.s`, the REPLACE path of
+  the commit). A power cut in that window leaves the number empty: the presets keep the number, and sending the
+  capture again from the PC fills it.
+- A COMMIT holds the IR mutex (the one the stock IR commands take) for the whole write, up to about 3.5 s (the
+  emulator's budget). Anything stock that waits on that mutex meanwhile, such as a preset change if preset load takes
+  it, waits until the commit ends.
+- The store's command (0x13) is in the editor's command table, which both editor ports share, so with live look the
+  bridge port (0x03F1) accepts it too. The write gate, the staging and the arm token are the store's, not a port's:
+  an arm from either port opens writes for both, and each reply goes to the port its request came on
+  (`test_store_cmd.py` `test_two_ports`). The PC's bridge allowlist (`auto/hx/hx_ctl.py` `BRIDGE_COMMANDS`) does not
+  send 0x13.
 
 ## Install and recovery
 

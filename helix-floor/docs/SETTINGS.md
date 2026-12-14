@@ -120,11 +120,12 @@ to be saved, so the file holds the value again before the next power-off or inst
   each). It goes in the segment-0 cave, or after segment 1 when the cave is full (as the other modules do). Segment 1's
   tail is shared with Look A, whose parts go at 0x1008cd00..0x10091000 after the build (`stage_look.py`): when the
   module would run past 0x1008cd00, it goes to the 4 KB above Look A's parts (0x10091000..0x10092000, which Look A leaves
-  free) and the bytes between stay zero, where Look A puts its parts (`stage_main.LOOK_A`, `RESERVE`). In the builder
-  that is every mix with the DSP meter and without NAM Full, with Look A or without. With NAM Full the module goes in
-  the tables' hole instead (`stage_full.settings_place`): its room is reserved from the hole's top, right below the
-  editor info module's room, sized to the built module, and NAM Full's own modules are placed from the hole's start up
-  below it. Segment 1 and the 4 KB reserve are not used.
+  free) and the bytes between stay zero, where Look A puts its parts (`stage_main.LOOK_A`, `RESERVE`). With NAM Full
+  or the NAM capture store (every builder mix has one or the other) the module goes in the tables' hole instead
+  (`stage_full.settings_place` with NAM Full, `stage_store.settings_room` with the store alone): its room is reserved
+  from the hole's top, right below the editor info module's room, sized to the built module, and the NAM modules are
+  placed from the hole's start up below it. Segment 1 and the 4 KB reserve are not used. The cave / segment 1 / reserve
+  rule applies only to a build with neither (`NAM_STORE_CMD` off and no NAM Full).
 
 ## Worked example: the DSP meter (`NAM_DSP_METER=1`)
 

@@ -316,14 +316,14 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
     - **Source:** helix-floor/floor/stage_look.py:21.
 
 38. **Which build ran on each Floor, and has any current builder reference image (24, after commit 36fce8c) run on one?**
-    - **Why it matters / what it unlocks:** The per-mix Floor record. The "tested" list holds two mixes (SPMNLI and MNLFI 2663570f, run on a Floor
-      2026-12-13; MNLFI ran first as 09011f5a, before NAM Full's engine was hidden from the browser), so the page warns on every other mix. Open points: the image on the test Floor 2026-11-27 15:35 to 11-28 21:17 (d7d321b2, 807b4dbb or
+    - **Why it matters / what it unlocks:** The per-mix Floor record. The "tested" list is empty: no current builder file has run on a Floor
+      (earlier files of SPMNLI and MNLFI ran on 2026-12-13), so the page warns on every mix. Open points: the image on the test Floor 2026-11-27 15:35 to 11-28 21:17 (d7d321b2, 807b4dbb or
       aee26983), whether SPMNL 21a39fdc (Look A) has been on the owner's Floor since 2026-12-02 and its checklist result,
       and which build froze on 2026-12-02. It also gates the #38/#39 merge ("one mix played on a Floor").
     - **How to answer:** Ask the owner and savedadodo; record the result of that build; read the `0x4f`
       answer logs; flash one mix.
     - **Needs:** A person (the owner, savedadodo); a Floor to flash (needs the owner's yes).
-    - **Source:** floor-web/floor-worker.js:144-147.
+    - **Source:** floor-web/floor-worker.js:144-145.
 
 39. **Does Look A work with `NAM_TABLES_SDRAM=1` (tables at `0x28001000`)?**
     - **Why it matters / what it unlocks:** Turning headnoodle's flag on for everyone (PR #46).
@@ -344,7 +344,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       with the mirror off; every builder image has 3250 with the mirror on.
     - **How to answer:** Read the `DSP_COST` default in `stage_main`; decide which wording is true.
     - **Needs:** Offline reading; a person (the owner).
-    - **Source:** FINDINGS.md:881; helix-floor/README.md:31; floor-web/floor-worker.js:160-166.
+    - **Source:** FINDINGS.md:881; helix-floor/README.md:31; floor-web/floor-worker.js:158-164.
 
 42. **What are SHARC heaps d, e, f and g for (heap e is about 21K words in Block 1)?**
     - **Why it matters / what it unlocks:** Heap e is the only large unexplained on-chip memory. If over-sized it could

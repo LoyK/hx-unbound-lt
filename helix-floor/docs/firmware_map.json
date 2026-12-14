@@ -5218,7 +5218,7 @@
    "when": "NAM_UNBOUND_INFO unset or != 0 (default on)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/unbound_info.py:58, 84",
+   "source": "helix-floor/floor/unbound_info.py:58, 82",
    "evidence": "EMU",
    "evidence_note": "13 stock entries asserted (STOCK, check passed); EMU test_unbound_info.py:153-162, 209-216; 0x4f answered on a Floor 2026-11-28 (see the flag NAM_UNBOUND_INFO) [Floor]",
    "shares_site_with": [
@@ -5450,7 +5450,7 @@
    "asserts_stock": true,
    "source": "helix-floor/floor/stage_splash.py:23-55",
    "evidence": "CODE",
-   "evidence_note": "indirect FLOOR only through the builder mixes SPMNLI and MNLFI (2663570f), run on a Floor 2026-12-13 (floor-web/floor-worker.js:144-147, 375-377)",
+   "evidence_note": "indirect FLOOR only through earlier files of the builder mixes SPMNLI and MNLFI, run on a Floor 2026-12-13 (FIRMWARE_MAP.md, the Floor builds table)",
    "where": "image-entry-9: Entry 9 item 372 Helix_Splash pixels, 800x350 RGB555 (560,000 B); stock pixel MD"
   },
   {
@@ -15032,7 +15032,7 @@
     "auto/floor_info.py",
     "auto/floor_look.py status (artPacks), read by editor floor_send.py:683-725, floor_packs.js:236-319"
    ],
-   "source": "helix-floor/floor/unbound_info.py:1-23,56-75,123-135; helix-floor/floor/m4/unbound_info.s:93-162; helix-floor/floor/auto/floor_info.py; hx-edit-unbound src/floor_firmware.py:127-187",
+   "source": "helix-floor/floor/unbound_info.py:1-23,56-73,121-133; helix-floor/floor/m4/unbound_info.s:93-162; helix-floor/floor/auto/floor_info.py; hx-edit-unbound src/floor_firmware.py:127-187",
    "evidence": "EMU",
    "evidence_note": "registration at 0x4f: FLOOR ('Checked on a unit', commit 9c62aa8); reply with 'mf': EMU only (test_unbound_info.py), PR #47: 'Nothing here was run on a Floor'"
   },
@@ -15895,7 +15895,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:162)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:177)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -16556,7 +16556,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_store_emmc.py:44",
+   "read_at": "helix-floor/floor/test_store_emmc.py:45",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -17374,7 +17374,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:162"
+   "source": "helix-floor/README.md:177"
   },
   {
    "name": "savedadodo's 2026-11-20 image",
@@ -17515,602 +17515,602 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "d20181b4bb33c4815fd5836fbf86889a",
+   "reference_md5": "c9a69a985b3dc4fd8291ed899443c0ca",
    "tested_mark": false
   },
   {
    "mix": "S",
-   "reference_md5": "d4f7c22bde6c6cdf85d6f08b251e1d4e",
+   "reference_md5": "9a1f6c78dfcf18683bdf13807da1cddc",
    "tested_mark": false
   },
   {
    "mix": "P",
-   "reference_md5": "5e61de5e960cd234c9082193351f00fb",
+   "reference_md5": "1bb92394ee0221df11facf658a0d5686",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "cab0f66524b6c61709c8ede297a6f824",
+   "reference_md5": "0f615d5cedcddd194a60ef43af9b7bbc",
    "tested_mark": false
   },
   {
    "mix": "SP",
-   "reference_md5": "1abdae11cb4bf7298f2587ba6f6dba4c",
+   "reference_md5": "7420d5a4fc8777a982fa743e0926b776",
    "tested_mark": false
   },
   {
    "mix": "SM",
-   "reference_md5": "87ac8cc0df2a196dbd4274245a6d13e9",
+   "reference_md5": "8dbc8977eb7ba17c85c5b89fa57eb42e",
    "tested_mark": false
   },
   {
    "mix": "PM",
-   "reference_md5": "3b38a013f494d35597f4f481c489f2bf",
+   "reference_md5": "725a5c5c7d2417136bf6ead7652c8818",
    "tested_mark": false
   },
   {
    "mix": "SPM",
-   "reference_md5": "f110c908c9fd90922aba7555d4bcc834",
+   "reference_md5": "f40e5a5c9b65a41f17d000ecd85fcb4e",
    "tested_mark": false
   },
   {
    "mix": "N",
-   "reference_md5": "8bf411f9872f37d1be8959710f533b79",
+   "reference_md5": "b6f0886d6423abbd6a005f3d20ad6ab2",
    "tested_mark": false
   },
   {
    "mix": "SN",
-   "reference_md5": "005f4f45f537e16dba4f6451b6d04581",
+   "reference_md5": "4c607d982269c3bbfcf12c86fc1c5359",
    "tested_mark": false
   },
   {
    "mix": "PN",
-   "reference_md5": "7fb437ef66bb0291b491a9852f797d50",
+   "reference_md5": "c2c295ac28744546c23a8f79f2c49e7a",
    "tested_mark": false
   },
   {
    "mix": "MN",
-   "reference_md5": "fb955b618798a9bdc6247759e62b84a3",
+   "reference_md5": "41233e046407b2dc47505dff070c9e54",
    "tested_mark": false
   },
   {
    "mix": "SPN",
-   "reference_md5": "a7cb56609e7ba65410ffd1b1fd70dcbf",
+   "reference_md5": "94f8646a346ca863b94dffd2b08ebec4",
    "tested_mark": false
   },
   {
    "mix": "SMN",
-   "reference_md5": "fb20a565b7621491ee7bafc0d8bd300b",
+   "reference_md5": "de129994a16ca10467d8fae28832f680",
    "tested_mark": false
   },
   {
    "mix": "PMN",
-   "reference_md5": "2449d5f5c9b59836e8f625b2871cc93b",
+   "reference_md5": "3d3ccd99f20e8af2371b7dacfc79dd98",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "23c5b402b6944a3793fd36bd3e58fb0d",
+   "reference_md5": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
    "tested_mark": false
   },
   {
    "mix": "ML",
-   "reference_md5": "783ae73a2f5706ce6e5b2fa194de556a",
+   "reference_md5": "31e9c1d37a88effd63dd12e7d3e2117c",
    "tested_mark": false
   },
   {
    "mix": "SML",
-   "reference_md5": "916c07b5d5fe60ab5311248a54fabc03",
+   "reference_md5": "692019841355c3ae6ccc92713169e8a3",
    "tested_mark": false
   },
   {
    "mix": "PML",
-   "reference_md5": "e52013b42cc4d682f4cc44c067995918",
+   "reference_md5": "10e3976f8c971b31021d1073e8255b4c",
    "tested_mark": false
   },
   {
    "mix": "SPML",
-   "reference_md5": "2e4abdadbee56cce224f4de499a9a2ea",
+   "reference_md5": "b5e6969f8c0b3b88d2a3b3e750a3b268",
    "tested_mark": false
   },
   {
    "mix": "MNL",
-   "reference_md5": "76d00b067916e0e7214c3e5492a526c9",
+   "reference_md5": "c3c4c7379d87c91300d846fe62c2910c",
    "tested_mark": false
   },
   {
    "mix": "SMNL",
-   "reference_md5": "03738c2dded131669c85d3979530a879",
+   "reference_md5": "88fe3e185d6e0f50e07d430a934db68b",
    "tested_mark": false
   },
   {
    "mix": "PMNL",
-   "reference_md5": "b7d1cbfeae07fba4403e212b4f9dd3db",
+   "reference_md5": "f318410b53711da1fbc92ce041135c8a",
    "tested_mark": false
   },
   {
    "mix": "SPMNL",
-   "reference_md5": "e15242cd683431d62e2740dfdc4bf6c9",
+   "reference_md5": "98acb5c1f87fef9e397d4463f56c8c63",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "efec7f6dac475c4185ce4fb489ecaf1b",
+   "reference_md5": "6cdddc2de104515d533a1b715b050aee",
    "tested_mark": false
   },
   {
    "mix": "SF",
-   "reference_md5": "acd98da50e11ad93c6f37c3130af4cbc",
+   "reference_md5": "428497926a4af2d1e540c12c2e826fe2",
    "tested_mark": false
   },
   {
    "mix": "MF",
-   "reference_md5": "8bccb9ea0ebf7b8501dfadad128d65a8",
+   "reference_md5": "54f7876030d736865e68c740fcaa106f",
    "tested_mark": false
   },
   {
    "mix": "SMF",
-   "reference_md5": "fc6b1d2a757f07a4cabbddecf3502149",
+   "reference_md5": "96920cf3614838a80350ebe14653776b",
    "tested_mark": false
   },
   {
    "mix": "NF",
-   "reference_md5": "63e9ea915848b9f9dce305fc82098458",
+   "reference_md5": "5ea0166978f651b7f01e8d445f978901",
    "tested_mark": false
   },
   {
    "mix": "SNF",
-   "reference_md5": "9eb45f237fc345f9233ff40abc68eaaf",
+   "reference_md5": "15a61d7e6e582cde5370b6bca9657736",
    "tested_mark": false
   },
   {
    "mix": "MNF",
-   "reference_md5": "84829d2ed306c83109e1c3da79a6ff1c",
+   "reference_md5": "aa185b0f2fef83121f23006e4ae43cef",
    "tested_mark": false
   },
   {
    "mix": "SMNF",
-   "reference_md5": "b91b4fc2804dda568f1df0ccb7385684",
+   "reference_md5": "a4264f3776e38426246a5bf1ae28b5dc",
    "tested_mark": false
   },
   {
    "mix": "MLF",
-   "reference_md5": "f6970d6a3617b0bfe980c712d2a11b3b",
+   "reference_md5": "9f04de92225f3007eb826492ff73d08b",
    "tested_mark": false
   },
   {
    "mix": "SMLF",
-   "reference_md5": "375c9d923d854f428a2347899ec1213d",
+   "reference_md5": "5ee471c458b8d41fb6a0cd357a664ee6",
    "tested_mark": false
   },
   {
    "mix": "MNLF",
-   "reference_md5": "6b822b1ce3f3ae92ec58940e40f82c44",
+   "reference_md5": "6bdc0dd9dbd59cc2f7e3439735a1d3d1",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "0dcd47713c2553671709f78aa81b7e39",
+   "reference_md5": "945487e611dd9277e158ea93b4b9b358",
    "tested_mark": false
   },
   {
    "mix": "I",
-   "reference_md5": "4b1b8510e79265a141b04f0f3b9a52d8",
+   "reference_md5": "6bea8c743c1f9a791bbaedbfa3897ce6",
    "tested_mark": false
   },
   {
    "mix": "SI",
-   "reference_md5": "cd56aab554f2a97b796f67586af970b7",
+   "reference_md5": "cbcf5d2b3ac96604f4f9c5a47c207305",
    "tested_mark": false
   },
   {
    "mix": "PI",
-   "reference_md5": "f3f5562417fcba2fa0ec05023ea7eadd",
+   "reference_md5": "d2e462c336c027e2282df756eab10836",
    "tested_mark": false
   },
   {
    "mix": "MI",
-   "reference_md5": "6840c0301fd68e3055bd5e3c22a197b2",
+   "reference_md5": "ca7614571ad301aab922b2cf3d60e9c3",
    "tested_mark": false
   },
   {
    "mix": "SPI",
-   "reference_md5": "bfa85f8328728a38ffbb0553994bd246",
+   "reference_md5": "6136c3efa06e46a0e772c49c9c9c811e",
    "tested_mark": false
   },
   {
    "mix": "SMI",
-   "reference_md5": "2aae18033ddc60d4d15020a9ead40560",
+   "reference_md5": "9f73ed7abab8fe6fe8a074b2002f654b",
    "tested_mark": false
   },
   {
    "mix": "PMI",
-   "reference_md5": "a305fbe2f61ffb96b033a7b813d7f8b7",
+   "reference_md5": "c88892f011e7a7dc993ae08ee9976e3f",
    "tested_mark": false
   },
   {
    "mix": "SPMI",
-   "reference_md5": "8750ffd549283177c1a3660521f42edb",
+   "reference_md5": "0b988d04f6f057a59c31808a4305cf10",
    "tested_mark": false
   },
   {
    "mix": "NI",
-   "reference_md5": "df6257b292ec9705643708e8bfa510b7",
+   "reference_md5": "9fd2d0c6a308cbc58badc4e95435aa2e",
    "tested_mark": false
   },
   {
    "mix": "SNI",
-   "reference_md5": "32e055044c9210be819e240f3f0f2d74",
+   "reference_md5": "f30b3212614421d02b80dfed61642ad6",
    "tested_mark": false
   },
   {
    "mix": "PNI",
-   "reference_md5": "509d5ca08b3716e02f1cdd08508fe77b",
+   "reference_md5": "b8c0af3fcb0304d2407bfbb630fa7c5d",
    "tested_mark": false
   },
   {
    "mix": "MNI",
-   "reference_md5": "2ad83bd717b7eb1abe5d832dfdfe2bc4",
+   "reference_md5": "8f97d61df48f68b83f92530d2f2d3523",
    "tested_mark": false
   },
   {
    "mix": "SPNI",
-   "reference_md5": "378684212f612a79dcd223f160ea0861",
+   "reference_md5": "799b32a918b34682de85a3f025e6865a",
    "tested_mark": false
   },
   {
    "mix": "SMNI",
-   "reference_md5": "eca4fc0f25d285c95c1da3932c99ae26",
+   "reference_md5": "42818aba01ac998f09f3a7805d8366ab",
    "tested_mark": false
   },
   {
    "mix": "PMNI",
-   "reference_md5": "054bdfde0bb2cb5ce28d7d68c587adb2",
+   "reference_md5": "7bd44b0a39faae90bdc9592b73e715a7",
    "tested_mark": false
   },
   {
    "mix": "SPMNI",
-   "reference_md5": "16540c18cc1bce2984c0be8b47533e64",
+   "reference_md5": "f6412becd697f25b6795f8b3f00e7e57",
    "tested_mark": false
   },
   {
    "mix": "MLI",
-   "reference_md5": "ad77e4c275988aac410dc4b81a451a7e",
+   "reference_md5": "c5ba0f12575739a92cfdd467d066f993",
    "tested_mark": false
   },
   {
    "mix": "SMLI",
-   "reference_md5": "bc7fd61f52671981e8b6760c9ccdab23",
+   "reference_md5": "c474570eb064fb1494c11de39dd3a5dd",
    "tested_mark": false
   },
   {
    "mix": "PMLI",
-   "reference_md5": "294801dce3257ddb23897113f97e7804",
+   "reference_md5": "0d5ed850686b1e81dbe30be3bf56d817",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "84d4d27ebb1afb11c9438b18556483b6",
+   "reference_md5": "af4cf054b77a2c4572410306c94c9276",
    "tested_mark": false
   },
   {
    "mix": "MNLI",
-   "reference_md5": "e6dfc0d9b8fc41b73085bff1ae535767",
+   "reference_md5": "ec51a3f22a274f262e330822344dab79",
    "tested_mark": false
   },
   {
    "mix": "SMNLI",
-   "reference_md5": "e82ee5172747b7b85dc72d767071a5ab",
+   "reference_md5": "6218bf20d865e8b29206a39d56fb3638",
    "tested_mark": false
   },
   {
    "mix": "PMNLI",
-   "reference_md5": "1443db2eb6e686be4ac66d1f617f1b40",
+   "reference_md5": "3567c94537b9d60a722c1e7250a208e5",
    "tested_mark": false
   },
   {
    "mix": "SPMNLI",
-   "reference_md5": "7c2f82d5535faebab76c4f0491a0a154",
-   "tested_mark": true
+   "reference_md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
+   "tested_mark": false
   },
   {
    "mix": "FI",
-   "reference_md5": "9adb721210ce86196aa86e58c8915186",
+   "reference_md5": "1ad11236086b4e16db4f77f5ef8a8894",
    "tested_mark": false
   },
   {
    "mix": "SFI",
-   "reference_md5": "aba62d6da0aa6bbeb034140258463053",
+   "reference_md5": "1f187a3ab6ad0ce5468110e2f413388c",
    "tested_mark": false
   },
   {
    "mix": "MFI",
-   "reference_md5": "1e8d310e7197f197257b4b06355d23e8",
+   "reference_md5": "caa2efccec7a0ff9d749fa4d6d73f12c",
    "tested_mark": false
   },
   {
    "mix": "SMFI",
-   "reference_md5": "943dae45bca7f981fa1309f96c2480fc",
+   "reference_md5": "2415ff79ed32b4512fc36795bc452416",
    "tested_mark": false
   },
   {
    "mix": "NFI",
-   "reference_md5": "b60fe911fa86ab35f87d484ec02cf1ef",
+   "reference_md5": "092419734e955ad0f46870834d5c7fc8",
    "tested_mark": false
   },
   {
    "mix": "SNFI",
-   "reference_md5": "d9d9c12b48f88b0e196330cdf1b5c212",
+   "reference_md5": "54d8f4eeca963cb32d4962dfd21b36ae",
    "tested_mark": false
   },
   {
    "mix": "MNFI",
-   "reference_md5": "467258e5c3e3d3ef96e46de4d89764a2",
+   "reference_md5": "9ad1efcea31115aa7e9bf05872bfa53f",
    "tested_mark": false
   },
   {
    "mix": "SMNFI",
-   "reference_md5": "7a1f22289a77d8336d0ad19dd1aaddb0",
+   "reference_md5": "b58ac0494619f8fc06d2b1e9caf09c05",
    "tested_mark": false
   },
   {
    "mix": "MLFI",
-   "reference_md5": "d09bebe39c67243d7d0768ad75c35781",
+   "reference_md5": "44f44348a0e6ced5977d067e0da7b3f1",
    "tested_mark": false
   },
   {
    "mix": "SMLFI",
-   "reference_md5": "acd37349f1b537d3e256f1f9b4a4cc2f",
+   "reference_md5": "f4a74b81882f88c6cac10fafaf23c425",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "2663570ff48e594ef7243d951ed3fb1b",
-   "tested_mark": true
+   "reference_md5": "5c7ca1e079690a1ac7f56d791a0709d8",
+   "tested_mark": false
   },
   {
    "mix": "SMNLFI",
-   "reference_md5": "eb56f98bf76f76f08cd7f37571f1401c",
+   "reference_md5": "5a58f9516bf0c2a41cb3e4735914c773",
    "tested_mark": false
   },
   {
    "mix": "MV",
-   "reference_md5": "2bd914644461b97976b9df9aa10749f6",
+   "reference_md5": "b6925f8db3eab1ee976aca9492bd0fc3",
    "tested_mark": false
   },
   {
    "mix": "SMV",
-   "reference_md5": "4e928f600207f9558efc581fe52a77a2",
+   "reference_md5": "1e0815f4c33b149d23a72f0f63a12ba2",
    "tested_mark": false
   },
   {
    "mix": "PMV",
-   "reference_md5": "84639652bee0bfe60ad2c9f1eb4e831e",
+   "reference_md5": "9a984084c105acb4e5ec37ab66cb7f52",
    "tested_mark": false
   },
   {
    "mix": "SPMV",
-   "reference_md5": "988840a7dfb7afc1bbaedc9aead63654",
+   "reference_md5": "76b9003c2319ed7ac156a466d94c99bd",
    "tested_mark": false
   },
   {
    "mix": "MNV",
-   "reference_md5": "fc5c46165e751429b46b3d0c6366cb53",
+   "reference_md5": "75c741f9717203b3e07c4ec0d9247d70",
    "tested_mark": false
   },
   {
    "mix": "SMNV",
-   "reference_md5": "f61c1052c081e86e44d263c9cfaba79f",
+   "reference_md5": "82b2a51c037e9f3e66c7386c39723324",
    "tested_mark": false
   },
   {
    "mix": "PMNV",
-   "reference_md5": "65fa19346c72cf4a48cd3249fee714de",
+   "reference_md5": "4c556f0ecc414de2743cbd7b2e0c0ebb",
    "tested_mark": false
   },
   {
    "mix": "SPMNV",
-   "reference_md5": "3665c5b90e6d778bfb941f6f032c1e57",
+   "reference_md5": "710bd3659c259548e37b4162dfa54649",
    "tested_mark": false
   },
   {
    "mix": "MLV",
-   "reference_md5": "bc268f2964ea81a32f35b4b40e9572e3",
+   "reference_md5": "29abe9dc8b42264d382e7abb83eecd85",
    "tested_mark": false
   },
   {
    "mix": "SMLV",
-   "reference_md5": "fab9acd549f439bfa4599736f2e35d71",
+   "reference_md5": "408b6506b1475b82aad089a449adb99a",
    "tested_mark": false
   },
   {
    "mix": "PMLV",
-   "reference_md5": "19afe8636db1ab25e3ae6498d5b0caaa",
+   "reference_md5": "8d5ab8886b5e88a99e4c24ff665fd2d1",
    "tested_mark": false
   },
   {
    "mix": "SPMLV",
-   "reference_md5": "4ebf139a3a313bb89a001e79230d624c",
+   "reference_md5": "265a2f1f016759be0f4ee7c3ec1abc33",
    "tested_mark": false
   },
   {
    "mix": "MNLV",
-   "reference_md5": "c421cf6037152234b351d0dcd535c278",
+   "reference_md5": "90a43186e2aa1905e14aee943a3ed062",
    "tested_mark": false
   },
   {
    "mix": "SMNLV",
-   "reference_md5": "ae54499f02df964f46b358416769e749",
+   "reference_md5": "e4c5baa12c3ec79b521f390c81f64025",
    "tested_mark": false
   },
   {
    "mix": "PMNLV",
-   "reference_md5": "56b472b26eb9adfe463ead0755645752",
+   "reference_md5": "87ac1248909a51f6f7c4d578b6e7c05f",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "8e9ef02405a44f97dbbab8586e0df3e4",
+   "reference_md5": "9c87c83596e1179a9f6e46cdaf302100",
    "tested_mark": false
   },
   {
    "mix": "MFV",
-   "reference_md5": "ff5e17d220c9be1761f394a9dfe265a4",
+   "reference_md5": "54f745782c255070de046cfc224cc1ef",
    "tested_mark": false
   },
   {
    "mix": "SMFV",
-   "reference_md5": "f05c634309b4101f7af9852ab4059f1f",
+   "reference_md5": "3e4a962b28c36f8c17e775f5a8389251",
    "tested_mark": false
   },
   {
    "mix": "MNFV",
-   "reference_md5": "fc5894aa1cc0a2aea1fdbddd5f923a59",
+   "reference_md5": "7b2c5db910002a8f8330a8fbfda2ea12",
    "tested_mark": false
   },
   {
    "mix": "SMNFV",
-   "reference_md5": "aeba6c2461583dedfda5e868c4415d89",
+   "reference_md5": "6bce309253219208b4812a3a11dc445e",
    "tested_mark": false
   },
   {
    "mix": "MLFV",
-   "reference_md5": "ed69da57fce91192109d813c77d08d76",
+   "reference_md5": "94b55814c7acd3e585eeafe619ada9e1",
    "tested_mark": false
   },
   {
    "mix": "SMLFV",
-   "reference_md5": "f707e84c805711023bb95ab17e3978a2",
+   "reference_md5": "9e1cc678b90878b11eacde3da77a9a2c",
    "tested_mark": false
   },
   {
    "mix": "MNLFV",
-   "reference_md5": "29f351cd3741172c849a4f870449e4c0",
+   "reference_md5": "32596ae012b0ce70d3cc18833ca70336",
    "tested_mark": false
   },
   {
    "mix": "SMNLFV",
-   "reference_md5": "98dc79e900e7b24b2e4cca31dd63f00c",
+   "reference_md5": "659591da71e2bae06f0e350c1145aed4",
    "tested_mark": false
   },
   {
    "mix": "MIV",
-   "reference_md5": "dd660875343ae812c08a6d34ca64efae",
+   "reference_md5": "69afe9c7a2fcd100b783530c186fc1ca",
    "tested_mark": false
   },
   {
    "mix": "SMIV",
-   "reference_md5": "350971a3c5e3d286a87866ff70b9e9d9",
+   "reference_md5": "005a7e716f715e68cfa14c07e255ee4c",
    "tested_mark": false
   },
   {
    "mix": "PMIV",
-   "reference_md5": "1b9d2ea86dd17f487b25a11f799c5823",
+   "reference_md5": "bb8bb73aa0df21453cff86a92be17f2a",
    "tested_mark": false
   },
   {
    "mix": "SPMIV",
-   "reference_md5": "94b51972f5483ac841171f35edfd3238",
+   "reference_md5": "f99564b699e486db36fb248b25c4360e",
    "tested_mark": false
   },
   {
    "mix": "MNIV",
-   "reference_md5": "6efb4d9852d5c4bb0bd391e7c91fa992",
+   "reference_md5": "bfaa5f66d60db14d3124537a581fb1ec",
    "tested_mark": false
   },
   {
    "mix": "SMNIV",
-   "reference_md5": "086bd3743e26c24893ef842009992fae",
+   "reference_md5": "17117355bacdc9ae5622f9c6d3b9fec3",
    "tested_mark": false
   },
   {
    "mix": "PMNIV",
-   "reference_md5": "5844e8eb347b7e3b0f1176f792bb2040",
+   "reference_md5": "dcd95e574c099a19a9db9b43df6ff759",
    "tested_mark": false
   },
   {
    "mix": "SPMNIV",
-   "reference_md5": "36c6da379d7bea16934e2dcb71b6628e",
+   "reference_md5": "79d18a5f7520df59f116f15dcb7e1c02",
    "tested_mark": false
   },
   {
    "mix": "MLIV",
-   "reference_md5": "0c56d5ba805f359fe2b5322f77cc17c7",
+   "reference_md5": "6ccebe903872fb5888dfdb1e381cb36b",
    "tested_mark": false
   },
   {
    "mix": "SMLIV",
-   "reference_md5": "a45d3508081355671d9ed70c2fd6a2f8",
+   "reference_md5": "7526d335964f017e9083df1e90395a65",
    "tested_mark": false
   },
   {
    "mix": "PMLIV",
-   "reference_md5": "1da6aee149715c5485d14bd45ee2541e",
+   "reference_md5": "e27e2fa3017665883b6562d222f6538d",
    "tested_mark": false
   },
   {
    "mix": "SPMLIV",
-   "reference_md5": "ffd3d9549a49d9719a9bd973cc346e07",
+   "reference_md5": "744da929d0a689b1c6577ffe919c5dd5",
    "tested_mark": false
   },
   {
    "mix": "MNLIV",
-   "reference_md5": "05ee34a04d28024575a793883d8c1017",
+   "reference_md5": "96488ee875169b4792dd6ae7c9cf8872",
    "tested_mark": false
   },
   {
    "mix": "SMNLIV",
-   "reference_md5": "673a2d665cc8d335ffe1d36b64215838",
+   "reference_md5": "97f9b8f1f426be6aca48348d66364c3e",
    "tested_mark": false
   },
   {
    "mix": "PMNLIV",
-   "reference_md5": "96f33cf56da90342ff1fe629a1a5b917",
+   "reference_md5": "93ff868d465a3fe33d95a3c159ffccf6",
    "tested_mark": false
   },
   {
    "mix": "SPMNLIV",
-   "reference_md5": "1fb88c754e6698be58facd2abcabb430",
+   "reference_md5": "b68c4e3efcc39c1c96818cb886c4fed1",
    "tested_mark": false
   },
   {
    "mix": "MFIV",
-   "reference_md5": "9e5e5ecbb8c46984a76d293998e9cdb2",
+   "reference_md5": "571104c24a70b6e31a68b56510a21c2b",
    "tested_mark": false
   },
   {
    "mix": "SMFIV",
-   "reference_md5": "693449b98d16a41974e4e6cc515ea76d",
+   "reference_md5": "319924625b1e9e48447fa9bc443e29ce",
    "tested_mark": false
   },
   {
    "mix": "MNFIV",
-   "reference_md5": "cd308bac2bb6b2b1c5944c096fcf7a1a",
+   "reference_md5": "fd7c5859a574bc064beb77a7cb6e6a9c",
    "tested_mark": false
   },
   {
    "mix": "SMNFIV",
-   "reference_md5": "a7cb5fa69004ef25c0cff9f481ce1aaa",
+   "reference_md5": "7c0739e353deda702f3b468e1e927036",
    "tested_mark": false
   },
   {
    "mix": "MLFIV",
-   "reference_md5": "88ebb5950467cec06f10c9f09f0abc00",
+   "reference_md5": "4de50c1010d04c1bb302ebfbd8979ae8",
    "tested_mark": false
   },
   {
    "mix": "SMLFIV",
-   "reference_md5": "d209de46e993310781eb5125b9f7249a",
+   "reference_md5": "7ab2755349a4c4f952b04e3c8f4359f0",
    "tested_mark": false
   },
   {
    "mix": "MNLFIV",
-   "reference_md5": "33a665d0a78ed1c20d38ece009f07e58",
+   "reference_md5": "d9ec647a6e7ba067e6fb85d92d1aa324",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "acd9ad564d78665e762908d915bf57d4",
+   "reference_md5": "c8efb8a2a76c0c39ecbfca6961552742",
    "tested_mark": false
   }
  ],
