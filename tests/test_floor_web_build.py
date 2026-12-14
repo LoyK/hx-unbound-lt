@@ -81,7 +81,7 @@ def test_lite_variants_listed():
 
 
 def test_store_modules_load_with_the_page():
-    """Every build has the lite store (stage_store without NAM Full): its modules are fetched at page load (SOURCES),
+    """The lite store (C, stage_store): its modules are fetched at page load (SOURCES, every build),
     not with NAM Full's: the feed host (nam_afb.py, its source's state-block equates, the host bins and its debug twin's),
     the lite command module and core, the lite title and filter (the lite filter checks ir_filter.s's store equates,
     ir_filter.check_store_constants). AFB itself (nam_afb.bin, nam_afb_lite.bin) and the
@@ -735,7 +735,7 @@ def test_page_says_where_captures_play_from():
     note = re.search(r'<div class="warn" id="storeNote">.*?</div>', page, re.S).group(0)
     assert page.index('id="storeNote"') < page.index('<div class="opts noprint">'), "the note before the options"
     for words in ("preview", "off unless you switch it on", "NAM Full switches it on", "default on January 1",
-                  "play captures from User IR slots, as before", "NAM store", "NAM A2 Lite", "NAM Pedal",
+                  "play captures from User IR slots: convert", "NAM store", "NAM A2 Lite", "NAM Pedal",
                   "NAM Lite 16 / 14", "not from User IR slots", "Put on Floor", "Lite migration", "silent",
                   "Keep the IR-slot copies"):
         assert words in note, (words, note)

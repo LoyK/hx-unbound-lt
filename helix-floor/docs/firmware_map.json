@@ -16530,14 +16530,14 @@
   {
    "name": "HX_STORE_OFF_IMAGE",
    "default": "unset",
-   "what": "A store-off L build for test_store_off.py (else it builds one from HX_FLOOR_HXF)",
+   "what": "An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF)",
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_store_off.py:87",
+   "read_at": "helix-floor/floor/test_store_off.py:84",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read only in helix-floor/floor/test_store_off.py:87"
+   "set_by": "read only in helix-floor/floor/test_store_off.py:84"
   },
   {
    "name": "HX_FN_IMAGE",
@@ -17545,121 +17545,241 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "c9a69a985b3dc4fd8291ed899443c0ca",
+   "reference_md5": "e009d2794d54dc8442ae006d069f0b5f",
    "tested_mark": false
   },
   {
    "mix": "S",
-   "reference_md5": "9a1f6c78dfcf18683bdf13807da1cddc",
+   "reference_md5": "34fffb9cd593922c69a717e38f36afbd",
    "tested_mark": false
   },
   {
    "mix": "P",
-   "reference_md5": "1bb92394ee0221df11facf658a0d5686",
+   "reference_md5": "cd67e159318def427e99734095e8e9c5",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "0f615d5cedcddd194a60ef43af9b7bbc",
+   "reference_md5": "da7e0ff787cca93c5a855966fa06d240",
    "tested_mark": false
   },
   {
    "mix": "SP",
-   "reference_md5": "7420d5a4fc8777a982fa743e0926b776",
+   "reference_md5": "54234136769fc600e8e75e20207c037e",
    "tested_mark": false
   },
   {
    "mix": "SM",
-   "reference_md5": "8dbc8977eb7ba17c85c5b89fa57eb42e",
+   "reference_md5": "e0ba045527aa64074491fd581e1a1a24",
    "tested_mark": false
   },
   {
    "mix": "PM",
-   "reference_md5": "725a5c5c7d2417136bf6ead7652c8818",
+   "reference_md5": "72a80cae97052de5df983386e5cbda32",
    "tested_mark": false
   },
   {
    "mix": "SPM",
-   "reference_md5": "f40e5a5c9b65a41f17d000ecd85fcb4e",
+   "reference_md5": "9b638dfd52fd42d2b4ce970f842c5c1a",
    "tested_mark": false
   },
   {
    "mix": "N",
-   "reference_md5": "b6f0886d6423abbd6a005f3d20ad6ab2",
+   "reference_md5": "0da11e92c329dbae4910bfb3ba561ff0",
    "tested_mark": false
   },
   {
    "mix": "SN",
-   "reference_md5": "4c607d982269c3bbfcf12c86fc1c5359",
+   "reference_md5": "f71dc66585056ff49eda5d9bbaf4ee47",
    "tested_mark": false
   },
   {
    "mix": "PN",
-   "reference_md5": "c2c295ac28744546c23a8f79f2c49e7a",
+   "reference_md5": "745bd28e6d79cc016ec12749eb88bb30",
    "tested_mark": false
   },
   {
    "mix": "MN",
-   "reference_md5": "41233e046407b2dc47505dff070c9e54",
+   "reference_md5": "62b9159878de1aa1a36e1cb6df353b9a",
    "tested_mark": false
   },
   {
    "mix": "SPN",
-   "reference_md5": "94f8646a346ca863b94dffd2b08ebec4",
+   "reference_md5": "44478f5e3a3a8bff4e5a3d597711e27c",
    "tested_mark": false
   },
   {
    "mix": "SMN",
-   "reference_md5": "de129994a16ca10467d8fae28832f680",
+   "reference_md5": "8db42dc13dd540d630852ae805c3a1d1",
    "tested_mark": false
   },
   {
    "mix": "PMN",
-   "reference_md5": "3d3ccd99f20e8af2371b7dacfc79dd98",
+   "reference_md5": "42ad8884aa31234b58052c2c120cdc10",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
+   "reference_md5": "7f64a93af2f96749b42962494d9346e9",
    "tested_mark": false
   },
   {
    "mix": "ML",
-   "reference_md5": "31e9c1d37a88effd63dd12e7d3e2117c",
+   "reference_md5": "e0687c72d568224a47c337c9502db23a",
    "tested_mark": false
   },
   {
    "mix": "SML",
-   "reference_md5": "692019841355c3ae6ccc92713169e8a3",
+   "reference_md5": "90723e31b1d394eb6f4fae92fc760bbb",
    "tested_mark": false
   },
   {
    "mix": "PML",
-   "reference_md5": "10e3976f8c971b31021d1073e8255b4c",
+   "reference_md5": "fbac218fdde2c93f75346df1215723f8",
    "tested_mark": false
   },
   {
    "mix": "SPML",
-   "reference_md5": "b5e6969f8c0b3b88d2a3b3e750a3b268",
+   "reference_md5": "e57f0d44d705bbfb449b41872caedd90",
    "tested_mark": false
   },
   {
    "mix": "MNL",
-   "reference_md5": "c3c4c7379d87c91300d846fe62c2910c",
+   "reference_md5": "33a9e0a830b84b7f9ea41e75629fc2c1",
    "tested_mark": false
   },
   {
    "mix": "SMNL",
-   "reference_md5": "88fe3e185d6e0f50e07d430a934db68b",
+   "reference_md5": "357a0726c760fa4a3fc12489ea7c3a14",
    "tested_mark": false
   },
   {
    "mix": "PMNL",
-   "reference_md5": "f318410b53711da1fbc92ce041135c8a",
+   "reference_md5": "7d8d45d0cc9b1882983164b82854fed0",
    "tested_mark": false
   },
   {
    "mix": "SPMNL",
+   "reference_md5": "a99c6ba418f95dde984e33eabc6a8236",
+   "tested_mark": false
+  },
+  {
+   "mix": "C",
+   "reference_md5": "c9a69a985b3dc4fd8291ed899443c0ca",
+   "tested_mark": false
+  },
+  {
+   "mix": "SC",
+   "reference_md5": "9a1f6c78dfcf18683bdf13807da1cddc",
+   "tested_mark": false
+  },
+  {
+   "mix": "PC",
+   "reference_md5": "1bb92394ee0221df11facf658a0d5686",
+   "tested_mark": false
+  },
+  {
+   "mix": "MC",
+   "reference_md5": "0f615d5cedcddd194a60ef43af9b7bbc",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPC",
+   "reference_md5": "7420d5a4fc8777a982fa743e0926b776",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMC",
+   "reference_md5": "8dbc8977eb7ba17c85c5b89fa57eb42e",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMC",
+   "reference_md5": "725a5c5c7d2417136bf6ead7652c8818",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMC",
+   "reference_md5": "f40e5a5c9b65a41f17d000ecd85fcb4e",
+   "tested_mark": false
+  },
+  {
+   "mix": "NC",
+   "reference_md5": "b6f0886d6423abbd6a005f3d20ad6ab2",
+   "tested_mark": false
+  },
+  {
+   "mix": "SNC",
+   "reference_md5": "4c607d982269c3bbfcf12c86fc1c5359",
+   "tested_mark": false
+  },
+  {
+   "mix": "PNC",
+   "reference_md5": "c2c295ac28744546c23a8f79f2c49e7a",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNC",
+   "reference_md5": "41233e046407b2dc47505dff070c9e54",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPNC",
+   "reference_md5": "94f8646a346ca863b94dffd2b08ebec4",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNC",
+   "reference_md5": "de129994a16ca10467d8fae28832f680",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNC",
+   "reference_md5": "3d3ccd99f20e8af2371b7dacfc79dd98",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNC",
+   "reference_md5": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
+   "tested_mark": false
+  },
+  {
+   "mix": "MLC",
+   "reference_md5": "31e9c1d37a88effd63dd12e7d3e2117c",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMLC",
+   "reference_md5": "692019841355c3ae6ccc92713169e8a3",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMLC",
+   "reference_md5": "10e3976f8c971b31021d1073e8255b4c",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMLC",
+   "reference_md5": "b5e6969f8c0b3b88d2a3b3e750a3b268",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNLC",
+   "reference_md5": "c3c4c7379d87c91300d846fe62c2910c",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNLC",
+   "reference_md5": "88fe3e185d6e0f50e07d430a934db68b",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNLC",
+   "reference_md5": "f318410b53711da1fbc92ce041135c8a",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNLC",
    "reference_md5": "98acb5c1f87fef9e397d4463f56c8c63",
    "tested_mark": false
   },
@@ -17725,121 +17845,231 @@
   },
   {
    "mix": "I",
-   "reference_md5": "6bea8c743c1f9a791bbaedbfa3897ce6",
+   "reference_md5": "2cd3086522bc5e88fe7740544d6d820e",
    "tested_mark": false
   },
   {
    "mix": "SI",
-   "reference_md5": "cbcf5d2b3ac96604f4f9c5a47c207305",
+   "reference_md5": "24413155ecfe9ed2109559151f7e900a",
    "tested_mark": false
   },
   {
    "mix": "PI",
-   "reference_md5": "d2e462c336c027e2282df756eab10836",
+   "reference_md5": "9403e65621bbe605c10ee49d5c5c9b47",
    "tested_mark": false
   },
   {
    "mix": "MI",
-   "reference_md5": "ca7614571ad301aab922b2cf3d60e9c3",
+   "reference_md5": "4d97bc76c0a7eb0e0ea71eda3d7e2427",
    "tested_mark": false
   },
   {
    "mix": "SPI",
-   "reference_md5": "6136c3efa06e46a0e772c49c9c9c811e",
+   "reference_md5": "839c911e3b103a5ae421f83474a0d5e4",
    "tested_mark": false
   },
   {
    "mix": "SMI",
-   "reference_md5": "9f73ed7abab8fe6fe8a074b2002f654b",
+   "reference_md5": "f6173df3054b88ab9d5d9ebd57792fa9",
    "tested_mark": false
   },
   {
    "mix": "PMI",
-   "reference_md5": "c88892f011e7a7dc993ae08ee9976e3f",
+   "reference_md5": "c7ea27b575a929b9c649b8f4e105cf00",
    "tested_mark": false
   },
   {
    "mix": "SPMI",
-   "reference_md5": "0b988d04f6f057a59c31808a4305cf10",
+   "reference_md5": "df97b6ed44e6822c90702cae324b3187",
    "tested_mark": false
   },
   {
    "mix": "NI",
-   "reference_md5": "9fd2d0c6a308cbc58badc4e95435aa2e",
+   "reference_md5": "9142716418b33b5a27a7314b20eb0121",
    "tested_mark": false
   },
   {
    "mix": "SNI",
-   "reference_md5": "f30b3212614421d02b80dfed61642ad6",
+   "reference_md5": "1ef033e8d2a6a8dbfe1b3f677d934d22",
    "tested_mark": false
   },
   {
    "mix": "PNI",
-   "reference_md5": "b8c0af3fcb0304d2407bfbb630fa7c5d",
+   "reference_md5": "b59fc34b04314e03de5d33f9858ba892",
    "tested_mark": false
   },
   {
    "mix": "MNI",
-   "reference_md5": "8f97d61df48f68b83f92530d2f2d3523",
+   "reference_md5": "245e02d4cababccdbc0d1681807fee92",
    "tested_mark": false
   },
   {
    "mix": "SPNI",
-   "reference_md5": "799b32a918b34682de85a3f025e6865a",
+   "reference_md5": "cb125781bb881c5bcccd8c5c52b14af6",
    "tested_mark": false
   },
   {
    "mix": "SMNI",
-   "reference_md5": "42818aba01ac998f09f3a7805d8366ab",
+   "reference_md5": "d7bd96857f85c85be21d1529540d9cb1",
    "tested_mark": false
   },
   {
    "mix": "PMNI",
-   "reference_md5": "7bd44b0a39faae90bdc9592b73e715a7",
+   "reference_md5": "da849745b3fb3fee8a53748c92c7d31f",
    "tested_mark": false
   },
   {
    "mix": "SPMNI",
-   "reference_md5": "f6412becd697f25b6795f8b3f00e7e57",
+   "reference_md5": "230d02cfcb77c6941851592bf5773aa3",
    "tested_mark": false
   },
   {
    "mix": "MLI",
-   "reference_md5": "c5ba0f12575739a92cfdd467d066f993",
+   "reference_md5": "1cac12e67edb5eda3f5331af763a41fc",
    "tested_mark": false
   },
   {
    "mix": "SMLI",
-   "reference_md5": "c474570eb064fb1494c11de39dd3a5dd",
+   "reference_md5": "8916335929efac27f2c117a597a44d6b",
    "tested_mark": false
   },
   {
    "mix": "PMLI",
-   "reference_md5": "0d5ed850686b1e81dbe30be3bf56d817",
+   "reference_md5": "8a32dec64572d4507a9793e95c766910",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "af4cf054b77a2c4572410306c94c9276",
+   "reference_md5": "643c8a9c77ab1f7f7c00c3212ef61b85",
    "tested_mark": false
   },
   {
    "mix": "MNLI",
-   "reference_md5": "ec51a3f22a274f262e330822344dab79",
+   "reference_md5": "fb1d93d2071b994816d95ae79d59bc57",
    "tested_mark": false
   },
   {
    "mix": "SMNLI",
+   "reference_md5": "0326da16912b821669108380d841adb3",
+   "tested_mark": false
+  },
+  {
+   "mix": "CI",
+   "reference_md5": "6bea8c743c1f9a791bbaedbfa3897ce6",
+   "tested_mark": false
+  },
+  {
+   "mix": "SCI",
+   "reference_md5": "cbcf5d2b3ac96604f4f9c5a47c207305",
+   "tested_mark": false
+  },
+  {
+   "mix": "PCI",
+   "reference_md5": "d2e462c336c027e2282df756eab10836",
+   "tested_mark": false
+  },
+  {
+   "mix": "MCI",
+   "reference_md5": "ca7614571ad301aab922b2cf3d60e9c3",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPCI",
+   "reference_md5": "6136c3efa06e46a0e772c49c9c9c811e",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMCI",
+   "reference_md5": "9f73ed7abab8fe6fe8a074b2002f654b",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMCI",
+   "reference_md5": "c88892f011e7a7dc993ae08ee9976e3f",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMCI",
+   "reference_md5": "0b988d04f6f057a59c31808a4305cf10",
+   "tested_mark": false
+  },
+  {
+   "mix": "NCI",
+   "reference_md5": "9fd2d0c6a308cbc58badc4e95435aa2e",
+   "tested_mark": false
+  },
+  {
+   "mix": "SNCI",
+   "reference_md5": "f30b3212614421d02b80dfed61642ad6",
+   "tested_mark": false
+  },
+  {
+   "mix": "PNCI",
+   "reference_md5": "b8c0af3fcb0304d2407bfbb630fa7c5d",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNCI",
+   "reference_md5": "8f97d61df48f68b83f92530d2f2d3523",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPNCI",
+   "reference_md5": "799b32a918b34682de85a3f025e6865a",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNCI",
+   "reference_md5": "42818aba01ac998f09f3a7805d8366ab",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNCI",
+   "reference_md5": "7bd44b0a39faae90bdc9592b73e715a7",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNCI",
+   "reference_md5": "f6412becd697f25b6795f8b3f00e7e57",
+   "tested_mark": false
+  },
+  {
+   "mix": "MLCI",
+   "reference_md5": "c5ba0f12575739a92cfdd467d066f993",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMLCI",
+   "reference_md5": "c474570eb064fb1494c11de39dd3a5dd",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMLCI",
+   "reference_md5": "0d5ed850686b1e81dbe30be3bf56d817",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMLCI",
+   "reference_md5": "af4cf054b77a2c4572410306c94c9276",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNLCI",
+   "reference_md5": "ec51a3f22a274f262e330822344dab79",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNLCI",
    "reference_md5": "6218bf20d865e8b29206a39d56fb3638",
    "tested_mark": false
   },
   {
-   "mix": "PMNLI",
+   "mix": "PMNLCI",
    "reference_md5": "3567c94537b9d60a722c1e7250a208e5",
    "tested_mark": false
   },
   {
-   "mix": "SPMNLI",
+   "mix": "SPMNLCI",
    "reference_md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
    "tested_mark": true
   },
@@ -17905,81 +18135,161 @@
   },
   {
    "mix": "MV",
-   "reference_md5": "b6925f8db3eab1ee976aca9492bd0fc3",
+   "reference_md5": "08a8b8cbb00d74752d62e2b9bed9502e",
    "tested_mark": false
   },
   {
    "mix": "SMV",
-   "reference_md5": "1e0815f4c33b149d23a72f0f63a12ba2",
+   "reference_md5": "fa91accabb9cfa179a818f55cc52c85e",
    "tested_mark": false
   },
   {
    "mix": "PMV",
-   "reference_md5": "9a984084c105acb4e5ec37ab66cb7f52",
+   "reference_md5": "8f51bca868af86320b19027357c381a7",
    "tested_mark": false
   },
   {
    "mix": "SPMV",
-   "reference_md5": "76b9003c2319ed7ac156a466d94c99bd",
+   "reference_md5": "6da129fdcc0ed109bcebac6f3a68e4bf",
    "tested_mark": false
   },
   {
    "mix": "MNV",
-   "reference_md5": "75c741f9717203b3e07c4ec0d9247d70",
+   "reference_md5": "c5dc4605227e0bb478e7230e2ffd38d4",
    "tested_mark": false
   },
   {
    "mix": "SMNV",
-   "reference_md5": "82b2a51c037e9f3e66c7386c39723324",
+   "reference_md5": "d6795df563d66f75653d4245f3428c78",
    "tested_mark": false
   },
   {
    "mix": "PMNV",
-   "reference_md5": "4c556f0ecc414de2743cbd7b2e0c0ebb",
+   "reference_md5": "b441f1742f933e4b6db15de733433096",
    "tested_mark": false
   },
   {
    "mix": "SPMNV",
-   "reference_md5": "710bd3659c259548e37b4162dfa54649",
+   "reference_md5": "03fe5ade0e06249b79c4402ee9686ff5",
    "tested_mark": false
   },
   {
    "mix": "MLV",
-   "reference_md5": "29abe9dc8b42264d382e7abb83eecd85",
+   "reference_md5": "2ed5c540a0d2fc6902fd9fc186b54a69",
    "tested_mark": false
   },
   {
    "mix": "SMLV",
-   "reference_md5": "408b6506b1475b82aad089a449adb99a",
+   "reference_md5": "ee1ad526ab8531b6038c4b6fe4d1c8f9",
    "tested_mark": false
   },
   {
    "mix": "PMLV",
-   "reference_md5": "8d5ab8886b5e88a99e4c24ff665fd2d1",
+   "reference_md5": "4a886e25e0697e5dc91eed7315fda009",
    "tested_mark": false
   },
   {
    "mix": "SPMLV",
-   "reference_md5": "265a2f1f016759be0f4ee7c3ec1abc33",
+   "reference_md5": "0595cfe5e4c627871455b0e0466b9466",
    "tested_mark": false
   },
   {
    "mix": "MNLV",
-   "reference_md5": "90a43186e2aa1905e14aee943a3ed062",
+   "reference_md5": "067d66faab20216dc65596e3c07fb4b7",
    "tested_mark": false
   },
   {
    "mix": "SMNLV",
-   "reference_md5": "e4c5baa12c3ec79b521f390c81f64025",
+   "reference_md5": "7a1b6dbdc8cbae806347c5f1297e92ca",
    "tested_mark": false
   },
   {
    "mix": "PMNLV",
-   "reference_md5": "87ac1248909a51f6f7c4d578b6e7c05f",
+   "reference_md5": "e43ab25ebfc49532b062694095f4d7c9",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
+   "reference_md5": "4d459f21e14befbeeb61eb799f4b1fc4",
+   "tested_mark": false
+  },
+  {
+   "mix": "MCV",
+   "reference_md5": "b6925f8db3eab1ee976aca9492bd0fc3",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMCV",
+   "reference_md5": "1e0815f4c33b149d23a72f0f63a12ba2",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMCV",
+   "reference_md5": "9a984084c105acb4e5ec37ab66cb7f52",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMCV",
+   "reference_md5": "76b9003c2319ed7ac156a466d94c99bd",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNCV",
+   "reference_md5": "75c741f9717203b3e07c4ec0d9247d70",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNCV",
+   "reference_md5": "82b2a51c037e9f3e66c7386c39723324",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNCV",
+   "reference_md5": "4c556f0ecc414de2743cbd7b2e0c0ebb",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNCV",
+   "reference_md5": "710bd3659c259548e37b4162dfa54649",
+   "tested_mark": false
+  },
+  {
+   "mix": "MLCV",
+   "reference_md5": "29abe9dc8b42264d382e7abb83eecd85",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMLCV",
+   "reference_md5": "408b6506b1475b82aad089a449adb99a",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMLCV",
+   "reference_md5": "8d5ab8886b5e88a99e4c24ff665fd2d1",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMLCV",
+   "reference_md5": "265a2f1f016759be0f4ee7c3ec1abc33",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNLCV",
+   "reference_md5": "90a43186e2aa1905e14aee943a3ed062",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNLCV",
+   "reference_md5": "e4c5baa12c3ec79b521f390c81f64025",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNLCV",
+   "reference_md5": "87ac1248909a51f6f7c4d578b6e7c05f",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNLCV",
    "reference_md5": "9c87c83596e1179a9f6e46cdaf302100",
    "tested_mark": false
   },
@@ -18025,81 +18335,141 @@
   },
   {
    "mix": "MIV",
-   "reference_md5": "69afe9c7a2fcd100b783530c186fc1ca",
+   "reference_md5": "f7c21984b213df806e1a93ed6937851f",
    "tested_mark": false
   },
   {
    "mix": "SMIV",
-   "reference_md5": "005a7e716f715e68cfa14c07e255ee4c",
+   "reference_md5": "432549bf2a2774f988ccbfa6593f101a",
    "tested_mark": false
   },
   {
    "mix": "PMIV",
-   "reference_md5": "bb8bb73aa0df21453cff86a92be17f2a",
+   "reference_md5": "00fa532931525e0d2c34c02ad8ccdf16",
    "tested_mark": false
   },
   {
    "mix": "SPMIV",
-   "reference_md5": "f99564b699e486db36fb248b25c4360e",
+   "reference_md5": "6ace237a10c853450b71ac73dab8eec1",
    "tested_mark": false
   },
   {
    "mix": "MNIV",
-   "reference_md5": "bfaa5f66d60db14d3124537a581fb1ec",
+   "reference_md5": "50365d97cfe35495152ccca9301d564d",
    "tested_mark": false
   },
   {
    "mix": "SMNIV",
-   "reference_md5": "17117355bacdc9ae5622f9c6d3b9fec3",
+   "reference_md5": "d079d895aa9aee9f110c67566de5f34b",
    "tested_mark": false
   },
   {
    "mix": "PMNIV",
-   "reference_md5": "dcd95e574c099a19a9db9b43df6ff759",
+   "reference_md5": "fd3887cbe4e7ef71d74dbeafe0782922",
    "tested_mark": false
   },
   {
    "mix": "SPMNIV",
-   "reference_md5": "79d18a5f7520df59f116f15dcb7e1c02",
+   "reference_md5": "2a9e288a7b78820125c14d367e0fcc1a",
    "tested_mark": false
   },
   {
    "mix": "MLIV",
-   "reference_md5": "6ccebe903872fb5888dfdb1e381cb36b",
+   "reference_md5": "51a1365a3e8427e793f2b2e8caa9ac03",
    "tested_mark": false
   },
   {
    "mix": "SMLIV",
-   "reference_md5": "7526d335964f017e9083df1e90395a65",
-   "tested_mark": false
-  },
-  {
-   "mix": "PMLIV",
-   "reference_md5": "e27e2fa3017665883b6562d222f6538d",
-   "tested_mark": false
-  },
-  {
-   "mix": "SPMLIV",
-   "reference_md5": "744da929d0a689b1c6577ffe919c5dd5",
+   "reference_md5": "12a3b9e13283ed8d9867a71b17afc59b",
    "tested_mark": false
   },
   {
    "mix": "MNLIV",
-   "reference_md5": "96488ee875169b4792dd6ae7c9cf8872",
+   "reference_md5": "cc4a854e71119a9c10bdeaeeed8dd6e9",
    "tested_mark": false
   },
   {
    "mix": "SMNLIV",
+   "reference_md5": "0b0d93b686f74b208fc1845a8ff34bd4",
+   "tested_mark": false
+  },
+  {
+   "mix": "MCIV",
+   "reference_md5": "69afe9c7a2fcd100b783530c186fc1ca",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMCIV",
+   "reference_md5": "005a7e716f715e68cfa14c07e255ee4c",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMCIV",
+   "reference_md5": "bb8bb73aa0df21453cff86a92be17f2a",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMCIV",
+   "reference_md5": "f99564b699e486db36fb248b25c4360e",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNCIV",
+   "reference_md5": "bfaa5f66d60db14d3124537a581fb1ec",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNCIV",
+   "reference_md5": "17117355bacdc9ae5622f9c6d3b9fec3",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMNCIV",
+   "reference_md5": "dcd95e574c099a19a9db9b43df6ff759",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMNCIV",
+   "reference_md5": "79d18a5f7520df59f116f15dcb7e1c02",
+   "tested_mark": false
+  },
+  {
+   "mix": "MLCIV",
+   "reference_md5": "6ccebe903872fb5888dfdb1e381cb36b",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMLCIV",
+   "reference_md5": "7526d335964f017e9083df1e90395a65",
+   "tested_mark": false
+  },
+  {
+   "mix": "PMLCIV",
+   "reference_md5": "e27e2fa3017665883b6562d222f6538d",
+   "tested_mark": false
+  },
+  {
+   "mix": "SPMLCIV",
+   "reference_md5": "744da929d0a689b1c6577ffe919c5dd5",
+   "tested_mark": false
+  },
+  {
+   "mix": "MNLCIV",
+   "reference_md5": "96488ee875169b4792dd6ae7c9cf8872",
+   "tested_mark": false
+  },
+  {
+   "mix": "SMNLCIV",
    "reference_md5": "97f9b8f1f426be6aca48348d66364c3e",
    "tested_mark": false
   },
   {
-   "mix": "PMNLIV",
+   "mix": "PMNLCIV",
    "reference_md5": "93ff868d465a3fe33d95a3c159ffccf6",
    "tested_mark": false
   },
   {
-   "mix": "SPMNLIV",
+   "mix": "SPMNLCIV",
    "reference_md5": "b68c4e3efcc39c1c96818cb886c4fed1",
    "tested_mark": false
   },
@@ -18303,7 +18673,7 @@
     "before_look_a": 4632,
     "look_a_fits": true,
     "hole_free": 40748,
-    "note": "the builder page with every box unticked (the model tables in SDRAM, the captures store in their hole)"
+    "note": "builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole)"
    },
    "P": {
     "env": {
@@ -19045,7 +19415,7 @@
       "0x6754"
      ]
     ],
-    "note": "builder: everything + Look A (the SPMNL image)"
+    "note": "builder: everything + Look A (the SPMNLC image)"
    },
    "PMNL+tables": {
     "env": {
@@ -19159,7 +19529,7 @@
       "0x6754"
      ]
     ],
-    "note": "everything + Look A + NAM_TABLES_SDRAM=1 without the store (PC build only: the tables' hole stays zeros)"
+    "note": "builder without the store: everything + Look A (the SPMNL image: the tables' hole stays zeros)"
    },
    "MLI": {
     "env": {
@@ -20138,7 +20508,7 @@
       "0x6754"
      ]
     ],
-    "note": "builder: everything + Look A + live look (the SPMNLV image)"
+    "note": "builder: everything + Look A + live look (the SPMNLCV image)"
    },
    "PMNLV+tables": {
     "env": {
@@ -20259,7 +20629,7 @@
       "0x6754"
      ]
     ],
-    "note": "PMNLV with NAM_TABLES_SDRAM=1 without the store (PC build only: the tables and the bridge port share the Entry 2 copy)"
+    "note": "builder without the store: everything + Look A + live look (the SPMNLV image: the tables and the bridge port share the Entry 2 copy)"
    },
    "MLIV": {
     "env": {
@@ -20562,7 +20932,7 @@
       "0x6754"
      ]
     ],
-    "note": "builder: every option but NAM Full, with Look A (the SPMNLIV image)"
+    "note": "builder: every option but NAM Full, with Look A (the SPMNLCIV image)"
    }
   },
   "inputs": {

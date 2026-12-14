@@ -873,7 +873,7 @@
   "helix-floor/floor/test_look_panel.py:35": ["db8f39150b", "STUBS = (0x2808EE38, 0x2808EE44, 0x2808EE28, 0x2808EE50, 0x2"],
   "helix-floor/floor/test_look_panel.py:6-7": ["08fcd9eb4e", "Needs your own image (nothing of it is shipped). Stock sette"],
   "helix-floor/floor/test_store_emmc.py:45": ["cd547d0ff7", "LITE_ALL = os.environ.get(\"HX_STORE_LITE\") == \"1\"     # ever"],
-  "helix-floor/floor/test_store_off.py:87": ["a34410cd6f", "path = os.environ.get(\"HX_STORE_OFF_IMAGE\") or build_image()"],
+  "helix-floor/floor/test_store_off.py:84": ["a34410cd6f", "path = os.environ.get(\"HX_STORE_OFF_IMAGE\") or build_image()"],
   "helix-floor/floor/test_unbound_info.py:153-162": ["4f67c59834", "# alone: the stock registrations run (A, B, then the rest), "],
   "helix-floor/floor/test_unbound_info.py:209-216": ["62d62af316", "# with the screen mirror: its fm_regall runs the registratio"],
   "helix-floor/floor/unbound_info.py:1-23": ["7ff3117278", "\"\"\"Editor command 0x4f for HX Edit Unbound, the identify que"],

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""A builder mix with the captures store switched off plays captures from the User IR slots, as builds without the
-store do. The image is a store-off build of mix SPMNL: build_floor2.mix_env("SPMNL") without the store's variables
-(STORE_VARS), built without --mix (the route that keeps the caller's environment), then Look A (stage_look.py).
+"""A builder mix without the captures store plays captures from the User IR slots. The image is the web builder's
+build of mix SPMNL (no C, so no store): `build_floor2.py --mix SPMNL`, Look A included.
 
+  - test_reference: the image's MD5 is the worker's REFERENCE["SPMNL"] (floor-web/floor-worker.js), so the image tested
+    here is the one the page builds.
   - test_identify_table: the editor info module (command 0x4f) in Entry 0 is the base one, not the store's variant,
     and its table is exactly fmt / blocks / feat / ver (unbound_info.unpack_table): no `store` key, no "store",
     "store_emmc", "store_debug" or "afb" in feat; none of the store's modules (m4/nam_store_*.bin, the feed hosts
@@ -18,10 +19,12 @@ store do. The image is a store-off build of mix SPMNL: build_floor2.mix_env("SPM
     with a different capture (a decoy) in the Lite pool at the same slot: the kernel reads the IR slots and never the
     pool. (The rig's kernel is built with the rig's instance bounds; the layout is the same.)
 
-The image: HX_STORE_OFF_IMAGE (a store-off SPMNL .hxf), else one is built from HX_FLOOR_HXF into TEMP (several
-minutes; the stage folder is removed after). usage: python test_store_off.py [-k name]   (run directly)"""
+The image: HX_STORE_OFF_IMAGE (an SPMNL .hxf), else `build_floor2.py --mix SPMNL` builds one from HX_FLOOR_HXF into
+TEMP (several minutes; the stage folder is removed after). usage: python test_store_off.py [-k name]   (run directly)"""
+import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -39,9 +42,7 @@ import l6ia  # noqa: E402
 
 PY = sys.executable
 MIX = "SPMNL"
-# the store's variables (build_floor2.MIX_STORE and store_mix_env's); a builder mix without them is the store-off build
-STORE_VARS = ("NAM_STORE_CMD", "NAM_STORE_EMMC", "NAM_STORE_TITLE", "NAM_RELEASE", "NAM_STORE_LITE", "NAM_LITE_POOL",
-              "NAM_STORE_DEBUG")
+WORKER = os.path.join(HERE, "..", "..", "floor-web", "floor-worker.js")
 # the kernel flags of a P mix (build_floor2.MIX_BASE_ENV and MIX_TOGGLE_ENV["P"]: lite_pool_proof.CASES["layers"])
 KERNEL_FLAGS = dict(NAM_KERNEL="nam_floor5", NAM_MAX_BLOCKS="16", NAM_DIAG="1", NAM_PAIR="1", NAM_NOSENT="1",
                     NAM_LB_B0="2", NAM_DSP_COST="3250", NAM_PEDAL="1", NAM_LAYERS="1")
@@ -63,16 +64,12 @@ def clean_env(**extra):
 def build_image():
     stock = os.environ.get("HX_FLOOR_HXF")
     if not stock or not os.path.exists(stock):
-        raise Skip("set HX_STORE_OFF_IMAGE (a store-off SPMNL build) or HX_FLOOR_HXF (to build one)")
+        raise Skip("set HX_STORE_OFF_IMAGE (an SPMNL build) or HX_FLOOR_HXF (to build one)")
     out_dir = tempfile.mkdtemp(prefix="store_off_")
-    import build_floor2
-    env = {k: v for k, v in build_floor2.mix_env(MIX).items() if k not in STORE_VARS}
-    base, out = os.path.join(out_dir, "SPMN_store_off.hxf"), os.path.join(out_dir, "SPMNL_store_off.hxf")
-    stage = os.path.join(out_dir, "stage")
-    for argv in (["build_floor2.py", stock, "-o", base], ["stage_look.py", base, out, "--donor", stock]):
-        r = subprocess.run([PY, os.path.join(HERE, argv[0]), *argv[1:]], cwd=HERE, capture_output=True, text=True,
-                           env=clean_env(**env, NAM_STAGE_DIR=stage))
-        assert r.returncode == 0, f"{argv[0]}: {r.stdout[-2000:]}{r.stderr[-2000:]}"
+    out, stage = os.path.join(out_dir, f"{MIX}.hxf"), os.path.join(out_dir, "stage")
+    r = subprocess.run([PY, os.path.join(HERE, "build_floor2.py"), stock, "--mix", MIX, "-o", out], cwd=HERE,
+                       capture_output=True, text=True, env=clean_env(NAM_STAGE_DIR=stage), timeout=1800)
+    assert r.returncode == 0 and os.path.isfile(out), f"--mix {MIX}: {r.stdout[-2000:]}{r.stderr[-2000:]}"
     import shutil
     shutil.rmtree(stage, ignore_errors=True)             # (the unpacked stock stages)
     return out
@@ -127,6 +124,17 @@ def entry2_pm():
 
 
 # ------------------------------------------------------------------ the tests
+def test_reference():
+    src = open(WORKER, encoding="utf-8").read()
+    ref = dict(re.findall(r'"([SPMNLCFIV]*)": "([0-9a-f]{32})"', src.split("var REFERENCE = {")[1].split("};")[0]))
+    if set(ref[MIX]) == {"0"}:
+        raise Skip(f"REFERENCE[{MIX!r}] is not built yet (helix-floor/scripts/builder_references.py)")
+    path = image()[0]
+    got = hashlib.md5(open(path, "rb").read()).hexdigest()
+    assert got == ref[MIX], f"{path}: {got}, the worker's REFERENCE[{MIX!r}] is {ref[MIX]}"
+    print(f"  {got}: the worker's REFERENCE[{MIX!r}]")
+
+
 def test_identify_table():
     import unbound_info as U
     segs = entry0_segments()
@@ -214,7 +222,8 @@ def test_ir_slot_capture_plays():
           f"{main['reads']}; switch words {res['bytes']['diff']}")
 
 
-TESTS = [test_identify_table, test_entry2_reads_user_ir_slots, test_kernel_is_the_images, test_ir_slot_capture_plays]
+TESTS = [test_reference, test_identify_table, test_entry2_reads_user_ir_slots, test_kernel_is_the_images,
+         test_ir_slot_capture_plays]
 
 
 def run(tests, argv):
