@@ -1215,7 +1215,7 @@ program's cave (unused RAM we add code to) and keeps the stock rule. It adds tha
 |---|---|---|
 | NAM A2 Lite | 3600 default (`NAM_DSP_COST`) | ~35 % a call, 2026-11-07 [Floor] |
 | NAM A2 Lite, PAIR kernel | 3250 | build kept on the test Floor 2026-11-13 [Floor] |
-| NAM A2 Lite in a NAM Full build | 3600 (`stage_full.FN6A_COSTS`) | NAM Full drops PAIR, so its Lite has the plain kernel's cost [code] |
+| NAM A2 Lite in a NAM Full build | 3600 (`stage_full.FN6A_COSTS`) | NAM Full builds drop `NAM_DSP_COST` from their environment (`build_floor2.MIX_FULL_DROPS`), so the Lite row takes `FN6A_COSTS["lite"]` [code] |
 | NAM Pedal | 750 | 9,888 cycles median vs 47,272 for NAM, 2026-11-18 [code] (source comment) |
 | NAM Lite 16 / 14 | 2800 / 2575 | 0.857 / 0.787 of a full NAM, 2026-11-29 [code] (source comment) |
 
@@ -1668,7 +1668,7 @@ categories, which this layout does not yet fit, and claim id 118 too [code].
 
 **Seen on a Floor:** header and tiles from RAM with timings, 2026-11-28; meters and the preset list in rows from RAM,
 2026-12-01; a `stage_look.py` build installed with a 2-hour soak passed, 2026-12-01, built for layout `0x1001f98c`,
-which is neither prebuilt layout [Floor]. The builder's Look A mixes `SPMNLI` and `MNLFI` ran on the test Floor on
+which is neither prebuilt layout [Floor]. Earlier files of the builder's Look A mixes `SPMNLI` and `MNLFI` ran on the test Floor on
 2026-12-13, beside the NAM store and NAM Full [Floor]; which of the two prebuilt layouts `0x1001fb34` / `0x1001fedc` each of
 them used: not checked. A Look A build was also on the test Floor on 2026-12-02, build not
 stated [Floor] (not re-checked). Pictures: `helix-floor/docs/look-a/` (11 files) [Floor] (no date).
@@ -1954,8 +1954,9 @@ The 0x4f reply in detail (`helix-floor/floor/unbound_info.py`, `m4/unbound_info.
 |---|---|
 | `fmt` | 1; changes only when a key changes meaning; unknown keys are ignored |
 | `blocks` | the image's NAM blocks with their DSP costs: 380 NAM A2 Lite, 768 NAM Pedal, 516 NAM Lite 16, 572 NAM Lite 14 |
-| `feat` | build flags: `pair`, `mirror`, `meter`, `focus` (also set by `NAM_EMMC_ART`), `art`, `clk`, `irfilter`, `real` (built with a names list, `NAM_NAMES` a path) |
-| `ver` | the HX Unbound firmware's release number for HX Edit; 1 = first with the identify query |
+| `feat` | build flags: `pair`, `mirror`, `meter`, `focus` (also set by `NAM_EMMC_ART`), `art`, `clk`, `irfilter`, `real` (built with a names list, `NAM_NAMES` a path), `blk` (the block table); with the NAM store also `afb` (NAM Full), `store`, `store_emmc`, and `store_debug` in a debug twin |
+| `ver` | the HX Unbound firmware's release number for HX Edit; 1 = first with the identify query; an optional feature (the store, the block table) never changes it |
+| `store` | with the NAM store (`NAM_STORE_CMD=1`, every builder mix): the store's map, `{"fmt": 2, "n": 128, "lo": 1, "hi": 128, "layout", "vmap", "put_max"}` and, with the Lite kinds, `"kinds": [1, 2, 3]` (`nam_store.store_table`); the editor finds the store by this map, not by `ver` |
 | `mf` | 8 eMMC sectors at `0x45fff0` (the "HXMF" manifest: magic, format, JSON, CRC-32) read into `0x29904000` before the reply; a failed read sends whatever the buffer held, and the PC checks magic, length and CRC |
 
 Several comments still say the command is `0x53` (the editor's `floor_firmware.py:3-4`): the
@@ -2026,7 +2027,8 @@ ignores `feat` [code]. The Art packs tab reads names, art packs ("art" in `feat`
 `floor_look.py status` [code]. A stock Floor or an older build answers 0x4f with status 255, and the editor falls back
 to its own setting (`unbound_info.py:23-24`) [code]. The pairing contract (`EDITOR.md`) says that any change to model
 IDs, parameter order, capture format or DSP variants needs a paired editor change and evidence; Lite 16 / 14 need editor
-PR #28 or later, which reads them from 0x4f. Raise `ver` whenever something the editor relies on changes.
+PR #28 or later, which reads them from 0x4f. Raise `ver` only when something every build relies on changes; an optional
+feature says itself in the reply (a key such as `store`, an entry in `feat`) and never changes it.
 
 ### Stock commands and other channels our tools depend on
 
@@ -2083,8 +2085,8 @@ command for it does not exist yet.
 - Keep every request under 512 bytes: longer ones are cut with no error.
 - Never send 0x57 values other than 0 and `0x200`: the other bits trigger factory restores.
 - 0x50 can write and run anything; keep it out of the editor's normal paths and keep the host-side address checks.
-- Bump `ver` (and `fmt` when a key changes meaning) when the 0x4f reply changes; the editor decides what to offer
-  from it.
+- Change `fmt` when a key changes meaning and `ver` only when something every build relies on changes; an optional
+  feature adds its own key or `feat` entry instead. The editor decides what to offer from the reply.
 
 ## The eMMC: partitions and our picture store
 
@@ -2446,7 +2448,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_DSP_OPT` | everyday | off on PC; builder runs the stage for every mix | nocaseguy's DSP rewrites (24 groups) in Entry 2 |  | helix-floor/floor/build_floor2.py:1012 | test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults) | 24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08 |
 | `NAM_UNBOUND_INFO` | everyday | on unless '0' | Editor identify command 0x4f (blocks, feat, ver, mf) |  | helix-floor/floor/unbound_info.py:55 | test_unbound_info.py; test_floor_emulator.py::test_info_module_fits_before_look_a | 0x4f answered on the test Floor 2026-11-28; ver/mf form not run on a Floor (git 36fce8c) |
 | `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1023 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
-| `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:177) |
+| `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:179) |
 | `NAM_PEDAL_COST` | everyday | 750 | NAM Pedal Table 1 cost | NAM_PEDAL | helix-floor/floor/stage_main.py:99 |  | measured 2026-11-18 (stage_main.py:96-97) |
 | `NAM_LAYERS` | everyday | off (builder P) | Layer skipping + NAM Lite 16 (516) / Lite 14 (572) | NAM_PEDAL | helix-floor/floor/stage_main.py:110 | test_nam_layers.py | 39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor |
 | `NAM_LITE16_COST` | everyday | 2800 | NAM Lite 16 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:111 |  | measured with meter image 88762000; c4cdd52b flashed 2026-11-29 |
@@ -2610,8 +2612,7 @@ and every NAM type), each with a reference MD5 of the same mix built on a PC by 
 without V: the 72 keep their bytes. L meant "NAM Lite" until commit 5dc218d (2026-12-01); since then it means Look A, so "SPMNL" was
 `c4cdd52b` in notes from 2026-11-29 and `21a39fdc` on 2026-12-02. The identify-query change of 36fce8c (2026-12-03)
 changed every image, the DSP rewrites change of e9813d1 (2026-12-08) changed every mix again, and the store in every
-mix (2026-12-12) changed every mix without F (the F mixes kept their bytes). The identify table's `ver` staying 1 with
-the store (the store says itself in the table's `store` map) changed every mix by that one byte. `TESTED` is empty: no
+mix (2026-12-12) changed every mix. `TESTED` is empty: no
 current builder file has run on a Floor yet, so **no mix carries a tested mark** [code]. Earlier files of `SPMNLI` and
 `MNLFI` ran on a Floor on 2026-12-13 (the Floor builds table below).
 
@@ -2780,7 +2781,7 @@ reading after that [guess]. The owner's Floor ran its first HX Unbound image on 
 | FOCUS16 → FOCUS24_HOMEFIX | EMMC_ART + meter/mirror (+ CLK_STOP from FOCUS20) | e.g. FOCUS20 487c3cf3…, FOCUS24 944728064fc66660ee6ef4377b9d7315 | 2026-11-15/16 | savedadodo's | installed, cold boot verified | FINDINGS.md:963-1040 |
 | FOCUS26_BYPASS | KERNEL=nam_floor5 MAX_BLOCKS=16 PAIR NOSENT LB_B0=2 DSP_COST=3250 SCREEN_MIRROR DSP_METER EMMC_ART ART=map ART_SIZE=44 ART_STORE=splash CLK_STOP (+ his private NAM_NAMES) | his: 501d157c26388cdf055966c7e66fc6e5 | 2026-11-16 | savedadodo's | running | project notes |
 | FOCUS27 | FOCUS26 flags + PR #9 | his: d3feb966a42761c1a2757e2cd174ff82; our rebuild 39e255de… matches entries 01-15 | 2026-11-17 | savedadodo's | running | project notes |
-| FOCUS28_NAMPEDAL | FOCUS27 + NAM_PEDAL | not given | 2026-11-17 | savedadodo's | NAM unchanged, pedal plays, refusals both ways, 30 s steady | helix-floor/README.md:177 |
+| FOCUS28_NAMPEDAL | FOCUS27 + NAM_PEDAL | not given | 2026-11-17 | savedadodo's | NAM unchanged, pedal plays, refusals both ways, 30 s steady | helix-floor/README.md:179 |
 | savedadodo's 2026-11-20 image | "PAIR, mirror, meter, art, clock stop, pedal, 0x4f" | not given (asked for; project notes) | 2026-11-20 | savedadodo's | ran | project notes |
 | focus28-pedal-38e87dc-newart (our candidate) | FOCUS27 + PEDAL, new art | e52912ddb08bfe2cf824b30a8110e00b | built 2026-11-21 | - | never flashed (an older project note says otherwise) | project notes |
 | SPMN (builder, main ad2ed42) | BASE with PR1=0 + SPMN | 807b4dbbecffb794eef10732361f4951 | 2026-11-27 | the owner's (and savedadodo's) | the owner: boots, meter visible. savedadodo: dropped off USB after 75 min of a 2 h soak | project notes |
@@ -2862,7 +2863,7 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x100032f9` | PRESENT | function | the stock's frame present body (local SRAM) | look-a | stock |
 | `0x1000446c` | blockbuf_init | function | Bind a RAM buffer of (1<<log2_blocks) 512-byte eMMC blocks and read them. |  | stock |
 | `0x1000504d` | EMMC_READ | function | firmware eMMC sector read; NOT called by Look A (focus_emmc and tools use it) | auto/floor_emmc.py, focus-view, focus-view (fe_img, fe_bg, fe_stored, fe_hook), live-tools, picture-store, unbound-info | code |
-| `0x10005194` | emmc_write_sectors | function | The firmware's sector write, same checks as the read; our tools call it only at sector >= 0x400000. | auto/floor_emmc.py, live-tools, picture-store | Floor |
+| `0x10005194` | emmc_write_sectors | function | The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100. | auto/floor_emmc.py, live-tools, picture-store | Floor |
 | `0x100059e0` | DSP_BOOT | function | stock DSP boot (veneer 0x28156718) | live-tools | Floor |
 | `0x100064a0` | footswitch_matrix_scanner | function | Older note's footswitch scanner (GPIO mux selects, paired inputs); relation to 0x2808b7e0 unsettled |  | code |
 | `0x10009ad0` | TIMER_READ | function | timer read used by the microsecond clock | screen-mirror | code |

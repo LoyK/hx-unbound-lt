@@ -1971,7 +1971,7 @@
    "within": "emmc-card",
    "when": "auto/floor_emmc_art.py, auto/floor_look.py, auto/pedal_picture.py (written from the PC over USB)",
    "persist": "store",
-   "source": "helix-floor/floor/auto/floor_emmc.py:34-58; helix-floor/docs/PICTURE_STORE.md:10-21",
+   "source": "helix-floor/floor/auto/floor_emmc.py:34-58; helix-floor/docs/PICTURE_STORE.md:11-22",
    "evidence": "CODE",
    "code_check": {
     "file": "helix-floor/floor/auto/floor_emmc.py",
@@ -1990,7 +1990,7 @@
    "within": "emmc-store",
    "when": "NAM_EMMC_ART=1 firmware reads it",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:24-40; helix-floor/floor/auto/floor_emmc_art.py:64-65, 170-181, 217; helix-floor/floor/m4/focus_emmc.s:19, 28, 581-598",
+   "source": "helix-floor/docs/PICTURE_STORE.md:25-41; helix-floor/floor/auto/floor_emmc_art.py:64-65, 170-181, 217; helix-floor/floor/m4/focus_emmc.s:19, 28, 581-598",
    "evidence": "FLOOR",
    "evidence_note": "store read from a cold boot since FOCUS16 (2026-11-15, FINDINGS:957); 12-sector layout EMU test_focus_emmc.py, test_picture_store_doc.py",
    "code_check": {
@@ -2010,7 +2010,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:21, 42-43; helix-floor/floor/auto/floor_emmc_art.py:190-191, 206-208; helix-floor/floor/m4/focus_emmc.s:678-700",
+   "source": "helix-floor/docs/PICTURE_STORE.md:23, 43-44; helix-floor/floor/auto/floor_emmc_art.py:190-191, 206-208; helix-floor/floor/m4/focus_emmc.s:678-700",
    "evidence": "FLOOR",
    "evidence_note": "256 px store 2026-11-15 (FINDINGS:956); 240 px cut-out send 2026-12-02 per project notes",
    "code_check": {
@@ -2030,7 +2030,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:128-142; helix-floor/floor/auto/floor_emmc_art.py:226, 271, 346-352, 377; helix-floor/floor/m4/focus_emmc.s:53-60, 77-110",
+   "source": "helix-floor/docs/PICTURE_STORE.md:129-143; helix-floor/floor/auto/floor_emmc_art.py:226, 271, 346-352, 377; helix-floor/floor/m4/focus_emmc.s:53-60, 77-110",
    "evidence": "FLOOR",
    "evidence_note": "FOCUS17 cold boot shows block icons, 2026-11-15 (FINDINGS:973)",
    "code_check": {
@@ -2070,7 +2070,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:160-164; tests/test_floor_manifest.py:213-221",
+   "source": "helix-floor/docs/PICTURE_STORE.md:161-165; tests/test_floor_manifest.py:213-221",
    "evidence": "EMU",
    "evidence_note": "test_place_is_free"
   },
@@ -2085,7 +2085,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:144-194; helix-floor/floor/auto/floor_manifest.py:29-34; helix-floor/floor/m4/unbound_info.s:42-44",
+   "source": "helix-floor/docs/PICTURE_STORE.md:145-195; helix-floor/floor/auto/floor_manifest.py:29-34; helix-floor/floor/m4/unbound_info.s:42-44",
    "evidence": "FLOOR",
    "evidence_note": "back-filled on the test Floor 2026-12-03 (an earlier investigation note (not in the repository), not a repo source); format EMU tests/test_floor_manifest.py",
    "code_check": {
@@ -2125,7 +2125,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:70-86; helix-floor/floor/bg_store.py:167-186; helix-floor/floor/m4/focus_emmc.s:35-39, 814-853",
+   "source": "helix-floor/docs/PICTURE_STORE.md:71-87; helix-floor/floor/bg_store.py:167-186; helix-floor/floor/m4/focus_emmc.s:35-39, 814-853",
    "evidence": "EMU",
    "evidence_note": "test_stored_scenes.py, test_focus_emmc.py; written in the 2026-12-02 send per project notes",
    "code_check": {
@@ -2145,7 +2145,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:19-22, 49-64; helix-floor/floor/bg_store.py:39-40, 58-65; helix-floor/floor/m4/focus_emmc.s:733-809; helix-floor/floor/auto/floor_emmc_art.py:193-197",
+   "source": "helix-floor/docs/PICTURE_STORE.md:21-24, 50-65; helix-floor/floor/bg_store.py:39-40, 58-65; helix-floor/floor/m4/focus_emmc.s:733-809; helix-floor/floor/auto/floor_emmc_art.py:193-197",
    "evidence": "FLOOR",
    "evidence_note": "two scenes in dev mode 2026-11-15 (FINDINGS:1010); 25 scenes in the 2026-12-02 send per project notes",
    "code_check": {
@@ -8822,7 +8822,7 @@
    "name": "emmc_write_sectors",
    "kind": "function",
    "signature": "(buffer, sector, count) -> 0 or < 0; called at 0x10005195 (Thumb)",
-   "what": "The firmware's sector write, same checks as the read; our tools call it only at sector >= 0x400000.",
+   "what": "The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100.",
    "used_by": [
     "auto/floor_emmc.py",
     "live-tools",
@@ -15895,7 +15895,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:177)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:179)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -17374,7 +17374,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:177"
+   "source": "helix-floor/README.md:179"
   },
   {
    "name": "savedadodo's 2026-11-20 image",

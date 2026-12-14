@@ -341,7 +341,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
 
 41. **What declared DSP cost do main builds use: 3600 or 3250?**
     - **Why it matters / what it unlocks:** HX Edit budgets NAM at 48% and refuses swaps (issue #23). README says 3600
-      with the mirror off; every builder image has 3250 with the mirror on.
+      with the mirror off; builder images without NAM Full have 3250 with the mirror on, those with NAM Full 3600.
     - **How to answer:** Read the `DSP_COST` default in `stage_main`; decide which wording is true.
     - **Needs:** Offline reading; a person (the owner).
     - **Source:** FINDINGS.md:881; helix-floor/README.md:31; floor-web/floor-worker.js:158-164.

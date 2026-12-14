@@ -2,7 +2,8 @@
 
 What the Focus View firmware (`NAM_EMMC_ART=1`, `m4/focus_emmc.s`) reads from the Floor's eMMC, and what
 `auto/floor_emmc_art.py` + `bg_store.py` write. Everything sits **past the last partition**, in sectors of 512 bytes. All
-numbers are little-endian. Nothing here is shared with Line 6's own data: never write below `0x400000`.
+numbers are little-endian. Nothing here is shared with Line 6's own data: these tools never write below `0x400000` (the NAM store has
+`0x3c0000..0x3c8100`, `nam_store.py`; nothing of ours is below `0x3b7607`, the last partition's end).
 
 This page is the reference for both sides (firmware tools and the editor). If code and page disagree, the code is right: fix
 the page. The test vectors at the bottom are checked by `test_picture_store_doc.py`.
@@ -208,6 +209,8 @@ map. From firmware `ver` 1 it is:
 - `ver`: the HX Unbound firmware's release number for HX Edit, an integer. 1 is the first with this query. It goes up
   when something every build relies on changes. An optional feature never changes it: it says itself in `feat` (the
   block table: `"blk"`, only with `"art"`), so builds of different branches never disagree on what a number means.
+- `store`: in a build with the NAM store, the store's map (format, numbers, layout and value-map ids, the largest
+  piece, and the kinds with Lite captures); the editor finds the store by it, not by `ver`.
 - `mf`: the manifest's 8 sectors, read from the eMMC when the command comes and sent as they are (blank sectors when there
   is no manifest). The firmware does no checks; the PC parses them like the eMMC way in (magic, length, CRC).
 - `feat` has `"art"` when the build has the Floor's pictures (Art packs work at all), and `"real"` when it was built with

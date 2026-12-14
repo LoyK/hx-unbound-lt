@@ -146,8 +146,10 @@ Known behaviour of the store (by design of this version, from the code):
   emulator's budget). Anything stock that waits on that mutex meanwhile, such as a preset change if preset load takes
   it, waits until the commit ends.
 - The store's command (0x13) is in the editor's command table, which both editor ports share, so with live look the
-  bridge port (0x03F1) accepts it too. The write gate, the staging and the arm token are the store's, not a port's:
-  an arm from either port opens writes for both, and each reply goes to the port its request came on
+  bridge port (0x03F1) accepts it too. The write gate, the staging and the request token are the store's, not a
+  port's: an arm from either port opens writes for both, and each reply goes to the port its request came on. The
+  request token is one word: a request validated on one port and then overtaken by the other port's validation before
+  it runs gets no reply and does nothing; the operations themselves never overlap (each holds the IR mutex)
   (`test_store_cmd.py` `test_two_ports`). The PC's bridge allowlist (`auto/hx/hx_ctl.py` `BRIDGE_COMMANDS`) does not
   send 0x13.
 
