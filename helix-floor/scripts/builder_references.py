@@ -10,7 +10,8 @@ their MD5s, and the fingerprint of the files the builds read (INPUTS_SHA256), in
   python builder_references.py --check              only check that the fingerprint is current
 
 A mix is built as the table says: build_floor2.py <stock> --mix <mix>, the worker's environment (BASE_ENV, the toggles'
-TOGGLE_ENV, FULL_DROPS for F, the DSP rewrites, NAM_SPLASH for S, Look A for L; V is the "live" toggle), each in a
+TOGGLE_ENV (C is the "store" toggle; F has it too), FULL_DROPS for F, the DSP rewrites, NAM_SPLASH for S, Look A for L;
+V is the "live" toggle), each in a
 process and stage folder of its own (build_mixes_parallel.py). The fingerprint covers every file the worker fetches
 (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, read from the worker itself) and build_floor2.py, with git's line endings,
 and the worker's BASE_ENV and TOGGLE_ENV; tests/test_floor_web_build.py fails when it no longer matches, as the table
@@ -74,7 +75,7 @@ def fingerprint(text=None):
 
 def recorded(text=None):
     text = text or worker_text()
-    ref = dict(re.findall(r'"([SPMNLFIV]*)": "([0-9a-f]{32})"', block(text, "REFERENCE")))
+    ref = dict(re.findall(r'"([SPMNLCFIV]*)": "([0-9a-f]{32})"', block(text, "REFERENCE")))
     m = re.search(r'var INPUTS_SHA256 = "([0-9a-f]{64})"', text)
     return ref, m and m.group(1)
 

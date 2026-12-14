@@ -366,7 +366,7 @@ TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and ca
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# The built images: the web builder's Lite-only mix ("", NAM A2 Lite only) and its Pedal mix ("P": NAM Pedal, NAM Lite
+# The built images: the web builder's Lite-only store mix ("C", NAM A2 Lite only) and its Pedal one ("PC": NAM Pedal, NAM Lite
 # 16 / 14), each built here by build_floor2.py --mix from the stock .hxf (HX_FLOOR_HXF; without it these tests skip)
 # and kept in helix-floor/build/lite_test_image/<key>/ (the key: fn_release_image.source_key, so a changed source
 # builds them again; other keys' folders are removed then). A mix's debug twin (NAM_FN_OVERLAY set: the store's debug
@@ -386,9 +386,9 @@ import unbound_info as U  # noqa: E402
 import fn_release_image as RI  # noqa: E402
 
 CACHE = os.path.normpath(os.path.join(HERE, "..", "build", "lite_test_image"))
-MIXES = {"": 1, "P": 4}                     # mix -> the NAM blocks its 0x4f table lists
-PIDS = {"": [380], "P": [380, 768, 516, 572]}   # mix -> its NAM blocks' preset ids, in the tables' order
-# the store's switches in a mix without NAM Full (build_floor2.mix_env: the release profile; the debug twin's)
+MIXES = {"C": 1, "PC": 4}                   # mix -> the NAM blocks its 0x4f table lists
+PIDS = {"C": [380], "PC": [380, 768, 516, 572]}   # mix -> its NAM blocks' preset ids, in the tables' order
+# the store's switches in a store mix without NAM Full (build_floor2.mix_env: the release profile; the debug twin's)
 STORE_ENV = {"NAM_STORE_CMD": "1", "NAM_STORE_EMMC": "1", "NAM_STORE_LITE": "1", "NAM_STORE_TITLE": "1",
              "NAM_LITE_POOL": "1", "NAM_RELEASE": "1"}
 DEBUG_ENV = dict({k: v for k, v in STORE_ENV.items() if k != "NAM_RELEASE"}, NAM_STORE_DEBUG="1")
@@ -809,7 +809,7 @@ def test_build_keeps_store_switches():
         raise Skip("HX_FLOOR_HXF (the stock .hxf the mixes are built from) is not set")
     import hashlib
     import build_floor2 as BF
-    base = BF.mix_env("")
+    base = BF.mix_env("C")
     assert base["NAM_TABLES_SDRAM"] == "1" and all(base[k] == "1" for k in STORE_ENV)
     tmp = os.path.join(CACHE, f"keep.tmp{os.getpid()}")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -830,7 +830,7 @@ def test_build_keeps_store_switches():
                 assert removed == (not tables), (k, tables, removed)
             assert ("store (no NAM Full):" in r.stdout and "store boot hook:" in r.stdout) == tables, tables
             if tables:
-                md5 = [hashlib.md5(open(f, "rb").read()).hexdigest() for f in (os.path.join(tmp, "k.hxf"), image(""))]
+                md5 = [hashlib.md5(open(f, "rb").read()).hexdigest() for f in (os.path.join(tmp, "k.hxf"), image("C"))]
                 assert md5[0] == md5[1], "the caller's builder environment does not build the mix's image"
             shutil.rmtree(os.path.join(tmp, "stage"), ignore_errors=True)
             os.remove(os.path.join(tmp, "k.hxf"))

@@ -792,7 +792,7 @@
    "start": "0x29fc0000",
    "end": "0x29ff8000",
    "what": "FN's SDRAM block (224 KB, nam_store.FN_SPAN): the shared state block, the captures store's 4 KB, the RAM staging, AFB's capture / template / merge buffers (NAM Full only; unused without it) and the store's name cache; the last 256 KB of the chip (0x29fc0000..0x2a000000) is its range, the rest is free. Below it Look A's graphic-EQ state ends 0x29fa17e0.",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full's --full)",
    "space": "arm",
    "owner": "nam-store",
    "kind": "fixed",
@@ -820,7 +820,7 @@
    "start": "0x29fc0000",
    "end": "0x29fc0100",
    "what": "shared state block (nam_store.SB, 256 B): MAGIC FN6C, the store's words (the write gate, the one mount every op, AFB and store_idle share, GEN, the idle mount's state, the last number AFB read, 128 dirty bits, the name cache's readiness TREADY) and AFB's state words; the layout from the range's base (the fallback range has the same one). With NAM_STORE_LITE (both FN6c profiles; not the Full-only fallback) it also holds: FN_LITE (SB+0x78, store_read_lite | 1, the Lite feed's read, written by nc_init), LMIR0 / LMIR1 (SB+0x80 / 0x90, 128 bits a DSP: flag 1 pushed for that number), LDIRTY (SB+0xA0, 128 bits as DIRTY, set beside it, cleared by the feed), LSTEP (0xB0), LREQ / LRES (0xB4 / 0xB8, op 0x4C's request and result), LCNT (0xBC), LSTALE0 / LSTALE1 (0xC0 / 0xD0), LFAIL (0xE0), LDSP (0xE4: the feed's per-DSP state); the block's end is 0xE8 of its 256 B",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full's --full)",
    "space": "arm",
    "owner": "nam-store",
    "kind": "fixed",
@@ -835,7 +835,7 @@
    "start": "0x29fc1000",
    "end": "0x29fc2000",
    "what": "the captures store's own 4 KB (nam_store.ST): rJFS cache, sector, file system, locks, handles, session, reply; the layout from the range's base (the fallback range has the same one)",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full's --full)",
    "space": "arm",
    "owner": "nam-store",
    "kind": "fixed",
@@ -850,7 +850,7 @@
    "start": "0x29fc2000",
    "end": "0x29fce000",
    "what": "RAM staging for BEGIN / PUT (48 KB, nam_store.STAGING); the layout from the range's base (the fallback range has the same one)",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full's --full)",
    "space": "arm",
    "owner": "nam-store",
    "kind": "fixed",
@@ -910,7 +910,7 @@
    "start": "0x29ff6000",
    "end": "0x29ff8000",
    "what": "the store's name cache (nam_store.TITLE, 8 KB): one 64-byte entry per store number 1..128, a tagged word (state, a write generation) and the capture's name, filled from the store's headers under IR mutex A after every op and from the idle path (with NAM_STORE_LITE an OK capture's state byte also carries its kind - 1 in bits 2..3 and its layer class in bits 4..5, nam_store.TITLE_KIND_SHIFT / TITLE_CLASS_SHIFT: the lite filter and title read them; a Full entry is the byte without them), read lock-free by the store title module (nam_title.py: the NAM Full block's title) without any card access; the layout from the range's base (the fallback range has the same one)",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full's --full)",
    "space": "arm",
    "owner": "nam-store",
    "kind": "fixed",
@@ -1942,7 +1942,7 @@
    "what": "The NAM capture store (nam_store.BASE_SEC..END_SEC): an rJFS volume of 129 files of 0x100 sectors each. File 0 is the 32-byte descriptor (magic NAMS, format, file count, sectors per file, base sector, first and last number); files 1..128 hold the captures, one per Model number 1..128, each in two copies. It is not the User IR slot area; the picture and icon tools never write here (floor_emmc.STORE_RESERVED).",
    "kind": "fixed",
    "within": "emmc-gap-before-store",
-   "when": "NAM_STORE_EMMC=1 (every builder mix; NAM Full's --full)",
+   "when": "NAM_STORE_EMMC=1 (builder mixes with the store, C; NAM Full's --full)",
    "persist": "store",
    "source": "helix-floor/floor/nam_store.py:90-102; helix-floor/floor/auto/floor_emmc.py:35-36",
    "evidence": "CODE",
@@ -5450,7 +5450,7 @@
    "asserts_stock": true,
    "source": "helix-floor/floor/stage_splash.py:23-55",
    "evidence": "CODE",
-   "evidence_note": "indirect FLOOR only through the builder mixes SPMNLI and MNLFI, run on a Floor 2026-12-13 (earlier files) and 2026-12-14 (FIRMWARE_MAP.md, the Floor builds table)",
+   "evidence_note": "indirect FLOOR only through the builder mixes SPMNLCI and MNLFI, run on a Floor 2026-12-13 (earlier files) and 2026-12-14 (FIRMWARE_MAP.md, the Floor builds table)",
    "where": "image-entry-9: Entry 9 item 372 Helix_Splash pixels, 800x350 RGB555 (560,000 B); stock pixel MD"
   },
   {
@@ -6184,7 +6184,7 @@
    "stock": "the join after `bl app_init2` (0x28114362; `mov r4, r0` at 0x28114366) in the boot function 0x2811431c: mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc} (word aligned; also the join of the three error paths, r4 < 0)",
    "becomes": "ldr.w pc, [pc, #0]; .word target|1. NAM Full: stage_full's boot stub (r4 < 0 -> the stock three instructions only; else the NAM folder's count word 0x28134418 := its count less the engine (stage_full.hide_engine), nc_init (the store, NAM_STORE_CMD), then afb_init (AFB, NAM_AFB)). Without NAM Full: the feed host's afb_boot (nam_afb.s assembled without the Full's parts; r4 >= 0: nc_init, then afb_init, the class-3 listener whose tick caps both DSPs' pools, runs store_idle and feeds the Lite pool). Both end with the three displaced instructions. 0x28114362 itself holds no 8-byte jump (not word aligned, and 0x28114368 is a branch target)",
    "owner": "nam-store",
-   "when": "NAM_STORE_CMD=1 (every builder mix; NAM Full: NAM_FN6C with NAM_STORE_CMD or NAM_AFB)",
+   "when": "NAM_STORE_CMD=1 (builder mixes with the store, C; NAM Full: NAM_FN6C with NAM_STORE_CMD or NAM_AFB)",
    "installed": "build",
    "asserts_stock": true,
    "source": "helix-floor/floor/stage_full.py (BOOT_SITE, _boot_stub, fn6c_check_boot_site); helix-floor/floor/nam_afb.py (BOOT_SITE, boot_tramp, check_host_stock); helix-floor/floor/stage_store.py (patch_boot)",
@@ -15854,7 +15854,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1012",
+   "read_at": "helix-floor/floor/build_floor2.py:1033",
    "offline_evidence": "test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults)",
    "floor_evidence": "24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08"
   },
@@ -15876,7 +15876,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1023",
+   "read_at": "helix-floor/floor/build_floor2.py:1044",
    "offline_evidence": "test_stage_splash.py",
    "floor_evidence": "boot screen on the test Floor 2026-11-27 (git 09c84fe)"
   },
@@ -16031,7 +16031,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1007",
+   "read_at": "helix-floor/floor/build_floor2.py:1028",
    "offline_evidence": "",
    "floor_evidence": "FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27"
   },
@@ -16044,7 +16044,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1009",
+   "read_at": "helix-floor/floor/build_floor2.py:1030",
    "offline_evidence": "",
    "floor_evidence": "44 in FOCUS26/27"
   },
@@ -16260,10 +16260,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1014-1016",
+   "read_at": "helix-floor/floor/build_floor2.py:1035-1037",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1014-1016"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1035-1037"
   },
   {
    "name": "NAM_DSP_OPT_WITHOUT",
@@ -16274,10 +16274,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1014-1016",
+   "read_at": "helix-floor/floor/build_floor2.py:1035-1037",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1014-1016"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1035-1037"
   },
   {
    "name": "NAM_MAX_STEADY",
@@ -16355,7 +16355,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:901",
+   "read_at": "helix-floor/floor/build_floor2.py:922",
    "offline_evidence": "",
    "floor_evidence": "meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16367,7 +16367,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:900",
+   "read_at": "helix-floor/floor/build_floor2.py:921",
    "offline_evidence": "",
    "floor_evidence": "diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16379,7 +16379,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:902",
+   "read_at": "helix-floor/floor/build_floor2.py:923",
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16391,7 +16391,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:903",
+   "read_at": "helix-floor/floor/build_floor2.py:924",
    "offline_evidence": "",
    "floor_evidence": "PROFILE PAIR 2026-11-11 (FINDINGS.md:826)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16403,7 +16403,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:904",
+   "read_at": "helix-floor/floor/build_floor2.py:925",
    "offline_evidence": "",
    "floor_evidence": "PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16415,7 +16415,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:905",
+   "read_at": "helix-floor/floor/build_floor2.py:926",
    "offline_evidence": "",
    "floor_evidence": "2026-11-10 (FINDINGS.md:801)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16427,7 +16427,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:906",
+   "read_at": "helix-floor/floor/build_floor2.py:927",
    "offline_evidence": "",
    "floor_evidence": "CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16439,7 +16439,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:886",
+   "read_at": "helix-floor/floor/build_floor2.py:907",
    "offline_evidence": "",
    "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:119-120)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16453,7 +16453,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1019",
+   "read_at": "helix-floor/floor/build_floor2.py:1040",
    "offline_evidence": "test_fn_release.py (test_store_dsp_opt)",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16526,6 +16526,18 @@
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "read only in tests/test_floor_tables_sdram.py:103 (outside the scanned folders)"
+  },
+  {
+   "name": "HX_STORE_OFF_IMAGE",
+   "default": "unset",
+   "what": "A store-off L build for test_store_off.py (else it builds one from HX_FLOOR_HXF)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_store_off.py:87",
+   "offline_evidence": "",
+   "floor_evidence": "",
+   "set_by": "read only in helix-floor/floor/test_store_off.py:87"
   },
   {
    "name": "HX_FN_IMAGE",
@@ -16907,7 +16919,7 @@
   },
   {
    "name": "NAM_STORE_CMD",
-   "default": "on in every builder mix (MIX_STORE); --full sets it",
+   "default": "on in builder mixes with the store (C: MIX_STORE); --full sets it",
    "what": "The 0x13 command module and the store core (nam_store); store_idle (SB_FN_IDLE): the read-only mount with no host. With NAM Full: after the lock (stage_full, needs NAM_FN6C; AFB's tick calls store_idle). Without NAM Full: stage_store, the lite store (needs NAM_TABLES_SDRAM, NAM_STORE_LITE, NAM_STORE_EMMC, NAM_STORE_TITLE and NAM_LITE_POOL: stage_store.rule; the feed host's tick calls store_idle and feeds the Lite pool; the info module, the IR filter and the settings module go into the tables' hole too)",
    "needs": [
     "NAM_TABLES_SDRAM"
@@ -16921,7 +16933,7 @@
   },
   {
    "name": "NAM_STORE_EMMC",
-   "default": "on in every builder mix (MIX_STORE); --full sets it",
+   "default": "on in builder mixes with the store (C: MIX_STORE); --full sets it",
    "what": "The store on the Floor's eMMC (nam_store_emmc module)",
    "needs": [
     "NAM_STORE_CMD"
@@ -16935,7 +16947,7 @@
   },
   {
    "name": "NAM_STORE_DEBUG",
-   "default": "off; build_floor2.py sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set): --full, or a single --mix without F (its default name ends _DEBUG); never in a builder page build",
+   "default": "off; build_floor2.py sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set): --full, or a single --mix with C (its default name ends _DEBUG); never in a builder page build",
    "what": "The store's debug commands (feature bit 2): 0x40..0x44, 0x49, 0x4A, CLEAR_OLD 0x4B (armed: clears an FN6c format-1 store, file 0 last) and SELECT (9); without it each answers -3. ARM_WRITES (0x48) is not one: every build answers it. NAM_RELEASE=1 refuses it",
    "needs": [
     "NAM_STORE_CMD"
@@ -16949,7 +16961,7 @@
   },
   {
    "name": "NAM_LITE_POOL",
-   "default": "on in every builder mix: without NAM Full build_floor2.py --mix's store_mix_env (floor-worker.js's BASE_ENV), with NAM Full --full's profile (fn_profile.switches(), both profiles; not the Full-only fallback, NAM_FN_FULL_ONLY=1); off in other PC builds",
+   "default": "on in builder mixes with the store: with C build_floor2.py --mix's store_mix_env (floor-worker.js's store toggle), with NAM Full --full's profile (fn_profile.switches(), both profiles; not the Full-only fallback, NAM_FN_FULL_ONLY=1); off in other PC builds",
    "what": "The Lite kernels (image L, F0L 13 / 14 with NAM Full; without it NAM A2 Lite and, with NAM Pedal and the Lite blocks, NAM Pedal and NAM Lite 16 / 14) read their capture from the Lite pool, not the stock User IR slots: 128 flag words and 128 slots of 2,048 words in a reserve at the top of each DSP's resource cache, at the same DSP address on both DSPs (0x12A2F7C..0x12E2FFC, just below AFB's Full reserve), which the ARM's Lite feed (nam_afb's lite variant with NAM Full, the feed host without; NAM_STORE_LITE) keeps in step with the store. Number n has its flag at 0x12A2F7C + n - 1 and its words top-down from 0x12A37FB + (n - 1) * 0x800. Off: the stock IR slots (0x2AF982..), bytes as every build before it. Changes two immediates (n_chk) in each Lite kernel; the debug twin's reader also reaches the pool (its R6 bound 0xED7000 -> 0x12E2FFC). Without NAM Full only with the store (stage_main.pool_check), and a store build needs it (stage_store.rule); with NAM Full only with NAM_STORE_LITE, whose feed fills the pool (stage_full.fn6c_apply_e0 refuses it alone). The Full-only fallback and every other build strip it from their environment",
    "needs": [
     "NAM_STORE_LITE"
@@ -16959,11 +16971,11 @@
    "read_at": "helix-floor/floor/nam_floor.py:63",
    "offline_evidence": "lite_pool_proof.py --all; test_lite_pool_wiring.py; test_lite_feed.py; test_store_foreign_lite.py",
    "floor_evidence": "the three-model lite release (the release profile, both switches on) ran on a Floor on 2026-12-12: boot health, the Full following the knob with the Lite store feeding, a Lite replace with the Full running, a power cycle, all passed; the lite debug twin passed unit steps 1-8 the same day; a Lite in an Amp+Cab block and the Lite 16 / 14 and Pedal blocks have not run on a Floor; the store without NAM Full has not run on a Floor; the six-model release (every NAM block) has not run on a Floor",
-   "set_by": "set by build_floor2.py --full from fn_profile.switches() (both profiles; not with NAM_FN_FULL_ONLY=1) and by --mix without F from store_mix_env; the images steps' clean stages keep it (build_floor2.STAGE_KEEP)"
+   "set_by": "set by build_floor2.py --full from fn_profile.switches() (both profiles; not with NAM_FN_FULL_ONLY=1) and by --mix with C from store_mix_env; the images steps' clean stages keep it (build_floor2.STAGE_KEEP)"
   },
   {
    "name": "NAM_STORE_LITE",
-   "default": "on in every builder mix: without NAM Full build_floor2.py --mix's store_mix_env (floor-worker.js's BASE_ENV), with NAM Full --full's profile (fn_profile.switches(), both profiles; not the Full-only fallback, NAM_FN_FULL_ONLY=1); off in other PC builds",
+   "default": "on in builder mixes with the store: with C build_floor2.py --mix's store_mix_env (floor-worker.js's store toggle), with NAM Full --full's profile (fn_profile.switches(), both profiles; not the Full-only fallback, NAM_FN_FULL_ONLY=1); off in other PC builds",
    "what": "The store also takes NAM Lite (kind 2, layer byte 0 / 16 / 14) and NAM Pedal (kind 3) captures, 8,192-byte payloads in the shared 1..128 numbers: the nam_store_{cmd,emmc}_lite variant (store_read_lite at SB+0x78, LDIRTY at SB+0xA0), the Lite feed into the pool (caps on both DSPs at POOL_CAP, op 0x4C, INFO 36 / 37: AFB's lite variant with NAM Full, the feed host without), the lite IR / NAM slot filter (each NAM block steps only through the numbers of its kind) and the lite title module (every NAM block's title shows its number's name; ir_title's caves take no preset id). With NAM Full, in the tables' hole the lite filter's room is 752 bytes (24 more than the NAM store's) and the info module's room 428 bytes (24 more), so the info module sits 48 bytes lower, and the 0x4f table's slot is 256 bytes (stage_full.TABLE_SLOT_LITE). Every store build has it, so its NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14 blocks play from the store, not from User IR slots. Off (the Full-only fallback, NAM_FN_FULL_ONLY=1): the NAM store's modules byte for byte",
    "needs": [
     "NAM_STORE_EMMC",
@@ -16975,11 +16987,11 @@
    "read_at": "helix-floor/floor/nam_store.py:66",
    "offline_evidence": "test_store_lite.py; test_store_emmc.py / test_store_cmd.py with HX_STORE_LITE=1; test_lite_feed.py; test_ir_filter.py, test_nam_title.py (lite variants); test_lite_build.py; test_store_tick.py, tests/test_floor_store_builds.py (without NAM Full)",
    "floor_evidence": "the three-model lite release (the release profile, both switches on) ran on a Floor on 2026-12-12: boot health, the Full following the knob with the Lite store feeding, a Lite replace with the Full running, a power cycle, all passed; the lite debug twin passed unit steps 1-8 the same day; a Lite in an Amp+Cab block and the Lite 16 / 14 and Pedal blocks have not run on a Floor; the store without NAM Full has not run on a Floor; the six-model release (every NAM block) has not run on a Floor",
-   "set_by": "read as env.get(k) over stage_full.FN6C_SWITCHES (and nam_store.switches), so the flag scan does not see it; set by build_floor2.py --full from fn_profile.switches() (both profiles; not with NAM_FN_FULL_ONLY=1) and by --mix without F from store_mix_env"
+   "set_by": "read as env.get(k) over stage_full.FN6C_SWITCHES (and nam_store.switches), so the flag scan does not see it; set by build_floor2.py --full from fn_profile.switches() (both profiles; not with NAM_FN_FULL_ONLY=1) and by --mix with C from store_mix_env"
   },
   {
    "name": "NAM_STORE_TITLE",
-   "default": "on in every builder mix (without NAM Full: build_floor2.py store_mix_env, floor-worker.js's BASE_ENV); --full sets it",
+   "default": "on in builder mixes with the store (with C: build_floor2.py store_mix_env, floor-worker.js's store toggle); --full sets it",
    "what": "The store title module (nam_title): a NAM block's inspector title shows the name of the store number its Model selects (the stock empty-slot text for an empty one), as a User IR block's title shows the IR name; the knob keeps the number. It reads the command module's name cache; in the tables' hole after the 0x4f table's slot, through ir_title's two exit literals. With NAM_STORE_LITE (every store build) the lite title names every NAM block the store serves",
    "needs": [
     "NAM_STORE_EMMC"
@@ -16993,7 +17005,7 @@
   },
   {
    "name": "NAM_RELEASE",
-   "default": "build_floor2.py --full sets it in the release profile (fn_profile: NAM_FN_OVERLAY unset), and --mix without F (store_mix_env: every builder mix without NAM Full; floor-worker.js's BASE_ENV)",
+   "default": "build_floor2.py --full sets it in the release profile (fn_profile: NAM_FN_OVERLAY unset), and --mix with C (store_mix_env: every builder store mix without NAM Full; floor-worker.js's store toggle)",
    "what": "The release profile: a build with NAM_STORE_DEBUG=1 is refused (stage_full.fn6c_switches, nam_store), and so is a 0x4f table that names store_debug (unbound_info.table_fn6c). With NAM_AFB, Model = slot: AFB's C_SELM word 1 (stage_full.fn6c_apply_e0; SEL := path 1's Full Model), the lock's MAP every Model -> 4 and H1 keeping path 1's Model (fullnam_lock.LOCK_DOC_RELEASE), and the route block's insert keeping path 1's Model (fullnam_route.ROUTE_DOC_RELEASE): four Entry 0 words differ from the debug twin, each the same length. In DSP 0's EP0 (the release kernel: nam_full_floor.DEBUG off, with NAM_AFB) the first decode `COMP(R15, R14);` is `COMP(R14, R14);` (fn6c_tone.apply_release_decode): every path 1 Model 1..128 plays as Model 4; one Entry 2 word and image F's copy of it. Path 1 Model 0 (reachable only by an out-of-range preset value or an edit: the knob's range is 1..128) plays the built-in blank table in the release, so it is silent; the debug twin passes it dry. A build with C_SELM and without the EP0 word, or the other way round, stops (build_floor2.release_decode_check). Besides these, the debug twin's Entry 2 has its poll record (fn6b_island.poll_record_pm: DM(0xB73B6) = R2; a NOP in the release)",
    "needs": [],
    "excludes": [],
@@ -17001,7 +17013,7 @@
    "read_at": "helix-floor/floor/stage_full.py:472",
    "offline_evidence": "test_fn6c_main.py, test_fn_release.py",
    "floor_evidence": "",
-   "set_by": "read as env.get(\"NAM_RELEASE\") at stage_full.py:472 (and nam_store.py, unbound_info.py, stage_full.fn6c_apply_e0, fullnam_route.release_profile for the route and the lock), so the flag scan does not see it; set by build_floor2.py --full and --mix without F from fn_profile.switches() (the release)"
+   "set_by": "read as env.get(\"NAM_RELEASE\") at stage_full.py:472 (and nam_store.py, unbound_info.py, stage_full.fn6c_apply_e0, fullnam_route.release_profile for the route and the lock), so the flag scan does not see it; set by build_floor2.py --full and --mix with C from fn_profile.switches() (the release)"
   },
   {
    "name": "NAM_FN_TEST_MODELS",
@@ -17031,7 +17043,7 @@
   {
    "name": "NAM_FN_OVERLAY",
    "default": "unset (the release build)",
-   "what": "The debug twin's selector, a local folder: set, --full and a single --mix without F build the debug twin (fn_profile; such a --mix refuses an -o name without _DEBUG), unset the release. With NAM Full the folder holds the debug parts (fn_overlay.py): the kernel's reader runs and the reference checks; a --mix without F uses it as the selector only (NAM_STORE_DEBUG, no NAM_RELEASE: the store's debug ops; the Lite kernel has no debug parts). The debug kernel also records the island's poll: the flush's NOP after a completed swap or grow is `DM(0xB73B6) = R2;` (fn6b_island.apply_poll_record: POLL_MAX - DM(0xB73B6) = the DMAC0 reads the chain took; the release keeps the NOP)",
+   "what": "The debug twin's selector, a local folder: set, --full and a single --mix with C build the debug twin (fn_profile; such a --mix refuses an -o name without _DEBUG), unset the release. With NAM Full the folder holds the debug parts (fn_overlay.py): the kernel's reader runs and the reference checks; a --mix without F uses it as the selector only (NAM_STORE_DEBUG, no NAM_RELEASE: the store's debug ops; the Lite kernel has no debug parts). The debug kernel also records the island's poll: the flush's NOP after a completed swap or grow is `DM(0xB73B6) = R2;` (fn6b_island.apply_poll_record: POLL_MAX - DM(0xB73B6) = the DMAC0 reads the chain took; the release keeps the NOP)",
    "needs": [],
    "excludes": [],
    "group": "diagnostic",
@@ -17130,7 +17142,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:895",
+   "read_at": "helix-floor/floor/build_floor2.py:916",
    "offline_evidence": "test_fn_release.py",
    "floor_evidence": ""
   }
@@ -17148,7 +17160,7 @@
    "order": 1,
    "script": "build_floor2.py flag gates",
    "entry_changed": [],
-   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:818-823)",
+   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:839-844)",
    "self_checks": "sys.exit",
    "in_builder": false
   },
@@ -17485,8 +17497,8 @@
    "source": "git c204993; project notes"
   },
   {
-   "name": "SPMNLI (builder: the store in every build, Look A, filter)",
-   "flags": "SPMNLI (non-Full store, Look A, IR/NAM filter)",
+   "name": "SPMNLCI (builder: the store, Look A, filter)",
+   "flags": "SPMNLCI (non-Full store, Look A, IR/NAM filter)",
    "md5": "7c2f82d5535faebab76c4f0491a0a154",
    "date": "2026-12-13",
    "whose_floor": "the test Floor",
@@ -17512,8 +17524,8 @@
    "source": "helix-floor/README.md, Captures; DSP_OPT.md"
   },
   {
-   "name": "SPMNLI (builder: the store in every build, Look A, filter)",
-   "flags": "SPMNLI (non-Full store, Look A, IR/NAM filter)",
+   "name": "SPMNLCI (builder: the store, Look A, filter)",
+   "flags": "SPMNLCI (non-Full store, Look A, IR/NAM filter)",
    "md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
    "date": "2026-12-14",
    "whose_floor": "the test Floor",
@@ -19436,7 +19448,7 @@
       "0x6754"
      ]
     ],
-    "note": "builder: everything + Look A + IR/NAM filter (the SPMNLI image)"
+    "note": "builder: everything + Look A + IR/NAM filter (the SPMNLCI image)"
    },
    "PMLI": {
     "env": {

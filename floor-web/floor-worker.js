@@ -2,7 +2,7 @@
 // Pyodide runs the repository's own Python on the user's stock Helix Floor 3.80.0 file, without the SHARC simulator check
 // (minutes here), then compares the result's MD5 with the same mix built on a PC.
 //
-// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look, full, filter, live } }
+// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look, store, full, filter, live } }
 // Out: { type: "progress", step, of, text } | { type: "log", text }
 //      { type: "done", file, bytes: ArrayBuffer, md5, mix, reference, tested, live } | { type: "error", text }
 //      live: the developer file (<file>.live.json, as build_floor2.py writes it) for helix-floor/floor/auto's live tools, or null
@@ -15,35 +15,60 @@ var NAMES_CSV = "helix-floor/names/real_names.csv";
 var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 
 // A mix is a letter per toggle that is on: S boot screen, P NAM Pedal + NAM Lite 16 / 14, M meter and Focus View,
-// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M), F NAM Full (not with P),
-// I the IR/NAM filter (helix-floor/floor/ir_filter.py), V live look, a preview (the bridge port 0x03F1 with its reply
+// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M), C the NAM capture store (a
+// preview: helix-floor/floor/stage_store.py; without it the NAM blocks play captures from User IR slots), F NAM Full (not
+// with P; it includes the store, so a NAM Full mix has no C), I the IR/NAM filter (helix-floor/floor/ir_filter.py), V live look, a preview (the bridge port 0x03F1 with its reply
 // lock, bridge_port.py, and per-block looks, block_look.py; needs M).
 // (P builds the extra NAM blocks together: the layer code is laid out for the pedal kernel.)
 var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> --mix <mix>): builder_references.py writes it
-  "": "c9a69a985b3dc4fd8291ed899443c0ca",
-  "S": "9a1f6c78dfcf18683bdf13807da1cddc",
-  "P": "1bb92394ee0221df11facf658a0d5686",
-  "M": "0f615d5cedcddd194a60ef43af9b7bbc",
-  "SP": "7420d5a4fc8777a982fa743e0926b776",
-  "SM": "8dbc8977eb7ba17c85c5b89fa57eb42e",
-  "PM": "725a5c5c7d2417136bf6ead7652c8818",
-  "SPM": "f40e5a5c9b65a41f17d000ecd85fcb4e",
-  "N": "b6f0886d6423abbd6a005f3d20ad6ab2",
-  "SN": "4c607d982269c3bbfcf12c86fc1c5359",
-  "PN": "c2c295ac28744546c23a8f79f2c49e7a",
-  "MN": "41233e046407b2dc47505dff070c9e54",
-  "SPN": "94f8646a346ca863b94dffd2b08ebec4",
-  "SMN": "de129994a16ca10467d8fae28832f680",
-  "PMN": "3d3ccd99f20e8af2371b7dacfc79dd98",
-  "SPMN": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
-  "ML": "31e9c1d37a88effd63dd12e7d3e2117c",
-  "SML": "692019841355c3ae6ccc92713169e8a3",
-  "PML": "10e3976f8c971b31021d1073e8255b4c",
-  "SPML": "b5e6969f8c0b3b88d2a3b3e750a3b268",
-  "MNL": "c3c4c7379d87c91300d846fe62c2910c",
-  "SMNL": "88fe3e185d6e0f50e07d430a934db68b",
-  "PMNL": "f318410b53711da1fbc92ce041135c8a",
-  "SPMNL": "98acb5c1f87fef9e397d4463f56c8c63",
+  "": "00000000000000000000000000000000",
+  "S": "00000000000000000000000000000000",
+  "P": "00000000000000000000000000000000",
+  "M": "00000000000000000000000000000000",
+  "SP": "00000000000000000000000000000000",
+  "SM": "00000000000000000000000000000000",
+  "PM": "00000000000000000000000000000000",
+  "SPM": "00000000000000000000000000000000",
+  "N": "00000000000000000000000000000000",
+  "SN": "00000000000000000000000000000000",
+  "PN": "00000000000000000000000000000000",
+  "MN": "00000000000000000000000000000000",
+  "SPN": "00000000000000000000000000000000",
+  "SMN": "00000000000000000000000000000000",
+  "PMN": "00000000000000000000000000000000",
+  "SPMN": "00000000000000000000000000000000",
+  "ML": "00000000000000000000000000000000",
+  "SML": "00000000000000000000000000000000",
+  "PML": "00000000000000000000000000000000",
+  "SPML": "00000000000000000000000000000000",
+  "MNL": "00000000000000000000000000000000",
+  "SMNL": "00000000000000000000000000000000",
+  "PMNL": "00000000000000000000000000000000",
+  "SPMNL": "00000000000000000000000000000000",
+  "C": "c9a69a985b3dc4fd8291ed899443c0ca",
+  "SC": "9a1f6c78dfcf18683bdf13807da1cddc",
+  "PC": "1bb92394ee0221df11facf658a0d5686",
+  "MC": "0f615d5cedcddd194a60ef43af9b7bbc",
+  "SPC": "7420d5a4fc8777a982fa743e0926b776",
+  "SMC": "8dbc8977eb7ba17c85c5b89fa57eb42e",
+  "PMC": "725a5c5c7d2417136bf6ead7652c8818",
+  "SPMC": "f40e5a5c9b65a41f17d000ecd85fcb4e",
+  "NC": "b6f0886d6423abbd6a005f3d20ad6ab2",
+  "SNC": "4c607d982269c3bbfcf12c86fc1c5359",
+  "PNC": "c2c295ac28744546c23a8f79f2c49e7a",
+  "MNC": "41233e046407b2dc47505dff070c9e54",
+  "SPNC": "94f8646a346ca863b94dffd2b08ebec4",
+  "SMNC": "de129994a16ca10467d8fae28832f680",
+  "PMNC": "3d3ccd99f20e8af2371b7dacfc79dd98",
+  "SPMNC": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
+  "MLC": "31e9c1d37a88effd63dd12e7d3e2117c",
+  "SMLC": "692019841355c3ae6ccc92713169e8a3",
+  "PMLC": "10e3976f8c971b31021d1073e8255b4c",
+  "SPMLC": "b5e6969f8c0b3b88d2a3b3e750a3b268",
+  "MNLC": "c3c4c7379d87c91300d846fe62c2910c",
+  "SMNLC": "88fe3e185d6e0f50e07d430a934db68b",
+  "PMNLC": "f318410b53711da1fbc92ce041135c8a",
+  "SPMNLC": "98acb5c1f87fef9e397d4463f56c8c63",
   "F": "6cdddc2de104515d533a1b715b050aee",
   "SF": "428497926a4af2d1e540c12c2e826fe2",
   "MF": "54f7876030d736865e68c740fcaa106f",
@@ -56,30 +81,52 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "SMLF": "5ee471c458b8d41fb6a0cd357a664ee6",
   "MNLF": "6bdc0dd9dbd59cc2f7e3439735a1d3d1",
   "SMNLF": "945487e611dd9277e158ea93b4b9b358",
-  "I": "6bea8c743c1f9a791bbaedbfa3897ce6",
-  "SI": "cbcf5d2b3ac96604f4f9c5a47c207305",
-  "PI": "d2e462c336c027e2282df756eab10836",
-  "MI": "ca7614571ad301aab922b2cf3d60e9c3",
-  "SPI": "6136c3efa06e46a0e772c49c9c9c811e",
-  "SMI": "9f73ed7abab8fe6fe8a074b2002f654b",
-  "PMI": "c88892f011e7a7dc993ae08ee9976e3f",
-  "SPMI": "0b988d04f6f057a59c31808a4305cf10",
-  "NI": "9fd2d0c6a308cbc58badc4e95435aa2e",
-  "SNI": "f30b3212614421d02b80dfed61642ad6",
-  "PNI": "b8c0af3fcb0304d2407bfbb630fa7c5d",
-  "MNI": "8f97d61df48f68b83f92530d2f2d3523",
-  "SPNI": "799b32a918b34682de85a3f025e6865a",
-  "SMNI": "42818aba01ac998f09f3a7805d8366ab",
-  "PMNI": "7bd44b0a39faae90bdc9592b73e715a7",
-  "SPMNI": "f6412becd697f25b6795f8b3f00e7e57",
-  "MLI": "c5ba0f12575739a92cfdd467d066f993",
-  "SMLI": "c474570eb064fb1494c11de39dd3a5dd",
-  "PMLI": "0d5ed850686b1e81dbe30be3bf56d817",
-  "SPMLI": "af4cf054b77a2c4572410306c94c9276",
-  "MNLI": "ec51a3f22a274f262e330822344dab79",
-  "SMNLI": "6218bf20d865e8b29206a39d56fb3638",
-  "PMNLI": "3567c94537b9d60a722c1e7250a208e5",
-  "SPMNLI": "feb1d7639ce421bd2dfa7e808b94ecfc",
+  "I": "00000000000000000000000000000000",
+  "SI": "00000000000000000000000000000000",
+  "PI": "00000000000000000000000000000000",
+  "MI": "00000000000000000000000000000000",
+  "SPI": "00000000000000000000000000000000",
+  "SMI": "00000000000000000000000000000000",
+  "PMI": "00000000000000000000000000000000",
+  "SPMI": "00000000000000000000000000000000",
+  "NI": "00000000000000000000000000000000",
+  "SNI": "00000000000000000000000000000000",
+  "PNI": "00000000000000000000000000000000",
+  "MNI": "00000000000000000000000000000000",
+  "SPNI": "00000000000000000000000000000000",
+  "SMNI": "00000000000000000000000000000000",
+  "PMNI": "00000000000000000000000000000000",
+  "SPMNI": "00000000000000000000000000000000",
+  "MLI": "00000000000000000000000000000000",
+  "SMLI": "00000000000000000000000000000000",
+  "PMLI": "00000000000000000000000000000000",
+  "SPMLI": "00000000000000000000000000000000",
+  "MNLI": "00000000000000000000000000000000",
+  "SMNLI": "00000000000000000000000000000000",
+  "CI": "6bea8c743c1f9a791bbaedbfa3897ce6",
+  "SCI": "cbcf5d2b3ac96604f4f9c5a47c207305",
+  "PCI": "d2e462c336c027e2282df756eab10836",
+  "MCI": "ca7614571ad301aab922b2cf3d60e9c3",
+  "SPCI": "6136c3efa06e46a0e772c49c9c9c811e",
+  "SMCI": "9f73ed7abab8fe6fe8a074b2002f654b",
+  "PMCI": "c88892f011e7a7dc993ae08ee9976e3f",
+  "SPMCI": "0b988d04f6f057a59c31808a4305cf10",
+  "NCI": "9fd2d0c6a308cbc58badc4e95435aa2e",
+  "SNCI": "f30b3212614421d02b80dfed61642ad6",
+  "PNCI": "b8c0af3fcb0304d2407bfbb630fa7c5d",
+  "MNCI": "8f97d61df48f68b83f92530d2f2d3523",
+  "SPNCI": "799b32a918b34682de85a3f025e6865a",
+  "SMNCI": "42818aba01ac998f09f3a7805d8366ab",
+  "PMNCI": "7bd44b0a39faae90bdc9592b73e715a7",
+  "SPMNCI": "f6412becd697f25b6795f8b3f00e7e57",
+  "MLCI": "c5ba0f12575739a92cfdd467d066f993",
+  "SMLCI": "c474570eb064fb1494c11de39dd3a5dd",
+  "PMLCI": "0d5ed850686b1e81dbe30be3bf56d817",
+  "SPMLCI": "af4cf054b77a2c4572410306c94c9276",
+  "MNLCI": "ec51a3f22a274f262e330822344dab79",
+  "SMNLCI": "6218bf20d865e8b29206a39d56fb3638",
+  "PMNLCI": "3567c94537b9d60a722c1e7250a208e5",
+  "SPMNLCI": "feb1d7639ce421bd2dfa7e808b94ecfc",
   "FI": "1ad11236086b4e16db4f77f5ef8a8894",
   "SFI": "1f187a3ab6ad0ce5468110e2f413388c",
   "MFI": "caa2efccec7a0ff9d749fa4d6d73f12c",
@@ -92,22 +139,38 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "SMLFI": "f4a74b81882f88c6cac10fafaf23c425",
   "MNLFI": "5c7ca1e079690a1ac7f56d791a0709d8",
   "SMNLFI": "5a58f9516bf0c2a41cb3e4735914c773",
-  "MV": "b6925f8db3eab1ee976aca9492bd0fc3",
-  "SMV": "1e0815f4c33b149d23a72f0f63a12ba2",
-  "PMV": "9a984084c105acb4e5ec37ab66cb7f52",
-  "SPMV": "76b9003c2319ed7ac156a466d94c99bd",
-  "MNV": "75c741f9717203b3e07c4ec0d9247d70",
-  "SMNV": "82b2a51c037e9f3e66c7386c39723324",
-  "PMNV": "4c556f0ecc414de2743cbd7b2e0c0ebb",
-  "SPMNV": "710bd3659c259548e37b4162dfa54649",
-  "MLV": "29abe9dc8b42264d382e7abb83eecd85",
-  "SMLV": "408b6506b1475b82aad089a449adb99a",
-  "PMLV": "8d5ab8886b5e88a99e4c24ff665fd2d1",
-  "SPMLV": "265a2f1f016759be0f4ee7c3ec1abc33",
-  "MNLV": "90a43186e2aa1905e14aee943a3ed062",
-  "SMNLV": "e4c5baa12c3ec79b521f390c81f64025",
-  "PMNLV": "87ac1248909a51f6f7c4d578b6e7c05f",
-  "SPMNLV": "9c87c83596e1179a9f6e46cdaf302100",
+  "MV": "00000000000000000000000000000000",
+  "SMV": "00000000000000000000000000000000",
+  "PMV": "00000000000000000000000000000000",
+  "SPMV": "00000000000000000000000000000000",
+  "MNV": "00000000000000000000000000000000",
+  "SMNV": "00000000000000000000000000000000",
+  "PMNV": "00000000000000000000000000000000",
+  "SPMNV": "00000000000000000000000000000000",
+  "MLV": "00000000000000000000000000000000",
+  "SMLV": "00000000000000000000000000000000",
+  "PMLV": "00000000000000000000000000000000",
+  "SPMLV": "00000000000000000000000000000000",
+  "MNLV": "00000000000000000000000000000000",
+  "SMNLV": "00000000000000000000000000000000",
+  "PMNLV": "00000000000000000000000000000000",
+  "SPMNLV": "00000000000000000000000000000000",
+  "MCV": "b6925f8db3eab1ee976aca9492bd0fc3",
+  "SMCV": "1e0815f4c33b149d23a72f0f63a12ba2",
+  "PMCV": "9a984084c105acb4e5ec37ab66cb7f52",
+  "SPMCV": "76b9003c2319ed7ac156a466d94c99bd",
+  "MNCV": "75c741f9717203b3e07c4ec0d9247d70",
+  "SMNCV": "82b2a51c037e9f3e66c7386c39723324",
+  "PMNCV": "4c556f0ecc414de2743cbd7b2e0c0ebb",
+  "SPMNCV": "710bd3659c259548e37b4162dfa54649",
+  "MLCV": "29abe9dc8b42264d382e7abb83eecd85",
+  "SMLCV": "408b6506b1475b82aad089a449adb99a",
+  "PMLCV": "8d5ab8886b5e88a99e4c24ff665fd2d1",
+  "SPMLCV": "265a2f1f016759be0f4ee7c3ec1abc33",
+  "MNLCV": "90a43186e2aa1905e14aee943a3ed062",
+  "SMNLCV": "e4c5baa12c3ec79b521f390c81f64025",
+  "PMNLCV": "87ac1248909a51f6f7c4d578b6e7c05f",
+  "SPMNLCV": "9c87c83596e1179a9f6e46cdaf302100",
   "MFV": "54f745782c255070de046cfc224cc1ef",
   "SMFV": "3e4a962b28c36f8c17e775f5a8389251",
   "MNFV": "7b2c5db910002a8f8330a8fbfda2ea12",
@@ -116,22 +179,34 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "SMLFV": "9e1cc678b90878b11eacde3da77a9a2c",
   "MNLFV": "32596ae012b0ce70d3cc18833ca70336",
   "SMNLFV": "659591da71e2bae06f0e350c1145aed4",
-  "MIV": "69afe9c7a2fcd100b783530c186fc1ca",
-  "SMIV": "005a7e716f715e68cfa14c07e255ee4c",
-  "PMIV": "bb8bb73aa0df21453cff86a92be17f2a",
-  "SPMIV": "f99564b699e486db36fb248b25c4360e",
-  "MNIV": "bfaa5f66d60db14d3124537a581fb1ec",
-  "SMNIV": "17117355bacdc9ae5622f9c6d3b9fec3",
-  "PMNIV": "dcd95e574c099a19a9db9b43df6ff759",
-  "SPMNIV": "79d18a5f7520df59f116f15dcb7e1c02",
-  "MLIV": "6ccebe903872fb5888dfdb1e381cb36b",
-  "SMLIV": "7526d335964f017e9083df1e90395a65",
-  "PMLIV": "e27e2fa3017665883b6562d222f6538d",
-  "SPMLIV": "744da929d0a689b1c6577ffe919c5dd5",
-  "MNLIV": "96488ee875169b4792dd6ae7c9cf8872",
-  "SMNLIV": "97f9b8f1f426be6aca48348d66364c3e",
-  "PMNLIV": "93ff868d465a3fe33d95a3c159ffccf6",
-  "SPMNLIV": "b68c4e3efcc39c1c96818cb886c4fed1",
+  "MIV": "00000000000000000000000000000000",
+  "SMIV": "00000000000000000000000000000000",
+  "PMIV": "00000000000000000000000000000000",
+  "SPMIV": "00000000000000000000000000000000",
+  "MNIV": "00000000000000000000000000000000",
+  "SMNIV": "00000000000000000000000000000000",
+  "PMNIV": "00000000000000000000000000000000",
+  "SPMNIV": "00000000000000000000000000000000",
+  "MLIV": "00000000000000000000000000000000",
+  "SMLIV": "00000000000000000000000000000000",
+  "MNLIV": "00000000000000000000000000000000",
+  "SMNLIV": "00000000000000000000000000000000",
+  "MCIV": "69afe9c7a2fcd100b783530c186fc1ca",
+  "SMCIV": "005a7e716f715e68cfa14c07e255ee4c",
+  "PMCIV": "bb8bb73aa0df21453cff86a92be17f2a",
+  "SPMCIV": "f99564b699e486db36fb248b25c4360e",
+  "MNCIV": "bfaa5f66d60db14d3124537a581fb1ec",
+  "SMNCIV": "17117355bacdc9ae5622f9c6d3b9fec3",
+  "PMNCIV": "dcd95e574c099a19a9db9b43df6ff759",
+  "SPMNCIV": "79d18a5f7520df59f116f15dcb7e1c02",
+  "MLCIV": "6ccebe903872fb5888dfdb1e381cb36b",
+  "SMLCIV": "7526d335964f017e9083df1e90395a65",
+  "PMLCIV": "e27e2fa3017665883b6562d222f6538d",
+  "SPMLCIV": "744da929d0a689b1c6577ffe919c5dd5",
+  "MNLCIV": "96488ee875169b4792dd6ae7c9cf8872",
+  "SMNLCIV": "97f9b8f1f426be6aca48348d66364c3e",
+  "PMNLCIV": "93ff868d465a3fe33d95a3c159ffccf6",
+  "SPMNLCIV": "b68c4e3efcc39c1c96818cb886c4fed1",
   "MFIV": "571104c24a70b6e31a68b56510a21c2b",
   "SMFIV": "319924625b1e9e48447fa9bc443e29ce",
   "MNFIV": "fd7c5859a574bc064beb77a7cb6e6a9c",
@@ -142,7 +217,7 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "SMNLFIV": "c8efb8a2a76c0c39ecbfca6961552742",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
-  "SPMNLI": "feb1d7639ce421bd2dfa7e808b94ecfc",
+  "SPMNLCI": "feb1d7639ce421bd2dfa7e808b94ecfc",
   "MNLFI": "5c7ca1e079690a1ac7f56d791a0709d8",
 };
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
@@ -150,24 +225,25 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
 var INPUTS_SHA256 = "b83f420be332aede7a8315e7e1a0585d10137171fcf76a0381de4012c657ac53";
 
-// Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
-// the model tables in SDRAM and the captures store in the cave hole they leave (helix-floor/floor/stage_store.py; NAM
-// Full: build_floor2.py --mix's own store). Without NAM Full the store is the lite store's release (build_floor2.py
-// store_mix_env: the Lite kinds, the store's title, the Lite kernels on the pool, the release profile), so the NAM A2
-// Lite, NAM Pedal and NAM Lite 16 / 14 blocks play their captures from the store.
-// (NAM Full: its own kernel and models replace the layout's, and --full sets its own profile: FULL_DROPS; build_floor2.py
-// --mix adds the DSP rewrites.)
+// Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
+// the model tables in SDRAM. The store (C) puts the captures store in the cave hole the tables leave
+// (helix-floor/floor/stage_store.py) as the lite store's release (build_floor2.py store_mix_env: the Lite kinds, the
+// store's title, the Lite kernels on the pool, the release profile), so the NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14
+// blocks play their captures from the store; without it they play them from User IR slots.
+// (NAM Full: its own kernel and models replace the layout's, it has the store (build_floor2.py --mix's own) and --full
+// sets its own profile: FULL_DROPS; build_floor2.py --mix adds the DSP rewrites.)
 var BASE_ENV = {
   NAM_KERNEL: "nam_floor5", NAM_MAX_BLOCKS: "16", NAM_DIAG: "1",      // NAM_DIAG: no simulator check
   NAM_PAIR: "1", NAM_NOSENT: "1", NAM_LB_B0: "2", NAM_DSP_COST: "3250",
   NAM_SCREEN_MIRROR: "1", NAM_CLK_STOP: "1",
-  NAM_TABLES_SDRAM: "1", NAM_STORE_CMD: "1", NAM_STORE_EMMC: "1",
-  NAM_STORE_LITE: "1", NAM_STORE_TITLE: "1", NAM_LITE_POOL: "1", NAM_RELEASE: "1",
+  NAM_TABLES_SDRAM: "1",
 };
 var TOGGLE_ENV = {
   pedal: { NAM_PEDAL: "1", NAM_LAYERS: "1" },        // NAM Pedal, NAM Lite 16 and NAM Lite 14
   meter: { NAM_DSP_METER: "1", NAM_FOCUS_VIEW: "1", NAM_EMMC_ART: "1" },
   names: { NAM_NAMES: "/work/names.csv" },
+  store: { NAM_STORE_CMD: "1", NAM_STORE_EMMC: "1",  // the NAM capture store (a preview; NAM Full has it too)
+           NAM_STORE_LITE: "1", NAM_STORE_TITLE: "1", NAM_LITE_POOL: "1", NAM_RELEASE: "1" },
   full: {},                                          // NAM Full (build_floor2.py --mix: its --full image)
   filter: { NAM_IR_FILTER: "1" },                    // IR/NAM filter: knob 1 of IR and NAM blocks keeps to slots of their kind
   live: { NAM_BRIDGE_PORT: "1", NAM_BLOCK_LOOK: "1" },  // live look: HX Edit Unbound's tools beside HX Edit, per-block looks
@@ -374,19 +450,25 @@ async function boot() {
 
 function mixOf(o) {
   return (o.splash ? "S" : "") + (o.pedal ? "P" : "") + (o.meter ? "M" : "") + (o.names ? "N" : "") + (o.look ? "L" : "") +
-    (o.full ? "F" : "") + (o.filter ? "I" : "") + (o.live ? "V" : "");
+    (o.store ? "C" : "") + (o.full ? "F" : "") + (o.filter ? "I" : "") + (o.live ? "V" : "");
 }
 
-// The build's environment (build_floor2.py --mix sets the same: MIX_BASE_ENV, MIX_TOGGLE_ENV, MIX_FULL_DROPS)
+// The build's environment (build_floor2.py --mix sets the same: MIX_BASE_ENV, MIX_STORE, MIX_TOGGLE_ENV, MIX_FULL_DROPS)
 function envOf(o) {
   var env = Object.assign({}, BASE_ENV);
-  if (o.full) FULL_DROPS.forEach(function (k) { delete env[k]; });
   Object.keys(TOGGLE_ENV).forEach(function (k) { if (o[k]) Object.assign(env, TOGGLE_ENV[k]); });
+  if (o.full) {                                      // NAM Full has the store, with --full's own profile
+    Object.assign(env, TOGGLE_ENV.store);
+    FULL_DROPS.forEach(function (k) { delete env[k]; });
+  }
   return env;
 }
 
 async function build(stock, options) {
   if (options.full && options.pedal) throw new Error("NAM Full already includes NAM Pedal and Lite blocks: switch NAM Pedal and Lite blocks off.");
+  if (options.look && options.pedal && options.filter && (options.names || options.live) && !options.store && !options.full)
+    throw new Error("The new screens, NAM Pedal and Lite blocks and the IR/NAM filter, with real-gear names or live look, do not fit in the firmware's free room together without the NAM store: with the store their modules move into the larger space the store build makes, so switch the NAM store on (or one of them off).");
+  if (options.full) options = Object.assign({}, options, { store: false });   // NAM Full already includes the NAM store (no C)
   if (options.look && !options.meter) throw new Error("The new screens need the DSP meter and Focus View: switch it on too.");
   if (options.live && !options.meter) throw new Error("Live look needs the DSP meter and Focus View: switch it on too.");
   var mix = mixOf(options), n = 0;

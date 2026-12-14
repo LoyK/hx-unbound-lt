@@ -15,8 +15,8 @@ are recorded in [the November 12 review](../REVIEW-2026-11-12.md).
 ## What is different from the HX Stomp build
 
 - **Up to two NAM A2 Lite blocks per DSP** (four per preset: Path 1 runs on one DSP, Path 2 on the
-  other), under Amp > NAM. Same knobs as upstream at `2e80164`; the builder's builds play the captures from the Floor's
-  NAM store instead of User IR slots ([Captures](#captures)).
+  other), under Amp > NAM. Same knobs as upstream at `2e80164`; with the NAM store (a preview in the builder) they
+  play the captures from the Floor's NAM store instead of User IR slots ([Captures](#captures)).
 - **Memory:** the Floor's DSP has far less free on-chip memory than the Stomp's. Each DSP's third
   "big" block slot (the room for a Cab Dual next to two amps) is cut to a normal slot, so a path
   holds **at most two amp-type blocks** (amps, preamps, amp+cab; or one amp and a Cab Dual).
@@ -88,21 +88,21 @@ modules' addresses and the image's MD5: copy it to `floor/auto/live.json` or set
 
 ## Captures
 
-Every build from the [firmware builder](../floor-web/index.html) (and `build_floor2.py --mix`) has the Floor's NAM
-store. Its NAM A2 Lite, NAM Pedal, NAM Lite 16 / 14 and NAM Full blocks play the capture at their **Model** number in
-the store, not in a User IR slot; a number without a capture the block plays is silent. Put captures in the store with
-HX Edit Unbound's NAM store support (Put on Floor, [EDITOR.md](../EDITOR.md)): stock HX Edit cannot, because the store takes
-captures through the `0x13` command that only our firmware has (what else stock HX Edit does with a store build: not checked, see
-[EDITOR.md](../EDITOR.md#nam-store-builds-and-stock-hx-edit)). On a Floor coming from a build that
-played captures from User IR slots, the editor's Lite migration, when you run it, moves the Lite captures into the store
-(each to the number of its IR slot where it can; it tells you which Model to set where it cannot); until then those
-blocks are silent. Keep the IR-slot copies until you are sure you will stay on a build with the NAM store: a build
-without it plays from the IR slots again.
-
-The builder has no IR-slot option. A build that plays captures from User IR slots is made on a PC: the plain command
-under [Build](#build), without `NAM_STORE_CMD`. For such a build, turn a `.nam` A2 Lite file into a User IR `.wav` with
-upstream's converter (`web/`, or its hosted setup page) and import it into a User IR slot with HX Edit. In the NAM
-block, **Model** = the IR slot number; a slot without a NAM capture is silent.
+The [firmware builder](../floor-web/index.html)'s **NAM store** option (a preview, off by default; `C` in
+`build_floor2.py --mix`) gives a build the Floor's NAM store. NAM Full has it too: ticking NAM Full ticks it (`C` with `F` is
+refused). The store is planned to become the builder's default on January 1. With it, the NAM A2 Lite, NAM Pedal, NAM Lite
+16 / 14 and NAM Full blocks play the capture at their **Model** number in the store, not in a User IR slot; a number
+without a capture the block plays is silent. Put captures in the store with HX Edit Unbound's NAM store support (Put on
+Floor, [EDITOR.md](../EDITOR.md)): stock HX Edit cannot, because the store takes captures through the `0x13` command that
+only our firmware has (what else stock HX Edit does with a store build: not checked, see
+[EDITOR.md](../EDITOR.md#nam-store-builds-and-stock-hx-edit)). On a Floor coming from a build that played captures from User
+IR slots, the editor's Lite migration, when you run it, moves the Lite captures into the store (each to the number of its
+IR slot where it can; it tells you which Model to set where it cannot); until then those blocks are silent. Keep the
+IR-slot copies until you are sure you will stay on a build with the NAM store: a build without it plays from them again.
+Without the store (the builder's option off, or the plain command under [Build](#build) without `NAM_STORE_CMD`) a build
+plays captures from User IR slots: turn a `.nam` A2 Lite file into a User IR `.wav` with the builder page's converter and
+import it into a User IR slot with HX Edit; in the NAM block, **Model** = the IR slot number; an empty slot is silent. Look A,
+NAM Pedal and Lite blocks and the IR/NAM filter with real-gear names or live look fit only with the store: the builder asks for it.
 
 **The NAM store.** NAM Full, NAM A2 Lite and NAM Pedal captures live in the Floor's capture store, numbers 1 to 128, and
 the NAM blocks' **Model** value is the store number. Send, list and delete captures with HX Edit Unbound's NAM library
@@ -121,7 +121,7 @@ the preset plays as before; this works before or after the firmware install. Goi
 makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
 files as foreign, not as damage.
 
-**What a Floor has shown** (the builder's `SPMNLI` and `MNLFI`: earlier files on 2026-12-13, the current files on
+**What a Floor has shown** (the builder's `SPMNLCI` and `MNLFI`: earlier files on 2026-12-13, the current files on
 2026-12-14):
 
 - The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures

@@ -66,15 +66,15 @@ This is a standalone repository with imported history, not a GitHub fork, so Git
 stock file, with toggles for the boot screen, the NAM Pedal and NAM Lite 16 / 14 blocks, DSP meter and Focus View, and
 real-gear names. Its source is [floor-web/](floor-web/index.html), published by the manual `pages` workflow.
 
-**Every build has the NAM store.** Every build from the builder (and `build_floor2.py --mix`) has the Floor's NAM store,
-and its NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14 blocks play the capture at their Model number in the store, not in a
-User IR slot. The builder has no IR-slot option. A build that plays captures from User IR slots is made on a PC: the
-plain command under [Build](helix-floor/README.md#build), without `NAM_STORE_CMD`. Captures go on the Floor with [HX
+**The NAM store (preview).** The builder's **NAM store** option (off by default; `C` in `build_floor2.py --mix`; NAM Full
+has the store too, so ticking NAM Full ticks it) is planned to become the default on January 1. With it, the NAM A2 Lite,
+NAM Pedal and NAM Lite 16 / 14 blocks play the capture at their Model number in the Floor's NAM store, not in a User IR
+slot; without it they play captures from User IR slots, as before. Store captures go on the Floor with [HX
 Edit Unbound](EDITOR.md)'s NAM store support (Put on Floor); stock HX Edit cannot do it (see [EDITOR.md](EDITOR.md#nam-store-builds-and-stock-hx-edit)). On a Floor coming from an IR-slot build, its Lite
 migration, when you run it, moves the Lite captures from the User IR slots into the store (each to the number of its
-slot where it can, and it tells you which Model to set where it cannot): get it before you install, and run the
-migration before you play those presets. The builder's converter still makes User IR `.wav` files, for IR-slot builds
-only.
+slot where it can, and it tells you which Model to set where it cannot): get it before you install a store build, and run
+the migration before you play those presets. The builder's converter makes User IR `.wav` files, for builds without the
+store.
 
 **On a PC:** you need Python 3.10+, `capstone`, and your own Line 6 stock `Helix_Floor_v3.80.0_0x7d01f5efb.hxf` (MD5 `805caa03e8a30fd6ff7892f32ed5a9f4`):
 

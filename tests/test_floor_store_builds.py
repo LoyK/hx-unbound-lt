@@ -186,9 +186,9 @@ def test_title_exit_words(family):
 
 # ------------------------------------------------------------------ build_floor2.py --mix: the profile
 @pytest.mark.firmware
-@pytest.mark.parametrize("mix", ["none", "P", "PMNLI"])
+@pytest.mark.parametrize("mix", ["C", "PC", "PMNLCI"])
 def test_mix_without_full_sets_the_store_profile(monkeypatch, tmp_path, mix):
-    """A builder mix without NAM Full: the release profile (the lite store, the Lite kernels on the pool, no debug op)
+    """A builder store mix without NAM Full (C): the release profile (the lite store, the Lite kernels on the pool, no debug op)
     and the store's title, the same in every family."""
     import build_floor2 as b
     env = first_stage_env(monkeypatch, tmp_path, ["--mix", mix])
@@ -197,11 +197,24 @@ def test_mix_without_full_sets_the_store_profile(monkeypatch, tmp_path, mix):
     assert got == dict(ENV, NAM_STORE_DEBUG=None, NAM_AFB=None, NAM_FN_OVERLAY=None), mix
     stage_store.switches(True, env)
     stage_store.rule(env)
-    assert {k: b.mix_env("" if mix == "none" else mix).get(k) for k in got} == got, "mix_env has the same profile"
+    assert {k: b.mix_env(mix).get(k) for k in got} == got, "mix_env has the same profile"
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize("mix", ["none", "P"])
+@pytest.mark.parametrize("mix", ["none", "P", "SPMLI"])
+def test_mix_without_store_has_no_store(monkeypatch, tmp_path, mix):
+    """A builder mix without the store (no C, no F): none of the store's variables reach the build, NAM_FN_OVERLAY in
+    the shell included (no debug twin: there is no store), so its NAM blocks play captures from User IR slots."""
+    ov = tmp_path / "overlay"
+    ov.mkdir()
+    env = first_stage_env(monkeypatch, tmp_path, ["--mix", mix], shell=[("NAM_FN_OVERLAY", str(ov))])
+    assert not {k for k in env if k.startswith("NAM_STORE") or k in ("NAM_LITE_POOL", "NAM_RELEASE", "NAM_AFB",
+                                                                     "NAM_FN_OVERLAY")}, (mix, env)
+    assert env.get("NAM_TABLES_SDRAM") == "1"
+
+
+@pytest.mark.firmware
+@pytest.mark.parametrize("mix", ["C", "PC"])
 def test_debug_twin_of_a_mix_without_full(monkeypatch, tmp_path, mix):
     """NAM_FN_OVERLAY set (as NAM Full's debug twin): the mix's debug twin, with the store's debug ops and no
     NAM_RELEASE; its 0x4f table says "store_debug"."""
@@ -213,12 +226,12 @@ def test_debug_twin_of_a_mix_without_full(monkeypatch, tmp_path, mix):
     assert {k: env.get(k) for k in DEBUG} == DEBUG
     assert stage_store.switches(True, env)["debug"]
     stage_store.rule(env)
-    st = placed(FAMILIES["" if mix == "none" else mix], env=env)[1]
+    st = placed(FAMILIES[mix.replace("C", "")], env=env)[1]
     assert "store_debug" in table_of(st)["feat"]
 
 
 @pytest.mark.firmware
-@pytest.mark.parametrize("mix", ["none", "P"])
+@pytest.mark.parametrize("mix", ["C", "PC"])
 def test_debug_twin_never_takes_a_release_name(monkeypatch, tmp_path, mix):
     """NAM_FN_OVERLAY set and -o naming a file without _DEBUG: the build stops before its first stage, so the twin is
     never written under a release's file name."""
@@ -243,7 +256,7 @@ def test_store_from_the_callers_environment(monkeypatch, tmp_path, tables):
     """Without --mix and without --full: a caller's builder environment (the tables in SDRAM and the store) keeps the
     store's variables as given; without the tables in SDRAM they are removed as every FN6c switch is."""
     import build_floor2 as b
-    shell = [(k, v) for k, v in b.mix_env("").items() if tables or k != "NAM_TABLES_SDRAM"]
+    shell = [(k, v) for k, v in b.mix_env("C").items() if tables or k != "NAM_TABLES_SDRAM"]
     env = first_stage_env(monkeypatch, tmp_path, [], shell=shell)
     if tables:
         assert {k: env.get(k) for k in ENV} == ENV and "NAM_STORE_DEBUG" not in env

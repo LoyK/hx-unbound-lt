@@ -50,7 +50,7 @@ same-length fills without NAM_FN_OVERLAY, and come from the overlay folder with 
 - test_diag_does_not_change_bytes: that build (NAM_DIAG=1: no simulator check) and the CLI release build (NAM_DIAG
   unset: image L's KernelCheck runs, its log says PASS) give the same .hxf MD5.
 - test_two_builds_one_process: in that same process after it, a Lite-only build (the web builder's stage sequence of
-  the mix with no option) == MAIN_LITE_MD5 (the CLI build of that mix, its REFERENCE), then the --full build again ==
+  the store mix with no other option, C) == MAIN_LITE_MD5 (the CLI build of that mix, its REFERENCE), then the --full build again ==
   RELEASE_S4_MD5 and the first .hxf: no module state, environment or stream left over in either direction.
 - test_worker_mix_no_subprocess: then, in that same process, the web builder's NAM Full build (build_floor2.py --mix
   WORKER_MIX): no process start, and the .hxf is the worker's REFERENCE for that mix.
@@ -115,8 +115,8 @@ same-length fills without NAM_FN_OVERLAY, and come from the overlay folder with 
   holds none of Look A's look_layout patterns nor the meter's two words.
 - test_store_look_a_fits: stage_look.py accepts the release in the Full-only mix (LOOK_A_MIX; and with NAM_FN_OVERLAY the twin) with segment 1 ending
   at SEG1_END["Look A"], no reserve in use.
-- test_non_full_mix_unchanged: the M and ML mixes (no NAM Full: the store's placement, stage_store) are the worker's
-  REFERENCE; the mix with no option's REFERENCE is the Lite build test_two_builds_one_process makes.
+- test_non_full_mix_unchanged: the MC and MLC mixes (no NAM Full: the store's placement, stage_store) are the worker's
+  REFERENCE; the store mix with no other option's (C) REFERENCE is the Lite build test_two_builds_one_process makes.
 - test_hole_take_never_overlaps_reserves: fn_hole.Hole refuses a take into the rooms reserved from the top and a reserve
   into what is taken, naming the free bytes between them.
 - test_store_look_a: the Full-only mix (build_floor2.STORE_MIX) in the Full-only fallback (FULL_ONLY_EXTRA): s4 == FULL_ONLY_RELEASE_S4_MD5; stage_look.py (Look A, its
@@ -1263,8 +1263,8 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's mix with no option (CLI build_floor2.py --mix
-                                                     # none: BASE_ENV + NAM_DSP_OPT=1, the store in the tables' hole)
+MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's store mix with no other option (CLI build_floor2.py
+                                                     # --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
 # "WORKER <json>": per build its error, the process starts attempted, s4 / .hxf MD5s, the simulator line, wall time and
@@ -1348,7 +1348,7 @@ for item in plan:
             log = g["run"]([F + "build_floor2.py", stock, "--full", "-o", item["out"]])
         elif item["kind"] == "mix":                  # floor-worker.js build() of a NAM Full mix
             log = g["run"]([F + "build_floor2.py", stock, "--mix", item["mix"], "-o", item["out"]])
-        else:                                        # floor-worker.js build(): the mix with no option
+        else:                                        # floor-worker.js build(): the store mix with no other option (C)
             w = item["work"]
             os.makedirs(w)
             cur = os.path.join(w, "s0.l6ia")
@@ -1381,15 +1381,16 @@ print("WORKER " + json.dumps(res))
 
 
 def worker_env():
-    """floor-worker.js's BASE_ENV (the Lite builds' environment)."""
+    """floor-worker.js's BASE_ENV with its store toggle (the Lite builds' environment: the mix C)."""
     src = open(os.path.join(WORKTREE, "floor-web", "floor-worker.js"), encoding="utf-8").read()
     body = re.search(r"var BASE_ENV = \{(.*?)\};", src, re.S)[1]
-    return dict(re.findall(r'(\w+): "([^"]*)"', body))
+    store = re.search(r"var TOGGLE_ENV = \{.*?\n  store: \{([^}]*)\}", src, re.S)[1]
+    return dict(re.findall(r'(\w+): "([^"]*)"', body) + re.findall(r'(\w+): "([^"]*)"', store))
 
 
 def worker_builds(top=None):
     """In one fresh process (_WORKER on the repository `top`, default this one): the release --full build (NAM_DIAG=1),
-    the Lite-only build of the mix with no option, the --full build again, the --mix WORKER_MIX build. -> (folder,
+    the Lite-only build of the store mix with no other option (C), the --full build again, the --mix WORKER_MIX build. -> (folder,
     [result per build]). (One process on purpose: test_two_builds_one_process asserts what a second build there sees.)"""
     top = top or WORKTREE
     key = ("build", "worker", top)
@@ -3422,11 +3423,11 @@ def test_store_look_a_fits():
         print(f"SKIP test_store_look_a_fits (debug twin half): {OVERLAY_ENV} (the local overlay) is not set")
 
 
-NON_FULL_MIXES = ("M", "ML")                               # the meter's settings without NAM Full: in the store's hole
+NON_FULL_MIXES = ("MC", "MLC")                             # the meter's settings without NAM Full: in the store's hole
 
 
 def non_full_run():
-    """build_floor2.py --mix M,ML in a temporary folder (removed after: the firmware images are not kept) -> the
+    """build_floor2.py --mix MC,MLC in a temporary folder (removed after: the firmware images are not kept) -> the
     CompletedProcess; run once (the prebuild's, or the test's own)."""
     key = ("nonfull",)
     if key not in _CACHE:
@@ -3448,18 +3449,18 @@ def _non_full_run():
 
 
 def test_non_full_mix_unchanged():
-    """The web builder's mixes without F place the store and the settings module in the tables' hole (stage_store),
-    as NAM Full's do. build_floor2.py --mix M,ML gives the worker's REFERENCE for both, and the mix with no option's
-    REFERENCE is the Lite build (MAIN_LITE_MD5; test_two_builds_one_process builds it)."""
+    """The web builder's store mixes without F (C) place the store and the settings module in the tables' hole
+    (stage_store), as NAM Full's do. build_floor2.py --mix MC,MLC gives the worker's REFERENCE for both, and the store
+    mix with no other option's (C) REFERENCE is the Lite build (MAIN_LITE_MD5; test_two_builds_one_process builds it)."""
     if not os.environ.get("HX_FLOOR_HXF"):
         print("SKIP test_non_full_mix_unchanged: HX_FLOOR_HXF (the stock .hxf) is not set")
         return
     src = open(os.path.join(WORKTREE, "floor-web", "floor-worker.js"), encoding="utf-8").read()
-    ref = dict(re.findall(r'"([SPMNLF]*)": "([0-9a-f]{32})"', src.split("var REFERENCE = {")[1].split("};")[0]))
-    assert ref[""] == MAIN_LITE_MD5, (ref[""], MAIN_LITE_MD5)
+    ref = dict(re.findall(r'"([SPMNLCFIV]*)": "([0-9a-f]{32})"', src.split("var REFERENCE = {")[1].split("};")[0]))
+    assert ref["C"] == MAIN_LITE_MD5, (ref["C"], MAIN_LITE_MD5)
     r = non_full_run()
     assert r.returncode == 0, f"{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
-    got = dict(re.findall(r'^  "([SPMNLF]*)": "([0-9a-f]{32})"', r.stdout, re.M))
+    got = dict(re.findall(r'^  "([SPMNLCFIV]*)": "([0-9a-f]{32})"', r.stdout, re.M))
     assert set(got) == set(NON_FULL_MIXES) and all(got[m] == ref[m] for m in NON_FULL_MIXES), (got, ref)
     print(f"    {', '.join(f'{m} {got[m]}' for m in NON_FULL_MIXES)}: the worker's REFERENCE")
 
