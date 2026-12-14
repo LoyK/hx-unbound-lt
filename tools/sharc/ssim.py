@@ -28,6 +28,7 @@ M32 = 0xFFFFFFFF
 U_PC, U_PCSTK, U_CURLCNTR, U_LCNTR, U_TCOUNT = 0x63, 0x64, 0x67, 0x68, 0x6F
 U_USTAT1, U_USTAT2, U_MODE1, U_MODE2, U_FLAGS, U_ASTATX, U_ASTATY = 0x70, 0x71, 0x72, 0x74, 0x75, 0x76, 0x77
 U_USTAT3, U_USTAT4 = 0x7E, 0x7F
+U_EMUCLK = 0x69                    # EMUCLK: the simulator's cycle count plus emu_bias (an offset a test may set), low 32 bits
 PEYEN, BDCST9, BDCST1 = 1 << 21, 1 << 22, 1 << 23
 CBUFEN = 1 << 24
 SRRFL, SRRFH = 1 << 7, 1 << 10     # MODE1: the secondary R0-R7 / R8-R15 (and S0-S7 / S8-S15)
@@ -128,6 +129,7 @@ class Sim:
         self._pey_eff = None                # SIMD as the current instruction sees it, when a BIT SET/CLR
         self._pey_next = None               # MODE1 just changed PEYEN (it takes one instruction)
         self.cycles = 0
+        self.emu_bias = 0                   # EMUCLK = (cycles + emu_bias) & M32: the cycle count plus an offset a test may set
         self.flag_log = []
         # The chip wraps circular buffers only with MODE1 CBUFEN set, and puts an
         # index back into the buffer by one length only: a step longer than the
@@ -196,6 +198,8 @@ class Sim:
             return self.pc
         if code == U_CURLCNTR:
             return self.loops[-1][2] if self.loops else self.u[U_LCNTR]
+        if code == U_EMUCLK:
+            return (self.cycles + self.emu_bias) & M32
         if code == U_ASTATX:
             return (self.u[U_ASTATX] & ~ASTAT_MASK) | self._pack_flags()
         return self.u[code]

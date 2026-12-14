@@ -23,6 +23,14 @@ Each model loaded alone, stock against 26 groups (272 models compared; the two N
   loudness: Cab 2x12 Blue Bell, Cab 2x12 Silver Bell, Simple Delay, Minotaur and Simple 3-Band EQ. So: **not proven bit-exact.**
 - Soak: 2 hours, no freeze, NAM tone steady, with Poly Chorus, Dynamic Plate and Minotaur running on the second DSP.
 
+## With NAM Full (`build_floor2.py --full`)
+
+`NAM_DSP_OPT=1` applies to the NAM Full build too: the stage runs after its checks, before packing, and every group's
+stock hash holds on its Entry 2. The groups lie in stock model code (normal words 0x93524..0x95627, 0xB8D4B..0xB8F70,
+0xC211F..0xC21CF). None of NAM Full's changed code, swap runs, island or borrowed block memory is in them, no NAM Full
+instruction jumps into them and none of their jumps leaves them (`test_fn_release.py`, `test_dsp_opt_beside_fn`).
+The two together have run on a Floor: the builder's NAM Full mix (`MNLFI`) carries the rewrites, and its exact file (`2663570f`; before NAM Full's engine was hidden from the block browser, `09011f5a`) ran on a Floor on 2026-12-13 (NAM Full beside the Lite blocks, store captures playing, a Full with a Lite 16 playing about 2 s after power-on). Not checked on the NAM Full image: the sound comparison and the soak above. The caveats above (five models sounded different, Jazz Rivet 120 shows no meter reading, not proven bit-exact) still stand.
+
 ## Not included
 
 - The six poly pitch engine groups (`fft_post`, `e912`, `copy1`, `copy2`, `binscan`, `binscan_x2`): **they can freeze the

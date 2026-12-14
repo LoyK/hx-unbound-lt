@@ -69,9 +69,11 @@ check on a unit (`floor_peek.py`, on a build with the screen mirror):
 | CPU | nothing while idle; while the bridge is connected, its heartbeats and its requests |
 
 The region is inside segment 2's unused copy of the DSP program (`0x28000000..0x2807bdc0`; FINDINGS.md, "Where the
-relocated tables go"), loaded with the image. `NAM_TABLES_SDRAM` uses the same copy from `0x28001000` (about 56 KB) and
-has run on a unit; the two do not meet. Nothing goes into the seg0 cave or after segment 1, so every builder mix keeps
-its room, Look A included. The build checks that the region still holds the stock copy's bytes before writing.
+relocated tables go"), loaded with the image. `NAM_TABLES_SDRAM` uses the same copy from `0x28001000` (about 56 KB):
+to `0x2800ea68` in the pedal mixes and to `0x2800eb98` at most, in NAM Full's mixes, whose NAM folder lists six
+items. It has run on a unit, and the two do not meet. Nothing goes into the seg0 cave or after segment 1, so every
+builder mix keeps its room, Look A included. The build checks that the region still holds the stock copy's bytes
+before writing.
 
 ## The reply lock (2026-12-07)
 
@@ -88,7 +90,9 @@ in front of ours. Another time a bridge message's header said 9 bytes and 16 cam
 Every editor reply is built in the same steps, by stock's reply functions (`0x280ed960` the reply, `0x280edac0` the
 error reply through it, `0x280edbc4` the plain ack, `0x280ed704` a reply streamed from a file, `0x280ede04` one per
 file) and, through the accessors `0x280ed570` / `0x280ed594` / `0x280ed5b8` / `0x280ed5dc` (PREFIX_RESET), by two more
-stock replies (`0x280f3a98`, `0x280f42f0`) and by our mirror (`0x50`..`0x52`) and info (`0x4f`) modules:
+stock replies (`0x280f3a98`, `0x280f42f0`) and by our mirror (`0x50`..`0x52`) and info (`0x4f`) modules (the
+captures store's command `0x13`, `m4/nam_store_cmd.s`, replies through `0x280ed960` / `0x280edac0`, so as stock's
+own commands do):
 
 1. empty the service's reply head: length word `0` and the 100-byte buffer zeroed;
 2. encode `{0x66: seq, 0x67: status, 0x68: ` into it through the head's encoder (`0x280ed620` with the writer
@@ -126,7 +130,10 @@ time across both editor ports. bp_init does nothing for it; the build writes 12 
 
 So HX Edit's replies go through the same stock code, with BP_LOCK taken first; on a unit where no bridge connects
 the lock is never contended. Our modules (mirror, info) are unchanged: their PREFIX_RESET opens the window and their
-flush, which they always call, closes it.
+flush, which they always call, closes it. The captures store's replies go through the patched reply functions and so
+run whole under BP_LOCK. NAM Full checks the store's and the info module's stock bytes again on its finished image
+(`stage_full`), after this module is written: those checks read the module's sites as their stock bytes when the
+module is there as built (`bridge_port.as_stock`), as the code behind each site is still stock.
 
 **Why not a bridge-only fix.** The shared buffer is named by literal in every reply function and is written by HX
 Edit's replies too: as long as one side can empty and fill it while the other is between steps 1 and 3, either side's
@@ -180,7 +187,8 @@ Edit. Those need a Floor: the state word's `+12` should rise with every reply.
 
 1. **One command queue.** Editor commands from both ports run one at a time. A bridge request in front of HX Edit's
    delays HX Edit's reply by that command's run time. The bridge's planned allowlist (`0x17`, `0x4f`, `0x50`: reads)
-   keeps those short; a slow command from the bridge would be felt in HX Edit.
+   keeps those short; a slow command from the bridge would be felt in HX Edit. The captures store's `0x13` writes (a
+   capture's sectors on the card) are such commands; the two ports sending store commands at once is not tested.
 2. **One request pool.** Requests are allocated from one pool (`0x281c5674`, "Requests", size not read yet). HX Edit
    keeps at most one in flight; with the bridge there can be two. What happens when the pool is empty is not known.
 3. **Commands that remember a port.** Any service-6 command is accepted on `0x03F1`. If a command stores its port for
@@ -207,6 +215,9 @@ Points 1 to 5 only apply while a bridge is connected. With no host on `0x03F1`, 
 - `helix-floor/floor/test_bridge_port.py` (in `tests/test_floor_emulator.py`): bp_init in unicorn with the firmware's
   functions as stubs: the calls and their arguments, the object, the table copy, the state words, callee-saved
   registers and stack alignment; nothing added when stock's init fails, with 0 or 1 free task slots, or when a step fails.
+  On a made-up image, `as_stock` (which lets the captures store's and the info module's stock checks pass on an image
+  with the module): the sites read as stock only while the whole module is there as built; the bytes beside a site,
+  foreign bytes at a site, another of the lock's sites changed, or no module: the bytes as they are.
 - `tests/test_bridge_port_firmware.py` (needs `HX_FLOOR_HXF`): builds the main program with the flag off and on (only
   the region and the call site differ), then runs **Line 6's own code from the built image** in unicorn, with only the
   RTOS calls stubbed: the boot's init builds both servers (ports `0x03ED` and `0x03F1`, two server tasks); with HX

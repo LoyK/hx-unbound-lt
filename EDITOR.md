@@ -34,6 +34,12 @@ A full capture on either block plays silence, by design. The costs are measured 
 
 Pair it with HX Edit Unbound [PR #28](https://github.com/Suddl3/hx-edit-unbound/pull/28) (branch `floor-lite16`) or later. It reads the blocks and their costs from the Floor's 0x4f reply and offers each capture's **Light** (16) and **Lighter** (14) versions, putting each on its matching block. An older editor does not know blocks 516 / 572.
 
+## NAM store builds and stock HX Edit
+
+Every builder build has the NAM store, and its NAM blocks play the capture at their Model number in the store, not in a User IR slot. **HX Edit Unbound is needed to put captures there** (Put on Floor): the store takes captures through the Floor's `0x13` command, which stock firmware leaves free and stock HX Edit has no reason to send [code: FIRMWARE_MAP.md, "Commands our firmware adds or changes"]. Stock HX Edit's own IR import writes User IR slots, which the NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14 blocks of these builds no longer read; NAM Full never read them. Store builds need the first HX Edit Unbound release with NAM store support (Put on Floor and the store contract); an earlier release, including the Lite 16 / 14 one above, cannot put a capture in the store, and until one is there the store's NAM blocks stay silent.
+
+What stock HX Edit does with a store build, beyond that, is not checked: listing or deleting store captures (no stock command is known for it), and loading, restoring or backing up presets that hold the NAM store's blocks. The one known result is older and unchanged: stock HX Edit can drop NAM blocks when it rewrites or backs up a preset ([helix-floor/README.md](helix-floor/README.md#install-and-recovery)). HX Edit Unbound's migration of Lite captures from IR slots into the store is described in [helix-floor/README.md](helix-floor/README.md#captures).
+
 ## Updating and cooperating
 
 - Each maintainer uses this pairing document and the linked setup guide, rather than independently choosing the newest firmware and editor from unrelated repositories.

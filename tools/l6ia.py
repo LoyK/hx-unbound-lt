@@ -103,6 +103,22 @@ def parse(data):
         off = off + EH + words*4
     return entries
 
+
+def diff_detail(a, b, again=None):
+    """What differs between two byte strings that were expected equal (the text of a failed 'Entry k changed' assertion):
+    the lengths, the first differing offset, how many bytes differ and each side's md5; again (True / False: the same
+    comparison recomputed from the same sources) tells a transient (a bit that flipped in memory: again True) from a
+    deterministic difference."""
+    n = min(len(a), len(b))
+    x, y = np.frombuffer(a, dtype=np.uint8, count=n), np.frombuffer(b, dtype=np.uint8, count=n)
+    d = np.flatnonzero(x != y)
+    s = f"{len(a)} vs {len(b)} bytes, {len(d)} differ" + (f", the first at {int(d[0]):#x}" if len(d) else "")
+    if len(d):
+        s += f" ({a[int(d[0]):int(d[0]) + 4].hex()} vs {b[int(d[0]):int(d[0]) + 4].hex()})"
+    s += f", md5 {hashlib.md5(a).hexdigest()} vs {hashlib.md5(b).hexdigest()}"
+    return s + ("" if again is None else "; recomputed from the same bytes: " + ("equal" if again else "still different"))
+
+
 def rebuild_archive(orig_data, replaced_swapped_by_index):
     """Rebuild full L6IA + trailing P36Updater data, replacing entries in replaced_swapped_by_index.
 

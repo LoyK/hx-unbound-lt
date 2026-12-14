@@ -23,6 +23,7 @@ When one of these fails, the map and the code disagree. Find out which is wrong 
 that is meant to move things.
 """
 import copy
+import json
 import os
 import sys
 from pathlib import Path
@@ -210,6 +211,103 @@ def test_look_a_parts_are_the_manifests(m):
     for boot in man["boot"].values():
         size = (ROOT / "helix-floor/floor/m4" / boot["file"]).stat().st_size
         assert int(man["boot_va"], 16) + size <= fm.h(region(m, "look-a-boot")["end"])
+
+
+# ---- the docs' file:line references ----
+
+def test_every_file_line_reference_still_reads_as_recorded():
+    """docs/*.md and firmware_map.json cite files as `path:12-15`; line_refs.json records a hash of each cited span. A line
+    inserted above a cited span, an edit inside it, a reference nobody has looked at and a record nobody cites any more all
+    fail here; `firmware_map.py refs --update` records them again once each reference has been read against its text."""
+    assert fm.line_ref_problems() == []
+
+
+def test_cites_are_read_in_every_written_form():
+    got = fm.cites_in("a.py:12 and b/c.s:12-15, then d.c:3,5-7 and e.md:4, 9 (f.json:8-8)\nnot: v3.80.0 1.5 s word:12 g.hxf:3\n"
+                      "see /Dev/notes/h.md:30")
+    assert got == [("a.py", [(12, 12)], 1), ("b/c.s", [(12, 15)], 1), ("d.c", [(3, 3), (5, 7)], 1),
+                   ("e.md", [(4, 4), (9, 9)], 1), ("f.json", [(8, 8)], 1), ("/Dev/notes/h.md", [(30, 30)], 3)]
+
+
+def refs_tree(tmp_path):
+    """A small tree: src/a.py with ten lines, other/a.py, docs text citing src/a.py:4-5."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "other").mkdir()
+    (tmp_path / "src" / "a.py").write_text("".join(f"line {i}\n" for i in range(1, 11)), encoding="utf-8")
+    (tmp_path / "other" / "a.py").write_text("x\n" * 3, encoding="utf-8")
+    return {"docs/D.md": "x\nthe thing is at src/a.py:4-5.\n"}
+
+
+def refs_record(sources, root, external=None):
+    found, bad = fm.ref_scan(sources, str(root), external)
+    assert bad == []
+    return {"external": external or {}, "cites": {k: f["print"] for k, f in found.items()}}
+
+
+def test_line_ref_validator_passes_what_was_recorded(tmp_path):
+    src = refs_tree(tmp_path)
+    rec = refs_record(src, tmp_path)
+    assert list(rec["cites"]) == ["src/a.py:4-5"] and rec["cites"]["src/a.py:4-5"][1] == "line 4"
+    assert fm.line_ref_problems(src, str(tmp_path), rec) == []
+
+
+def test_line_ref_validator_catches_a_line_inserted_above_the_span(tmp_path):
+    src = refs_tree(tmp_path)
+    rec = refs_record(src, tmp_path)
+    f = tmp_path / "src" / "a.py"
+    f.write_text("a new first line\n" + f.read_text(encoding="utf-8"), encoding="utf-8")
+    bad = fm.line_ref_problems(src, str(tmp_path), rec)
+    assert len(bad) == 1 and "src/a.py:4-5" in bad[0] and "docs/D.md:2" in bad[0] and "`line 4` is now at line 5" in bad[0], bad
+    # (the text moved: citing the new lines is a person's job, recorded by refs --update)
+    moved = {"docs/D.md": "x\nthe thing is at src/a.py:5-6.\n"}
+    bad = fm.line_ref_problems(moved, str(tmp_path), rec)
+    assert any("src/a.py:5-6 is not in line_refs.json" in b for b in bad) and any("records src/a.py:4-5" in b for b in bad), bad
+    assert fm.line_ref_problems(moved, str(tmp_path), refs_record(moved, tmp_path)) == []
+
+
+def test_line_ref_validator_catches_an_edit_inside_the_span_and_a_deleted_line(tmp_path):
+    src = refs_tree(tmp_path)
+    rec = refs_record(src, tmp_path)
+    f = tmp_path / "src" / "a.py"
+    text = f.read_text(encoding="utf-8")
+    f.write_text(text.replace("line 5\n", "line five\n"), encoding="utf-8")
+    assert len(fm.line_ref_problems(src, str(tmp_path), rec)) == 1
+    f.write_text(text.replace("line 4\n", ""), encoding="utf-8")
+    bad = fm.line_ref_problems(src, str(tmp_path), rec)
+    assert len(bad) == 1 and "that text is gone" in bad[0], bad
+    f.write_text("short\n", encoding="utf-8")
+    bad = fm.line_ref_problems(src, str(tmp_path), rec)
+    assert any("is outside the file (1 lines)" in b for b in bad), bad
+
+
+def test_line_ref_validator_wants_every_reference_recorded_and_every_record_cited(tmp_path):
+    src = refs_tree(tmp_path)
+    rec = refs_record(src, tmp_path)
+    more = {"docs/D.md": src["docs/D.md"] + "and src/a.py:9\n"}
+    bad = fm.line_ref_problems(more, str(tmp_path), rec)
+    assert len(bad) == 1 and "src/a.py:9 is not in line_refs.json" in bad[0], bad
+    bad = fm.line_ref_problems({"docs/D.md": "nothing cited\n"}, str(tmp_path), rec)
+    assert len(bad) == 1 and "records src/a.py:4-5, which no document cites" in bad[0], bad
+
+
+def test_line_ref_validator_resolves_short_paths_and_refuses_the_rest(tmp_path):
+    refs_tree(tmp_path)
+    bad = fm.ref_scan({"docs/D.md": "a.py:2 and nothing.py:1 and /Dev/n/other.md:3"}, str(tmp_path), {})[1]
+    assert len(bad) == 3, bad
+    assert "a.py could be any of" in bad[0] and "nothing.py is no file of this repository" in bad[1] \
+        and "other.md is no file" in bad[2], bad
+    found, bad = fm.ref_scan({"docs/D.md": "other/a.py:3 and src/a.py:2"}, str(tmp_path), {})
+    assert sorted(found) == ["other/a.py:3", "src/a.py:2"] and bad == []
+    found, bad = fm.ref_scan({"docs/D.md": "ed.py:5 /Dev/n/notes.md:3"}, str(tmp_path), {"ed.py": "the editor", "notes.md": "x"})
+    assert (found, bad) == ({}, [])
+
+
+def test_line_refs_file_is_one_line_a_reference(tmp_path):
+    rec = {"what": "w", "external": {"x.py": "elsewhere"}, "cites": {"b.py:2": ["h2", "two"], "a.py:1-3": ["h1", "one \"q\""]}}
+    fm.save_refs(rec, str(tmp_path / "r.json"))
+    text = (tmp_path / "r.json").read_text(encoding="utf-8")
+    assert json.loads(text) == rec
+    assert '  "a.py:1-3": ["h1", "one \\"q\\""],\n  "b.py:2": ["h2", "two"]\n }' in text
 
 
 # ---- with the stock Floor file ----
