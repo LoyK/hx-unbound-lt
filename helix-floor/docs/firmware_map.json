@@ -5450,7 +5450,7 @@
    "asserts_stock": true,
    "source": "helix-floor/floor/stage_splash.py:23-55",
    "evidence": "CODE",
-   "evidence_note": "indirect FLOOR only through earlier files of the builder mixes SPMNLI and MNLFI, run on a Floor 2026-12-13 (FIRMWARE_MAP.md, the Floor builds table)",
+   "evidence_note": "indirect FLOOR only through the builder mixes SPMNLI and MNLFI, run on a Floor 2026-12-13 (earlier files) and 2026-12-14 (FIRMWARE_MAP.md, the Floor builds table)",
    "where": "image-entry-9: Entry 9 item 372 Helix_Splash pixels, 800x350 RGB555 (560,000 B); stock pixel MD"
   },
   {
@@ -17510,6 +17510,24 @@
    "whose_floor": "the test Floor",
    "outcome": "the NAM folder shows 5 blocks in the browser and in Look A; adding a Full puts the engine on path 2 and it plays; path 2 refuses adds; the Full plays after a power-cycle; the engine block is not selectable; deleting the Full or undoing its add removes the engine; preset switching plays each capture; PRE greying as before; Lite 16 captures sent to Model 9 and Model 128 play on a Full [Floor]",
    "source": "helix-floor/README.md, Captures; DSP_OPT.md"
+  },
+  {
+   "name": "SPMNLI (builder: the store in every build, Look A, filter)",
+   "flags": "SPMNLI (non-Full store, Look A, IR/NAM filter)",
+   "md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
+   "date": "2026-12-14",
+   "whose_floor": "the test Floor",
+   "outcome": "identify ver 1 with the store table; every Lite kind plays from the store; the Model knob steps only through stored numbers of the block's kind; store titles show [Floor]",
+   "source": "helix-floor/README.md, Captures"
+  },
+  {
+   "name": "MNLFI (builder: NAM Full with every NAM block, the engine hidden from the browser; release)",
+   "flags": "MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites)",
+   "md5": "5c7ca1e079690a1ac7f56d791a0709d8",
+   "date": "2026-12-14",
+   "whose_floor": "the test Floor",
+   "outcome": "identify ver 1 with the store table; the NAM folder shows 5 blocks; a Full puts the engine on path 2 and plays beside an A2 Lite, also after a power-cycle [Floor]",
+   "source": "helix-floor/README.md, Captures"
   }
  ],
  "builder_mixes": [
@@ -17811,7 +17829,7 @@
   {
    "mix": "SPMNLI",
    "reference_md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
-   "tested_mark": false
+   "tested_mark": true
   },
   {
    "mix": "FI",
@@ -17866,7 +17884,7 @@
   {
    "mix": "MNLFI",
    "reference_md5": "5c7ca1e079690a1ac7f56d791a0709d8",
-   "tested_mark": false
+   "tested_mark": true
   },
   {
    "mix": "SMNLFI",

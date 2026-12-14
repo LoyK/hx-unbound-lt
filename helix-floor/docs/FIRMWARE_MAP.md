@@ -2612,9 +2612,9 @@ and every NAM type), each with a reference MD5 of the same mix built on a PC by 
 without V: the 72 keep their bytes. L meant "NAM Lite" until commit 5dc218d (2026-12-01); since then it means Look A, so "SPMNL" was
 `c4cdd52b` in notes from 2026-11-29 and `21a39fdc` on 2026-12-02. The identify-query change of 36fce8c (2026-12-03)
 changed every image, the DSP rewrites change of e9813d1 (2026-12-08) changed every mix again, and the store in every
-mix (2026-12-12) changed every mix. `TESTED` is empty: no
-current builder file has run on a Floor yet, so **no mix carries a tested mark** [code]. Earlier files of `SPMNLI` and
-`MNLFI` ran on a Floor on 2026-12-13 (the Floor builds table below).
+mix (2026-12-12) changed every mix. `TESTED` marks the
+current files of `SPMNLI` and `MNLFI`, which ran on a Floor on 2026-12-14; no other mix carries a tested mark [code]
+(the Floor builds table below).
 
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
@@ -2678,7 +2678,7 @@ current builder file has run on a Floor yet, so **no mix carries a tested mark**
 | MNLI | `ec51a3f22a274f262e330822344dab79` | no |
 | SMNLI | `6218bf20d865e8b29206a39d56fb3638` | no |
 | PMNLI | `3567c94537b9d60a722c1e7250a208e5` | no |
-| SPMNLI | `feb1d7639ce421bd2dfa7e808b94ecfc` | no |
+| SPMNLI | `feb1d7639ce421bd2dfa7e808b94ecfc` | yes |
 | FI | `1ad11236086b4e16db4f77f5ef8a8894` | no |
 | SFI | `1f187a3ab6ad0ce5468110e2f413388c` | no |
 | MFI | `caa2efccec7a0ff9d749fa4d6d73f12c` | no |
@@ -2689,7 +2689,7 @@ current builder file has run on a Floor yet, so **no mix carries a tested mark**
 | SMNFI | `b58ac0494619f8fc06d2b1e9caf09c05` | no |
 | MLFI | `44f44348a0e6ced5977d067e0da7b3f1` | no |
 | SMLFI | `f4a74b81882f88c6cac10fafaf23c425` | no |
-| MNLFI | `5c7ca1e079690a1ac7f56d791a0709d8` | no |
+| MNLFI | `5c7ca1e079690a1ac7f56d791a0709d8` | yes |
 | SMNLFI | `5a58f9516bf0c2a41cb3e4735914c773` | no |
 | MV | `b6925f8db3eab1ee976aca9492bd0fc3` | no |
 | SMV | `1e0815f4c33b149d23a72f0f63a12ba2` | no |
@@ -2764,6 +2764,8 @@ current builder file has run on a Floor yet, so **no mix carries a tested mark**
 | 2026-12-13 | builder SPMNLI `7c2f82d5` | S P M N L I, the store without NAM Full | the test Floor | every Lite kind plays from the store; filter per kind [Floor] |
 | 2026-12-13 | builder MNLFI `09011f5a` | NAM Full with every NAM block, Look A, filter, DSP rewrites | the test Floor | Full follows its knob; Lites beside it; 2 s to sound after power-on [Floor] |
 | 2026-12-13 | builder MNLFI `2663570f` | as `09011f5a`, NAM Full's engine hidden from the browser | the test Floor | NAM folder shows 5 blocks (browser, Look A); the engine on path 2 plays, also after a power-cycle, and is not selectable; captures play on preset switch [Floor] |
+| 2026-12-14 | builder SPMNLI `feb1d763` | the current SPMNLI | the test Floor | identify `ver` 1 with the store table; every Lite kind plays from the store; filter per kind [Floor] |
+| 2026-12-14 | builder MNLFI `5c7ca1e0` | the current MNLFI | the test Floor | the NAM folder shows 5 blocks; a Full puts the engine on path 2 and plays beside an A2 Lite, also after a power-cycle [Floor] |
 
 Not flashed: our `focus28-pedal-38e87dc-newart` (`e52912dd`) and the flash-day plan (project notes) for FOCUS27 on the owner's Floor.
 "The owner" and "the test unit" in `FINDINGS.md` mean savedadodo's Floor: stated for results up to 2026-11-12, the notes'
@@ -2797,6 +2799,8 @@ reading after that [guess]. The owner's Floor ran its first HX Unbound image on 
 | SPMNLI (builder: the store in every build, Look A, filter) | SPMNLI (non-Full store, Look A, IR/NAM filter) | 7c2f82d5535faebab76c4f0491a0a154 | 2026-12-13 | the test Floor | every Lite kind plays from the store; knob filter per kind; send, same-capture rewrite and delete while playing; a deleted number silent after a warm boot [Floor] | helix-floor/README.md, Captures |
 | MNLFI (builder: NAM Full with every NAM block; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 09011f5a67a541842fcc1d5af5533c92 | 2026-12-13 | the test Floor | Full follows its Model knob; A2 Lite, Lite 16, Lite 14 beside the Full; Pedal silent and idle; Full + Lite 16 preset plays about 2 s after power-on [Floor] | helix-floor/README.md, Captures; DSP_OPT.md |
 | MNLFI (builder: NAM Full with every NAM block, the engine hidden from the browser; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 2663570ff48e594ef7243d951ed3fb1b | 2026-12-13 | the test Floor | the NAM folder shows 5 blocks in the browser and in Look A; adding a Full puts the engine on path 2 and it plays; path 2 refuses adds; the Full plays after a … | helix-floor/README.md, Captures; DSP_OPT.md |
+| SPMNLI (builder: the store in every build, Look A, filter) | SPMNLI (non-Full store, Look A, IR/NAM filter) | feb1d7639ce421bd2dfa7e808b94ecfc | 2026-12-14 | the test Floor | identify ver 1 with the store table; every Lite kind plays from the store; the Model knob steps only through stored numbers of the block's kind; store titles show [Floor] | helix-floor/README.md, Captures |
+| MNLFI (builder: NAM Full with every NAM block, the engine hidden from the browser; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 5c7ca1e079690a1ac7f56d791a0709d8 | 2026-12-14 | the test Floor | identify ver 1 with the store table; the NAM folder shows 5 blocks; a Full puts the engine on path 2 and plays beside an A2 Lite, also after a power-cycle [Floor] | helix-floor/README.md, Captures |
 <!-- END TABLE -->
 
 ### The address file

@@ -121,8 +121,8 @@ the preset plays as before; this works before or after the firmware install. Goi
 makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
 files as foreign, not as damage.
 
-**What a Floor has shown** (2026-12-13, earlier files of the builder's `SPMNLI` and `MNLFI`; the files the builder makes now
-are not marked tested yet):
+**What a Floor has shown** (the builder's `SPMNLI` and `MNLFI`: earlier files on 2026-12-13, the current files on
+2026-12-14):
 
 - The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures
   play from their store numbers.
