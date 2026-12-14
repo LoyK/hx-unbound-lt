@@ -584,7 +584,7 @@ def image_modules(fl, env, nblocks):
     t, used = U.unpack(bytes([raw[0] - 1]) + raw[1:-len(U.mf_head())])
     assert used == len(raw) - len(U.mf_head()) and raw.endswith(U.mf_head()), mix
     assert len(raw) <= U.MAX_TABLE_LITE and [b[0] for b in t["blocks"]] == PIDS[mix], (mix, t)
-    assert len(t["blocks"]) == nblocks and t["ver"] == U.FN6C_VERSION, (mix, t)
+    assert len(t["blocks"]) == nblocks and t["ver"] == U.VERSION == 1, (mix, t)
     assert t["store"] == NS.store_table(True) and t["store"]["kinds"] == [1, 2, 3], (mix, t["store"])
     assert t["store"]["layout"] == f"{NS.LAYOUT:08x}" and t["store"]["vmap"] == f"{NS.VMAP:08x}", (mix, t["store"])
     tcode, tsym = NT.load(True)
@@ -611,7 +611,7 @@ def test_image_modules():
     core's jump table, nc_feat FEAT_EMMC | FEAT_HOST: no AFB, no debug op), the core, the feed host (afb_ncinit =
     nc_init | 1), the title module after the table's slot (ir_title's two exit words name it); the boot site jumps to
     afb_boot; the 0x4f table at ui_tabp lists the mix's NAM blocks, says "store" and "store_emmc" (no "afb", no
-    "store_debug"), carries the store map with the kinds marker [1, 2, 3], the layout and value map ids, and ver 2."""
+    "store_debug"), carries the store map with the kinds marker [1, 2, 3], the layout and value map ids, and ver 1."""
     for mix, nblocks in MIXES.items():
         fl = LiteFloor(mix)
         t = image_modules(fl, STORE_ENV, nblocks)

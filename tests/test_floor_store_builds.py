@@ -139,7 +139,7 @@ def test_table_has_the_kinds_marker(family):
     assert t["store"] == nam_store.store_table(True)
     assert t["store"]["kinds"] == [1, 2, 3] and t["store"]["layout"] == f"{nam_store.LAYOUT:08x}"
     assert t["store"]["vmap"] == f"{nam_store.VMAP:08x}"
-    assert t["blocks"] == [list(b) for b in blocks] and t["ver"] == unbound_info.FN6C_VERSION
+    assert t["blocks"] == [list(b) for b in blocks] and t["ver"] == unbound_info.VERSION == 1
     assert t["feat"][-2:] == ["store", "store_emmc"] and "afb" not in t["feat"] and "store_debug" not in t["feat"]
     st = placed(blocks, env=DEBUG)[1]
     assert table_of(st)["feat"][-3:] == ["store", "store_emmc", "store_debug"]

@@ -63,8 +63,6 @@ MAX_TABLE_LITE = 256                    # a table whose `store` map has the kind
                                         # debug twin, 228 B with the "pair" feature too; the editor reads the table whole,
                                         # with no size limit of its own
 VERSION = 1                             # the HX Unbound firmware's release number for HX Edit (1: the identify query)
-FN6C_VERSION = max(VERSION, 2)          # the FN6c table's: 2 = the capture store of format 2 (numbers 1..128), which
-                                        # HX Edit Unbound writes only to a Floor that says ver >= 2
 MANIFEST = (0x45FFF0, 8)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512)
 MFBUF = 0x29904000                      # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache
 
@@ -246,13 +244,13 @@ def unpack_table(raw):
 
 
 def table_fn6c(blocks, feat, store=None, env=None):
-    """The FN6c variant's table: the base table's blocks and feat, FN6C_FEATURES by the switches, "ver" (FN6C_VERSION),
-    (NAM_STORE_CMD) the `store` map (nam_store.store_table(): ints, and the two ids as hex text, which the client reads
+    """The FN6c variant's table: the base table's blocks and feat, FN6C_FEATURES by the switches, "ver" (VERSION:
+    the store says itself in the `store` map and "store" in `feat`, as any optional feature), (NAM_STORE_CMD) the `store` map (nam_store.store_table(): ints, and the two ids as hex text, which the client reads
     either way), then the "mf" head as table()'s (the module sends the manifest after the table in both variants). At
     most MAX_TABLE bytes."""
     env = os.environ if env is None else env
     data = {"fmt": FORMAT, "blocks": [[int(pid), int(cost)] for pid, cost in blocks],
-            "feat": list(feat) + [name for name, flag in FN6C_FEATURES if env.get(flag) == "1"], "ver": FN6C_VERSION}
+            "feat": list(feat) + [name for name, flag in FN6C_FEATURES if env.get(flag) == "1"], "ver": VERSION}
     assert not ("store_debug" in data["feat"] and env.get("NAM_RELEASE") == "1"), "store_debug in a release's table"
     assert (store is not None) == (env.get("NAM_STORE_CMD") == "1"), "the store map goes with NAM_STORE_CMD"
     if store is not None:
