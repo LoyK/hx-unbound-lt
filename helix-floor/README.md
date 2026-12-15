@@ -15,7 +15,8 @@ are recorded in [the November 12 review](../REVIEW-2026-11-12.md).
 ## What is different from the HX Stomp build
 
 - **Up to two NAM A2 Lite blocks per DSP** (four per preset: Path 1 runs on one DSP, Path 2 on the
-  other), under Amp > NAM. Same User IR captures and knobs as upstream at `2e80164`.
+  other), under Amp > NAM. Same knobs as upstream at `2e80164`; with the NAM store (a preview in the builder) they
+  play the captures from the Floor's NAM store instead of User IR slots ([Captures](#captures)).
 - **Memory:** the Floor's DSP has far less free on-chip memory than the Stomp's. Each DSP's third
   "big" block slot (the room for a Cab Dual next to two amps) is cut to a normal slot, so a path
   holds **at most two amp-type blocks** (amps, preamps, amp+cab; or one amp and a Cab Dual).
@@ -65,17 +66,20 @@ Test images (not for playing): `--meter` replaces the NAM output with numbers ab
 a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
 
 Optional extras (each its own environment flag; none is on by default):
-`NAM_DSP_METER=1` the DSP meter and its two Preferences settings (page 2: DSP Meter / Blocks and DSP Meter / Paths; their
+`NAM_DSP_METER=1` the DSP meter and its two settings (Global Settings > Unbound > DSP Meter: Blocks and Paths; their
 values are **Blocks 0 = On, 1 = Off** and **Paths 0 = Off, 1 = Meters, 2 = Numbers**, defaults Off and Meters, so a fresh
-install shows bars only); `NAM_FOCUS_VIEW=1` Focus View (Home's block-selection key; also hooks the UI event post; implied
+install shows bars only. Builds before the settings framework had them on Preferences page 2: every build with the meter
+or the IR/NAM filter, a PC build too, now has the framework and its Unbound category, so they moved there); `NAM_FOCUS_VIEW=1` Focus View (Home's block-selection key; also hooks the UI event post; implied
 by `NAM_EMMC_ART=1`); `NAM_EMMC_ART=1` the pictures from the eMMC store (needs the meter); `NAM_SCREEN_MIRROR=1` the editor's
 screen mirror; `NAM_IR_FILTER=1` the IR / NAM slot filter: knob 1 of an IR block steps only through User IR slots that
-hold IRs, and knob 1 of a NAM block only through slots that hold NAM captures (the NAM Pedal block: pedal models); empty
-slots are skipped, and a block given a model (browser, joystick, Favorites, or the editor changing a block's model)
-starts on the first slot of its kind, or on an empty slot when there is none, never on a slot of the other kind.
+hold IRs, and knob 1 of a NAM block only through slots that hold NAM captures (the NAM Pedal block: pedal models), or in
+a build with the NAM store only through the store numbers that hold a capture that block plays; empty slots are skipped,
+and a block given a model (browser, joystick, Favorites, or the editor changing a block's model) starts on the first
+slot of its kind, or on an empty slot when there is none, never on a slot of the other kind.
 Captures are recognised by the header the converter writes, at boot and on every import. A slot set directly (the
-editor's slot value, presets, snapshots) is taken as it is (`ir_filter.py`, `m4/ir_filter.s`, `test_ir_filter.py`). A plain `NAM_DSP_METER=1` build leaves the event post stock and never enters
-Focus View.
+editor's slot value, presets, snapshots) is taken as it is; Global Settings > Unbound > IR/NAM Filter switches it Off
+and On on the unit (`ir_filter.py`, `m4/ir_filter.s`, `test_ir_filter.py`). A plain `NAM_DSP_METER=1` build leaves the event post stock and never enters
+Focus View. Feature settings (Global Settings > Unbound): `docs/SETTINGS.md`.
 `NAM_TABLES_SDRAM=1` puts the NAM model tables in SDRAM, in seg2's unused copy of Entry 2, instead of the seg0 cave, and
 leaves their 55 KB of the cave free (zeros) for other modules (FINDINGS.md, "Where the relocated tables go").
 Every build prints the partition guard's table (each entry against its partition; `floor_hxf.py pack` refuses an image
@@ -84,10 +88,72 @@ modules' addresses and the image's MD5: copy it to `floor/auto/live.json` or set
 
 ## Captures
 
-Use upstream's converter (`web/`, or its hosted setup page) to turn a `.nam` A2 Lite file into a
-User IR `.wav`, and import it into a User IR slot with HX Edit. The Floor stores User IRs the same
-way the Stomp does. In the NAM block, **Model** = the IR slot number; a slot without a NAM capture
-is silent.
+The [firmware builder](../floor-web/index.html)'s **NAM store** option (a preview, off by default; `C` in
+`build_floor2.py --mix`) gives a build the Floor's NAM store. NAM Full has it too: ticking NAM Full ticks it (`C` with `F` is
+refused). The store is planned to become the builder's default on January 1. With it, the NAM A2 Lite, NAM Pedal, NAM Lite
+16 / 14 and NAM Full blocks play the capture at their **Model** number in the store, not in a User IR slot; a number
+without a capture the block plays is silent. Put captures in the store with HX Edit Unbound's NAM store support (Put on
+Floor, [EDITOR.md](../EDITOR.md)): stock HX Edit cannot, because the store takes captures through the `0x13` command that
+only our firmware has (what else stock HX Edit does with a store build: not checked, see
+[EDITOR.md](../EDITOR.md#nam-store-builds-and-stock-hx-edit)). On a Floor coming from a build that played captures from User
+IR slots, the editor's Lite migration, when you run it, moves the Lite captures into the store (each to the number of its
+IR slot where it can; it tells you which Model to set where it cannot); until then those blocks are silent. Keep the
+IR-slot copies until you are sure you will stay on a build with the NAM store: a build without it plays from them again.
+Without the store (the builder's option off, or the plain command under [Build](#build) without `NAM_STORE_CMD`) a build
+plays captures from User IR slots: turn a `.nam` A2 Lite file into a User IR `.wav` with the builder page's converter and
+import it into a User IR slot with HX Edit; in the NAM block, **Model** = the IR slot number; an empty slot is silent. A NAM block's picture follows its Model
+number the same way, so after switching between a build with the store and one without, apply the look once from the
+editor before the NAM pictures match. Look A,
+NAM Pedal and Lite blocks and the IR/NAM filter with real-gear names or live look fit only with the store: the builder asks for it.
+
+**The NAM store.** NAM Full, NAM A2 Lite and NAM Pedal captures live in the Floor's capture store, numbers 1 to 128, and
+the NAM blocks' **Model** value is the store number. Send, list and delete captures with HX Edit Unbound's NAM library
+(a release that reads the `kinds` marker of the Floor's 0x4f `store` map; its release notes name the version). The store
+keeps both kinds in the same numbering: a Full is an A2 8-channel capture, a Lite is an A2 Lite capture (layer 23, 16 or
+14) and a Pedal capture is a third kind. A block plays only the numbers that hold a capture of its own kind; on any
+other number it is silent and its title shows EMPTY (on a Floor whose store was never written, the block's own name),
+and with the IR/NAM filter on (Global Settings > Unbound) its knob skips them. Lite captures no longer come from User IR
+slots in these builds, so HX Edit's own IR import does not reach a Lite block.
+
+**Upgrading from a build that read Lites from User IR slots:** the Model value of a Lite block used to be the
+User IR slot number; it is now the store number. A saved Lite preset stays silent, or plays another stored Lite, until its
+capture is in the store at the same number. Put the Lites into the store at the same numbers (HX Edit Unbound's migration
+copies them from the IR slots; one copy per capture, a capture the store already holds at another number is refused), and
+the preset plays as before; this works before or after the firmware install. Going back to a build without the NAM store
+makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
+files as foreign, not as damage.
+
+**What a Floor has shown** (builds of the builder's `SPMNLCI` and `MNLFI` on 2026-12-13 and 2026-12-14; the current
+files of `MNLFIV`, `MNLFI` and the store-off `SPMLI` on 2026-12-15):
+
+- The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures
+  play from their store numbers.
+- The IR/NAM filter steps the knob of each NAM block only through the numbers that hold a capture of that block's kind
+  (Lite 16 and Lite 14 by the capture's layer count, the Pedal by its own kind, NAM Full by Full captures).
+- A capture can be sent, rewritten (the same capture again) and deleted while a block is playing it.
+- A rewrite (REPLACE) takes only the same capture: another capture's content under that number is refused (error -67).
+- A deleted number stays silent after a warm boot: no stale capture comes back.
+- In the NAM Full image a Lite kind (NAM A2 Lite, NAM Lite 16 or NAM Lite 14) plays beside the Full on DSP 0 (the Full sits
+  on path 1 and runs on path 2's DSP). A NAM Pedal block carried in by a preset has no capture to play beside a Full: it
+  plays silence and takes no more DSP than with no Lite block.
+- The release's Full follows its **Model** knob: the capture at that number plays, and still does after a power cycle.
+- A preset with a NAM Full and a NAM Lite 16 plays about 2 s after power-on.
+
+Known behaviour of the store (by design of this version, from the code):
+
+- A rewrite (REPLACE) deletes the old file before it writes the new one (`m4/nam_store_emmc.s`, the REPLACE path of
+  the commit). A power cut in that window leaves the number empty: the presets keep the number, and sending the
+  capture again from the PC fills it.
+- A COMMIT holds the IR mutex (the one the stock IR commands take) for the whole write, up to about 3.5 s (the
+  emulator's budget). Anything stock that waits on that mutex meanwhile, such as a preset change if preset load takes
+  it, waits until the commit ends.
+- The store's command (0x13) is in the editor's command table, which both editor ports share, so with live look the
+  bridge port (0x03F1) accepts it too. The write gate, the staging and the request token are the store's, not a
+  port's: an arm from either port opens writes for both, and each reply goes to the port its request came on. The
+  request token is one word: a request validated on one port and then overtaken by the other port's validation before
+  it runs gets no reply and does nothing; the operations themselves never overlap (each holds the IR mutex)
+  (`test_store_cmd.py` `test_two_ports`). The PC's bridge allowlist (`auto/hx/hx_ctl.py` `BRIDGE_COMMANDS`) does not
+  send 0x13.
 
 ## Install and recovery
 
@@ -116,7 +182,7 @@ experimental model layout. Keep independent NAM-preserving records and check the
 - The block is told apart by the instance word `P_LIM` (16) = `0x4E4C00FE`, set by the pedal's graph at creation. A pedal block refuses NAM captures and a NAM block refuses pedal models (silence), by the model's word count in IR word 4.
 - Test: `floor/test_nam_pedal.py` (bit-exact against `ped_ref`, refusals both ways, NAM blocks unchanged). Build: `NAM_PEDAL=1 NAM_PAIR=1 NAM_NOSENT=1 python floor/build_floor2.py <stock.hxf> -o <out>`.
 - With `NAM_LB_B0=2` placement (your installed FOCUS27 build) the pedal build lets the block chains fall back to R3, and `NAM_SCREEN_MIRROR` puts the mirror module after segment 1 (the seg0 cave is full otherwise).
-- Unit test (2026-11-17, FOCUS27 flags + pedal, `FOCUS28_NAMPEDAL`): NAM block unchanged, pedal block plays a pedal model (level within 0.3 dB of `ped_ref`, odd harmonics only), refuses NAM captures and NAM blocks refuse pedal models, NAM + pedal on one DSP steady for 30 s. Cost measured on the unit (cycles a call, median / worst): 9,888 / 12,448 against 47,272 / 56,656 for a NAM block at cost 3250, so the default cost is 750 (`NAM_PEDAL_COST`). The pedal's own pictures (an original stompbox: big picture for Focus View, 36 px icon for the chain view) are appended to the existing stores by `floor/auto/pedal_picture.py` (about 130 KB, no full store rewrite; `--preview DIR` writes the PNGs, `--dry-run` reads only); power cycle afterwards.
+- Unit test (2026-11-17, FOCUS27 flags + pedal, `FOCUS28_NAMPEDAL`): NAM block unchanged, pedal block plays a pedal model (level within 0.3 dB of `ped_ref`, odd harmonics only), refuses NAM captures and NAM blocks refuse pedal models, NAM + pedal on one DSP steady for 30 s. Cost measured on the unit (cycles a call, median / worst): 9,888 / 12,448 against 47,272 / 56,656 for a NAM block at cost 3250, so the default cost is 750 (`NAM_PEDAL_COST`).
 
 ## Layout
 

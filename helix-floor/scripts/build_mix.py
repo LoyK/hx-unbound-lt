@@ -1,4 +1,6 @@
-"""The browser builder's pipeline (floor-web/floor-worker.js) on the PC, for one mix, optionally with extra env.
+"""One storeless mix on the PC, optionally with extra env: the builder's base and toggles without the model tables in
+SDRAM, the captures store and its release profile (no F or I). The builder's own build of a mix
+(floor-web/floor-worker.js, its REFERENCE MD5s) is helix-floor/floor/build_floor2.py --mix.
 Mix letters as the page's toggles: S boot screen, P pedal + Lite blocks, M meter + Focus View, N real-gear names,
 L Look A (needs M), V live look (the bridge port and per-block looks; needs M).
 usage: build_mix.py REPO STOCK.hxf OUT.hxf MIX [KEY=VALUE ...]"""

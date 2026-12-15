@@ -25,10 +25,12 @@ auto/assign_default.json. `nam.set` is the whole capture picture set ({ident: pn
 on the Floor (picture and chain icon, from the same png), so a look can point any capture slot at any of them later.
 `nam.slots` keys are capture slots "1".."128"; a slot is either {"ident": a key of the set} (it takes the set's png as
 picture and icon), {"picture": png, "icon": png} (a picture of its own, sent as well), or null. A send gives a slot left
-out (or null, or without `picture` / `icon`) the model's picture; a look changes only the slots listed: one left out
-keeps what it shows on the Floor, and null (or no `picture` / `icon`) takes its picture off. `nam.preset_ids` is a list so the pedal block (768) can share the table later; the firmware takes one id
-today, so the first is used. `packs` is what the editor knows of the art packs it sends (floor_look.py keeps it in the
-Floor's manifest, auto/floor_manifest.py): `gear` ({base, overlay} or null), `names` ("real" / "helix"), `by`, and of `captures` only
+out (or null, or without `picture` / `icon`) no picture (0xffff: the stock frame); a look changes only the slots listed: one left out
+keeps what it shows on the Floor, and null (or no `picture` / `icon`) takes its picture off. `nam.preset_ids` is a list; only the first is used: it is the
+headers' NAM marker (picture header 1784, icon header 1912). Every NAM block (380, 383, 516, 517, 572, 768) shows the
+picture of its Model number from the one capture table, and the stores hold no picture of their own for those ids.
+`nam.type_pictures` (sent by older editors) is accepted and ignored. `packs` is what the editor knows of the art packs
+it sends (floor_look.py keeps it in the Floor's manifest, auto/floor_manifest.py): `gear` ({base, overlay} or null), `names` ("real" / "helix"), `by`, and of `captures` only
 the set's `id` and `version`; anything else in it (the editor's capture slots and scenes) is ignored, because the tool records
 what it really sent. `format` changes only when a key changes meaning. Unknown keys are ignored.
 
@@ -55,10 +57,11 @@ FORMAT = 1
 # ("live" says "draft": true while they differ). An ask without "saved" is one look, as before (hx-edit-unbound
 # docs/LIVE_LOOK.md section 11).
 # 7, per-block looks: assign.blocks (above); floor_look.py look / live / send write the block table on a firmware that
-# has it (identify ver 2 with "art"; its RAM copy only once Focus View has read it), never on one without; more than
-# block_look.MAX entries stops with why "block-table-full" and nothing written; "live" / "look" say "blocks" and
-# "missing_pictures"; scenes says the block looks on the card and on the screen.
-CONTRACT = 7
+# has it ("blk" and "art" in the identify reply's feat; its RAM copy only once Focus View has read it), never on one
+# without; more than block_look.MAX entries stops with why "block-table-full" and nothing written; "live" / "look" say
+# "blocks" and "missing_pictures"; scenes says the block looks on the card and on the screen. 8, nam.type_pictures is
+# accepted (and ignored: every NAM block shows its capture's picture, docs/PICTURE_STORE.md).
+CONTRACT = 8
 MAX_PICTURE_SIZE = 256          # the picture store's limit (docs/PICTURE_STORE.md)
 MAX_ICON_SIZE = 44              # the signal-flow frame's inside
 
@@ -183,7 +186,8 @@ def _short(value, n=32):
 
 def normalize(obj, check_files=True):
     """The file's content as the tool uses it: {size, models_dir, scenes_dir, assign, theme, nam_pid, nam: {slot: {picture,
-    icon, ident}}, nam_set: {ident: png} or None, nam_given (the file has nam.slots), icon_size, cutout, mode, packs}; None where the file says nothing. A slot
+    icon, ident}}, nam_set: {ident: png} or None, nam_given (the file has nam.slots), icon_size, cutout, mode, packs}; None
+    where the file says nothing (nam.type_pictures is ignored). A slot
     naming an ident of the set gets the set's png as its picture and icon (None when the file has no set: a look checks
     the ident against what is on the Floor)."""
     if not isinstance(obj, dict):

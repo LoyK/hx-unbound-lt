@@ -4,13 +4,15 @@
 
 This is a fork of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite), which does the same for the HX Stomp. The `helix-floor` branch ports it to the Floor, whose firmware and DSP layout are different enough to need their own kernel, memory plan and fixes. Everything Floor-specific lives in [`helix-floor/`](helix-floor/README.md). The rest of the repository is upstream as of commit `2e80164` (its README is kept as [README_UPSTREAM.md](README_UPSTREAM.md)).
 
+> **Captures in HX Unbound Floor's builds with the NAM store live in the Floor's NAM store, not in User IR slots.** This README is the Floor port's, kept as it was: the port's builds play NAM A2 Lite captures from User IR slots, as described below, and so do HX Unbound Floor's builds without the store. A build from HX Unbound Floor's firmware builder with the NAM store (a preview option, and part of NAM Full) plays the capture at its NAM blocks' Model number in the store instead: see [helix-floor/README.md](helix-floor/README.md#captures).
+
 > **Unofficial and experimental.** Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Tested on one Helix Floor. Installing modified firmware is at your own risk and may void your warranty. Rehearse the [recovery](#install-and-recovery) before you rely on it.
 
 ## Status (2026-11-07)
 
 | | |
 |---|---|
-| **Works today** | NAM A2 Lite under **Amp > NAM**, captures loaded from User IR slots, same knobs as upstream (Model, Input, Bass, Mid, Treble, Presence, Ch Vol). |
+| **Works today** | NAM A2 Lite under **Amp > NAM**, captures loaded from User IR slots (HX Unbound Floor's builds: from the NAM store, see [helix-floor/README.md](helix-floor/README.md#captures)), same knobs as upstream (Model, Input, Bass, Mid, Treble, Presence, Ch Vol). |
 | | **Up to two NAM blocks per DSP**, so up to four per preset (Path 1 runs on one DSP, Path 2 on the other). Two on one DSP play cleanly (20-minute checks, no dropouts). |
 | | The UI-freeze bug of the earlier builds is fixed (cause below). |
 | **Limits** | One NAM block uses **about 35% of a DSP** (measured on the unit). Two on one DSP plus the preset's own overhead come to about 90%, so a path with two NAMs has room for little else. The usual layout: both NAMs on one path, the effects on the other path, Path 1 feeding Path 2. |
@@ -20,7 +22,7 @@ This is a fork of [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-
 
 ## How it works
 
-- **Captures travel as User IRs.** The converter (upstream's setup page or `tools/nam2ir.py`) packs a `.nam` A2 Lite capture into a `.wav` that HX Edit imports as a User IR. The NAM block's **Model** knob picks the IR slot, and the kernel reads the capture's weights from it.
+- **Captures travel as User IRs** in the port's builds (HX Unbound Floor's builds play them from the NAM store, numbers 1 to 128, where the Model knob is the store number). The converter (upstream's setup page or `tools/nam2ir.py`) packs a `.nam` A2 Lite capture into a `.wav` that HX Edit imports as a User IR. The NAM block's **Model** knob picks the IR slot, and the kernel reads the capture's weights from it.
 - **The kernel** is upstream's NAM A2 Lite, written in SHARC assembly, adapted to the Floor's DSP memory map (`helix-floor/floor/nam_floor5.py`). It is checked bit-exact against a reference implementation in a SHARC simulator at every build.
 - **Memory:** the Floor's DSP program leaves far less free on-chip memory than the Stomp's. The build trims each DSP's third "big" block slot to a normal one (so a path holds at most two amp-type blocks), and the kernel streams each layer's weights and its long delay lines from SDRAM through external-port DMA channel 0.
 - **The DSP budget:** each block declares a cost, and the Floor refuses blocks past its limit. NAM's cost is set from the measured load (3,600 units, about 35% plus overhead), so the Floor's own check keeps presets from overloading.
@@ -57,7 +59,7 @@ The useful facts from porting and debugging on real hardware. Details and the fu
 
 ## Build, install and recovery
 
-**Easiest: the setup page, [savedadodo.github.io/helix-floor-nam-lite/floor-web/](https://savedadodo.github.io/helix-floor-nam-lite/floor-web/)** (source in [`floor-web/`](floor-web/index.html)). It builds the firmware from your stock file in the browser (and checks it is byte-for-byte the tested build), batch-converts your `.nam` captures into User IR `.wav` files numbered by slot, gives you a printable slot list, and walks through install and recovery. Nothing is uploaded.
+**Easiest: the setup page, [savedadodo.github.io/helix-floor-nam-lite/floor-web/](https://savedadodo.github.io/helix-floor-nam-lite/floor-web/)** (that page is now closed and points to HX Unbound Floor's builder, which has the NAM store and no IR-slot option; its source was the port's `floor-web/`, not this repository's). It builds the firmware from your stock file in the browser (and checks it is byte-for-byte the tested build), batch-converts your `.nam` captures into User IR `.wav` files numbered by slot, gives you a printable slot list, and walks through install and recovery. Nothing is uploaded.
 
 Or by hand: see [helix-floor/README.md](helix-floor/README.md). In short: you need Line 6's stock `Helix_Floor_v3.80.0_0x7d01f5efb.hxf`, Python 3.10+ and `capstone`; the build checks every stage and writes a new `.hxf`; install it with Line 6 Updater (Offline Mode, local file); recovery is holding footswitches **6 + 12** at power-on, then installing the stock file. Presets survive.
 

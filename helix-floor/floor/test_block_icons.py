@@ -12,13 +12,14 @@ CODE = focus_emmc.with_literals(focus_emmc.load(), 0x1001FE00, 0x1001FC46)
 BASE, FB, VIEW, TBL, STORE = focus_emmc.VA, 0x285A3F50, 0x20004000, 0x29A00000, 0x440000
 CFG = 0x1001FE00
 STUBS = {0x2813AAB8: "param", 0x28155F34: "memset", 0x28114A1C: "obj", 0x28148CCC: "desc", 0x1000504C: "read", 0x281043E8: "sel", 0x1001FC46: "focus_fill"}
-S, NIDS, NPIC = 6, 400, 4                 # 6 x 6 pictures (the real ones are 36 x 36), 4 pictures
+S, NIDS, NPIC = 6, 800, 4                 # 6 x 6 pictures (the real ones are 36 x 36), 4 pictures; ids past 768 (the Pedal)
 SPP = (S * S * 2 + 511) // 512
 HDR_SEC = 10
 FIRST = STORE + HDR_SEC
 
 
-def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP):     # hs / hnpic / hspp: what the header claims (the bounds test)
+def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP, built=None):     # hs / hnpic / hspp: what the header claims (the bounds test)
+    # built: (header, picture data, sectors a picture) from floor_emmc_art.icons_build instead of the hand-made store
     mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     for b, s in ((0x10000000, 0x100000), (0x28000000, 0x2000000), (0x20000000, 0x10000)):
         mu.mem_map(b, s)
@@ -27,7 +28,13 @@ def machine(store=True, hs=S, hnpic=NPIC, hspp=SPP):     # hs / hnpic / hspp: wh
         mu.mem_write(a, b"\x70\x47")
     mu.mem_write(0x20000100, b"\x70\x47")
     emmc = {}
-    if store:
+    if built:
+        hdr, data, spp = built
+        for j in range(HDR_SEC):
+            emmc[STORE + j] = hdr[512 * j:512 * (j + 1)]
+        for j in range(len(data) // 512):
+            emmc[FIRST + j] = data[512 * j:512 * (j + 1)]
+    elif store:
         mp = [0xFFFF] * NIDS
         mp[3], mp[7], mp[9] = 2, 0, 1
         bitmap = bytearray(128)
@@ -176,7 +183,16 @@ assert sorted(st["params"]) == [1, 2, 11, 21]
 drawn(fb, 103, 126, 0x40)                  # slot 1 -> picture 3
 drawn(fb, 188, 126, 0x20)                  # slot 5 -> picture 1 (a bypassed frame)
 assert not any(fb[((270 - 3) * 800 + 103 - 3) * 2:][:6])           # slot 77: no picture
-assert not any(fb[((126 - 3) * 800 + 103 - 3) * 2 + 0:][:0]) or True
+# every NAM preset id (A2 Full, Light 16, the Full's engine, Lighter 14, Pedal) the same way: the icon of its Model's capture
+for pid in (383, 516, 517, 572, 768):
+    st["ids"], st["knob"], st["params"], st["frames"] = {1: pid, 2: pid, 11: pid}, {1: 1, 2: 5, 11: 77}, [], []
+    fb = run()
+    assert sorted(st["params"]) == [1, 2, 11], pid
+    drawn(fb, 103, 126, 0x40)              # Model 1 -> picture 3
+    drawn(fb, 188, 126, 0x20)              # Model 5 -> picture 1 (a bypassed frame)
+    assert not any(fb[((270 - 3) * 800 + 103 - 3) * 2:][:6]), pid      # Model 77: no picture
+st["ids"], st["knob"], st["params"], st["frames"] = {1: 380, 2: 380, 11: 380, 21: 380}, {1: 1, 2: 5, 11: 77, 21: 129}, [], []
+fb = run()
 # a look (floor_look.py) rewrites the slot table in the icon store's RAM copy (0x29A00000 + 1920): the next paint uses it,
 # nothing is read again; an index past the stored pictures draws nothing
 mu.mem_write(0x29A00000 + 1920, struct.pack("<H", 0))                          # slot 1 -> picture 0
@@ -298,3 +314,58 @@ assert not any(fb[((126 - 3) * 800 + 188 - 3) * 2:][:6])
 assert not any(fb[((126 - 3) * 800 + 273 - 3) * 2:][:6])
 assert px(fb, 103 - 26, 126 - 8) == (0, 0, 0) and px(fb, 103, 126 - 8 - 26) == (0, 0, 0)    # no second white border
 print("block icons: block ids, 48 x 48 frames only, the lifted block's move frame, map, bypassed frames halved, blanked ring, cache, focus view, no store, bounds: OK")
+
+
+# The NAM blocks' preset ids (floor_emmc_art.icons_build, NAM_PIDS): the icon store as a send writes it, on the code above.
+# HX Edit's catalog stands in small: picture 0 an I/O sprite (which it gives 383, 516 and 517), picture 1 an amp (preset 3).
+# No NAM id gets a picture in the map (no I/O arrows); a capture slot with no icon holds 0xffff.
+import shutil                                                        # noqa: E402
+import sys                                                           # noqa: E402
+import tempfile                                                      # noqa: E402
+from PIL import Image                                                # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "auto"))
+import art_map                                                       # noqa: E402
+import floor_emmc_art as fea                                         # noqa: E402
+
+TMP = tempfile.mkdtemp()
+COLOURS = {"icons_io.png": (40, 200, 240), "icons_amp.png": (200, 120, 40)}
+art_map.build = lambda res=None: {"symbols": ["x"] * 833, "pictures": list(COLOURS), "ids": {383: 0, 516: 0, 517: 0, 3: 1},
+                                  "missing": [], "kinds": {}}
+art_map.open_picture = lambda rel, res=None: Image.new("RGB", (64, 64), COLOURS[rel])
+CAPTURE = os.path.join(TMP, "capture.png")
+Image.new("RGB", (64, 64), (250, 250, 250)).save(CAPTURE)
+BLOCKS = {1: 383, 2: 516, 3: 572, 4: 768, 5: 380, 6: 380, 7: 3, 8: 517}     # block id (path 0 slot id - 1) -> preset id
+KNOB = {5: 1, 6: 2}                                                  # the A2 Lite blocks' capture slots: 1 has its own icon
+
+
+def type_icons(note):
+    """Paint the eight blocks with the icon store icons_build makes; -> {block id: the picture index it shows, or None}."""
+    hdr, data, spp = fea.icons_build(S, nam=([CAPTURE], {1: 0}))
+    pics = [data[k * spp * 512:][:S * S * 2] for k in range(len(data) // (spp * 512))]
+    mu, st, widget, run = machine(built=(hdr, data, spp))
+    st["ids"], st["knob"] = dict(BLOCKS), dict(KNOB)
+    for b in BLOCKS:
+        widget(0, b - 1, 10, 103 + 85 * (b - 1), 126)
+    fb = run()
+    shown = {}
+    for b in BLOCKS:
+        cx = 103 + 85 * (b - 1)
+        got = b"".join(fb[((126 - S // 2 + r) * 800 + cx - S // 2) * 2:][:2 * S] for r in range(S))
+        hit = [k for k, px in enumerate(pics) if px == got]
+        assert len(hit) <= 1 and (hit or not any(got)), (note, b, got.hex())
+        shown[b] = hit[0] if hit else None
+    return hdr, pics, shown
+
+
+# the A2 Lite's capture slot 1 its capture icon; every other NAM block (and slot 2, which has none) no picture: the stock
+# frame, never the I/O arrows; the amp as before
+hdr, pics, shown = type_icons("nam ids")
+mp = struct.unpack_from("<833H", hdr, 144)
+assert [mp[pid] for pid in fea.NAM_PIDS] == [0xFFFE] * 6 and mp[3] == 1, "no picture at the NAM ids (0xfffe: past the count)"
+cap = len(pics) - 1
+assert shown == {1: None, 2: None, 3: None, 4: None, 5: cap, 6: None, 7: 1, 8: None}, shown
+tab = struct.unpack_from("<128H", hdr, 1920)
+assert struct.unpack_from("<H", hdr, 1912)[0] == 380 and tab[0] == cap and set(tab[1:]) == {0xFFFF}
+shutil.rmtree(TMP)
+print("block icons: no picture at the NAM blocks' preset ids (no I/O arrows), the capture slot's icon, 0xffff for a slot "
+      "with none: OK")

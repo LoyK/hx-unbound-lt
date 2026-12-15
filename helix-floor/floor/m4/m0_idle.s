@@ -7,7 +7,7 @@
 @ - the audio start-up's last two instructions at 0x200009a6 (movs r0, #1; add sp, #12) become `bl boot`, which does
 @   both after starting the idle receive.
 @ look_boot.py builds it and stage_look.py puts it in an image (installed and soaked on a Floor with all three,
-@ 2026-12-01). Its emulator test is test_look_boot.py; the RAM trial's loader needs a snapshot of the owner's unit
+@ 2026-12-01). Its emulator test is test_look_boot.py; the RAM trial's loader needs a snapshot of a test Floor
 @ and is not part of the repository.
         .syntax unified
         .thumb

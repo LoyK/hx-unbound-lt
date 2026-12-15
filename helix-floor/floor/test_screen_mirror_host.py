@@ -170,7 +170,7 @@ def test_generator_checks_symbols_before_publishing_and_bounds_tools(tmp_path, m
     assert screen_mirror.assemble() == (b"new", {"fm_regall": 0})
     assert binary.read_bytes() == b"new"
     assert screen_mirror.assemble(check=True) == (b"new", {"fm_regall": 0})
-    assert all(call["timeout"] == 60 and call["check"] for call in calls)
+    assert all(call["timeout"] == 300 and call["check"] for call in calls)
     binary.write_bytes(b"different")
     with pytest.raises(ValueError, match="bytes differ"):
         screen_mirror.assemble(check=True)

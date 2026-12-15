@@ -1,4 +1,4 @@
-"""Emulator test of m4/io_meter.bin (build it first: python io_meter.py). Needs the owner's own built image:
+"""Emulator test of m4/io_meter.bin (build it first: python io_meter.py). Needs your own built image:
 
   python test_io_meter.py BUILT.hxf
 

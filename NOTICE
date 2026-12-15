@@ -40,6 +40,9 @@ Neural Amp Modeler (https://github.com/sdatkinson/neural-amp-modeler,
 MIT licence): src/sharc/nam_a2.asm and tools/sharc/nam_multi_kernel.asm are
 independent implementations of the A2 WaveNet arithmetic, written from the
 model file format; no NeuralAmpModelerCore source is included.
+helix-floor/floor/a2_ref.py is a numpy re-implementation of the arithmetic of
+NeuralAmpModelerCore's NAM/wavenet/a2_fast.cpp (MIT licence), written to check
+that kernel; it contains none of that source.
 
 Trademarks
 ----------

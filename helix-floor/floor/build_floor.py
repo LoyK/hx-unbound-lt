@@ -12,25 +12,28 @@ usage: build_floor.py <stock Helix_Floor_v3.80.0_0x7d01f5efb.hxf> [-o out.hxf]
 """
 import hashlib
 import os
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from upstream import TOOLS  # noqa: E402
+import fn_run  # noqa: E402
 ROOT = os.path.dirname(HERE)
-PY = sys.executable
 STOCK_MD5 = "805caa03e8a30fd6ff7892f32ed5a9f4"
 
 
 def run(*args):
+    """One stage script (args = its path and arguments) in this process, in its own module graph (fn_run.stage), from
+    helix-floor/ as its working folder; its output is echoed. Returns its stdout."""
     print("$ " + " ".join(os.path.basename(a) if a.endswith(".py") else a for a in args), flush=True)
-    r = subprocess.run([PY, *args], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "PYTHONUTF8": "1"})
-    sys.stdout.write(r.stdout)
-    if r.returncode:
-        sys.stderr.write(r.stderr)
+    try:
+        out = fn_run.stage(list(args), env={**os.environ, "PYTHONUTF8": "1"}, cwd=ROOT)
+    except fn_run.StageError as e:
+        sys.stdout.write(e.stdout)
+        sys.stderr.write(e.stderr + "\n" + str(e.why) + "\n")
         sys.exit(f"build_floor: {os.path.basename(args[0])} failed")
-    return r.stdout
+    sys.stdout.write(out)
+    return out
 
 
 # Partition sizes in sectors, from the app's own partition table (0x28116124.., indexed by entry

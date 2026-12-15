@@ -13,8 +13,8 @@ import pytest
 
 FLOOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "helix-floor", "floor")
 
-EMULATOR = ["test_dsp_meter", "test_focus_emmc", "test_block_look", "test_bridge_port", "test_block_icons", "test_emmc_art", "test_clk_stop", "test_screen_mirror", "test_unbound_info", "test_floor_look",
-            "test_ir_filter"]
+EMULATOR = ["test_dsp_meter", "test_focus_emmc", "test_block_look", "test_block_icons", "test_emmc_art", "test_clk_stop", "test_screen_mirror", "test_unbound_info", "test_floor_look",
+            "test_ir_filter", "test_settings", "test_settings_m4", "test_settings_tab", "test_bridge_port"]
 
 HOST_SCRIPTS = [
     "test_arm_guards", "test_dsp_opt", "test_fe_pre", "test_ir_title", "test_live_bulk", "test_probe", "test_ram_art",
@@ -38,6 +38,16 @@ FIRMWARE_SCRIPTS = {
 EXTERNAL_INPUTS = {
     "test_look_header": "needs LOOK_FONT pointing to Roboto-Bold.ttf",
 }
+
+# The NAM store's and NAM Full's checks: each has its own runner (python <test>.py in helix-floor/floor) and is run by
+# hand. Most need the owner's stock firmware (HX_FLOOR_HXF) and skip their tests without it; some take many minutes.
+HAND_RUN_SCRIPTS = [
+    "test_afb", "test_fn6c_main", "test_fn_all_blocks", "test_fn_f0l_layers", "test_fn_f0l_trim",
+    "test_fn_pair_layout", "test_fn_release", "test_fn_six_models", "test_fn_slot192", "test_fn_variant_flags",
+    "test_lite_build", "test_lite_feed", "test_lite_pool_wiring", "test_nam_title", "test_store_cmd",
+    "test_store_contract", "test_store_emmc", "test_store_foreign_lite", "test_store_lite", "test_store_off",
+    "test_store_tick",
+]
 
 
 def run(*args, timeout=300):
@@ -92,7 +102,8 @@ def test_firmware_script(name, variables):
 def test_floor_scripts_are_classified():
     classified = set(EMULATOR) | {os.path.splitext(script)[0] for script in [
         "test_bg_store.py", "test_picture_store_doc.py", "test_store_input.py"
-    ]} | set(HOST_SCRIPTS) | set(PYTEST_MODULES) | set(SLOW_PYTEST_MODULES) | set(FIRMWARE_SCRIPTS) | set(EXTERNAL_INPUTS)
+    ]} | set(HOST_SCRIPTS) | set(PYTEST_MODULES) | set(SLOW_PYTEST_MODULES) | set(FIRMWARE_SCRIPTS) | set(EXTERNAL_INPUTS) | \
+        set(HAND_RUN_SCRIPTS)
     present = {
         os.path.splitext(name)[0]
         for name in os.listdir(FLOOR)
@@ -101,18 +112,19 @@ def test_floor_scripts_are_classified():
     assert classified == present, f"unclassified: {sorted(present - classified)}; missing: {sorted(classified - present)}"
 
 
-@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "block_look.py", "unbound_info.py", "ir_filter.py"])
+@pytest.mark.parametrize("module", ["dsp_meter.py", "focus_emmc.py", "block_look.py", "unbound_info.py", "ir_filter.py",
+                                    "nam_store.py", "nam_afb.py", "settings.py", "nam_title.py"])
 def test_committed_binary_matches_source(module):
     pytest.importorskip("ziglang")
     r = run(module, "--check")
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
 
 
-# The pedal + meter + Look A mixes leave little room after segment 1: Look A's header module is at 0x1008cd00. Before the
-# identify query (2026-12) those mixes had 52 bytes free there; the query took 44 (48 with the names list). The editor
-# info module (code and table) may not grow past this without measuring those mixes again (builder mixes PML..SPMNL).
-# With live look (V) the reply's "feat" gains "blk" (4 bytes): PMNLV then has 0 bytes left before Look A (firmware_map.py
-# measure, 2026-12-13); the block look module itself goes in the seg0 cave in the pedal mixes.
+# The storeless pedal + meter + Look A layout (NAM_TABLES_SDRAM=1 without the captures store, measured PMNL+tables and
+# PMNLV+tables) puts the editor info module last after segment 1, right below Look A's header module at 0x1008cd00:
+# 404 bytes leave 4 there, and with live look (V: "blk" in the reply's "feat", 4 bytes) 408 leave 0. The builder's
+# mixes carry the store, which puts the module in the tables' hole; their room is held by the build's own asserts,
+# test_floor_web_build.py's test_live_look_fits_with_the_store and the worker's REFERENCE.
 INFO_MODULE_MAX = 404
 INFO_MODULE_MAX_LIVE = 408
 LOOK_A_ENV = {"NAM_PAIR": "1", "NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1", "NAM_PEDAL": "1", "NAM_LAYERS": "1",
@@ -127,4 +139,4 @@ def test_info_module_fits_before_look_a(live):
     env = dict(LOOK_A_ENV, NAM_BLOCK_LOOK="1") if live else LOOK_A_ENV
     most = INFO_MODULE_MAX_LIVE if live else INFO_MODULE_MAX
     got = len(unbound_info.build(0x10080000, blocks, None, env))
-    assert got <= most, f"the info module is {got} bytes: measure the P+M+L(+V) builder mixes (Look A) again"
+    assert got <= most, f"the info module is {got} bytes: measure PMNL+tables and PMNLV+tables (Look A) again"

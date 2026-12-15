@@ -32,6 +32,14 @@ def stub(sector, count):
 
 WRITE = 0x10005195              # (buffer, sector, count) -> >= 0 (perhaps not 0, as READ) or < 0
 WRITE_LO = 0x400000             # writes only here and above: past every partition (the last ends at 0x3b7607)
+STORE_RESERVED = (0x3C0000, 0x3C8100)   # sectors, end exclusive: the captures store (nam_store BASE_SEC..END_SEC: rJFS,
+                                        # 129 x 0x100); never written here
+assert STORE_RESERVED[1] <= WRITE_LO, "WRITE_LO must stay above the reserved store range"
+
+
+def reserved(sector, count):
+    """True if sectors [sector, sector + count) touch the reserved store range."""
+    return sector < STORE_RESERVED[1] and STORE_RESERVED[0] < sector + max(count, 1)
 
 
 def write(p, sector, data):
@@ -46,6 +54,7 @@ def write(p, sector, data):
 def _write(p, sector, data):
     assert len(data) % 512 == 0 and 0 < len(data) // 512 <= MAX and BUF + len(data) <= LOOK_A
     count = len(data) // 512
+    assert not reserved(sector, count), f"{sector:#x} x {count} touches the reserved store range "         f"{STORE_RESERVED[0]:#x}..{STORE_RESERVED[1]:#x}: refused, nothing written"
     assert WRITE_LO <= sector and sector + count <= 0x760000, hex(sector)
     p.write_bulk(BUF, data)
     code = bytearray(stub(sector, count))
@@ -147,6 +156,7 @@ def write_many(p, spans, expect=(), pause=None, between=None, commit=None):
     offs, at = [], 0
     for sector, data in spans:
         assert len(data) % 512 == 0 and len(data) > 0
+        assert not reserved(sector, len(data) // 512), f"{sector:#x} touches the reserved store range: refused, nothing written"
         assert WRITE_LO <= sector and sector + len(data) // 512 <= 0x760000, hex(sector)
         offs.append(at)
         at += len(data)

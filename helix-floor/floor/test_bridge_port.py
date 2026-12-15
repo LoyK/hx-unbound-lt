@@ -1,7 +1,8 @@
 """Unicorn (Cortex-M4) test of m4/bridge_port.bin (bridge_port.py, NAM_BRIDGE_PORT): bp_init with the firmware functions as
 Python stubs at their Floor addresses. Checks the calls and their arguments, the server object, the service table copy,
 the state word, and the ways it adds nothing: stock's init failed, too few task slots, a step failing. Stock's result
-always comes back unchanged. The reply lock's wrapper alone (bp_r960 around a fake body) and its 12 patches.
+always comes back unchanged. The reply lock's wrapper alone (bp_r960 around a fake body) and its 12 patches. as_stock
+on a made-up image, with and without the module.
 (tests/test_bridge_port_firmware.py runs the stock code itself, with the Floor file.)
 Needs unicorn. usage: python test_bridge_port.py"""
 import os
@@ -219,6 +220,78 @@ def test_reply_lock_sites():
     print(f"reply lock: {len(ps)} sites decode to the module")
 
 
+class Image:
+    """A made-up image of segment 2 from the module's region to past the boot's call: rd / wr as stage_main's image.
+    Its bytes are a pattern, with stock's bytes at the module's sites and at the two stock entries that cover a site
+    (nam_store's reply writer, unbound_info's prefix reset)."""
+    LO, HI = bp.REGION[0], bp.SITE + 0x100
+
+    def __init__(self):
+        self.b = bytearray((i * 37 + 11) & 0xFF for i in range(self.HI - self.LO))
+        import nam_store
+        import unbound_info
+        for va, want in [(va, bytes.fromhex(w)) for va, w, _ in nam_store.STOCK + unbound_info.STOCK
+                         if isinstance(w, str) and va in (0x280ed960, 0x280ed5dc)] + list(bp.site_stock().items()):
+            self.wr(va, want)
+
+    def rd(self, va, n):
+        assert self.LO <= va and va + n <= self.HI, hex(va)
+        return bytes(self.b[va - self.LO:va - self.LO + n])
+
+    def wr(self, va, data):
+        assert self.LO <= va and va + len(data) <= self.HI, hex(va)
+        self.b[va - self.LO:va - self.LO + len(data)] = data
+
+
+def with_module():
+    """Image() with the module written as apply writes it (apply's own checks need the whole stock file)."""
+    im = Image()
+    code, syms = bp.load()
+    im.wr(bp.REGION[0], code + bytes(bp.REGION[1] - bp.REGION[0] - len(code)))
+    im.wr(bp.SITE, bp.bl(bp.SITE, BASE + syms["bp_init"]))
+    for va, _, want in bp.patches(syms):
+        im.wr(va, want)
+    bp.verify(im)
+    return im
+
+
+def test_as_stock():
+    """as_stock (the captures store's and the info module's stock checks on an image with the module): the module's
+    sites read as stock, and only while the image holds the module as built; the bytes beside a site as they are."""
+    stock, im = Image(), with_module()
+    r960, reset = 0x280ed960, bp.PREFIX_RESET
+    assert im.rd(r960, 8) != stock.rd(r960, 8) and im.rd(reset, 6) != stock.rd(reset, 6), "the module changes both"
+    assert bp.as_stock(im, r960, 8).hex() == "2de9f04fb0f80075", "nam_store's reply writer reads as stock"
+    assert bp.as_stock(im, reset, 6).hex() == "02280c4b4ff0", "unbound_info's prefix reset reads as stock"
+    for va in bp.site_stock():                                         # every site, whole and in part
+        assert bp.as_stock(im, va - 2, 8) == stock.rd(va - 2, 8), hex(va)
+        assert bp.as_stock(im, va + 2, 1) == stock.rd(va + 2, 1), hex(va)
+    assert bp.as_stock(im, r960 + 4, 4) == im.rd(r960 + 4, 4), "no site in the span: the bytes as they are"
+
+    beside = with_module()                                             # a changed byte beside a site
+    beside.wr(r960 + 4, b"\x00")
+    assert bp.as_stock(beside, r960, 8).hex() == "2de9f04f00f80075"
+
+    for va, foreign in ((r960, b"\x00\xbf\x00\xbf"), (0x280f3bd0, stock.rd(0x280f3bd0, 4))):
+        other = with_module()                                          # foreign bytes at this site / another lock site
+        other.wr(va, foreign)                                          # back to stock: not the module as built
+        try:
+            bp.verify(other)
+            verified = True
+        except AssertionError as e:
+            verified = False
+            assert f"reply lock site {va:#x}" in str(e), e
+        assert not verified, f"verify passed with {va:#x} changed"
+        assert bp.as_stock(other, r960, 8) == other.rd(r960, 8), f"{va:#x}: the raw bytes"
+        assert bp.as_stock(other, reset, 6) == other.rd(reset, 6), f"{va:#x}: the raw bytes"
+
+    plain = Image()                                                    # no module: the raw bytes
+    plain.wr(r960, b"\x00\xbf\x00\xbf")
+    assert bp.as_stock(plain, r960, 8) == plain.rd(r960, 8) and bp.as_stock(stock, reset, 6) == stock.rd(reset, 6)
+    print("as_stock: sites read as stock with the module as built; beside a site, a foreign site, another lock site "
+          "broken and no module: the raw bytes")
+
+
 if __name__ == "__main__":
     test_up()
     test_stock_failed()
@@ -227,4 +300,5 @@ if __name__ == "__main__":
     test_call_site()
     test_reply_wrapper()
     test_reply_lock_sites()
+    test_as_stock()
     print("OK bridge_port")

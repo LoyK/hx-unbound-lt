@@ -4,7 +4,10 @@ if_send: classes from the IR load (0xf0) and clear (0xf1) messages, every messag
 r0-r3, lr and sp unchanged. if_step: the stock step is called with the caller's arguments, then the slot knob of IR /
 NAM / NAM Pedal blocks moves on to the next slot of its class in the turn's direction (or stays); other parameters and
 blocks are left alone; a step of 0 settles the slot on the block's class, and if_assign makes one after every
-assignment. Also the assembled bytes against the committed binary when zig is installed."""
+assignment. The NAM Full block (TestFullStore): with if_full / if_sb written, its Model knob steps through the
+store numbers whose name cache word holds a capture, never by the classes. Also the assembled bytes against the
+committed binary when zig is installed.
+Mutation run (python test_ir_filter.py --mutants): each of MUTANTS (m4/ir_filter.s) must fail a test."""
 import os
 import struct
 import sys
@@ -12,7 +15,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ir_filter as f  # noqa: E402
-from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE  # noqa: E402
+import settings  # noqa: E402
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE  # noqa: E402
 from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4,  # noqa: E402
                                UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R9, UC_ARM_REG_SP,
                                UC_ARM_REG_LR, UC_ARM_REG_PC)
@@ -25,6 +29,7 @@ CORE_REST, CORE7_REST = f.CORE + 8, f.CORE7 + 8
 CTX, BLOCK, DESC = 0x20005000, 0x0A, 0x20006000
 STACK, MSG, BUF, QUERY, META = 0x20008000, 0x20001000, 0x20002000, 0x20003000, 0x20004000
 CALLER_LR = 0x28050001
+SWITCH = settings.value_addr(61)                                                 # the switch's value word
 NAM_HEAD = [0x3F000000, 0xBF000000, 0x40400000, 0x3E800000, 0x3FE9E000]          # 0.5, -0.5, 3.0, 2^-2, 1871/1024
 PEDAL_HEAD = NAM_HEAD[:4] + [0x3F1CC000]                                          # word 4 = 627/1024
 IR_HEAD = [0x3C23D70A, 0x3B800000, 0xBB000000, 0, 0]
@@ -36,9 +41,10 @@ class Machine:
         self.code = code
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
         for base, size in ((BASE & ~0xFFF, 0x2000), (KERNEL & ~0xFFF, 0x1000), (0x28120000, 0x40000),
-                           (0x20000000, 0x10000)):
+                           (0x20000000, 0x10000), (SWITCH & ~0xFFF, 0x1000)):
             u.mem_map(base, size)
         u.mem_write(BASE, code)
+        self.set_switch(1)                                # IR/NAM / Slot Filter: On (its default)
         self.step_new = None
         self.step_ret = 0
         self.step_args = None
@@ -104,6 +110,9 @@ class Machine:
         for r in (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_SP):
             assert u.reg_read(r) == regs[r], (r, hex(u.reg_read(r)))
         return u.reg_read(UC_ARM_REG_R0), self.calls
+
+    def set_switch(self, value):
+        self.u.mem_write(SWITCH, struct.pack("<i", value))
 
     def classes(self):
         return list(self.u.mem_read(BASE + self.syms["if_cls"], 128))
@@ -284,12 +293,555 @@ class TestSettle(unittest.TestCase):
         self.assertEqual([c[0] for c in calls], ["body"])
 
 
+class TestFullBesideLite(unittest.TestCase):
+    """NAM Full's build (fn1_arm_facts.FN6A_PIDS: Lite, Full, the engine): the filter holds the Lite's id only, so knob 1
+    of a Full or engine block is never filtered, while the Lite's is, and an IR block's still is."""
+    def setUp(self):
+        import fn1_arm_facts as F
+        self.ids = F.FN6A_PIDS
+        self.m = Machine()
+        code, self.m.syms = f.build([self.ids["lite"]], 0)         # the filter as the NAM Full build makes it
+        self.m.u.mem_write(BASE, code)
+        self.m.set_classes([1, 2, 0, 2, 1, 3, 0, 2])               # IR, NAM, empty, NAM, IR, pedal, empty, NAM
+
+    def test_full_and_engine_pass_knob_1_through(self):
+        s, i = self.m.step, self.ids
+        for name in ("full", "engine"):
+            pid = i[name]
+            self.assertEqual(s(12, 0, old=2, new=3, pid=pid), 3, name)            # a turn onto an empty slot: kept
+            self.assertEqual(s(12, 0, old=4, new=3, delta=-1, pid=pid), 3, name)
+            self.assertEqual(s(12, 0, old=1, new=1, delta=0, pid=pid), 1, name)   # the settle on a new block: untouched
+            self.assertEqual(s(12, 0, old=0, new=0, delta=0, pid=pid), 0, name)
+            self.assertEqual(s(12, 0, old=3, new=7, delta=4, pid=pid), 7, name)    # a fast turn onto an IR slot: kept
+
+    def test_lite_and_ir_blocks_are_filtered(self):
+        s, i = self.m.step, self.ids
+        self.assertEqual(s(12, 0, old=2, new=3, pid=i["lite"]), 4)               # the same turn, the Lite's: next capture
+        self.assertEqual(s(12, 0, old=1, new=1, delta=0, pid=i["lite"]), 2)       # a new Lite block settles on a capture
+        self.assertEqual(s(15, 0, old=1, new=2), 5)                               # an IR block: next IR
+
+    def test_the_list_holds_the_lite_only(self):
+        code, syms = f.build([self.ids["lite"]], 0)
+        pids = struct.unpack_from("<8H", code, syms["if_pids"])
+        self.assertEqual(pids, (self.ids["lite"],) + (0,) * 7)
+        self.assertTrue(self.ids["full"] not in pids and self.ids["engine"] not in pids)
+
+
+class TestSwitch(unittest.TestCase):
+    """Global Settings > Unbound "IR/NAM / Slot Filter": Off leaves knob 1 and every assignment stock."""
+    def setUp(self):
+        self.m = Machine()
+        self.m.set_classes([1, 2, 0, 2, 1, 3, 0, 2])
+
+    def test_off_step_untouched(self):
+        self.m.set_switch(0)
+        self.assertEqual(self.m.step(15, 0, old=1, new=2), 2)                 # onto the NAM in slot 2, as stock
+        self.assertEqual(self.m.step(12, 0, old=2, new=3, pid=NAM_PID), 3)    # onto the empty slot 3
+
+    def test_off_no_settle(self):
+        self.m.set_switch(0)
+        for entry, first in (("if_assign", "body"), ("if_assign1", "body"), ("if_core", "core"), ("if_core7", "core7")):
+            r0, calls = self.m.assign(ret=7, entry=entry)
+            self.assertEqual(r0, 7)
+            self.assertEqual([c[0] for c in calls], [first], entry)
+
+    def test_off_send_still_classifies(self):
+        self.m.set_switch(0)
+        self.assertTrue(self.m.load(2, NAM_HEAD))
+        self.assertEqual(self.m.classes()[2], 2)
+
+    def test_value_out_of_range_is_on(self):
+        self.m.set_switch(7)
+        self.assertEqual(self.m.step(15, 0, old=1, new=2), 5)
+        r0, calls = self.m.assign(ret=0)
+        self.assertEqual([c[0] for c in calls], ["body", "adjust"])
+
+
+class FullMachine(Machine):
+    """The filter as the NAM Full build with the store title makes it (Lite's id; if_full = the Full's, if_sb = the
+    store's state block), with the store's state block and name cache in SDRAM (nam_store.SB, TITLE)."""
+    def __init__(self, magic=None, tready=1, lite=False):
+        import fn1_arm_facts as F
+        import nam_store as NS
+        super().__init__()
+        self.NS, self.ids = NS, F.FN6A_PIDS
+        if lite:                                      # the NAM_STORE_LITE variant: every store block in if_ktab
+            code, self.syms = f.build([], 0, sb=NS.SB, ktab=list(f.KTAB))
+        else:
+            code, self.syms = f.build([self.ids["lite"]], 0, full_pid=self.ids["full"], sb=NS.SB)
+        self.u.mem_write(BASE, code)
+        self.u.mem_map(NS.SB, NS.FN_SPAN + 0x1000)
+        self.u.mem_write(NS.SB, struct.pack("<I", NS.FN6C_MAGIC if magic is None else magic))
+        self.u.mem_write(NS.SB + NS.SB_OFF["TREADY"], struct.pack("<I", tready))
+        self.sdram_writes, self.sdram_reads = [], []
+        self.u.hook_add(UC_HOOK_MEM_WRITE, lambda u, a, addr, n, v, _: self.sdram_writes.append(addr),
+                        begin=NS.SB, end=NS.SB + NS.FN_SPAN - 1)
+        self.u.hook_add(UC_HOOK_MEM_READ, lambda u, a, addr, n, v, _: self.sdram_reads.append((addr, n)),
+                        begin=NS.SB, end=NS.SB + NS.FN_SPAN - 1)
+
+    def word(self, n, w):
+        self.u.mem_write(self.NS.TITLE + self.NS.TITLE_ENTRY * (n - 1), struct.pack("<I", w))
+
+    def store(self, filled, states=None, gen=1):
+        """Numbers in `filled` hold a named capture; `states` {n: word} other words; every other number EMPTY."""
+        NS = self.NS
+        for n in range(1, NS.NCAP + 1):
+            self.word(n, NS.TITLE_TAG << 24 | gen << 8 | NS.TITLE_STATE["EMPTY"])
+        for n in filled:
+            self.word(n, NS.TITLE_TAG << 24 | gen << 8 | NS.TITLE_STATE["NAMED"])
+        for n, w in (states or {}).items():
+            self.word(n, w)
+
+    def full(self, old, new, delta=1, **kw):
+        return self.step(12, 0, old=old, new=new, delta=delta, pid=self.ids["full"], **kw)
+
+    def kword(self, n, kind, cls=0, state="NAMED", gen=1):
+        """Number n's word as the lite store writes it: state | (kind - 1) << 2 | class << 4 (a Full: the Full store word)."""
+        NS = self.NS
+        self.word(n, NS.TITLE_TAG << 24 | gen << 8 | NS.TITLE_STATE[state] | (kind - 1) << NS.TITLE_KIND_SHIFT
+                  | cls << NS.TITLE_CLASS_SHIFT)
+
+
+class TestFullStore(unittest.TestCase):
+    """NAM_IR_FILTER with the store title: the Full block's Model knob steps only through store numbers
+    that hold a capture (the name cache's words), in both directions; none that way: it stays; a new Full block settles
+    on the first filled number; never by the IR / NAM classes; stock stepping until the store's init ran and the cache
+    is complete; the Lite's, an IR block's and every other knob as before."""
+    FILLED = (3, 7, 50, 128)
+
+    def setUp(self):
+        self.m = FullMachine()
+        self.m.store(self.FILLED)
+        self.m.set_classes([1, 2, 0, 2, 1, 3, 0, 2])
+
+    def test_sweep_up_and_down_skips_empties(self):
+        m = self.m
+        up, v = [], 3
+        for _ in range(130):                                          # (bounded: never hangs)
+            n = m.full(v, v + 1)
+            if n == v:
+                break
+            up.append(n)
+            v = n
+        self.assertEqual(up, [7, 50, 128])
+        self.assertEqual(m.full(128, 128, delta=1), 128)              # at the knob's end: no change, stays
+        self.assertEqual(m.full(128, 129), 128)                       # (past the store's numbers: stays)
+        down, v = [], 128
+        for _ in range(130):
+            n = m.full(v, v - 1, delta=-1)
+            if n == v:
+                break
+            down.append(n)
+            v = n
+        self.assertEqual(down, [50, 7, 3])
+        self.assertEqual(m.full(3, 2, delta=-1), 3)                   # none below: stays
+        self.assertEqual(m.full(3, 6, delta=3), 7)                    # an accelerated turn lands on an empty one
+        self.assertEqual(m.full(50, 48, delta=-2), 7)
+        self.assertEqual(m.full(1, 2), 3)                             # from an empty number
+        self.assertEqual(m.full(0, 1), 3)
+        self.assertEqual(m.full(1, 0, delta=-1), 1)                   # below 1: stays
+        self.assertEqual(m.full(3, 4, ret=-5), 4)                     # the stock step failed: untouched
+
+    def test_filled_states(self):
+        """Filled: tag 0x4E and state bit 0 (NAMED, NONAME); not filled: EMPTY, not read yet (0, gen only), another
+        tag, state 0 / 2 / 4."""
+        NS, m = self.m.NS, self.m
+        T, S = NS.TITLE_TAG << 24, NS.TITLE_STATE
+        m.store([], {2: T | 5 << 8 | S["NONAME"], 4: 0, 5: 7 << 8, 6: 0x4D << 24 | S["NAMED"], 8: T | 4, 9: T | 0,
+                     10: T | 0xFF00 | S["EMPTY"], 11: T | 9 << 8 | S["NAMED"]})
+        self.assertEqual(m.full(1, 2), 2)
+        self.assertEqual(m.full(2, 3), 11)
+        self.assertEqual(m.full(11, 10, delta=-1), 2)
+
+    def test_none_filled_stays(self):
+        m = self.m
+        m.store([])
+        self.assertEqual(m.full(5, 6), 5)
+        self.assertEqual(m.full(5, 4, delta=-1), 5)
+        self.assertEqual(m.full(1, 1, delta=0), 1)                    # a new block stays on its default
+        self.assertEqual(m.full(0, 0, delta=0), 0)
+
+    def test_settle_on_the_first_filled(self):
+        m = self.m
+        m.store([1, 9])
+        self.assertEqual(m.full(5, 5, delta=0), 1)                    # number 1 itself when it holds a capture
+        m.store(self.FILLED)
+        named = m.NS.TITLE_TAG << 24 | 1 << 8 | m.NS.TITLE_STATE["NAMED"]
+        m.word(0, named)                                              # (the words just outside the cache: never read)
+        m.word(m.NS.NCAP + 1, named)
+        self.assertEqual(m.full(129, 129, delta=0), 3)
+        self.assertEqual(m.full(1, 0, delta=-1), 1)
+        self.assertEqual(m.full(128, 129), 128)
+        self.assertEqual(m.full(1, 1, delta=0), 3)                    # a new Full block (Model 1, empty) -> 3
+        self.assertEqual(m.full(50, 50, delta=0), 50)                 # already on a filled number: stays
+        self.assertEqual(m.full(9, 9, delta=0), 3)
+        self.assertEqual(m.full(0, 0, delta=0), 3)
+        self.assertEqual(m.full(200, 200, delta=0), 3)
+        self.assertEqual(m.full(128, 128, delta=1), 128)              # a turn that changed nothing: no settle
+        self.assertEqual(m.full(9, 9, delta=1), 9)
+        r0, calls = m.assign(ret=0)                                   # the assignment settles through knob 1's path
+        self.assertEqual(calls[-1], ("adjust", CTX, BLOCK, (-2, 0, 0), 0, 1, 0))
+
+    def test_never_by_the_ir_nam_classes(self):
+        m = self.m
+        for cls in ([2] * 128, [1] * 128, [0] * 128, [3] * 128):
+            m.set_classes(cls)
+            self.assertEqual(m.full(3, 4), 7)
+            self.assertEqual(m.full(7, 6, delta=-1), 3)
+            self.assertEqual(m.full(1, 1, delta=0), 3)
+
+    def test_stock_until_the_store_is_ready(self):
+        """No store init (MAGIC not FN6C_MAGIC) or the cache not complete (TREADY 0): the Full's knob steps as stock,
+        no cache word read."""
+        NS = self.m.NS
+        for magic, tready in ((0, 1), (NS.FN6C_MAGIC ^ 0x100, 1), (NS.FN6C_MAGIC, 0)):
+            m = FullMachine(magic=magic, tready=tready)
+            m.store(self.FILLED)
+            m.sdram_reads.clear()
+            self.assertEqual(m.full(3, 4), 4)
+            self.assertEqual(m.full(1, 1, delta=0), 1)
+            self.assertEqual(m.full(7, 5, delta=-2), 5)
+            self.assertFalse([a for a, n in m.sdram_reads if a >= NS.TITLE], (hex(magic), tready))
+        m = FullMachine()                                             # (if_full written, if_sb 0: stock)
+        m.store(self.FILLED)
+        m.u.mem_write(BASE + m.syms["if_sb"], bytes(4))
+        self.assertEqual(m.full(3, 4), 4)
+        self.assertEqual(m.full(1, 1, delta=0), 1)
+
+    def test_switch_off_full_steps_as_stock(self):
+        """IR/NAM / Slot Filter Off: the Full's Model knob steps as stock (onto empty numbers too), a new Full block
+        does not settle, and no name cache word is read; On again: filtered."""
+        m, NS = self.m, self.m.NS
+        m.set_switch(0)
+        m.sdram_reads.clear()
+        self.assertEqual(m.full(3, 4), 4)                             # onto an empty number, as stock
+        self.assertEqual(m.full(7, 5, delta=-2), 5)
+        self.assertEqual(m.full(1, 1, delta=0), 1)                    # a new Full block (Model 1, empty) stays
+        self.assertEqual(m.full(9, 9, delta=0), 9)
+        r0, calls = m.assign(ret=0)                                   # the assignment: no settle
+        self.assertEqual([c[0] for c in calls], ["body"])
+        self.assertFalse([a for a, n in m.sdram_reads if a >= NS.TITLE])
+        m.set_switch(1)                                               # (the control: On filters again)
+        self.assertEqual(m.full(3, 4), 7)
+        self.assertEqual(m.full(1, 1, delta=0), 3)
+
+    def test_reads_only_the_words_and_writes_nothing(self):
+        m, NS = self.m, self.m.NS
+        m.sdram_reads.clear()
+        self.assertEqual(m.full(3, 4), 7)
+        want = {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4)} | {(NS.TITLE + NS.TITLE_ENTRY * (n - 1), 4) for n in (4, 5, 6, 7)}
+        self.assertEqual(set(m.sdram_reads), want)
+        m.sdram_reads.clear()
+        self.assertEqual(m.full(1, 1, delta=0), 3)
+        self.assertEqual(set(m.sdram_reads), {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4)} |
+                         {(NS.TITLE + NS.TITLE_ENTRY * (n - 1), 4) for n in (1, 2, 3)})
+        self.assertEqual(m.sdram_writes, [])
+
+    def test_other_blocks_and_knobs_as_before(self):
+        m, i = self.m, self.m.ids
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["lite"]), 4)        # the Lite: the next NAM capture slot
+        self.assertEqual(m.step(12, 0, old=1, new=1, delta=0, pid=i["lite"]), 2)
+        self.assertEqual(m.step(15, 0, old=1, new=2), 5)                       # an IR block: the next IR
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["engine"]), 3)      # the engine: never filtered
+        self.assertEqual(m.step(12, 1, old=2, new=3, pid=i["full"]), 3)        # the Full's other knobs
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["full"], idx_hi=1), 3)
+        self.assertEqual(m.step(11, 0, old=2, new=3, pid=i["full"]), 3)        # the Full's id in another category
+        self.assertEqual(m.step(15, 0, old=3, new=4, pid=i["full"]), 5)        # (category 15: an IR block's knob)
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=OTHER_AMP), 3)
+
+    def test_the_build_writes(self):
+        import nam_store as NS
+        i = self.m.ids
+        code, syms = f.build([i["lite"]], 0, full_pid=i["full"], sb=NS.SB)
+        bare = f.build([i["lite"]], 0)[0]
+        self.assertEqual(struct.unpack_from("<HH", code, syms["if_pedal"]), (0, i["full"]))
+        self.assertEqual(struct.unpack_from("<I", code, syms["if_sb"])[0], NS.SB)
+        self.assertEqual(syms["if_full"], syms["if_pedal"] + 2)
+        diff = [k for k in range(len(code)) if code[k] != bare[k]]
+        self.assertTrue(all(syms["if_full"] <= k < syms["if_full"] + 2 or syms["if_sb"] <= k < syms["if_sb"] + 4
+                            for k in diff), diff)
+        self.assertEqual(struct.unpack_from("<HI", bare, syms["if_full"])[0], 0)
+        self.assertEqual(struct.unpack_from("<I", bare, syms["if_sb"])[0], 0)
+        with self.assertRaises(AssertionError):
+            f.build([i["lite"]], 0, full_pid=i["full"])                       # one without the other
+        with self.assertRaises(AssertionError):
+            f.build([i["lite"]], 0, full_pid=i["lite"], sb=NS.SB)              # the Full's id in the NAM list
+        self.assertEqual(f.check_store_constants(), f.store_constants())
+
+
+class TestFullStoreOnLite(TestFullStore):
+    """Every TestFullStore check again on the NAM_STORE_LITE variant (the Full is the kind-1 entry of if_ktab): a store of
+    Full numbers (the Full store words) steps as before; the A2 Lite block, which the Full store filter took by the IR slot classes,
+    is now served by the store like the Full."""
+    def setUp(self):
+        self.m = FullMachine(lite=True)
+        self.m.store(self.FILLED)
+        self.m.set_classes([1, 2, 0, 2, 1, 3, 0, 2])
+
+    def test_stock_until_the_store_is_ready(self):
+        """As TestFullStore's, on the lite variant (the inherited test builds the Full store filter)."""
+        NS = self.m.NS
+        for magic, tready in ((0, 1), (NS.FN6C_MAGIC ^ 0x100, 1), (NS.FN6C_MAGIC, 0)):
+            m = FullMachine(magic=magic, tready=tready, lite=True)
+            m.store(self.FILLED)
+            m.sdram_reads.clear()
+            self.assertEqual(m.full(3, 4), 4)
+            self.assertEqual(m.full(1, 1, delta=0), 1)
+            self.assertEqual(m.full(7, 5, delta=-2), 5)
+            self.assertFalse([a for a, n in m.sdram_reads if a >= NS.TITLE], (hex(magic), tready))
+        m = FullMachine(lite=True)                                    # (if_sb 0: stock)
+        m.store(self.FILLED)
+        m.u.mem_write(BASE + m.syms["if_sb"], bytes(4))
+        self.assertEqual(m.full(3, 4), 4)
+        self.assertEqual(m.full(1, 1, delta=0), 1)
+
+    def test_other_blocks_and_knobs_as_before(self):
+        m, i = self.m, self.m.ids
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["lite"]), 2)        # the A2 Lite: by the store (no kind 2 there): stays
+        self.assertEqual(m.step(15, 0, old=1, new=2), 5)                       # an IR block: the next IR (the slot classes)
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["engine"]), 3)      # the engine: never filtered
+        self.assertEqual(m.step(12, 1, old=2, new=3, pid=i["full"]), 3)        # the Full's other knobs
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=i["full"], idx_hi=1), 3)
+        self.assertEqual(m.step(11, 0, old=2, new=3, pid=i["full"]), 3)        # the Full's id in another category
+        self.assertEqual(m.step(15, 0, old=3, new=4, pid=i["full"]), 5)        # (category 15: an IR block's knob)
+        self.assertEqual(m.step(12, 0, old=2, new=3, pid=OTHER_AMP), 3)
+
+    def test_the_build_writes(self):
+        import nam_store as NS
+        code, syms = f.build([], 0, sb=NS.SB, ktab=list(f.KTAB))
+        self.assertEqual(struct.unpack_from("<I", code, syms["if_sb"])[0], NS.SB)
+        self.assertEqual(struct.unpack_from("<20B", code, syms["if_ktab"]),
+                         struct.unpack("<20B", b"".join(struct.pack("<HBB", p, *f.KTAB[p]) for p in f.KTAB)))
+
+
+class TestLiteStore(unittest.TestCase):
+    """NAM_STORE_LITE: the Full, A2 Lite, Lite 16, Lite 14 and Pedal blocks each step only through store numbers whose
+    name cache state byte holds a capture of their kind (and layer class), in both directions, with a settle on the
+    first of them; none: stays; stock until the store is ready; the switch Off: stock; never by the IR slot classes;
+    IR blocks, unlisted blocks and other knobs as before."""
+    FULL, A2, L16, L14, PEDAL = 383, 380, 516, 572, 768
+    # number -> (kind, class, state)
+    CACHE = {1: (1, 0, "NAMED"), 2: (2, 0, "NAMED"), 3: (2, 1, "NAMED"), 4: (2, 2, "NAMED"), 5: (3, 0, "NAMED"),
+             7: (1, 0, "NONAME"), 8: (2, 0, "NONAME"), 9: (1, 0, "NAMED"), 10: (2, 2, "NAMED"), 11: (3, 0, "NONAME"),
+             12: (2, 1, "NAMED"), 20: (2, 1, "NONAME"), 30: (2, 2, "NONAME"), 128: (1, 0, "NAMED")}
+    WANT = {FULL: [1, 7, 9, 128], A2: [2, 3, 4, 8, 10, 12, 20, 30], L16: [3, 4, 10, 12, 20, 30], L14: [4, 10, 30],
+            PEDAL: [5, 11]}
+
+    def setUp(self):
+        self.m = FullMachine(lite=True)
+        self.fill(self.m)
+        self.m.set_classes([2] * 128)                     # every IR slot a NAM capture: the Full store rule would walk them all
+
+    @classmethod
+    def fill(cls, m):
+        NS = m.NS
+        for n in range(1, NS.NCAP + 1):
+            m.word(n, NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["EMPTY"])
+        for n, (kind, c, st) in cls.CACHE.items():
+            m.kword(n, kind, c, st)
+        S, T = NS.TITLE_STATE, NS.TITLE_TAG << 24
+        m.word(14, T | S["NAMED"] | 3 << NS.TITLE_KIND_SHIFT)                       # kind field 3 (a kind 4): nobody's
+        m.word(15, T | S["NAMED"] | 1 << NS.TITLE_KIND_SHIFT | 3 << NS.TITLE_CLASS_SHIFT)   # a Lite of class 3: nobody's
+        m.word(16, T | S["EMPTY"] | 1 << NS.TITLE_KIND_SHIFT | 1 << NS.TITLE_CLASS_SHIFT)   # empty with a kind: not filled
+        m.word(17, 0x4D << 24 | S["NAMED"] | 1 << NS.TITLE_KIND_SHIFT)              # another tag
+        m.word(18, T | 0 | 1 << NS.TITLE_KIND_SHIFT)                                # state 0
+        m.word(19, T | 4 | 1 << NS.TITLE_KIND_SHIFT | 1 << NS.TITLE_CLASS_SHIFT)   # state 4 (bit 2 only)
+
+    def at(self, pid, old, new, delta=1, **kw):
+        return self.m.step(12, 0, old=old, new=new, delta=delta, pid=pid, **kw)
+
+    def sweep(self, pid, up=True):
+        out, v = [], 0 if up else 129
+        for _ in range(140):
+            n = self.at(pid, v, v + 1 if up else v - 1, 1 if up else -1)
+            if n == v:
+                break
+            out.append(n)
+            v = n
+        return out
+
+    def test_sweep_each_block_through_its_own_kind(self):
+        for name, pid in (("full", self.FULL), ("a2", self.A2), ("l16", self.L16), ("l14", self.L14), ("pedal", self.PEDAL)):
+            self.assertEqual(self.sweep(pid), self.WANT[pid], name)
+            self.assertEqual(self.sweep(pid, up=False), self.WANT[pid][::-1], name)
+
+    def test_the_full_knob_never_steps_onto_lite_or_pedal_numbers(self):
+        """The Full store module on this store would: number 2 is a Lite (bit 0 of its state byte is set); this one skips it."""
+        full_mod = FullMachine()
+        self.fill(full_mod)
+        self.assertEqual(full_mod.full(1, 2), 2)
+        self.assertEqual(self.at(self.FULL, 1, 2), 7)
+        self.assertEqual(self.at(self.FULL, 9, 8, -1), 7)
+        self.assertEqual(self.at(self.FULL, 7, 6, -1), 1)
+
+    def test_lite_knobs_skip_full_and_pedal_numbers(self):
+        self.assertEqual(self.at(self.A2, 0, 1), 2)
+        self.assertEqual(self.at(self.A2, 5, 6), 8)                      # over the Pedal (5), the empty 6 and the Full 7
+        self.assertEqual(self.at(self.L16, 1, 2), 3)                     # over the Lite of class 0
+        self.assertEqual(self.at(self.L16, 2, 1, -1), 2)                 # (nothing of its classes below 3: stays)
+        self.assertEqual(self.at(self.L14, 3, 4), 4)
+        self.assertEqual(self.at(self.L14, 10, 11), 30)
+        self.assertEqual(self.at(self.PEDAL, 5, 6), 11)
+
+    def test_lite_16_steps_onto_lite_14_and_not_onto_original(self):
+        """User decision: the Lite 16 knob may step onto Lite 14 captures (its kernel plays them: one mask bit)."""
+        self.assertEqual(self.at(self.L16, 3, 4), 4)                     # 16 -> 14
+        self.assertEqual(self.at(self.L16, 8, 9), 10)
+        self.assertEqual(self.at(self.L14, 3, 2, -1), 3)                 # the Lite 14 knob: its own class only (3 is a 16)
+        self.assertEqual(self.at(self.L14, 12, 11, -1), 10)
+        self.assertEqual(f.KTAB[516], (2, 0b110))
+        self.assertEqual(f.KTAB[572], (2, 0b100))
+
+    def test_traps_are_nobodys(self):
+        for pid in self.WANT:
+            for n in (6, 13, 14, 15, 16, 17, 18, 19, 21, 29, 31, 127):
+                self.assertNotIn(n, self.sweep(pid), (pid, n))
+                self.assertNotIn(n, self.sweep(pid, up=False), (pid, n))
+
+    def test_settle_on_the_first_number_of_the_kind(self):
+        for pid, want in self.WANT.items():
+            for n in want:
+                self.assertEqual(self.at(pid, n, n, 0), n, (pid, n))        # already on one: stays
+            for n in (0, 6, 13, 14, 129, 200):
+                self.assertEqual(self.at(pid, n, n, 0), want[0], (pid, n))
+            self.assertEqual(self.at(pid, 6, 6, 1), 6, pid)                  # a turn that changed nothing: no settle
+        self.assertEqual(self.at(self.A2, 7, 7, 0), 2)                    # a Full number under a Lite block: first of its kind
+        self.assertEqual(self.at(self.L14, 3, 3, 0), 4)                   # a Lite 16 under a Lite 14 block
+        self.assertEqual(self.at(self.PEDAL, 4, 4, 0), 5)
+        self.assertEqual(self.at(self.FULL, 4, 4, 0), 1)
+
+    def test_none_of_the_kind_stays(self):
+        m, NS = self.m, self.m.NS
+        for n in range(1, NS.NCAP + 1):
+            m.word(n, NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["EMPTY"])
+        m.kword(7, 1)                                                     # only a Full
+        for pid in (self.A2, self.L16, self.L14, self.PEDAL):
+            self.assertEqual(self.at(pid, 5, 6), 5, pid)
+            self.assertEqual(self.at(pid, 5, 4, -1), 5, pid)
+            self.assertEqual(self.at(pid, 1, 1, 0), 1, pid)
+            self.assertEqual(self.at(pid, 7, 7, 0), 7, pid)
+        self.assertEqual(self.at(self.FULL, 5, 6), 7)
+        m.kword(8, 2, 0)                                                  # a Lite of class 0: only the A2 Lite's
+        self.assertEqual(self.at(self.A2, 1, 2), 8)
+        self.assertEqual(self.at(self.L16, 1, 2), 1)
+        self.assertEqual(self.at(self.L14, 1, 2), 1)
+
+    def test_stock_until_the_store_is_ready(self):
+        NS = self.m.NS
+        for magic, tready in ((0, 1), (NS.FN6C_MAGIC ^ 0x100, 1), (NS.FN6C_MAGIC, 0)):
+            m = FullMachine(magic=magic, tready=tready, lite=True)
+            self.fill(m)
+            m.sdram_reads.clear()
+            for pid in self.WANT:
+                self.assertEqual(m.step(12, 0, old=3, new=4, pid=pid), 4, (pid, magic, tready))
+                self.assertEqual(m.step(12, 0, old=1, new=1, delta=0, pid=pid), 1, (pid, magic, tready))
+                self.assertEqual(m.step(12, 0, old=7, new=5, delta=-2, pid=pid), 5, (pid, magic, tready))
+            self.assertFalse([a for a, n in m.sdram_reads if a >= NS.TITLE], (hex(magic), tready))
+        m = FullMachine(lite=True)                                        # (if_sb 0: stock)
+        self.fill(m)
+        m.u.mem_write(BASE + m.syms["if_sb"], bytes(4))
+        self.assertEqual(m.step(12, 0, old=3, new=4, pid=self.A2), 4)
+
+    def test_switch_off_is_stock(self):
+        m, NS = self.m, self.m.NS
+        m.set_switch(0)
+        m.sdram_reads.clear()
+        for pid in self.WANT:
+            self.assertEqual(self.at(pid, 3, 4), 4, pid)
+            self.assertEqual(self.at(pid, 6, 6, 0), 6, pid)
+        self.assertFalse([a for a, n in m.sdram_reads if a >= NS.TITLE])
+        r0, calls = m.assign(ret=0)
+        self.assertEqual([c[0] for c in calls], ["body"])
+        m.set_switch(1)
+        self.assertEqual(self.at(self.A2, 3, 4), 4)
+        self.assertEqual(self.at(self.PEDAL, 1, 2), 5)
+
+    def test_never_by_the_slot_classes(self):
+        m = self.m
+        for cls in ([2] * 128, [1] * 128, [0] * 128, [3] * 128):
+            m.set_classes(cls)
+            self.assertEqual(self.at(self.A2, 2, 3), 3)
+            self.assertEqual(self.at(self.PEDAL, 4, 5), 5)
+            self.assertEqual(self.at(self.FULL, 1, 2), 7)
+
+    def test_ir_blocks_unlisted_blocks_and_other_knobs_as_before(self):
+        m = self.m
+        m.set_classes([1, 2, 0, 2, 1, 3, 0, 2])
+        self.assertEqual(m.step(15, 0, old=1, new=2), 5)                  # an IR block: the next IR slot
+        self.assertEqual(m.step(15, 0, old=1, new=1, delta=0), 1)
+        self.assertEqual(m.step(15, 0, old=2, new=2, delta=0), 1)         # settles on an IR
+        for pid in (OTHER_AMP, 517, 0, 381, 384):                         # unlisted ids: stock
+            self.assertEqual(self.at(pid, 3, 4), 4, pid)
+            self.assertEqual(self.at(pid, 3, 3, 0), 3, pid)
+        for pid in self.WANT:
+            self.assertEqual(m.step(12, 1, old=2, new=3, pid=pid), 3, pid)        # another knob
+            self.assertEqual(m.step(12, 0, old=2, new=3, pid=pid, idx_hi=1), 3, pid)
+            self.assertEqual(m.step(11, 0, old=2, new=3, pid=pid), 3, pid)       # another category (Amp+Cab: stock, as the Full store)
+            self.assertEqual(m.step(12, 0, old=2, new=3, pid=pid, ret=-5), 3, pid)
+
+    def test_send_keeps_the_classes_and_assign_settles(self):
+        m = self.m
+        m.set_classes([0] * 8)
+        self.assertTrue(m.load(0, NAM_HEAD) and m.load(1, PEDAL_HEAD) and m.load(2, IR_HEAD))
+        self.assertEqual(m.classes()[:3], [2, 3, 1])
+        self.assertTrue(m.send(0xF1, struct.pack("<B3xI", 2, 1)))
+        self.assertEqual(m.classes()[:3], [2, 0, 1])
+        r0, calls = m.assign(ret=0)
+        self.assertEqual(calls[-1], ("adjust", CTX, BLOCK, (-2, 0, 0), 0, 1, 0))
+
+    def test_reads_only_the_words_and_writes_nothing(self):
+        m, NS = self.m, self.m.NS
+        m.sdram_reads.clear()
+        self.assertEqual(self.at(self.A2, 1, 2), 2)
+        self.assertEqual(set(m.sdram_reads), {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4), (NS.TITLE + NS.TITLE_ENTRY, 4)})
+        m.sdram_reads.clear()
+        self.assertEqual(self.at(self.PEDAL, 3, 3, 0), 5)
+        self.assertEqual(set(m.sdram_reads), {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4)} |
+                         {(NS.TITLE + NS.TITLE_ENTRY * (n - 1), 4) for n in (3, 1, 2, 3, 4, 5)})
+        self.assertEqual(m.sdram_writes, [])
+
+    def test_the_build_writes_the_table(self):
+        import nam_store as NS
+        code, syms = f.build([], 0, sb=NS.SB, ktab=[383, 380, 516, 572, 768])
+        rows = [struct.unpack_from("<HBB", code, syms["if_ktab"] + 4 * i) for i in range(8)]
+        self.assertEqual(rows, [(383, 1, 1), (380, 2, 7), (516, 2, 6), (572, 2, 4), (768, 3, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)])
+        self.assertEqual(struct.unpack_from("<I", code, syms["if_sb"])[0], NS.SB)
+        self.assertEqual(struct.unpack_from("<I", code, syms["if_on"])[0], settings.value_addr(61))
+        self.assertEqual(code[syms["if_cls"]:], bytes(128))
+        self.assertTrue(set(syms) == {"if_send", "if_step", "if_assign", "if_assign1", "if_core", "if_core7", "if_ktab",
+                                      "if_cls", "if_on", "if_sb"})
+        one = f.build([], 0, sb=NS.SB, ktab={380: (2, 7)})[0]
+        self.assertEqual(struct.unpack_from("<HBB", one, syms["if_ktab"] + 4), (0, 0, 0))
+        for bad in ({}, {380: (4, 7)}, {380: (2, 0)}, {380: (2, 8)}, {0: (2, 1)}, {p: (2, 1) for p in range(1, 9)}):
+            with self.assertRaises(AssertionError):
+                f.build([], 0, sb=NS.SB, ktab=bad)
+        with self.assertRaises(AssertionError):
+            f.build([], 0, ktab=[380])                                    # no state block
+        with self.assertRaises(AssertionError) as unknown:                # an unknown pid in the list form: a clear assert, not a KeyError
+            f.build([], 0, sb=NS.SB, ktab=[380, 999])
+        self.assertIn("999", str(unknown.exception))
+        for args in (([380], 0), ([], 768), ([], 0, 383)):                # the Full store arguments are refused, not silently ignored
+            with self.assertRaises(AssertionError):
+                f.build(*args, sb=NS.SB, ktab=[380])
+        self.assertEqual(f.check_store_constants(), f.store_constants())
+
+    def test_lite_assembled_matches_committed(self):
+        try:
+            import ziglang  # noqa: F401
+        except ImportError:
+            self.skipTest("ziglang not installed")
+        f.assemble(check=True, lite=True)
+
+
 class TestBuild(unittest.TestCase):
     def test_tables_and_patches(self):
         code, syms = f.build([NAM_PID], 0)
         self.assertEqual(struct.unpack_from("<HH", code, syms["if_pids"]), (NAM_PID, 0))
         self.assertEqual(struct.unpack_from("<H", code, syms["if_pedal"])[0], 0)
         self.assertEqual(code[syms["if_cls"]:], bytes(128))
+        self.assertEqual(struct.unpack_from("<I", code, syms["if_on"])[0], settings.value_addr(61))
+        self.assertEqual(f.SETTINGS, (settings.Setting(61, "ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"),
+                                                       default=1),))
         p = f.site_patches(BASE, syms)
         self.assertEqual(p[f.VENEER], bytes.fromhex("5ff800f0") + struct.pack("<I", (BASE + syms["if_send"]) | 1))
         self.assertEqual(p[f.WINDOW], bytes.fromhex("dff800f0") + struct.pack("<I", (BASE + syms["if_step"]) | 1))
@@ -308,5 +860,99 @@ class TestBuild(unittest.TestCase):
         f.assemble(check=True)
 
 
+MUTANTS = [  # (old, new, what) in m4/ir_filter.s: the NAM Full block's branch; new None: old is ((old, new), ...), applied in turn
+    ("    cmp r6, r5\n    beq if_fstep", "    cmp r6, r5\n    nop", "the Full not filtered"),
+    ("1:  ldrh r5, [r2]\n", "1:  ldrh r5, [r2, #2]\n", "the pedal's id read from the Full's word"),
+    ("    bne if_keep                     @ the store's boot init never ran: stock stepping", "    nop", "no store init check"),
+    ("    beq if_keep                     @ the cache does not hold every number of the mount yet: stock stepping",
+     "    nop", "no cache-complete check"),
+    ("    cmp r0, #0\n    beq if_keep\n    ldr r1, [r0]", "    cmp r0, #0\n    nop\n    ldr r1, [r0]", "no store word check"),
+    ("    add.w r0, r0, #T_OFF ", "    add.w r0, r0, #(T_OFF + 0x1000) ", "the cache at the wrong place"),
+    ("    mvnle r4, #0\n3:", "    movle r4, #1\n3:", "a turn down scans up"),
+    ("4:  adds r5, r5, r4", "4:  adds r5, r5, #1", "the scan always up"),
+    ("    cmp r2, #T_TAG\n    bne 4f", "    cmp r2, #T_TAG\n    nop", "a word without the tag taken"),
+    ("    lsls r1, r1, #31\n    bmi if_found", "    lsls r1, r1, #30\n    bmi if_found", "an empty number taken"),
+    ("    cmp r5, #NCAP\n    bgt if_stay\n    subs r2, r5, #1", "    cmp r5, #NCAP\n    bgt if_found\n    subs r2, r5, #1",
+     "past the last number: lands there"),
+    ("3:  cmp r5, #1                      @ r5 the number tried", "3:  cmp r5, #0                      @ r5 the number tried",
+     "number 0 taken"),
+    ("    bmi if_keep                     @ already on a number that holds a capture", "    nop", "the settle leaves a filled number"),
+    ("1:  movs r5, #1                     @ from number 1", "1:  movs r5, #2                     @ from number 1",
+     "the settle skips number 1"),
+    ("    ldr r1, [sp, #SAVED + F_DELTA]  @ no change: only a step of 0 (the settle) goes on\n    cmp r1, #0\n    bne if_keep\n    subs r2, r6, #1",
+     "    ldr r1, [sp, #SAVED + F_DELTA]  @ no change: only a step of 0 (the settle) goes on\n    cmp r1, #0\n    nop\n    subs r2, r6, #1",
+     "a turn that changed nothing settles"),
+    ("    cmp r2, #NCAP\n    bhs 1f", "    cmp r2, #(NCAP + 1)\n    bhs 1f", "the settle reads past the last number"),
+    ((("    ldr r12, if_on                  @ the switch Off: the step stays stock\n    ldr r12, [r12]\n    cmp r12, #0\n"
+       "    beq if_back\n    push {r0, r4-r7}\n", "    push {r0, r4-r7}\n"),
+      ("1:  ldrh r5, [r2]\n", "1:  ldr r12, if_on\n    ldr r12, [r12]\n    cmp r12, #0\n    beq if_keep\n    ldrh r5, [r2]\n")),
+     None, "the switch tested after the Full's branch"),
+]
+
+
+LITE_MUTANTS = [  # (old, new, what) in m4/ir_filter.s's LITE blocks (assembled with LITE 1, run on the lite variant)
+    ("    cbz r5, if_keep                 @ not a block the store serves: not filtered",
+     "    nop                             @ not a block the store serves: not filtered", "an unlisted pid walks the table's end"),
+    ("    cmp r6, r5\n    beq if_kfound", "    cmp r6, r5\n    nop", "the first table entry always taken"),
+    ("    adds r2, #4\n    b if_kscan", "    adds r2, #8\n    b if_kscan", "the table scanned every other entry"),
+    ("    ldrb r7, [r2, #2]               @ the kind", "    ldrb r7, [r2, #3]               @ the kind", "the mask read as the kind"),
+    ("    subs r7, #1\n    ldrb r3, [r2, #3]", "    nop\n    ldrb r3, [r2, #3]", "the kind not turned into the state field"),
+    ("    ldrb r3, [r2, #3]               @ the class mask\n", "    movs r3, #7                     @ the class mask\n", "every class taken"),
+    ("    bne if_keep                     @ already on a number that holds a capture of its kind",
+     "    nop                             @ already on a number that holds a capture of its kind", "the settle leaves a number of any kind"),
+    ("    bne if_found                    @ a capture of the block's kind", "    nop                             @ a capture of the block's kind",
+     "the scan takes every number"),
+    ("    bne 1f\n    lsls r2, r1, #31                @ state bit 0", "    nop\n    lsls r2, r1, #31                @ state bit 0",
+     "a word without the tag taken"),
+    ("    lsls r2, r1, #31                @ state bit 0: a named capture or one without a name (EMPTY has none)\n    bpl 1f",
+     "    lsls r2, r1, #31                @ state bit 0: a named capture or one without a name (EMPTY has none)\n    nop",
+     "an empty number taken"),
+    ("    ubfx r2, r1, #T_KSHIFT, #2\n    cmp r2, r7\n    bne 1f", "    ubfx r2, r1, #T_KSHIFT, #2\n    cmp r2, r7\n    nop",
+     "the kind not compared"),
+    ("    ubfx r2, r1, #T_KSHIFT, #2", "    ubfx r2, r1, #T_KSHIFT, #1", "kind field 3 read as 1"),
+    ("    ubfx r2, r1, #T_CSHIFT, #2", "    ubfx r2, r1, #T_CSHIFT, #1", "class 3 read as 1"),
+    ("    ubfx r2, r1, #T_KSHIFT, #2", "    ubfx r2, r1, #(T_KSHIFT + 1), #2", "the kind field misplaced"),
+    ("    ubfx r2, r1, #T_CSHIFT, #2", "    ubfx r2, r1, #(T_CSHIFT - 1), #2", "the class field misplaced"),
+    ("    lsr.w r2, r3, r2 ", "    lsl.w r2, r3, r2 ", "the class bit shifted the wrong way"),
+    ("    ands r1, r2, #1\n    bx lr", "    ands r1, r2, #3\n    bx lr", "two mask bits tested"),
+    ("    ands r1, r2, #1\n    bx lr", "    movs r1, #1\n    bx lr", "the class never tested"),
+    ("    lsls r2, r2, #T_SHIFT           @ -> NE", "    lsls r2, r2, #(T_SHIFT + 1)     @ -> NE", "the entry stride wrong"),
+    ("    bl if_okn\n    bne if_keep ", "    bl if_okn\n    beq if_keep ", "the settle's test inverted"),
+]
+
+
+def run_mutants(lite=False):
+    """Each mutant of MUTANTS (or LITE_MUTANTS: lite) assembled (ir_filter.assemble(source=...)) and run through the
+    test classes of its variant (the loaded bin replaced); a mutant no test fails survives."""
+    src = open(f.SRC, encoding="ascii").read().replace("\r\n", "\n")
+    real_load = f.load
+    killed, survived = [], []
+    mutants = LITE_MUTANTS if lite else MUTANTS
+    classes = (TestLiteStore, TestFullStoreOnLite) if lite else (TestStep, TestSettle, TestFullBesideLite, TestSwitch, TestFullStore)
+    try:
+        for old, new, what in mutants:
+            msrc = src
+            for o, n in (old if new is None else ((old, new),)):
+                assert msrc.count(o) == 1, (what, msrc.count(o))
+                msrc = msrc.replace(o, n)
+            mcode, msyms = f.assemble(source=msrc, lite=lite)
+            f.load = lambda lite=False, c=mcode, s=msyms, mine=lite: (c, dict(s)) if lite == mine else real_load(lite)
+            suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in classes)
+            r = unittest.TestResult()
+            suite.run(r)
+            bad = r.failures + r.errors
+            (killed if bad else survived).append((what, bad[0][0].id() if bad else None))
+            print(f"    {'killed' if bad else 'SURVIVED'}: {what}" + (f" by {bad[0][0].id()}" if bad else ""))
+    finally:
+        f.load = real_load
+    return killed, survived
+
+
 if __name__ == "__main__":
+    if "--mutants" in sys.argv:
+        k, s = run_mutants()
+        print(f"    {len(k)} of {len(MUTANTS)} mutants killed")
+        k2, s2 = run_mutants(lite=True)
+        print(f"    {len(k2)} of {len(LITE_MUTANTS)} lite mutants killed")
+        sys.exit(1 if s or s2 else 0)
     unittest.main()

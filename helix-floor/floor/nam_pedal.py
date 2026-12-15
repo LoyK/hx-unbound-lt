@@ -29,6 +29,27 @@ LIM_TAG = 0x4E4C0000
 PED_TAG = LIM_TAG | 0xFE                        # P_LIM of a NAM Pedal block
 PSLOT = 146                                     # INST_DM + 1: past the block's own DM words
 
+# The report counters R_NOSLOT, R_OWNERS and R_DMAC: their stores, taken out. The F0L Lite drops them too (fn6b_f0l:
+# Block 3 room); the host readers learn it from the json (F0L.LITE_REP_DROPPED = REP_TRIM).
+REP_TRIM = ("R_NOSLOT", "R_OWNERS", "R_DMAC")
+REP_TRIM_PATCHES = [
+    ("""    R0 = DM(REP + R_NOSLOT);
+    R0 = R0 + 1;
+    DM(REP + R_NOSLOT) = R0;
+""", ""),
+    ("""    R1 = I5;                            // the report's owner word of this slot
+    R2 = SLOTTAB + 1;
+    R1 = R1 - R2;
+    R2 = REP + R_OWNERS;
+    R1 = R1 + R2;
+    I5 = R1;
+    R1 = I0;
+    DM(0, I5) = R1;
+""", ""),
+    ("""    DM(REP + R_DMAC) = R0;
+""", ""),
+]
+
 PEDAL_PATCHES = [
     # a pedal block goes its own way before the slots (ped_entry: its slot is in its DM block)
     ("""    R12 = R0;                           // R12 = this call's count until the layers
@@ -63,21 +84,7 @@ PEDAL_PATCHES = [
     IF NE JUMP ped_run;
 """),
     # room for the pedal code: report counters only the simulator's bench read
-    ("""    R0 = DM(REP + R_NOSLOT);
-    R0 = R0 + 1;
-    DM(REP + R_NOSLOT) = R0;
-""", ""),
-    ("""    R1 = I5;                            // the report's owner word of this slot
-    R2 = SLOTTAB + 1;
-    R1 = R1 - R2;
-    R2 = REP + R_OWNERS;
-    R1 = R1 + R2;
-    I5 = R1;
-    R1 = I0;
-    DM(0, I5) = R1;
-""", ""),
-    ("""    DM(REP + R_DMAC) = R0;
-""", ""),
+    *REP_TRIM_PATCHES,
     ("""    DM(REP + R_ICEP) = R0;
 """, ""),
     ("""    R0 = DM(REP + R_NOSDR);

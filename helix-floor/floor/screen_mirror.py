@@ -64,11 +64,11 @@ def assemble(*, check=False, update_symbols=False):
         with open(source, "wb") as f:
             f.write((b".set SPY, 1" + bytes([10]) if _SFX else b"") + source_bytes)
         zig = [sys.executable, "-m", "ziglang"]
-        env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "local-cache"),
-                   ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "global-cache"))
+        import zig_env
+        env = zig_env.zig_env(os.path.join(d, "local-cache"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", source, "-o", obj],
-                       check=True, timeout=60, env=env)
-        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=60, env=env)
+                       check=True, timeout=300, env=env)
+        subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=300, env=env)
         with open(obj, "rb") as f:
             b = f.read()
         with open(binary, "rb") as f:

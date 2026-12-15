@@ -72,7 +72,7 @@ typedef unsigned int u32;
 #define BLOCK_DESC ((int (*)(u32, u32, void *))0x28148ccd)
 #define ICONS 0x29a00000u               /* the block picture store in RAM: "HXPI", +4 u16 size, +6 u16 preset ids, +16 the */
 #define ICONS_MAGIC 0x49505848u         /* bypassed frames' bitmap by image index, +144 u16 picture[preset id], */
-#define ICONS_OFF (ICONS + 16)          /* +1912 the NAM block's preset id, +2304 u16 category colour by frame image */
+#define ICONS_OFF (ICONS + 16)          /* +1912 the NAM marker (a NAM preset id), +2304 u16 category colour by frame image */
 #define ICONS_COLOUR (ICONS + 2304)
 
 #define C555(r, g, b) ((u16)(((r) >> 3) << 10 | ((g) >> 3) << 5 | (b) >> 3))

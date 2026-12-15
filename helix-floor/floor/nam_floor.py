@@ -45,10 +45,39 @@ HEAP_A, HEAP_B = (0x96BA4, 0x9BA5F - 0xEB8), (0xE4466, 0xE674A - 0x6D8)   # afte
 PLACE_DM, PLACE_PM = 0x596, 0x1FA         # the amp placeholder's budgets (the instance's blocks)
 DM_LAYERS = (15, 0, 1, 2, 7, 8, 9)        # near rings in the instance's DM block
 PM_LAYERS = (16, 17, 18, 14)              # and in its PM block
-FLOOR_IR_FLAG, FLOOR_IR_TOP = 0x2AF982, 0x2B0201
+FLOOR_IR_FLAG, FLOOR_IR_TOP = 0x2AF982, 0x2B0201   # the stock User IR slots: 128 flags, then slot 1's top word
 FLOOR_DDR2, FLOOR_DDR2_END = 0x325E00, 0x328000   # after Heap 6's new place (stage_model.HEAP6_NEW), below heap c
-# The Floor's addresses for everything upstream keeps as module constants (the check uses them too)
-nm.IR_FLAG, nm.IR_TOP, nm.DDR2, nm.DDR2_END = FLOOR_IR_FLAG, FLOOR_IR_TOP, FLOOR_DDR2, FLOOR_DDR2_END
+# NAM_LITE_POOL=1 (both profiles: fn_profile.LITE): every Lite variant reads its capture from the Lite pool, a
+# private 128-slot copy of the store's Lite captures that the ARM's Lite feed keeps at the same DM address on both
+# DSPs, in a reserve at the top of each DSP's resource cache (DM CACHE_BASE, CACHE_WORDS words), just below AFB's Full
+# reserve. The pool has the stock layout: POOL_FLAG + s (s = 0..127) the flag, slot s's 2,048 words top-down from
+# POOL_TOP + s * 0x800. Off (the default): the stock IR slots, as every build before it.
+CACHE_BASE, CACHE_WORDS = 0xEE64FC, 0x400000      # DM address and size of a DSP's resource cache (0x11's handler)
+AFB_RESERVE = 0x3FCB00                            # AFB's Full reserve offset (nam_afb.RESERVE_OFFSET)
+POOL_WORDS = 128 + 128 * 0x800                    # 0x40080
+POOL_CAP = AFB_RESERVE - POOL_WORDS               # 0x3BCA80: the capacity the Lite feed caps both caches to
+FLOOR_POOL_FLAG = CACHE_BASE + POOL_CAP           # 0x12A2F7C
+FLOOR_POOL_TOP = FLOOR_POOL_FLAG + 128 + 0x7FF    # 0x12A37FB (slot 1's top word)
+assert FLOOR_IR_TOP - FLOOR_IR_FLAG == FLOOR_POOL_TOP - FLOOR_POOL_FLAG == 0x87F
+assert FLOOR_POOL_FLAG + POOL_WORDS == CACHE_BASE + AFB_RESERVE == 0x12E2FFC
+LITE_POOL = os.environ.get("NAM_LITE_POOL") == "1"
+LITE_FLAG, LITE_TOP = (FLOOR_POOL_FLAG, FLOOR_POOL_TOP) if LITE_POOL else (FLOOR_IR_FLAG, FLOOR_IR_TOP)
+# The Floor's addresses for everything upstream keeps as module constants (the check uses them too). IR_FLAG / IR_TOP
+# are where the Lite kernels read their capture (the kernel's n_chk: its only two sites).
+nm.IR_FLAG, nm.IR_TOP, nm.DDR2, nm.DDR2_END = LITE_FLAG, LITE_TOP, FLOOR_DDR2, FLOOR_DDR2_END
+
+
+def lite_span():
+    """[lo, hi) of the 128 slots' data where the Lite reads (exact: slot 1's bottom .. slot 128's top + 1)."""
+    return nm.IR_TOP - 0x7FF, nm.IR_TOP + 127 * 0x800 + 1
+
+
+def lite_words(pool):
+    """n_chk's two instructions (`R1 = IR_FLAG`, `R2 = IR_TOP`) as assembled for the stock IR slots (pool False) or the
+    Lite pool (True): [R1 word, R2 word], 48-bit. The only words the switch changes in a Lite kernel."""
+    flag, top = (FLOOR_POOL_FLAG, FLOOR_POOL_TOP) if pool else (FLOOR_IR_FLAG, FLOOR_IR_TOP)
+    secs, _ = sasm.assemble(f".section pm 0x1000\n    R1 = {flag:#x};\n    R2 = {top:#x};\n", "lite_words.asm")
+    return list(secs[0].words)
 
 # ------------------------------------------------------------------ the asm patches
 PATCHES = [
@@ -504,7 +533,7 @@ class Rig(nm.Rig):
         self.allowed = [(a, b) for a, b in a0]
         try:
             sd = (inst.sdram, inst.sdram + self.lay.sdram_words())
-            ir = (nm.IR_TOP - 0x800 + 1, nm.IR_TOP + 128 * 0x800)
+            ir = lite_span() if LITE_POOL else (nm.IR_TOP - 0x800 + 1, nm.IR_TOP + 128 * 0x800)
             for out, ei, ii, n, em, im in self.dma.log:
                 e0, e1 = sorted((ei, ei + (n - 1) * em))
                 i0, i1 = sorted((ii, ii + (n - 1) * im))

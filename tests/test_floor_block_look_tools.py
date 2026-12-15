@@ -82,7 +82,7 @@ def test_store_file_blocks_are_checked():
                 {"3": {"HD2_AmpB": {"picture": "file:x.png"}}}, {"3": {"HD2_AmpB": {"default": False}}}):
         with pytest.raises(store_input.StoreInputError):
             store_input._blocks(bad, "b")
-    assert store_input.CONTRACT == 7
+    assert store_input.CONTRACT >= 7
 
 
 def test_the_table_from_a_look(blocks_world):

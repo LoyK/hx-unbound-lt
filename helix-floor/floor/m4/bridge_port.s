@@ -35,7 +35,7 @@
 @ mutex, which is the order stock already takes the port's mutex in. Nothing takes BP_LOCK while holding a port's mutex.
 @
 @ Everything lives in the unused copy of the DSP program at the start of segment 2 (FINDINGS.md, "Where the relocated
-@ tables go"; NAM_TABLES_SDRAM keeps to 0x28001000..0x2800ea68), loaded with the image: the code and its literal pool
+@ tables go"; NAM_TABLES_SDRAM keeps to 0x28001000..0x2800eb98), loaded with the image: the code and its literal pool
 @ at BASE, then the data, which the build leaves as zeros.
 .syntax unified
 .thumb

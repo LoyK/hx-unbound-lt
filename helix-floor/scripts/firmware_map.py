@@ -3,6 +3,8 @@
 
   firmware_map.py check                       the map against itself and against the code (no firmware needed)
   firmware_map.py doc                         rewrite the tables in FIRMWARE_MAP.md from the JSON
+  firmware_map.py refs [--update]             the docs' file:line references against the files (check runs it too);
+                                              --update records the lines now cited once each cite has been checked by hand
   firmware_map.py stock  STOCK.hxf [--update] the stock-image facts the map names (segments, hook sites, zero ranges,
                                               no stock code naming our RAM); --update writes the hook sites' hashes
   firmware_map.py measure STOCK.hxf [--update] [MIX ...]
@@ -434,6 +436,20 @@ def measured_problems(m):
                 bad.append(f"mix {mix}: {name} {s:#x}..{e:#x} is in none of the zones {zones}")
         cave, tail = by_id[zones[0]], by_id[zones[1]]
         seg0_end, seg1_end = (h(a) + h(n) for a, n in rec["segments"][:2])
+        if "seg1_end_below_reserve" in rec:            # (the settings module in the reserve above Look A's place)
+            below = h(rec["seg1_end_below_reserve"])
+            if not any(p["module"] == "settings" and h(p["end"]) <= seg1_end and (seg1_end - h(p["end"])) < 4
+                       for p in rec["placements"]) or below > seg1_end:
+                bad.append(f"mix {mix}: segment 1 ends at {seg1_end:#x}, not with the settings module that waits in the reserve")
+            else:
+                seg1_end = below
+        if "hole_free" in rec:                         # (the store's builds: the hole between its modules and the rooms)
+            mods = {p["module"]: (h(p["start"]), h(p["end"])) for p in rec["placements"]}
+            low = max(e for n, (s, e) in mods.items() if n.startswith("store-"))
+            top = min(s for n, (s, e) in mods.items() if n in ("settings", "unbound-info", "ir-filter")
+                      and s < h(cave["end"]))
+            if rec["hole_free"] > top - low:
+                bad.append(f"mix {mix}: hole_free {rec['hole_free']}, the placements leave {top - low}")
         if rec["cave_free"] != h(cave["end"]) - seg0_end:
             bad.append(f"mix {mix}: cave_free {rec['cave_free']}, the segments say {h(cave['end']) - seg0_end}")
         look = h(by_id[m["measured"]["look_a_first"]]["start"])
@@ -459,6 +475,147 @@ def check(m=None):
     bad += message_clashes(m["messages"]) + code_check_problems(m) + flag_problems(m) + measured_problems(m)
     bad += setting_code_problems(m) + sdram_literal_problems(m) + input_problems(m)
     return bad
+
+
+# ---- the docs' file:line references against the files -----------------------------------------------------------
+
+DOCS = os.path.join(ROOT, "helix-floor", "docs")
+REFS = os.path.join(DOCS, "line_refs.json")
+# `path:12`, `path:12-15`, `path:12,15-17`, `path:12, 15`: a file name with one of these extensions, a colon, line numbers.
+CITE_RE = re.compile(r"(?<![A-Za-z0-9_./-])(?P<path>[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.(?:py|s|c|h|js|html|md|json|txt|toml|yml))"
+                     r":(?P<lines>\d+(?:-\d+)?(?:,\s?\d+(?:-\d+)?)*)(?![0-9A-Za-z_])")
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "build", "dist", ".pytest_cache"}
+
+
+def cites_in(text):
+    """[(path as written, [(first line, last line), ...], line number in text)] for every file:line reference in text."""
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        for mo in CITE_RE.finditer(line):
+            spans = []
+            for part in re.split(r",\s*", mo["lines"]):
+                a, _, b = part.partition("-")
+                spans.append((int(a), int(b or a)))
+            out.append((mo["path"], spans, n))
+    return out
+
+
+def ref_sources(docs=DOCS):
+    """{path relative to the root: text} of the documents whose references are checked: docs/*.md and firmware_map.json."""
+    out = {}
+    for n in sorted(os.listdir(docs)):
+        if n.endswith(".md") or n == "firmware_map.json":
+            out[os.path.relpath(os.path.join(docs, n), ROOT).replace("\\", "/")] = \
+                open(os.path.join(docs, n), encoding="utf-8", newline="").read().replace("\r\n", "\n")
+    return out
+
+
+def repo_files(root=ROOT):
+    """Every file under root (not the tool folders in SKIP_DIRS), as paths relative to it with /."""
+    out = []
+    for base, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        out += [os.path.relpath(os.path.join(base, n), root).replace("\\", "/") for n in sorted(names)]
+    return out
+
+
+def ref_lines(root, rel, cache):
+    if rel not in cache:
+        cache[rel] = open(os.path.join(root, rel), encoding="utf-8", errors="replace", newline="").read() \
+            .replace("\r\n", "\n").split("\n")
+        if cache[rel] and cache[rel][-1] == "":
+            cache[rel].pop()
+    return cache[rel]
+
+
+def ref_print(lines, a, b):
+    """(hash of the cited lines without their trailing blanks, the first non-blank one cut to 60 characters)."""
+    got = [x.rstrip() for x in lines[a - 1:b]]
+    first = next((x.strip() for x in got if x.strip()), "")
+    return [hashlib.sha1("\n".join(got).encode("utf-8")).hexdigest()[:10], first[:60]]
+
+
+def ref_scan(sources, root=ROOT, external=None):
+    """-> ({"file:first-last": {"where": [doc:line, ...], "print": [hash, text]}}, [problems]): every reference in the
+    sources resolved to a file under root (a path written short names the one file that ends with it), its lines in
+    range. References to files that are not in this repository must be named in `external`."""
+    external = external or {}
+    files, cache, found, bad = repo_files(root), {}, {}, []
+    for doc, text in sources.items():
+        for path, spans, n in cites_in(text):
+            where = f"{doc}:{n}"
+            hit = [f for f in files if f == path.lstrip("/") or f.endswith("/" + path.lstrip("/"))] if not path.startswith("/") else []
+            if len(hit) > 1 and path in hit:
+                hit = [path]
+            if not hit:
+                if os.path.basename(path) not in external:
+                    bad.append(f"{where}: {path} is no file of this repository (a file of another repository or of an earlier "
+                               "investigation note "
+                               f"goes in line_refs.json's `external`)")
+                continue
+            if len(hit) > 1:
+                bad.append(f"{where}: {path} could be any of {', '.join(hit[:4])}: write more of the path")
+                continue
+            lines = ref_lines(root, hit[0], cache)
+            for a, b in spans:
+                key = f"{hit[0]}:{a}" if a == b else f"{hit[0]}:{a}-{b}"
+                if not 1 <= a <= b <= len(lines):
+                    bad.append(f"{where}: {key} is outside the file ({len(lines)} lines)")
+                    continue
+                found.setdefault(key, {"where": [], "print": ref_print(lines, a, b)})["where"].append(where)
+    return found, bad
+
+
+def line_ref_problems(sources=None, root=ROOT, record=None):
+    """Every file:line reference in the docs names lines that read as they did when somebody last checked that they say
+    what the text says (line_refs.json: a hash and the first line of each cited span). Inserting or editing lines above
+    a cited span fails here, and so does a new reference nobody has recorded; `refs --update` records them again once
+    each has been looked at."""
+    sources = ref_sources() if sources is None else sources
+    if record is None:
+        record = json.load(open(REFS, encoding="utf-8")) if os.path.exists(REFS) else {"external": {}, "cites": {}}
+    found, bad = ref_scan(sources, root, record.get("external"))
+    cache = {}
+    for key, f in sorted(found.items()):
+        want = record["cites"].get(key)
+        where = f["where"][0] + (f" (and {len(f['where']) - 1} more)" if len(f["where"]) > 1 else "")
+        if want is None:
+            bad.append(f"{where}: {key} is not in line_refs.json: check that the lines say what the text says, then run "
+                       f"firmware_map.py refs --update")
+        elif want[0] != f["print"][0]:
+            path = key.rsplit(":", 1)[0]
+            moved = [n for n, x in enumerate(ref_lines(root, path, cache), 1) if x.strip()[:60] == want[1]] if want[1] else []
+            hint = (f"; `{want[1]}` is now at line {moved[0]}" if len(moved) == 1 else
+                    f"; `{want[1]}` is now at {len(moved)} places, first {moved[0]}" if moved else "; that text is gone")
+            bad.append(f"{where}: {key} read `{want[1]}` when it was recorded and does not now{hint}")
+    bad += [f"line_refs.json records {k}, which no document cites: run firmware_map.py refs --update"
+            for k in sorted(set(record["cites"]) - set(found))]
+    return bad
+
+
+def save_refs(record, path=REFS):
+    """line_refs.json: the header as indented json, then one line for each reference."""
+    head = json.dumps({k: v for k, v in record.items() if k != "cites"}, indent=1, ensure_ascii=False)
+    rows = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in sorted(record["cites"].items()))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(head[:-2] + ',\n "cites": {\n' + rows + "\n }\n}\n")
+
+
+def refs_main(update):
+    sources = ref_sources()
+    record = json.load(open(REFS, encoding="utf-8")) if os.path.exists(REFS) else {"external": {}, "cites": {}}
+    if not update:
+        return line_ref_problems(sources, ROOT, record)
+    found, bad = ref_scan(sources, ROOT, record.get("external"))
+    if bad:
+        return bad
+    new = {k: f["print"] for k, f in sorted(found.items())}
+    changed = sum(1 for k in new if record["cites"].get(k) != new[k])
+    gone = len(set(record["cites"]) - set(new))
+    record["cites"] = new
+    save_refs(record)
+    print(f"line_refs.json: {len(new)} references, {changed} new or changed, {gone} no longer cited")
+    return []
 
 
 # ---- the map against the stock image ----------------------------------------------------------------------------
@@ -618,7 +775,9 @@ def place(src, look):
                  for r in csv.DictReader(open(os.environ["NAM_NAMES"], encoding="utf-8"))}
     e0 = pa.get_entry_swapped(data, sm.E_MAIN)
     new0, _, _, addrs = sm.build_e0(e0, src_ni, nam["words"][2], len(nam["params"]), None, names, extras)
-    a1, a2, la, ca, cb, tcode, mirror, meter, fe, ck, ui, filt, hole, blk = addrs
+    a1, a2, la, ca, cb, tcode = addrs.a1, addrs.a2, addrs.la, addrs.ca, addrs.cb, addrs.tcode     # (stage_main.Addrs)
+    mirror, meter, fe, ck, ui, filt = addrs.mirror, addrs.meter, addrs.fe, addrs.ck, addrs.ui, addrs.filt
+    hole, sett, blk = addrs.hole, addrs.sett, addrs.blk
     im = sm.Image(new0)
     ends = [im.u32(sm.TAB1_END_PTR), a2 + 44 * pa._decode_thumb_movw(im.rd(sm.TAB2_CNT_INSN, 4))[1]]
     ends += [va + 48 * cnt for _, cnt, va in la]
@@ -626,7 +785,11 @@ def place(src, look):
            ("model-tables", min([a1, a2] + [va for _, _, va in la]), None),
            ("ir-title", ca, len(tcode))]
     out[1] = (out[1][0], out[1][1], max(ends) - out[1][1])
-    if hole:
+    if hole and addrs.sh:                              # the store's builds (stage_store): its modules from the hole's start
+        names = {"cmd": "store-cmd", "emmc": "store-core", "host": "store-host", "table": "store-table",
+                 "title": "store-title"}
+        out += [(names[n], a, b - a) for n, a, b in addrs.sh.used() if n in names]
+    elif hole:
         out.append(("tables-hole", hole[0], hole[1] - hole[0]))
     for name, mod in (("screen-mirror", mirror), ("dsp-meter", meter), ("ir-filter", filt)):
         if mod:
@@ -637,11 +800,18 @@ def place(src, look):
         out.append(("clk-stop", ck[0], len(ck[1])))
     if ui:
         out.append(("unbound-info", ui[0], len(ui[1])))
+    if sett:
+        out.append(("settings", sett[0], len(sett[1])))
     if blk:
         out.append(("block-look", blk[0], len(blk[1])))
     res = {"segments": [[hex(d), hex(n)] for _, _, n, d, _ in sm.segments(new0)],
+           **({"hole_free": addrs.sh.free()} if addrs.sh else {}),
            "placements": [{"module": n, "start": hex(s), "end": hex(s + size)} for n, s, size in sorted(out, key=lambda x: x[1])],
            "look": None}
+    if sett and sett[0] >= sm.RESERVE:                 # the settings module waits above Look A's place, behind zeros:
+        # what has to fit before Look A is segment 1 as it was plus every module that is not in the reserve
+        _, _, n1, d1, _ = sm.segments(e0)[1]
+        res["seg1_end_below_reserve"] = hex(max([d1 + n1] + [s + size for n, s, size in out if n != "settings" and d1 <= s < sm.RESERVE]))
     if look:
         import stage_look
         try:
@@ -675,9 +845,15 @@ def measure(m, hxf_path, only=None, work=None):
         got = json.loads(run([os.path.abspath(__file__), "_place", staged[key], "1" if rec["look_a"] else "0"],
                              env).strip().splitlines()[-1])
         seg0_end, seg1_end = (h(a) + h(n) for a, n in got["segments"][:2])
+        if "seg1_end_below_reserve" in got:            # (a settings module in the reserve is no reason for Look A not to fit)
+            seg1_end = h(got["seg1_end_below_reserve"])
         out[mix] = {"env": rec["env"], "look_a": rec["look_a"], "segments": got["segments"],
                     "placements": got["placements"], "cave_free": cave_end - seg0_end,
                     "before_look_a": look_at - seg1_end, "look_a_fits": seg1_end <= look_at}
+        if "seg1_end_below_reserve" in got:
+            out[mix]["seg1_end_below_reserve"] = got["seg1_end_below_reserve"]
+        if "hole_free" in got:
+            out[mix]["hole_free"] = got["hole_free"]
         if rec["look_a"]:
             assert got["look"]["fits"] == out[mix]["look_a_fits"], (mix, got["look"])
             if got["look"]["fits"]:
@@ -692,7 +868,8 @@ def measure_problems(m, built):
     bad = []
     for mix, got in built.items():
         rec = m["measured"]["mixes"][mix]
-        for k in ("segments", "placements", "cave_free", "before_look_a", "look_a_fits", "segments_with_look_a"):
+        for k in ("segments", "placements", "cave_free", "before_look_a", "look_a_fits", "segments_with_look_a",
+                  "seg1_end_below_reserve", "hole_free"):
             if rec.get(k) != got.get(k):
                 bad.append(f"mix {mix}: {k} is now {got.get(k)}, the map has {rec.get(k)}")
     return bad
@@ -770,8 +947,10 @@ def t_measured2(m):
             rows.append([f"`{name}`", r["note"], "", "", "not measured"])
             continue
         fits = "not asked" if not r["look_a"] else ("fits" if r["look_a_fits"] else "**does not fit**")
-        rows.append([f"`{name}`", r["note"], f"{r['cave_free']:,}", f"{r['before_look_a']:,}", fits])
-    return table(["Mix", "What", "Seg0 cave bytes free", "Bytes left before Look A's header", "Look A"], rows)
+        hole = f"{r['hole_free']:,}" if "hole_free" in r else ""
+        rows.append([f"`{name}`", r["note"], f"{r['cave_free']:,}", hole, f"{r['before_look_a']:,}", fits])
+    return table(["Mix", "What", "Seg0 cave bytes free", "Tables' hole bytes free", "Bytes left before Look A's header",
+                  "Look A"], rows)
 
 
 def t_placements(m):
@@ -875,7 +1054,9 @@ def main():
         return place(a[1], a[2] == "1")
     m = load()
     if a[:1] == ["check"]:
-        bad = check(m) + doc_problems(m)
+        bad = check(m) + doc_problems(m) + line_ref_problems()
+    elif a[:1] == ["refs"]:
+        bad = refs_main("--update" in a)
     elif a[:1] == ["doc"]:
         text, bad = render_doc(m, open(DOC, encoding="utf-8").read())
         with open(DOC, "w", encoding="utf-8", newline="\n") as f:

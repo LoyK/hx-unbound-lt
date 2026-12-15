@@ -604,15 +604,19 @@ class ChainDma:
     - timing: a chain starts `start` cycles after CPEP is written; a TCB takes
       `tcb + word * ICEP` cycles; its words land when it ends (an internal
       destination reads POISON until then, so a kernel that reads early fails);
-    - DMAC0 reads DMAS while the chain runs (and EXTS for writes); clearing DEN stops it.
+    - DMAC0 reads DMAS while the chain runs (and EXTS for writes); clearing DEN stops it;
+    - `read_cost` cycles are added to every DMAC0 read while a transfer runs (a status
+      read that waits on the busy port; 0, the default, adds none). The fraction is
+      carried, so `sim.cycles` stays an integer.
 
     mode: "ok"; "stall" (a chain never ends); "nocopy" (ends, moves nothing).
     `cycles_busy` sums the time the channel was busy (the DMA time of the calls).
     """
     POISON = 0x7FC0BAD0
 
-    def __init__(self, sim, mode="ok", start=20, tcb=40, word=2.1):
+    def __init__(self, sim, mode="ok", start=20, tcb=40, word=2.1, read_cost=0):
         self.sim, self.mode, self.c_start, self.c_tcb, self.c_word = sim, mode, start, tcb, word
+        self.c_read, self.read_milli = read_cost, 0
         self.rd0, self.wr0 = sim.rd, sim.wr
         sim.rd, sim.wr = self.rd, self.wr
         self.active, self.due, self.cur, self.t0 = False, None, None, 0
@@ -696,6 +700,12 @@ class ChainDma:
     def rd(self, a):
         if self.active and self.sim.cycles >= self.due:
             self.advance()
+        if self.c_read and self.active and (a & 0xFFFFFFFF) == DMAC0:
+            self.read_milli += round(self.c_read * 1000)        # (integer thousandths: no float drift)
+            n, self.read_milli = divmod(self.read_milli, 1000)
+            self.sim.cycles += n
+            if self.sim.cycles >= self.due:
+                self.advance()
         return self.rd0(a)
 
 

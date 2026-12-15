@@ -39,7 +39,10 @@
  * Global Settings: a dark title bar with the mark, the title and the version smaller; six wide cards, each category's
  * picture in a dark box at the left and its name beside it, the chosen one (its name widget white) purple; "Page n of m"
  * (from the knob panel's page marker) beside the knobs' title. lp_gs places the widgets as the view shows and puts them
- * back as it hides; lp_settings stands in the view's layer node for its paint.
+ * back (where the stock's grid has them) as it hides; lp_settings stands in the view's layer node for its paint. With
+ * the build's Unbound category (settings.py: a 4 x 2 grid, seven categories) the cards are four a row, narrower, each
+ * picture over its name; the seventh's picture and name are the settings module's, which places them from its
+ * neighbours'. The joystick moves on the stock's grid either way.
  *
  * With the joystick left of the models the stock takes them away: the grid then shows the category's first eight from
  * the model table, and the bar its types. In both, and with the joystick on the types, only what the DSP has no room for
@@ -315,10 +318,20 @@ FAR __attribute__((used)) static u32 lp_handler(u32 event, u32 shown, u32 view)
 #define GS_VERSION 0x28188870u
 #define GS_LABELS 0x28188b10u           /* the six category names, 0x30 apart, and their pictures, 0x24 apart */
 #define GS_PICTURES 0x28188948u
-#define TAB_X(i) (16 + 260 * ((i) % 3))
-#define TAB_Y(i) (68 + 116 * ((i) / 3))
-#define TAB_W 248
+#define GS_PLACES 0x28083618u           /* the stock's grid places by category: u32[6] x, picture y (+0x18), name y
+                                         * (+0x30) */
+#define GS_MAP 0x280c4450u              /* the stock's grid: a category per cell; its 7th byte (padding, 0) is 6 when
+                                         * the settings module made it 4 x 2 with its Unbound category in that cell */
+#define SEVEN (R8(GS_MAP + 6) == 6)
+#define TABS (SEVEN ? 7 : 6)
+#define TAB_X(i) (SEVEN ? 16 + 195 * ((i) % 4) : 16 + 260 * ((i) % 3))
+#define TAB_Y(i) (68 + 116 * ((i) / (SEVEN ? 4 : 3)))
+#define TAB_W (SEVEN ? 183 : 248)
 #define TAB_H 104
+#define BOX_X (SEVEN ? 57 : 12)         /* the picture's 68 x 56 box in a card: at the left, or over the name */
+#define BOX_Y (SEVEN ? 10 : 24)
+#define LABEL_X (SEVEN ? 91 : 166)      /* the name's top centre in a card */
+#define LABEL_Y (SEVEN ? 74 : 40)
 
 static void set_font(u32 w, u32 height, u32 style, int x, int y)
 {
@@ -332,9 +345,10 @@ FAR static void place_gs(int ours)
 {
     ((void (*)(void))0x2808ee39)();
     for (int i = 0; i < 6; i++) {
-        int x = 199 + 201 * (i % 3), y = i < 3 ? 124 : 249;
-        set(GS_PICTURES + 0x24 * i, IMAGE, (u32)(ours ? TAB_X(i) + 46 : x), ours ? TAB_Y(i) + 52 : y);
-        set(GS_LABELS + 0x30 * i, TEXT, (u32)(ours ? TAB_X(i) + 166 : x), ours ? TAB_Y(i) + 40 : y + 34);
+        u32 x = R32(GS_PLACES + 4 * i);
+        int y = (int)R32(GS_PLACES + 0x18 + 4 * i), name_y = (int)R32(GS_PLACES + 0x30 + 4 * i);
+        set(GS_PICTURES + 0x24 * i, IMAGE, ours ? (u32)(TAB_X(i) + BOX_X + 34) : x, ours ? TAB_Y(i) + BOX_Y + 28 : y);
+        set(GS_LABELS + 0x30 * i, TEXT, ours ? (u32)(TAB_X(i) + LABEL_X) : x, ours ? TAB_Y(i) + LABEL_Y : name_y);
     }
     set_font(GS_TITLE, ours ? 30 : 50, ours ? 1 : 4, ours ? 44 : 4, ours ? 12 : 4);
     set_font(GS_VERSION, ours ? 23 : 30, ours ? 0 : 3, ours ? 788 : 780, ours ? 16 : 20);
@@ -649,7 +663,16 @@ static void tab_box(int i, int *x, int *y)
     *y = TAB_Y(i);
 }
 
-static u16 tab_ground(int i) { return R32(LABELS + 0x30 * i + 0x1c) == 0xffffff ? CHOSEN : CARD; }
+/* the seventh (Unbound: its name is the settings module's) is chosen when none of the six is */
+FAR static u16 tab_ground(int i)
+{
+    if (i < 6)
+        return R32(LABELS + 0x30 * i + 0x1c) == 0xffffff ? CHOSEN : CARD;
+    for (int k = 0; k < 6; k++)
+        if (R32(LABELS + 0x30 * k + 0x1c) == 0xffffff)
+            return CARD;
+    return CHOSEN;
+}
 
 #define CATEGORIES 0x281897ccu          /* its text widgets, eight rows 0x30 apart: +0x18 style (1 chosen), +0x1c colour, */
 #define TYPES 0x28189c14u               /* +0x2a shown, +0x2c surface */
@@ -720,6 +743,20 @@ static int inside(int x, int y, u32 w, u32 h, int bx, int by, int bw, int bh)
     return x >= bx && x + (int)w <= bx + bw && y >= by && y + (int)h <= by + bh;
 }
 
+/* a black clear on Global Settings: the bar's colour, or a card's outside its picture's box */
+FAR static void settings_fill(u32 *regs, int x, int y, u32 w, u32 h)
+{
+    int bx, by;
+    if (inside(x, y, w, h, 0, 0, 800, BAR_ROWS))
+        regs[7] = C888(TOPBAR);
+    for (int i = 0; i < TABS; i++) {
+        tab_box(i, &bx, &by);
+        if (inside(x, y, w, h, bx + 2, by + 2, TAB_W - 4, TAB_H - 4) &&
+            !inside(x, y, w, h, bx + BOX_X, by + BOX_Y, 68, 56))
+            regs[7] = C888(tab_ground(i));
+    }
+}
+
 /* regs: the rectangle routine's saved r0..r3, r4, lr, then its stack: height, colour, anchor */
 __attribute__((used)) static void fill(u32 *regs)
 {
@@ -754,15 +791,8 @@ __attribute__((used)) static void fill(u32 *regs)
                         regs[7] = C888(model_ground(side, i, &e));
                 }
         }
-        if (R32(SETTINGS_NODE) & 1) {
-            if (inside(x, y, w, h, 0, 0, 800, BAR_ROWS))
-                regs[7] = C888(TOPBAR);
-            for (int i = 0; i < 6; i++) {
-                tab_box(i, &bx, &by);
-                if (inside(x, y, w, h, bx + 2, by + 2, TAB_W - 4, TAB_H - 4) && !inside(x, y, w, h, bx + 12, by + 24, 68, 56))
-                    regs[7] = C888(tab_ground(i));
-            }
-        }
+        if (R32(SETTINGS_NODE) & 1)
+            settings_fill(regs, x, y, w, h);
         return;
     }
     regs[7] = recolour(w, h, colour);
@@ -899,28 +929,29 @@ FAR static void title_bar(u16 *fb)
     mark(fb);
 }
 
-/* the title bar and the six category cards, each unless it is there: the card's own pixels tell, and a row through its
+/* the title bar and the category cards, each unless it is there: the card's own pixels tell, and a row through its
  * text. A card holds a black box for its picture */
 FAR static void corners(u16 *p, int w, int h, u16 c, int black);
 
 FAR static void settings_cards(u16 *fb)
 {
     title_bar(fb);
-    for (int i = 0; i < 6; i++) {
+    int w = TAB_W, bx = BOX_X, by = BOX_Y, name = LABEL_Y + 12, from = SEVEN ? 6 : 90;
+    for (int i = 0; i < TABS; i++) {
         int x, y;
         tab_box(i, &x, &y);
         u16 c = tab_ground(i), edge = c == CHOSEN ? CHOSEN_EDGE : c;
         volatile u16 *p = fb + y * 800 + x;
         /* the knob panel, painted after this view, clears the title's old place over a card: its lower corners tell */
-        if (p[52 * 800 + 4] != c || p[52 * 800] != edge || p[100 * 800 + 4] != c || p[100 * 800 + TAB_W - 5] != c ||
-            p[8 * 800 + 124] != c || holes(p + 52 * 800 + 90, TAB_W - 96))
-            rounded(fb, x, y, TAB_W, TAB_H, c, edge, 0);
-        if (p[52 * 800 + 13] == c)                          /* the picture's box: black behind and round the picture */
-            for (int j = 24; j < 80; j++)
-                for (int k = 12; k < 80; k++)
+        if (p[52 * 800 + 4] != c || p[52 * 800] != edge || p[100 * 800 + 4] != c || p[100 * 800 + w - 5] != c ||
+            p[8 * 800 + bx + 112] != c || holes(p + name * 800 + from, w - 6 - from))
+            rounded(fb, x, y, w, TAB_H, c, edge, 0);
+        if (p[(by + 28) * 800 + bx + 1] == c)               /* the picture's box: black behind and round the picture */
+            for (int j = by; j < by + 56; j++)
+                for (int k = bx; k < bx + 68; k++)
                     if (p[j * 800 + k] == c)
                         p[j * 800 + k] = 0;
-        corners((u16 *)p + 24 * 800 + 12, 68, 56, c, 1);    /* its corners the card's */
+        corners((u16 *)p + by * 800 + bx, 68, 56, c, 1);    /* its corners the card's */
     }
 }
 
@@ -1237,7 +1268,7 @@ FAR __attribute__((used)) static u32 lp_settings(u32 frame, u32 b, u32 c, u32 d)
 
 #define ICONS 0x29a00000u               /* the block picture store in RAM (m4/focus_emmc.s): "HXPI", +4 u16 size, +6 u16
                                          * preset ids, +12 u16 pictures, +14 u16 sectors a picture, +144 u16 picture[id],
-                                         * +1912 the NAM block's id; the pictures from 5120 on */
+                                         * +1912 the NAM marker (a NAM preset id); the pictures from 5120 on */
 
 /* preset id's picture in the store (its address and side), or 0; the NAM block has none of its own */
 FAR static u32 stored_picture(u32 id, int *side)
