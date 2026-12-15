@@ -2947,7 +2947,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:492-507",
    "evidence": "CODE",
-   "evidence_note": "tests/test_floor_emulator.py:46-52"
+   "evidence_note": "tests/test_floor_emulator.py:123-129"
   },
   {
    "id": "block-look-module",

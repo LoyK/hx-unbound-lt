@@ -7,7 +7,7 @@
   "nam_inventory.py": "hx-edit-unbound, src/"
  },
  "cites": {
-  "EDITOR.md:35": ["387d7a1849", "Pair it with HX Edit Unbound [PR #28](https://github.com/Sud"],
+  "EDITOR.md:35": ["e3399bb6ee", "Pair it with HX Edit Unbound [v0.7.6](https://github.com/Sud"],
   "REVIEW-2026-11-12.md:36": ["8f42261857", "The amended handler still needs a deliberate hardware valida"],
   "floor-web/floor-worker.js:219-223": ["f7a6fd5001", "var TESTED = {          // mix -> MD5 of the build that was "],
   "floor-web/floor-worker.js:236-241": ["7e1e21e166", "var BASE_ENV = {"],
@@ -884,7 +884,7 @@
   "helix-floor/floor/unbound_info.py:82": ["85599c95f6", "(0x280ee594, \"08b501f0c7ff01f003fe\", \"the editor's command r"],
   "src/ramboot/ramboot.h:22-30": ["73fb4d3085", "#define RB_STUB_ADDR    0x10090000u"],
   "src/ramboot/usb_mon.h:5-9": ["d28195416e", "* control one, polled, full speed. The computer asks with ve"],
-  "tests/test_floor_emulator.py:46-52": ["f9a4d25573", "# The storeless pedal + meter + Look A layout (NAM_TABLES_SD"],
+  "tests/test_floor_emulator.py:123-129": ["f9a4d25573", "# The storeless pedal + meter + Look A layout (NAM_TABLES_SD"],
   "tests/test_floor_manifest.py:213-221": ["859884b728", "def test_place_is_free():"],
   "tests/test_floor_tables_sdram.py:103": ["910ebcf0af", "stock = os.environ.get(\"HX_FLOOR_HXF\")"],
   "tests/test_floor_tables_sdram.py:46-48": ["cf386da27a", "\"NAM_DSP_COST\": \"3250\", \"NAM_DSP_METER\": \"1\","]
