@@ -4,14 +4,14 @@ The maintained desktop companion is **[HX Edit Unbound](https://github.com/Suddl
 
 We keep the firmware here and desktop workflow there. That lets Suddl3 and savedadodo (Red Dragon) preserve the Floor's tested workflow while reviewing upstream features on their merits. We continue crediting the source projects and contributing useful fixes upstream. A fork is a maintained integration boundary, not a claim to have written the underlying editor or NAM engine.
 
-## Current released contract — December 9, 2026
+## Current released contract — December 14, 2026
 
 | Component | Version/contract |
 | --- | --- |
 | Official desktop prerequisite | Windows Line 6 HX Edit 3.82 and drivers |
 | Official firmware input | Helix Floor 3.80.0, built locally; never distribute a patched `.hxf` |
 | NAM block | Normal `HD2_AmpNAMLite`, preset ID 380, original eight parameters |
-| Floor editor | [HX Edit Unbound v0.8.2](https://github.com/Suddl3/hx-edit-unbound/releases/tag/v0.8.2) or later from `main` |
+| Floor editor | [HX Edit Unbound v0.9.0](https://github.com/Suddl3/hx-edit-unbound/releases/tag/v0.9.0) or later from `main` |
 | Setup/documentation channel | [`setup.ps1` and `start.ps1`](https://github.com/Suddl3/hx-edit-unbound/blob/main/docs/FLOOR-SETUP.md) on editor `main` |
 | Converter | `andreidevs/helix-lt-nam` tools at `c948347`; not LT firmware for the Floor |
 
@@ -38,11 +38,11 @@ Pair it with HX Edit Unbound [v0.7.6](https://github.com/Suddl3/hx-edit-unbound/
 
 ### NAM Pedal
 
-HX Edit Unbound v0.7.9 or later can switch a selected NAM block to NAM Pedal for a Pedal capture version and back again, while preserving the block's knobs. The firmware option remains experimental and off by default. The editor workflow is implemented, but its current README says the NAM Pedal firmware pairing has not been tested on hardware.
+HX Edit Unbound v0.7.9 or later can switch a selected NAM block to NAM Pedal (`HD2_AmpNAMPedal`, preset ID 768) for a Pedal capture version and back again, while preserving the block's knobs. In the firmware builder it comes with NAM Lite 16 / 14 under **NAM Pedal and Lite blocks**, ticked by default; for a PC build it is `NAM_PEDAL=1`. The editor's current README still lists the NAM Pedal firmware as not tested.
 
 ### IR / NAM slot filter (`NAM_IR_FILTER=1`)
 
-This firmware option changes knob stepping and the first slot chosen when a model is added on the Floor. The editor does not need a special pairing change: slot values sent directly by the editor, presets, or snapshots are accepted as-is. The editor still verifies and manages the chosen slot itself.
+This PC-build option (not in the builder) changes knob stepping, and the first slot a block starts on when it is given a model, whether on the Floor or by the editor. The editor needs no special pairing change: it then sets the slot directly, and slot values sent by the editor, presets or snapshots are taken as they are. The editor still verifies and manages the chosen slot itself.
 
 ### NAM tables in SDRAM (`NAM_TABLES_SDRAM=1`)
 
@@ -50,11 +50,15 @@ This changes where the firmware stores its model tables and frees code-cave spac
 
 ### Look A, Floor art, and `.live.json`
 
-**New screens (Look A)** is a firmware-builder preview option and requires the builder's DSP meter / Focus View option. HX Edit Unbound v0.8.0 or later can send the Floor's gear pictures, capture pictures, scenes, and later look changes from its **Art packs** / **Floor look** pages.
+HX Edit Unbound v0.8.0 or later can send the Floor's gear pictures, capture pictures and scenes, and later look changes, from its **Art packs** / **Floor look** pages. This needs firmware built with **DSP meter and Focus View** (ticked by default in the builder). **New screens (Look A)** is an optional builder preview that also needs the DSP meter; with it the same pictures appear in the block tiles and the model list.
 
 The first send or a write needs the small `*.live.json` developer file downloaded beside the built firmware. It records the addresses and firmware hash for that exact build; do not reuse one from another image. Reading the Floor's current art status uses the firmware's identify query and does not need this file. The editor asks for the file when a write needs it.
 
-Look A and the art workflow have more limited hardware coverage than the normal NAM editor contract. Keep the builder and editor warnings: the current builder mixes were emulator-tested, an earlier Look A build ran on one Floor, and the editor's full art send is documented as experimental.
+Look A and the art workflow have more limited hardware coverage than the normal NAM editor contract. Keep the builder and editor warnings: the current builder mixes with Look A were emulator-tested, an earlier Look A build ran on one Floor, and the first full art send takes about 40 minutes and a restart of the Floor.
+
+### Live look (preview)
+
+**Live look (preview)** in the firmware builder lets HX Edit Unbound v0.9.0 or later change Focus View's look on the Floor while HX Edit stays open, including a look for one block in one preset. It needs **DSP meter and Focus View** and that build's `.live.json`. On the editor side it is off unless you turn it on (one command, see the [setup guide](https://github.com/Suddl3/hx-edit-unbound/blob/main/docs/FLOOR-SETUP.md#live-look-preview)), and `setup.ps1` downloads the link bridge file it uses. It has run on one Floor so far. Without it, looks wait for **Apply now** or for HX Edit to close, as before.
 
 ## Updating and cooperating
 
