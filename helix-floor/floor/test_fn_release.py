@@ -181,6 +181,7 @@ import json
 import os
 import re
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -1158,14 +1159,18 @@ def test_build_needs_only_stock():
     images moved out of helix-floor/build, s4 == RELEASE_S4_MD5 and rc 0; no process of it opens an earlier image, a
     file of helix-floor/build or a file outside the worktree, the temporary folders (its own and tempfile's) and
     Python's, but the stock .hxf; every module it loads is the worktree's, its own temporary folder's (the audit hook) or
-    Python's. The overlay-on build (NAM_FN_OVERLAY and NAM_FULL_A2 set) ends with rc 0 (the overlay's reference checks
-    included); only the overlay's own code opens an earlier image."""
+    Python's (its install, or its per-user package folder when that is on). The overlay-on build (NAM_FN_OVERLAY and
+    NAM_FULL_A2 set) ends with rc 0 (the overlay's reference checks included); only the overlay's own code opens an
+    earlier image."""
     res, why = build_res()
     if res is None:
         print(f"SKIP test_build_needs_only_stock: {why}")
         return
     stock, ov, _a2 = res
-    py = sorted({os.path.normpath(p) for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)})
+    py = {os.path.normpath(p) for p in (sys.prefix, sys.base_prefix, sys.exec_prefix)}
+    if site.ENABLE_USER_SITE:              # a per-user package folder (Microsoft Store Python installs there)
+        py.add(os.path.normpath(site.getusersitepackages()))
+    py = sorted(py)
     stage, rc, _log, audit = fn6c_build(None)
     tmp = os.path.dirname(stage)
     assert rc == 0 and md5(os.path.join(stage, "floor2_s4.l6ia")) == RELEASE_S4_MD5, (rc, RELEASE_S4_MD5)

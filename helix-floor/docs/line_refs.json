@@ -863,7 +863,7 @@
   "helix-floor/floor/stage_splash.py:65-69": ["d383e0b74b", "assert len(new9) == len(e9), \"Entry 9 changed length\""],
   "helix-floor/floor/store_input.py:69": ["f38eddd408", "MAX_ICON_SIZE = 44              # the signal-flow frame's in"],
   "helix-floor/floor/test_floor_look.py:26-30": ["753e5c510b", "# Look A's change to the module (look_panel_live.PICTURE_OLD"],
-  "helix-floor/floor/test_fn_release.py:971": ["82141f810d", "_LOG = os.environ.get(\"HX_AUDIT_LOG\")"],
+  "helix-floor/floor/test_fn_release.py:972": ["82141f810d", "_LOG = os.environ.get(\"HX_AUDIT_LOG\")"],
   "helix-floor/floor/test_look_boot.py:130": ["e70617cde5", "w(upright + 4, struct.pack(\"<4i\", 333, 0, 1, 350))"],
   "helix-floor/floor/test_look_header.py:240": ["70f6799c4e", "allowed.append((0x29F8F000, 0x29F8F000 + 2 * 52 * 16))      "],
   "helix-floor/floor/test_look_panel.py:1117-1118": ["ce73a75414", "assert [bytes(mu.mem_read(0x281344CC + 0x68 * 3 + 26 * i, 7)"],
