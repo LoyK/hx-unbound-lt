@@ -116,7 +116,7 @@ IR-name title, then while there is room the screen mirror, the DSP meter and the
 fit, plus the modules that always go there, is appended **after segment 1**, from `0x1008ba38`: the Focus View reader
 (2,652 bytes), the clock-stop wrappers (176 bytes), the screen mirror on pedal builds (1,572 bytes), the editor info
 module (at most 404 bytes, 416 with the IR filter's name) and the IR filter when the cave is full [code]. The block-look
-module (344 bytes, `block_look.py`, with the Focus View reader) goes in the cave when it fits (the pedal + meter mixes
+module (292 bytes, `block_look.py`, with the Focus View reader) goes in the cave when it fits (the pedal + meter mixes
 and NAM Full's), else last after segment 1 (the meter mixes without the pedal); it changes only two instructions of the
 Focus View reader, whose layout stays fixed [emulator]. Look A (savedadodo's) does not move: its header module starts at
 `0x1008cd00`, its reset stub at `0x1008e4e0`, its panel at `0x1008e540`, and it keeps `0x10091000..0x10092000` free
@@ -302,13 +302,13 @@ builder mix each row measures; each is measured without the boot picture and the
 | `MLI` | builder: meter + Look A + IR/NAM filter | 16 | 38,812 | 1,980 | fits |
 | `PMNLI` | builder: everything + Look A + IR/NAM filter (the SPMNLCI image) | 952 | 39,388 | 408 | fits |
 | `PMLI` | builder: pedal + meter + Look A + IR/NAM filter, no real names | 952 | 39,388 | 408 | fits |
-| `MV` | builder: meter + live look | 16 | 38,908 | 1,636 | not asked |
-| `PMV` | builder: pedal + meter + live look | 608 | 39,484 | 408 | not asked |
-| `MLV` | builder: meter + Look A + live look | 16 | 38,908 | 1,636 | fits |
-| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 608 | 39,484 | 408 | fits |
-| `PMNLV+tables` | builder without the store: everything + Look A + live look (the SPMNLV image: the tables and the bridge port share the Entry 2 copy) | 608 |  | 0 | fits |
-| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 38,812 | 1,636 | fits |
-| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 608 | 39,388 | 408 | fits |
+| `MV` | builder: meter + live look | 16 | 38,908 | 1,688 | not asked |
+| `PMV` | builder: pedal + meter + live look | 660 | 39,484 | 408 | not asked |
+| `MLV` | builder: meter + Look A + live look | 16 | 38,908 | 1,688 | fits |
+| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 660 | 39,484 | 408 | fits |
+| `PMNLV+tables` | builder without the store: everything + Look A + live look (the SPMNLV image: the tables and the bridge port share the Entry 2 copy) | 660 |  | 0 | fits |
+| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 38,812 | 1,688 | fits |
+| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 660 | 39,388 | 408 | fits |
 <!-- END TABLE -->
 
 Every builder mix with the store and Look A leaves 408 bytes before Look A's header with NAM Pedal (segment 1 ends
@@ -486,7 +486,7 @@ module landed in each mix:
 | `MV` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
 | `MV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `MV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
-| `MV` | block-look | `0x1008c544..0x1008c69c` | 344 |
+| `MV` | block-look | `0x1008c544..0x1008c668` | 292 |
 | `MV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMV` | guard-hook | `0x10011870..0x100119a4` | 308 |
 | `PMV` | store-cmd | `0x100119a4..0x10013148` | 6,052 |
@@ -498,7 +498,7 @@ module landed in each mix:
 | `PMV` | unbound-info | `0x1001ef7c..0x1001f11c` | 416 |
 | `PMV` | ir-title | `0x1001f40c..0x1001f454` | 72 |
 | `PMV` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
-| `PMV` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMV` | block-look | `0x1001fc48..0x1001fd6c` | 292 |
 | `PMV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `PMV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
 | `PMV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
@@ -516,7 +516,7 @@ module landed in each mix:
 | `MLV` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
 | `MLV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `MLV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
-| `MLV` | block-look | `0x1008c544..0x1008c69c` | 344 |
+| `MLV` | block-look | `0x1008c544..0x1008c668` | 292 |
 | `MLV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNLV` | guard-hook | `0x10011870..0x100119a4` | 308 |
 | `PMNLV` | store-cmd | `0x100119a4..0x10013148` | 6,052 |
@@ -528,7 +528,7 @@ module landed in each mix:
 | `PMNLV` | unbound-info | `0x1001ef7c..0x1001f11c` | 416 |
 | `PMNLV` | ir-title | `0x1001f40c..0x1001f454` | 72 |
 | `PMNLV` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
-| `PMNLV` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMNLV` | block-look | `0x1001fc48..0x1001fd6c` | 292 |
 | `PMNLV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `PMNLV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
 | `PMNLV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
@@ -537,7 +537,7 @@ module landed in each mix:
 | `PMNLV+tables` | tables-hole | `0x100119a4..0x1001f40c` | 55,912 |
 | `PMNLV+tables` | ir-title | `0x1001f40c..0x1001f484` | 120 |
 | `PMNLV+tables` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
-| `PMNLV+tables` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMNLV+tables` | block-look | `0x1001fc48..0x1001fd6c` | 292 |
 | `PMNLV+tables` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `PMNLV+tables` | clk-stop | `0x1008c494..0x1008c544` | 176 |
 | `PMNLV+tables` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
@@ -558,7 +558,7 @@ module landed in each mix:
 | `MLIV` | dsp-meter | `0x1001f82c..0x1001fff0` | 1,988 |
 | `MLIV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `MLIV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
-| `MLIV` | block-look | `0x1008c544..0x1008c69c` | 344 |
+| `MLIV` | block-look | `0x1008c544..0x1008c668` | 292 |
 | `MLIV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNLIV` | guard-hook | `0x10011870..0x100119a4` | 308 |
 | `PMNLIV` | store-cmd | `0x100119a4..0x10013148` | 6,052 |
@@ -571,7 +571,7 @@ module landed in each mix:
 | `PMNLIV` | ir-filter | `0x1001f11c..0x1001f40c` | 752 |
 | `PMNLIV` | ir-title | `0x1001f40c..0x1001f454` | 72 |
 | `PMNLIV` | dsp-meter | `0x1001f484..0x1001fc48` | 1,988 |
-| `PMNLIV` | block-look | `0x1001fc48..0x1001fda0` | 344 |
+| `PMNLIV` | block-look | `0x1001fc48..0x1001fd6c` | 292 |
 | `PMNLIV` | focus-view-reader | `0x1008ba38..0x1008c494` | 2,652 |
 | `PMNLIV` | clk-stop | `0x1008c494..0x1008c544` | 176 |
 | `PMNLIV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
@@ -624,7 +624,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `stock-seg1-kernel` | `0x10088a30..0x10089a38` | 4,104 B | stock |  | seg1: the RTOS kernel code. | stock |
 | · · `stock-seg1-buffers` | `0x10089a38..0x1008ba38` | 8,192 B | stock |  | Two 0x1000 buffers at the end of seg1 used by sysEcom/USB code (0x2810bf34). | stock |
 | · `seg1-tail` | `0x1008ba38..0x10092000` | 25 KB | shared |  | After segment 1: the 26,056 bytes of bank 2 that stock leaves alone. stage_main.py appends modules from its start (Focus View reader, clock-stop wrappers, screen mirror … | Floor |
-| · · `focus-emmc-module` | `0x1008ba38..0x1008c494` | 2,652 B | focus-view | NAM_EMMC_ART=1 (needs NAM_DSP_METER=1) | focus_emmc module, 2652 B at the fixed address after seg1 (fe_hook +0, fe_img +0x540, literals +0x880, fp_ret +0x9f0, fe_pre +0xa00) | Floor |
+| · · `focus-emmc-module` | `0x1008ba38..0x1008c494` | 2,652 B | focus-view | NAM_EMMC_ART=1 (needs NAM_DSP_METER=1) | focus_emmc module, 2652 B at the fixed address after seg1 (fe_hook +0, nam_slot +0x4c4, fe_img +0x540, literals +0x880, fp_ret +0x9f0, fe_pre +0xa00) | Floor |
 | · · · `focus-emmc-dm-cfg-p` | `0x1008c2b8..0x1008c2bc` | 4 B | focus-view | NAM_EMMC_ART=1 | dm_cfg_p: the meter's dm_cfg address, written by the build (inside the focus_emmc module) | code |
 | · · · `focus-emmc-focus-fill-p` | `0x1008c2bc..0x1008c2c0` | 4 B | focus-view | NAM_EMMC_ART=1 | the meter's focus_fill\|1 (inside the focus_emmc module) | code |
 | · · · `focus-emmc-fi-state` | `0x1008c2c0..0x1008c2c4` | 4 B | focus-view | NAM_EMMC_ART=1 | fi_state: icon store 0/1/2 (inside the focus_emmc module) | code |
@@ -691,7 +691,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · `sdram-top` | `0x29822b44..0x2a000000` | 8,053 KB | shared |  | The top 7.9 MB of SDRAM, which no stock code names. Everything of ours that lives in SDRAM is here: the Focus View store copies and caches from 0x29900000, the developer … | Floor |
 | · · `ram-art-pics` | `0x29900000..0x29eff800` | 6,142 KB | live-tools | auto/floor_ram_art.py | All HX Edit pictures in RAM (end = assert limit CODE-0x1800); read at every Focus View paint until power cycle. | Floor |
 | · · `focus-hdr` | `0x29900000..0x29901800` | 6,144 B | focus-view | NAM_EMMC_ART=1 | Picture-store header copy (12 sectors), read once a boot at the first Focus View paint; kept until power cycle. | code |
-| · · · `focus-hdr-capture-slots` | `0x29900700..0x29900800` | 256 B | focus-view | NAM_EMMC_ART=1; written by auto/floor_look.py | Capture slot table in the picture-store header copy: u16 picture[128] by NAM capture slot (header +1792; +1784 holds the NAM block's id + 1). | emulator |
+| · · · `focus-hdr-capture-slots` | `0x29900700..0x29900800` | 256 B | focus-view | NAM_EMMC_ART=1; written by auto/floor_look.py | Capture slot table in the picture-store header copy: u16 picture[128] by a NAM block's Model number (header +1792; +1784 holds the NAM marker: a NAM preset id + 1, 0 … | emulator |
 | · · · `focus-bg-hdr` | `0x29900800..0x29901800` | 4,096 B | focus-view | NAM_EMMC_ART=1 | Background section inside HDR (HDR + BG_HDR 2048); look_panel_live/floor_look/floor_emmc_art rewrite its rows (+14) and mode (+16) in place. | code |
 | · · · · `look-a-bg-header-use` | `0x29900800..0x29900810` | 16 B | look-a | Look A | BG_AT: the focus_emmc picture module's "HXBG" background header in RAM (focus_emmc's HDR copy at 0x29900000 + 2048); Look A reads the magic and rewrites the word at +12 … | code |
 | · · `focus-stb` | `0x29902000..0x29902400` | 1,024 B | focus-view | NAM_EMMC_ART=1 | Per-preset scene table copy (2 sectors), read at the first background. | code |
@@ -702,7 +702,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · `focus-bgcache` | `0x29940000..0x299c0000` | 512 KB | focus-view | NAM_EMMC_ART=1 (store with an HXBG section) | One background; the read is capped at 1024 sectors (0x80000), so BGMAX 0xc0000 is never reached. | code |
 | · · `focus-icon-tbl` | `0x29a00000..0x29f00000` | 5,120 KB | focus-view | NAM_EMMC_ART=1 | Block-icon store copy: 10 header sectors + up to MAXSEC 10230 picture sectors; also read by Look A. | code |
 | · · `sharc-img` | `0x29a00000..0x29b10000` | 1,088 KB | live-tools | auto/floor_sharc.py stage/boot | floor_sharc staged LDR image (<= 0x110000). Overlaps the icon store copy TBL: hazard on NAM_EMMC_ART builds. | Floor |
-| · · · `focus-icon-capture-slots` | `0x29a00780..0x29a00880` | 256 B | focus-view | NAM_EMMC_ART=1; written by auto/floor_look.py | Capture slot table in the chain-icon store header copy: u16 picture[128] by NAM capture slot (header +1920; +1912 holds the NAM block's preset id). | emulator |
+| · · · `focus-icon-capture-slots` | `0x29a00780..0x29a00880` | 256 B | focus-view | NAM_EMMC_ART=1; written by auto/floor_look.py | Capture slot table in the chain-icon store header copy: u16 picture[128] by a NAM block's Model number (header +1920; +1912 holds the NAM marker: a NAM preset id, 0 … | emulator |
 | · · `io-meter-live-stub` | `0x29e00000..0x29e00020` | 32 B | live-tools | auto/io_meter_live.py | io_meter_live.py word-copy stub (pattern-checked), during a call; inside TBL's maximum range. | code |
 | · · `io-meter-live-dst` | `0x29e10000..0x29e20000` | 64 KB | live-tools | auto/io_meter_live.py | io_meter_live.py copy target (<= 0x10000, not pattern-checked), during a call; inside TBL's maximum range. | code |
 | · · `live-bulk` | `0x29f00800..0x29f00868` | 104 B | live-tools | auto/floor_poke.py enable_bulk (every write tool) | live_bulk.bin (104 B), command 0x50's params check until power cycle once any tool calls enable_bulk. | Floor |
@@ -754,7 +754,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | `screen-mirror-module` | (moves) |  | screen-mirror | NAM_SCREEN_MIRROR=1 (set in every browser-builder mix) | screen mirror 1572 B (spy variant 1752 B); seg0 cave, or after seg1 when NAM_PEDAL: e.g. 0x1008c544 in pedal mixes (0x1001f208 in FOCUS15..27); RAM state fm_seq +992 .. | Floor |
 | · · `clk-stop-module` | (moves) |  | clk-stop | NAM_CLK_STOP=1 (set in every browser-builder mix) | two clock-stop wrappers, 176 B, after seg1 behind focus_emmc when present: e.g. 0x1008c494 in pedal/lite/Look A mixes (0x1008c0ac in FOCUS20); no RAM variables | Floor |
 | · · `unbound-info-module` | (moves) |  | unbound-info | NAM_UNBOUND_INFO unset or != 0 (default on) | unbound info (cmd 0x4f): 308 B code + table, 368..404 B measured, budget INFO_MODULE_MAX 404 below Look A at 0x1008cd00 in the storeless builds (0x1008cb68 in … | code |
-| `block-look-module` | (moves) |  | focus-view | NAM_EMMC_ART=1, NAM_BLOCK_LOOK=1 | per-block looks (fe_choose, fe_pick, the table lookup), 344 B: seg0 cave when it fits (0x1001fc48 in the pedal + meter mixes), else after seg1 behind the other modules … | emulator |
+| `block-look-module` | (moves) |  | focus-view | NAM_EMMC_ART=1, NAM_BLOCK_LOOK=1 | per-block looks (fe_choose, fe_pick, the table lookup), 292 B: seg0 cave when it fits (0x1001fc48 in the pedal + meter mixes), else after seg1 behind the other modules … | emulator |
 | `ir-filter-module` | (moves) |  | ir-filter | NAM_IR_FILTER=1 (the builder's IR/NAM filter option, letter … | IR / NAM slot filter, the form without NAM_STORE_LITE: 728 B (if_cls class table 128 B at +600; if_on, the on-unit switch's value address, at +572; if_full / if_sb, the … | code |
 | · · `nam-table1` | `0x100119a4..0x10014044` | 9,888 B | nam-core |  | New Table 1 (model -> preset id, DSP cost), 12 B x rows: plain mix 824 rows = 9,888 B at 0x100119a4 (range given); 4-model mix 827 rows = 9,924 B at the same address. | code |
 | · · `nam-table2` | `0x10014044..0x1001cde4` | 35 KB | nam-core |  | New Table 2 (model -> short name, category, class, param counts), 44 B x rows: plain mix 36,256 B at 0x10014044 (range given); 4-model mix 36,388 B at 0x10014068. | code |
@@ -1449,7 +1449,7 @@ drawn" byte at `+0x24` [code]. Image widget layouts disagree between notes; see 
 | `0x2811de44` | move_paste_check | function | Move/paste check, second caller of the budget check (returns at 0x2811de74; MOVE_RET 0x2811de75) | dsp-meter, nam-core | code |
 | `0x28139a25` | IN_TYPE | function | a path's input type; block ids 20*path+10*row | look-a | emulator |
 | `0x28139bb1` | OUT_TYPE | function | a path's output type; block ids 20*path+10*row+9 | look-a | emulator |
-| `0x2813aab8` | PARAM_FN | function | block title's parameter reader (NAM capture slot via knob 0); not asserted (starts with push) | focus-view, live-tools, nam-core | code |
+| `0x2813aab8` | PARAM_FN | function | block title's parameter reader (a NAM block's Model via knob 0: focus_emmc nam_slot); not asserted (starts with push) | focus-view, live-tools, nam-core | code |
 | `0x2813e63d` | DSP_LOCK | function | DSP model lock | clk-stop, dsp-meter, look-a | code |
 | `0x2813e655` | DSP_UNLOCK | function | DSP model unlock | clk-stop, dsp-meter, look-a | code |
 | `0x2814048c` | NODE_CONTAINER | function | node container at model+0x505c (asserted only) | dsp-meter | stock |
@@ -2148,14 +2148,14 @@ readable names [stock].
 | · `emmc-part-15` | `0x2a3c06..0x3b7607` | 1,128,961 sectors | stock |  | Partition 15: Entry 15 (contents not identified; the last partition). Range = header sector 0x2a3c06 + data from 0x2a3c07, 0x113a00 sectors as the stock table has it … | stock |
 | · `emmc-gap-before-store` | `0x3b7607..0x400000` | 297,465 sectors | picture-store |  | Sectors from the last partition's end to our picture store. The NAM capture store takes 0x3c0000..0x3c8100 of it (below); the rest is unused, read as zeros at sampled … | Floor |
 | · · `emmc-capture-store` | `0x3c0000..0x3c8100` | 33,024 sectors | nam-store | NAM_STORE_EMMC=1 (builder mixes with the store, C; NAM … | The NAM capture store (nam_store.BASE_SEC..END_SEC): an rJFS volume of 129 files of 0x100 sectors each. | code |
-| · `emmc-store` | `0x400000..0x760000` | 3,538,944 sectors | picture-store | auto/floor_emmc_art.py, auto/floor_look.py, … | Our area past every partition, from floor_emmc.WRITE_LO to the card's end: picture store, icon store, manifest, scene table, backgrounds. | code |
-| · · `emmc-picture-header` | `0x400000..0x40000c` | 12 sectors | picture-store | NAM_EMMC_ART=1 firmware reads it | Picture store header "HXPC" (12 sectors): S, N, first picture sector, set A map, NAM table at 1784/1792, background section at 2048, set B map 3072 / slots 5072. | Floor |
+| · `emmc-store` | `0x400000..0x760000` | 3,538,944 sectors | picture-store | auto/floor_emmc_art.py, auto/floor_look.py (written from … | Our area past every partition, from floor_emmc.WRITE_LO to the card's end: picture store, icon store, manifest, scene table, backgrounds. | code |
+| · · `emmc-picture-header` | `0x400000..0x40000c` | 12 sectors | picture-store | NAM_EMMC_ART=1 firmware reads it | Picture store header "HXPC" (12 sectors): S, N, first picture sector, set A map (0xffff at the NAM blocks' ids), NAM marker and capture table at 1784/1792, background … | Floor |
 | · · `emmc-pictures` | `0x40000c..0x440000` | 262,132 sectors | picture-store |  | Focus View pictures, S x S RGB555 (bit 15 see-through), each on whole sectors (225 sectors at 240 px, 256 at 256 px); room for 262,132 sectors. | Floor |
-| · · `emmc-icon-header` | `0x440000..0x44000a` | 10 sectors | picture-store |  | Icon store header "HXPI" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144, NAM block id at 1912, slot table at … | Floor |
+| · · `emmc-icon-header` | `0x440000..0x44000a` | 10 sectors | picture-store |  | Icon store header "HXPI" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: … | Floor |
 | · · `emmc-icons` | `0x44000a..0x442800` | 10,230 sectors | picture-store |  | Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). | Floor |
 | · · `emmc-unused-after-icons` | `0x442800..0x45fff0` | 120,816 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the manifest. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
 | · · `emmc-manifest` | `0x45fff0..0x45fff8` | 8 sectors | picture-store |  | Art packs manifest "HXMF": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. | Floor |
-| · · `emmc-block-table` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Block table "HXBL": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 \| who (the model's preset id, or 0x8000 \| NAM capture slot), u32 value = … | emulator |
+| · · `emmc-block-table` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Block table "HXBL": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 \| who (the model's preset id, or 0x8000 \| Model number 1..128 for any NAM … | emulator |
 | · · `emmc-scene-table` | `0x45fffe..0x460000` | 2 sectors | picture-store |  | Per-preset scene table "HXSB": u16 N (<= 1016), u8 scene[setlist x 128 + preset]; 2 sectors. | emulator |
 | · · `emmc-backgrounds` | `0x460000..0x496ee8` | 225,000 sectors | picture-store |  | Focus View backgrounds: 288 rows of 800 RGB555 pixels = 900 sectors each, up to 250 (the firmware's count limit), so at most 0x496ee8 with 900-sector scenes (a header … | Floor |
 | · · `emmc-unused-after-backgrounds` | `0x496ee8..0x760000` | 2,920,728 sectors | picture-store |  | Unused to the card's end (past the largest background set the firmware accepts at 900 sectors a scene). | code |
@@ -2213,7 +2213,7 @@ manifest, with test vectors in `test_picture_store_doc.py` [emulator].
 
 | Sectors | Size / limit | What | Written by | Read by the firmware |
 |---|---|---|---|---|
-| `0x400000..0x40000b` | 12 sectors | picture header `HXPC` + background section | `floor_emmc_art.py`, `floor_look.py`, `pedal_picture.py` | `fe_img`, once, at the first Focus View paint |
+| `0x400000..0x40000b` | 12 sectors | picture header `HXPC` + background section | `floor_emmc_art.py`, `floor_look.py` | `fe_img`, once, at the first Focus View paint |
 | `0x40000c..0x43ffff` | 262,132 sectors: 1,165 pictures of 240 px | Focus View pictures | same | `fe_img`, one picture per selection change |
 | `0x440000..0x440009` | 10 sectors | icon header `HXPI` | same | `fh_icons`, once, at the first home-view paint |
 | `0x44000a..0x4427ff` | at most 10,230 sectors: 1,705 icons of 36 px | block icons | same | same, with the header, in reads of up to 1,024 sectors |
@@ -2288,8 +2288,6 @@ but not its slot tables [code].
 
 Mismatches the notes found:
 
-- `pedal_picture.py` composites at the stock centre row 196 and never switches to Look A geometry, so a non-cut-out
-  pedal picture on a Look A store would sit 19 rows off its background [code]; not reported elsewhere.
 - `PICTURE_STORE.md` gives N (preset ids) up to 1,000; with a NAM table the map must end by byte 1,784, so N is at most
   880 (884 for icons); only `fe_bg` checks 1,000 [code]. Stock N is 833, so nothing breaks today.
 - `PICTURES.md` describes 256 px pictures "each on its scene" and 800 x 480 backgrounds; a Look A send writes 240 px
@@ -2508,11 +2506,10 @@ Memory section's table of measured sizes. Groups:
 | `HX_FN_IMAGE_FULL_ONLY` | tool | unset (the FN unit tests' image must be the release's lite form) | Set to 1: HX_FN_IMAGE is a Full-only fallback image (NAM_FN_FULL_ONLY=1), which fn_release_image.lite() then takes, refusing a lite one; unset, a NAM store image fails … |  | helix-floor/floor/fn_release_image.py:285 | tests/test_fn_release_image.py |  |
 | `HX_STORE_LITE` | tool | unset | The store unit tests (test_store_emmc.Floor) run every Floor on the NAM_STORE_LITE variant |  | helix-floor/floor/test_store_emmc.py:45 |  |  |
 | `HX_AUDIT_LOG` | tool | unset | File-open audit log of test_fn_release's builds |  | helix-floor/floor/test_fn_release.py:972 |  |  |
-| `NAM_FLOOR_DIR` | tool | the parent of auto/ (helix-floor/floor) | Folder the auto/ live tools import the build modules from |  | helix-floor/floor/auto/floor_emmc_art.py:45 |  |  |
-| `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:233 |  |  |
-| `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:278 |  |  |
-| `NAM_ICON_PIX` | tool | <NAM_CAPTURE_ICONS>/.../nam_capture_icons | Folder of NAM capture pictures; with NAM_CAPTURE_ICONS turns the big pictures on when no editor file is given | NAM_CAPTURE_ICONS | helix-floor/floor/auto/floor_emmc_art.py:304 |  |  |
-| `NAM_PEDAL_ART` | tool | unset (own drawn stompbox) | PNG used as the NAM Pedal's picture |  | helix-floor/floor/auto/pedal_picture.py:36 |  |  |
+| `NAM_FLOOR_DIR` | tool | the parent of auto/ (helix-floor/floor) | Folder the auto/ live tools import the build modules from |  | helix-floor/floor/auto/floor_emmc_art.py:46 |  |  |
+| `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:220 |  |  |
+| `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:265 |  |  |
+| `NAM_ICON_PIX` | tool | <NAM_CAPTURE_ICONS>/.../nam_capture_icons | Folder of NAM capture pictures; with NAM_CAPTURE_ICONS turns the big pictures on when no editor file is given | NAM_CAPTURE_ICONS | helix-floor/floor/auto/floor_emmc_art.py:291 |  |  |
 | `NAM_FROM_06C` | diagnostic | off | namtest: take the NAM block from preset 06C on the unit instead of the saved 06C_editbuf.bin |  | helix-floor/floor/auto/namtest.py:14 |  |  |
 | `NAM_06D_FILE` | diagnostic | off | namtest: use the saved 06D_editbuf.bin instead of selecting preset 06D |  | helix-floor/floor/auto/namtest.py:27 |  |  |
 | `NAM_COUNT` | diagnostic | 1 | namtest / namtest555: how many NAM blocks to place in a row on path 0 |  | helix-floor/floor/auto/namtest.py:37 |  |  |
@@ -2616,9 +2613,9 @@ without the store L, P and I with N or V, `build_floor2.needs_store`: Look A doe
 12 bytes past Look A's header; every V mix fits beside the store and every NAM type), each with a reference MD5 of the same mix built on a PC by `build_floor2.py --mix` (`REFERENCE` in
 `floor-worker.js`, written by `helix-floor/scripts/builder_references.py`) [code]. Live look adds nothing to a mix
 without V, and C adds nothing to a mix but the store. A mix's MD5 changes whenever one of its build inputs does, so
-the Floor builds table below names each build by its own name and MD5, not by the builder's letters. `TESTED` marks the
-current files of `SPMNLCI` and `MNLFI`, which ran on a Floor on 2026-12-14; no other mix carries a tested mark [code]
-(the Floor builds table below).
+the Floor builds table below names each build by its own name and MD5, not by the builder's letters. No mix carries a
+`TESTED` mark: builds of `SPMNLCI` and `MNLFI` ran on a Floor on 2026-12-14, and every mix with M (Focus View's pictures)
+has changed since [code] (the Floor builds table below).
 
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
@@ -2626,197 +2623,197 @@ current files of `SPMNLCI` and `MNLFI`, which ran on a Floor on 2026-12-14; no o
 | (none) | `e009d2794d54dc8442ae006d069f0b5f` | no |
 | S | `34fffb9cd593922c69a717e38f36afbd` | no |
 | P | `cd67e159318def427e99734095e8e9c5` | no |
-| M | `da7e0ff787cca93c5a855966fa06d240` | no |
+| M | `42ddae6d1e818a1a26da46d83953fd6f` | no |
 | SP | `54234136769fc600e8e75e20207c037e` | no |
-| SM | `e0ba045527aa64074491fd581e1a1a24` | no |
-| PM | `72a80cae97052de5df983386e5cbda32` | no |
-| SPM | `9b638dfd52fd42d2b4ce970f842c5c1a` | no |
+| SM | `06cfffa67d74f448f328ebb9b8280942` | no |
+| PM | `a096ee1a3489d71d88ee4d558e2aa95d` | no |
+| SPM | `d754529fb5b17abb90445e8cc6edf78d` | no |
 | N | `0da11e92c329dbae4910bfb3ba561ff0` | no |
 | SN | `f71dc66585056ff49eda5d9bbaf4ee47` | no |
 | PN | `745bd28e6d79cc016ec12749eb88bb30` | no |
-| MN | `62b9159878de1aa1a36e1cb6df353b9a` | no |
+| MN | `f8434b74e0cf588deeeffbaf80565bc1` | no |
 | SPN | `44478f5e3a3a8bff4e5a3d597711e27c` | no |
-| SMN | `8db42dc13dd540d630852ae805c3a1d1` | no |
-| PMN | `42ad8884aa31234b58052c2c120cdc10` | no |
-| SPMN | `7f64a93af2f96749b42962494d9346e9` | no |
-| ML | `e0687c72d568224a47c337c9502db23a` | no |
-| SML | `90723e31b1d394eb6f4fae92fc760bbb` | no |
-| PML | `fbac218fdde2c93f75346df1215723f8` | no |
-| SPML | `e57f0d44d705bbfb449b41872caedd90` | no |
-| MNL | `33a9e0a830b84b7f9ea41e75629fc2c1` | no |
-| SMNL | `357a0726c760fa4a3fc12489ea7c3a14` | no |
-| PMNL | `7d8d45d0cc9b1882983164b82854fed0` | no |
-| SPMNL | `a99c6ba418f95dde984e33eabc6a8236` | no |
+| SMN | `a5f5c30ec12ecc275e0604c10d6f0cb9` | no |
+| PMN | `85410347124362a48a97343bc997d222` | no |
+| SPMN | `7313a7ca12b9c9f08f533202e5c4b19e` | no |
+| ML | `40b7d934d13f8e6c2fd0132e4ab2d93c` | no |
+| SML | `60813e5adf2efa6865c0d5c9379232f0` | no |
+| PML | `157219565504581bec43fc0efcfc5e43` | no |
+| SPML | `f44dfb7542525a3e86c70dc258afb352` | no |
+| MNL | `1db850e42cbab0db884335fe14ef524f` | no |
+| SMNL | `8158034bf81dd166dc082289494f5790` | no |
+| PMNL | `14911042f1e1b2488edad3a8185ee147` | no |
+| SPMNL | `dae865ef9477f4697af316a5ac172262` | no |
 | C | `c9a69a985b3dc4fd8291ed899443c0ca` | no |
 | SC | `9a1f6c78dfcf18683bdf13807da1cddc` | no |
 | PC | `1bb92394ee0221df11facf658a0d5686` | no |
-| MC | `0f615d5cedcddd194a60ef43af9b7bbc` | no |
+| MC | `7f9ebc90791aebac23544058c98303a0` | no |
 | SPC | `7420d5a4fc8777a982fa743e0926b776` | no |
-| SMC | `8dbc8977eb7ba17c85c5b89fa57eb42e` | no |
-| PMC | `725a5c5c7d2417136bf6ead7652c8818` | no |
-| SPMC | `f40e5a5c9b65a41f17d000ecd85fcb4e` | no |
+| SMC | `c7352c34b1c2a176a6a7ce79857016d8` | no |
+| PMC | `82db8c75165540a872e89eb1cd503baf` | no |
+| SPMC | `df2c12eb103ca0ad8871ed53330f160b` | no |
 | NC | `b6f0886d6423abbd6a005f3d20ad6ab2` | no |
 | SNC | `4c607d982269c3bbfcf12c86fc1c5359` | no |
 | PNC | `c2c295ac28744546c23a8f79f2c49e7a` | no |
-| MNC | `41233e046407b2dc47505dff070c9e54` | no |
+| MNC | `964592ea9c1f890e5e509541f608b77f` | no |
 | SPNC | `94f8646a346ca863b94dffd2b08ebec4` | no |
-| SMNC | `de129994a16ca10467d8fae28832f680` | no |
-| PMNC | `3d3ccd99f20e8af2371b7dacfc79dd98` | no |
-| SPMNC | `8ecb103ca7c6e1d2265ba369cf5a6e1f` | no |
-| MLC | `31e9c1d37a88effd63dd12e7d3e2117c` | no |
-| SMLC | `692019841355c3ae6ccc92713169e8a3` | no |
-| PMLC | `10e3976f8c971b31021d1073e8255b4c` | no |
-| SPMLC | `b5e6969f8c0b3b88d2a3b3e750a3b268` | no |
-| MNLC | `c3c4c7379d87c91300d846fe62c2910c` | no |
-| SMNLC | `88fe3e185d6e0f50e07d430a934db68b` | no |
-| PMNLC | `f318410b53711da1fbc92ce041135c8a` | no |
-| SPMNLC | `98acb5c1f87fef9e397d4463f56c8c63` | no |
+| SMNC | `8c46a9a8e7fff642b5d7f6f41e34ada3` | no |
+| PMNC | `76e0e391668d6230757c243f85e60666` | no |
+| SPMNC | `d3c03558ace4d2135da28868b93ef3f8` | no |
+| MLC | `8ddb8f80d93beb104b4c527caceeabad` | no |
+| SMLC | `4ec8924b9991aa7212e74742d5371591` | no |
+| PMLC | `6156febaa593d56b58d1e5ca3a3e2cd2` | no |
+| SPMLC | `943d427fb48f47ac99c436e86d77e9ee` | no |
+| MNLC | `79d37bb4a477165d0a0acb2f8c7a5b84` | no |
+| SMNLC | `57d1520e25f2590b7f1599b62f79fd32` | no |
+| PMNLC | `13d6bce3d2ba47f5ecfe2cab54856ac3` | no |
+| SPMNLC | `049da8660564755702c36f3a8b5ddbd1` | no |
 | F | `6cdddc2de104515d533a1b715b050aee` | no |
 | SF | `428497926a4af2d1e540c12c2e826fe2` | no |
-| MF | `54f7876030d736865e68c740fcaa106f` | no |
-| SMF | `96920cf3614838a80350ebe14653776b` | no |
+| MF | `edf97bed54b411a49ad00986ece5b6f9` | no |
+| SMF | `6a8c649c997d179800e6529d7a65490c` | no |
 | NF | `5ea0166978f651b7f01e8d445f978901` | no |
 | SNF | `15a61d7e6e582cde5370b6bca9657736` | no |
-| MNF | `aa185b0f2fef83121f23006e4ae43cef` | no |
-| SMNF | `a4264f3776e38426246a5bf1ae28b5dc` | no |
-| MLF | `9f04de92225f3007eb826492ff73d08b` | no |
-| SMLF | `5ee471c458b8d41fb6a0cd357a664ee6` | no |
-| MNLF | `6bdc0dd9dbd59cc2f7e3439735a1d3d1` | no |
-| SMNLF | `945487e611dd9277e158ea93b4b9b358` | no |
+| MNF | `e76d77716785bb15d6f3577872866196` | no |
+| SMNF | `89d08f1f9c297c30cc544d84149ba777` | no |
+| MLF | `7d9ae78b12b85aa72637b004725b1b1a` | no |
+| SMLF | `35b30f0f0ff58af5e6060467c0f02155` | no |
+| MNLF | `d5364278881bb34aa6ee371b407d68ed` | no |
+| SMNLF | `bb7fb5fb71b54baaf3716220a70b62a7` | no |
 | I | `2cd3086522bc5e88fe7740544d6d820e` | no |
 | SI | `24413155ecfe9ed2109559151f7e900a` | no |
 | PI | `9403e65621bbe605c10ee49d5c5c9b47` | no |
-| MI | `4d97bc76c0a7eb0e0ea71eda3d7e2427` | no |
+| MI | `4b40b404ca8ee29dd1d8ea35f863e2df` | no |
 | SPI | `839c911e3b103a5ae421f83474a0d5e4` | no |
-| SMI | `f6173df3054b88ab9d5d9ebd57792fa9` | no |
-| PMI | `c7ea27b575a929b9c649b8f4e105cf00` | no |
-| SPMI | `df97b6ed44e6822c90702cae324b3187` | no |
+| SMI | `c094570682ae955bb3b1d2da0cef6bd8` | no |
+| PMI | `d1896f45347646dd8b2401c7fb78d055` | no |
+| SPMI | `afaf2c589414d06f2a21a101f5e1ea91` | no |
 | NI | `9142716418b33b5a27a7314b20eb0121` | no |
 | SNI | `1ef033e8d2a6a8dbfe1b3f677d934d22` | no |
 | PNI | `b59fc34b04314e03de5d33f9858ba892` | no |
-| MNI | `245e02d4cababccdbc0d1681807fee92` | no |
+| MNI | `1ba8dcbc4dae9bd9e4f4e3daa7620b04` | no |
 | SPNI | `cb125781bb881c5bcccd8c5c52b14af6` | no |
-| SMNI | `d7bd96857f85c85be21d1529540d9cb1` | no |
-| PMNI | `da849745b3fb3fee8a53748c92c7d31f` | no |
-| SPMNI | `230d02cfcb77c6941851592bf5773aa3` | no |
-| MLI | `1cac12e67edb5eda3f5331af763a41fc` | no |
-| SMLI | `8916335929efac27f2c117a597a44d6b` | no |
-| PMLI | `8a32dec64572d4507a9793e95c766910` | no |
-| SPMLI | `643c8a9c77ab1f7f7c00c3212ef61b85` | no |
-| MNLI | `fb1d93d2071b994816d95ae79d59bc57` | no |
-| SMNLI | `0326da16912b821669108380d841adb3` | no |
+| SMNI | `36c4398c93ba3d5e5cc380b33ea4134f` | no |
+| PMNI | `2dc81f78fdffeaafb3fb1b87ab8561ce` | no |
+| SPMNI | `0a992b5f667cfd720bc7e7c22cb0c7c5` | no |
+| MLI | `c1e530a20e5abdabea524e4a18f7771e` | no |
+| SMLI | `03a31ca7b667293ea7f1c1d5016d1cdc` | no |
+| PMLI | `a481c0a6504ea3678dd5b9764d77ae25` | no |
+| SPMLI | `4ee1807defb554091d7ebf0e447a5781` | no |
+| MNLI | `2be8813f3f661b2bcf37914eecba2ac9` | no |
+| SMNLI | `113350738b2790dbb9438653f259ac56` | no |
 | CI | `6bea8c743c1f9a791bbaedbfa3897ce6` | no |
 | SCI | `cbcf5d2b3ac96604f4f9c5a47c207305` | no |
 | PCI | `d2e462c336c027e2282df756eab10836` | no |
-| MCI | `ca7614571ad301aab922b2cf3d60e9c3` | no |
+| MCI | `3ac79b84e75bc812877b7da6303d5c59` | no |
 | SPCI | `6136c3efa06e46a0e772c49c9c9c811e` | no |
-| SMCI | `9f73ed7abab8fe6fe8a074b2002f654b` | no |
-| PMCI | `c88892f011e7a7dc993ae08ee9976e3f` | no |
-| SPMCI | `0b988d04f6f057a59c31808a4305cf10` | no |
+| SMCI | `5ba45ab8e5fc9ad24d4385be3a53e40f` | no |
+| PMCI | `39638e0e51f5c187e10c5a95c51eb811` | no |
+| SPMCI | `b2a5ae1c023d6fff34651cfaf0fb4437` | no |
 | NCI | `9fd2d0c6a308cbc58badc4e95435aa2e` | no |
 | SNCI | `f30b3212614421d02b80dfed61642ad6` | no |
 | PNCI | `b8c0af3fcb0304d2407bfbb630fa7c5d` | no |
-| MNCI | `8f97d61df48f68b83f92530d2f2d3523` | no |
+| MNCI | `0f35129a0e2dac43e5a453f1d66bd507` | no |
 | SPNCI | `799b32a918b34682de85a3f025e6865a` | no |
-| SMNCI | `42818aba01ac998f09f3a7805d8366ab` | no |
-| PMNCI | `7bd44b0a39faae90bdc9592b73e715a7` | no |
-| SPMNCI | `f6412becd697f25b6795f8b3f00e7e57` | no |
-| MLCI | `c5ba0f12575739a92cfdd467d066f993` | no |
-| SMLCI | `c474570eb064fb1494c11de39dd3a5dd` | no |
-| PMLCI | `0d5ed850686b1e81dbe30be3bf56d817` | no |
-| SPMLCI | `af4cf054b77a2c4572410306c94c9276` | no |
-| MNLCI | `ec51a3f22a274f262e330822344dab79` | no |
-| SMNLCI | `6218bf20d865e8b29206a39d56fb3638` | no |
-| PMNLCI | `3567c94537b9d60a722c1e7250a208e5` | no |
-| SPMNLCI | `feb1d7639ce421bd2dfa7e808b94ecfc` | yes |
+| SMNCI | `2d47c627ffef267f9783795832425735` | no |
+| PMNCI | `d4432ebfd13318ac38ee197c91160346` | no |
+| SPMNCI | `ffae17a54e02273d8a7d9b1004daf5e9` | no |
+| MLCI | `64bc077ece76bc224202dc18bca7b43e` | no |
+| SMLCI | `381af6c27e846fe62e2e2290bccc6624` | no |
+| PMLCI | `57eababa012dd601d52eb3d188b30e26` | no |
+| SPMLCI | `5848695ddbf4df53d71757713ce905c8` | no |
+| MNLCI | `77e956336a540a07bc0aceec16b5d376` | no |
+| SMNLCI | `d37a4f74257de9d4ec44f3da9a145ceb` | no |
+| PMNLCI | `67b0cf53d13108fab294861da8efb5ae` | no |
+| SPMNLCI | `ec1176195d4f31730d247f7360d7f2ec` | no |
 | FI | `1ad11236086b4e16db4f77f5ef8a8894` | no |
 | SFI | `1f187a3ab6ad0ce5468110e2f413388c` | no |
-| MFI | `caa2efccec7a0ff9d749fa4d6d73f12c` | no |
-| SMFI | `2415ff79ed32b4512fc36795bc452416` | no |
+| MFI | `f104a5f67857a0170727613f0e98983d` | no |
+| SMFI | `e59c1eb5afe972c27c3ecd1ce54dd537` | no |
 | NFI | `092419734e955ad0f46870834d5c7fc8` | no |
 | SNFI | `54d8f4eeca963cb32d4962dfd21b36ae` | no |
-| MNFI | `9ad1efcea31115aa7e9bf05872bfa53f` | no |
-| SMNFI | `b58ac0494619f8fc06d2b1e9caf09c05` | no |
-| MLFI | `44f44348a0e6ced5977d067e0da7b3f1` | no |
-| SMLFI | `f4a74b81882f88c6cac10fafaf23c425` | no |
-| MNLFI | `5c7ca1e079690a1ac7f56d791a0709d8` | yes |
-| SMNLFI | `5a58f9516bf0c2a41cb3e4735914c773` | no |
-| MV | `08a8b8cbb00d74752d62e2b9bed9502e` | no |
-| SMV | `fa91accabb9cfa179a818f55cc52c85e` | no |
-| PMV | `8f51bca868af86320b19027357c381a7` | no |
-| SPMV | `6da129fdcc0ed109bcebac6f3a68e4bf` | no |
-| MNV | `c5dc4605227e0bb478e7230e2ffd38d4` | no |
-| SMNV | `d6795df563d66f75653d4245f3428c78` | no |
-| PMNV | `b441f1742f933e4b6db15de733433096` | no |
-| SPMNV | `03fe5ade0e06249b79c4402ee9686ff5` | no |
-| MLV | `2ed5c540a0d2fc6902fd9fc186b54a69` | no |
-| SMLV | `ee1ad526ab8531b6038c4b6fe4d1c8f9` | no |
-| PMLV | `4a886e25e0697e5dc91eed7315fda009` | no |
-| SPMLV | `0595cfe5e4c627871455b0e0466b9466` | no |
-| MNLV | `067d66faab20216dc65596e3c07fb4b7` | no |
-| SMNLV | `7a1b6dbdc8cbae806347c5f1297e92ca` | no |
-| PMNLV | `e43ab25ebfc49532b062694095f4d7c9` | no |
-| SPMNLV | `4d459f21e14befbeeb61eb799f4b1fc4` | no |
-| MCV | `b6925f8db3eab1ee976aca9492bd0fc3` | no |
-| SMCV | `1e0815f4c33b149d23a72f0f63a12ba2` | no |
-| PMCV | `9a984084c105acb4e5ec37ab66cb7f52` | no |
-| SPMCV | `76b9003c2319ed7ac156a466d94c99bd` | no |
-| MNCV | `75c741f9717203b3e07c4ec0d9247d70` | no |
-| SMNCV | `82b2a51c037e9f3e66c7386c39723324` | no |
-| PMNCV | `4c556f0ecc414de2743cbd7b2e0c0ebb` | no |
-| SPMNCV | `710bd3659c259548e37b4162dfa54649` | no |
-| MLCV | `29abe9dc8b42264d382e7abb83eecd85` | no |
-| SMLCV | `408b6506b1475b82aad089a449adb99a` | no |
-| PMLCV | `8d5ab8886b5e88a99e4c24ff665fd2d1` | no |
-| SPMLCV | `265a2f1f016759be0f4ee7c3ec1abc33` | no |
-| MNLCV | `90a43186e2aa1905e14aee943a3ed062` | no |
-| SMNLCV | `e4c5baa12c3ec79b521f390c81f64025` | no |
-| PMNLCV | `87ac1248909a51f6f7c4d578b6e7c05f` | no |
-| SPMNLCV | `9c87c83596e1179a9f6e46cdaf302100` | no |
-| MFV | `54f745782c255070de046cfc224cc1ef` | no |
-| SMFV | `3e4a962b28c36f8c17e775f5a8389251` | no |
-| MNFV | `7b2c5db910002a8f8330a8fbfda2ea12` | no |
-| SMNFV | `6bce309253219208b4812a3a11dc445e` | no |
-| MLFV | `94b55814c7acd3e585eeafe619ada9e1` | no |
-| SMLFV | `9e1cc678b90878b11eacde3da77a9a2c` | no |
-| MNLFV | `32596ae012b0ce70d3cc18833ca70336` | no |
-| SMNLFV | `659591da71e2bae06f0e350c1145aed4` | no |
-| MIV | `f7c21984b213df806e1a93ed6937851f` | no |
-| SMIV | `432549bf2a2774f988ccbfa6593f101a` | no |
-| PMIV | `00fa532931525e0d2c34c02ad8ccdf16` | no |
-| SPMIV | `6ace237a10c853450b71ac73dab8eec1` | no |
-| MNIV | `50365d97cfe35495152ccca9301d564d` | no |
-| SMNIV | `d079d895aa9aee9f110c67566de5f34b` | no |
-| PMNIV | `fd3887cbe4e7ef71d74dbeafe0782922` | no |
-| SPMNIV | `2a9e288a7b78820125c14d367e0fcc1a` | no |
-| MLIV | `51a1365a3e8427e793f2b2e8caa9ac03` | no |
-| SMLIV | `12a3b9e13283ed8d9867a71b17afc59b` | no |
-| MNLIV | `cc4a854e71119a9c10bdeaeeed8dd6e9` | no |
-| SMNLIV | `0b0d93b686f74b208fc1845a8ff34bd4` | no |
-| MCIV | `69afe9c7a2fcd100b783530c186fc1ca` | no |
-| SMCIV | `005a7e716f715e68cfa14c07e255ee4c` | no |
-| PMCIV | `bb8bb73aa0df21453cff86a92be17f2a` | no |
-| SPMCIV | `f99564b699e486db36fb248b25c4360e` | no |
-| MNCIV | `bfaa5f66d60db14d3124537a581fb1ec` | no |
-| SMNCIV | `17117355bacdc9ae5622f9c6d3b9fec3` | no |
-| PMNCIV | `dcd95e574c099a19a9db9b43df6ff759` | no |
-| SPMNCIV | `79d18a5f7520df59f116f15dcb7e1c02` | no |
-| MLCIV | `6ccebe903872fb5888dfdb1e381cb36b` | no |
-| SMLCIV | `7526d335964f017e9083df1e90395a65` | no |
-| PMLCIV | `e27e2fa3017665883b6562d222f6538d` | no |
-| SPMLCIV | `744da929d0a689b1c6577ffe919c5dd5` | no |
-| MNLCIV | `96488ee875169b4792dd6ae7c9cf8872` | no |
-| SMNLCIV | `97f9b8f1f426be6aca48348d66364c3e` | no |
-| PMNLCIV | `93ff868d465a3fe33d95a3c159ffccf6` | no |
-| SPMNLCIV | `b68c4e3efcc39c1c96818cb886c4fed1` | no |
-| MFIV | `571104c24a70b6e31a68b56510a21c2b` | no |
-| SMFIV | `319924625b1e9e48447fa9bc443e29ce` | no |
-| MNFIV | `fd7c5859a574bc064beb77a7cb6e6a9c` | no |
-| SMNFIV | `7c0739e353deda702f3b468e1e927036` | no |
-| MLFIV | `4de50c1010d04c1bb302ebfbd8979ae8` | no |
-| SMLFIV | `7ab2755349a4c4f952b04e3c8f4359f0` | no |
-| MNLFIV | `d9ec647a6e7ba067e6fb85d92d1aa324` | no |
-| SMNLFIV | `c8efb8a2a76c0c39ecbfca6961552742` | no |
+| MNFI | `69ce38d97bcbc7768bb9055c696eccec` | no |
+| SMNFI | `8c559cd90589197448333181f6c99528` | no |
+| MLFI | `475deb20b14f7b73ee95e533277466b9` | no |
+| SMLFI | `2ae396394556e70a0c8cf895fba3c72b` | no |
+| MNLFI | `3e32b44b927d3ef673904ba111059e3d` | no |
+| SMNLFI | `228aa0ff32c2f54ce36c60708e4db465` | no |
+| MV | `637275b6eae06557a0a92351d3edda11` | no |
+| SMV | `b41d6b91b70ef130a6f39e095b87df21` | no |
+| PMV | `8312a32e3f58d0b5d0f5c18de3dcab79` | no |
+| SPMV | `526d1c2ca1f3a0c8ddf70304775b6d2e` | no |
+| MNV | `700227c349c3ac8a7a3c416d5d1f7a35` | no |
+| SMNV | `4601258c68df27901dbc6a216c46971c` | no |
+| PMNV | `fe0a242cec1786858d8e8b2a56776be2` | no |
+| SPMNV | `f9ed7d0659cd9d31034620a1cc4001a0` | no |
+| MLV | `0311e9ec2c42cefdd35be1d8f80dd807` | no |
+| SMLV | `5e2d0f1b81b97dd4a665c3635fa59f6e` | no |
+| PMLV | `a2c0a227664c529d50503db812afff49` | no |
+| SPMLV | `13262215234d33464a7fe27c507ed0b4` | no |
+| MNLV | `4a7c24aa4520d6063076dad0f7baa0ae` | no |
+| SMNLV | `51ef7f172c62a765e11d1e8ef40bb48c` | no |
+| PMNLV | `218c8f767f463afde51f11bf937b6aec` | no |
+| SPMNLV | `56e51ae0705a2cc5ebb4b6e0b572710c` | no |
+| MCV | `cc7acafefd133d7053e72939c331558f` | no |
+| SMCV | `334581da7b260a89e2172dc18fcd95c2` | no |
+| PMCV | `348d42d1a43d4192f7cd73ad4f1e0034` | no |
+| SPMCV | `c7a6c30c0c3af5e5de36aa355c9cc247` | no |
+| MNCV | `127e10309f2827da9c02bc28af01551c` | no |
+| SMNCV | `e79cc2b737f4dc42b9999af828a17462` | no |
+| PMNCV | `f69df0abc1080d016acbceca0b201e4d` | no |
+| SPMNCV | `0a501dd1fe6d8880b63d2b6f8cb0b495` | no |
+| MLCV | `9dd9df920ea3c833f40e9efc61a06f28` | no |
+| SMLCV | `823f65800497daf67e0b2cb3f3e2dbc3` | no |
+| PMLCV | `ce50805c435bbb944329a3e3b9328da3` | no |
+| SPMLCV | `4d3cbeace401b1917df4cd7f11390738` | no |
+| MNLCV | `42f29ade672b998c1961ed6798ef8c7b` | no |
+| SMNLCV | `ee3283b644acfb03620b774b527369cc` | no |
+| PMNLCV | `40604c32ce689763baad89adf7388427` | no |
+| SPMNLCV | `811bbcaf3bdc320d62f2515ca1a9ed29` | no |
+| MFV | `40d08ec635086f1e2089a09b82c65b40` | no |
+| SMFV | `aed43336d78c3b403fdcc5705b89b26e` | no |
+| MNFV | `d2397d5cd43bb422f4e4d7bcb73d3b50` | no |
+| SMNFV | `a4a1a3468133f61ee7859e37afdf2ab9` | no |
+| MLFV | `9591b9c1fa1d0c4556156451c91a7569` | no |
+| SMLFV | `2d0314756860f1b52dbfa12abcf288c6` | no |
+| MNLFV | `d13d4cf935115ba523c4ce6f8df31a93` | no |
+| SMNLFV | `cdad9459d70f42253f2da34e90da1462` | no |
+| MIV | `15357cacf719de7920d1f54784901013` | no |
+| SMIV | `198374a97596fc38dc37dab3da35d55a` | no |
+| PMIV | `4f27c6e17bd9101eec7702ef83fdfeff` | no |
+| SPMIV | `2b6173857fe9dbed5c1ebcb21bbab5dd` | no |
+| MNIV | `b410fc75ff05dceff31bdcd69ca81154` | no |
+| SMNIV | `45821278829aff7490a7a5f441ccfa9a` | no |
+| PMNIV | `cd351e58c1ca8528492f8e048bdc4a42` | no |
+| SPMNIV | `b2d89e14fedeb826d495c1bd6e21fd6c` | no |
+| MLIV | `5eb276a0d698ba11165c6915bda39333` | no |
+| SMLIV | `39bc120327f732c533b4da0bc3812f42` | no |
+| MNLIV | `4494ec0a57bac055205aba79f1168a88` | no |
+| SMNLIV | `55526c695c9b3dfe9b974523c4bb63fc` | no |
+| MCIV | `916314059e0c1e40401983dffee44fc3` | no |
+| SMCIV | `534bd2b1dafff434ea360c7e1b6a0ee0` | no |
+| PMCIV | `b379c5123e6b5758360b249ac86d1749` | no |
+| SPMCIV | `5920f787a02614d098cad3ebf8cece63` | no |
+| MNCIV | `eca613c3d9004b9db0a9639d85e592b8` | no |
+| SMNCIV | `be2e487a7aec11cde80f4e85888aa910` | no |
+| PMNCIV | `71713a933c91914becd4de134a20153c` | no |
+| SPMNCIV | `00cf3ff15c90aaf0350d26847ab23335` | no |
+| MLCIV | `e59f8598214a8cea2f2ffa3b3ed5b6b4` | no |
+| SMLCIV | `bea89c1cb5278ff1a98b2a712c8e8acb` | no |
+| PMLCIV | `a4a138262fc24dfee1586db4fc03a2b0` | no |
+| SPMLCIV | `74c3ae2b6d23dd61c12501800c5aef32` | no |
+| MNLCIV | `5a3c7407d27827da532fa0b9a99e4b8f` | no |
+| SMNLCIV | `199a62f691b7e352afa23b1b999c140b` | no |
+| PMNLCIV | `7e4e25eb47d673521a07589696a69c93` | no |
+| SPMNLCIV | `5df68fbe64db627f3696b628285f0382` | no |
+| MFIV | `9e675a91e9a3513d0180603783b9413a` | no |
+| SMFIV | `d4c50cc5f789778f9586132971f35999` | no |
+| MNFIV | `4bc39bae1d5fe616fa95b24cd1840b59` | no |
+| SMNFIV | `4c8c424f006aac1178d92f9e006d227c` | no |
+| MLFIV | `151e8343cb54aaa18a4d0ce8ee6303bc` | no |
+| SMLFIV | `266f199d34d34db5ed6451d00fee9133` | no |
+| MNLFIV | `a5c2fae5b073fc59e64c6dfe58ab2e0a` | no |
+| SMNLFIV | `e45a66bbb588cc6923850111cfa3644c` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
@@ -3136,7 +3133,7 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x2813520c` | TABLE1 | table | Table 1, model -> preset id and DSP cost: 823 rows of 12 B <IHHI (name index, preset id, 0, DSP cost); sorted in place at boot | nam-core | stock |
 | `0x28139a25` | IN_TYPE | function | a path's input type; block ids 20*path+10*row | look-a | emulator |
 | `0x28139bb1` | OUT_TYPE | function | a path's output type; block ids 20*path+10*row+9 | look-a | emulator |
-| `0x2813aab8` | PARAM_FN | function | block title's parameter reader (NAM capture slot via knob 0); not asserted (starts with push) | focus-view, live-tools, nam-core | code |
+| `0x2813aab8` | PARAM_FN | function | block title's parameter reader (a NAM block's Model via knob 0: focus_emmc nam_slot); not asserted (starts with push) | focus-view, live-tools, nam-core | code |
 | `0x2813ae68` | DSP_MSG_SEND | function | DSP message send (called inside each patched window) | clk-stop | stock |
 | `0x2813e63d` | DSP_LOCK | function | DSP model lock | clk-stop, dsp-meter, look-a | code |
 | `0x2813e655` | DSP_UNLOCK | function | DSP model unlock | clk-stop, dsp-meter, look-a | code |

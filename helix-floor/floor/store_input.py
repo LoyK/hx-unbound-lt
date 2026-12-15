@@ -13,8 +13,7 @@ so the tool imports no editor code and reads no editor memory file. Pure Python,
       "nam": {"preset_ids": [380],
               "set": {"small_blackface_combo": "<png>", "tweed_bassman": "<png>", ...},
               "slots": {"21": {"ident": "small_blackface_combo"}, "1": {"picture": "<png>", "icon": "<png>"},
-                        "2": {"picture": "<png>"}},
-              "type_pictures": {"383": "<png>", "768": null}},
+                        "2": {"picture": "<png>"}}},
       "icons": {"size": 36},
       "packs": {"by": "hx-edit-unbound 0.8.0", "names": "real",
                 "gear": {"base": "3d", "overlay": {"id": "real-gear", "variant": "named", "version": "2026-12-02", "count": 270}},
@@ -26,15 +25,12 @@ auto/assign_default.json. `nam.set` is the whole capture picture set ({ident: pn
 on the Floor (picture and chain icon, from the same png), so a look can point any capture slot at any of them later.
 `nam.slots` keys are capture slots "1".."128"; a slot is either {"ident": a key of the set} (it takes the set's png as
 picture and icon), {"picture": png, "icon": png} (a picture of its own, sent as well), or null. A send gives a slot left
-out (or null, or without `picture` / `icon`) the model's picture; a look changes only the slots listed: one left out
-keeps what it shows on the Floor, and null (or no `picture` / `icon`) takes its picture off. `nam.preset_ids` is a list so the pedal block (768) can share the table later; the firmware takes one id
-today, so the first is used. `nam.type_pictures` = {"<preset id>": png or null}: the picture a block of that preset
-id shows (Focus View picture and chain icon, from the same png) instead of the tools' own. Meant for the NAM types (the
-tools' own, nam_type_icons/: 383 A2 Full and 517 its engine, 380 A2 Lite, 516 Light 16, 572 Lighter 14, 768 Pedal), it
-takes any model's id; an id past the firmware's catalog is skipped with a message. null gives that id no picture (the
-stock frame icon shows); an id left out keeps the tools' own (or HX Edit's). The A2 Lite's (the first of nam.preset_ids) shows only for a capture slot with no
-picture of its own. `packs` is what the editor knows of the art packs it sends (floor_look.py keeps it in the
-Floor's manifest, auto/floor_manifest.py): `gear` ({base, overlay} or null), `names` ("real" / "helix"), `by`, and of `captures` only
+out (or null, or without `picture` / `icon`) no picture (0xffff: the stock frame); a look changes only the slots listed: one left out
+keeps what it shows on the Floor, and null (or no `picture` / `icon`) takes its picture off. `nam.preset_ids` is a list; only the first is used: it is the
+headers' NAM marker (picture header 1784, icon header 1912). Every NAM block (380, 383, 516, 517, 572, 768) shows the
+picture of its Model number from the one capture table, and the stores hold no picture of their own for those ids.
+`nam.type_pictures` (sent by older editors) is accepted and ignored. `packs` is what the editor knows of the art packs
+it sends (floor_look.py keeps it in the Floor's manifest, auto/floor_manifest.py): `gear` ({base, overlay} or null), `names` ("real" / "helix"), `by`, and of `captures` only
 the set's `id` and `version`; anything else in it (the editor's capture slots and scenes) is ignored, because the tool records
 what it really sent. `format` changes only when a key changes meaning. Unknown keys are ignored.
 
@@ -63,7 +59,8 @@ FORMAT = 1
 # 7, per-block looks: assign.blocks (above); floor_look.py look / live / send write the block table on a firmware that
 # has it ("blk" and "art" in the identify reply's feat; its RAM copy only once Focus View has read it), never on one
 # without; more than block_look.MAX entries stops with why "block-table-full" and nothing written; "live" / "look" say
-# "blocks" and "missing_pictures"; scenes says the block looks on the card and on the screen. 8, nam.type_pictures.
+# "blocks" and "missing_pictures"; scenes says the block looks on the card and on the screen. 8, nam.type_pictures is
+# accepted (and ignored: every NAM block shows its capture's picture, docs/PICTURE_STORE.md).
 CONTRACT = 8
 MAX_PICTURE_SIZE = 256          # the picture store's limit (docs/PICTURE_STORE.md)
 MAX_ICON_SIZE = 44              # the signal-flow frame's inside
@@ -183,29 +180,14 @@ def _ident(value, what):
     return value
 
 
-def _type_pictures(value, check_files):
-    if not isinstance(value, dict):
-        raise StoreInputError("nam.type_pictures: an object {preset id: png or null} is expected")
-    out = {}
-    for key, png in value.items():
-        try:
-            pid = int(key)
-        except (TypeError, ValueError):
-            raise StoreInputError(f"nam.type_pictures: key {key!r} is not a preset id") from None
-        if not 0 < pid < 1000:
-            raise StoreInputError(f"nam.type_pictures: preset id {key} is not 1..999")
-        out[pid] = None if png is None else _path(png, f"nam.type_pictures[{key}]", check_files)
-    return out
-
-
 def _short(value, n=32):
     return value[:n] if isinstance(value, str) else None
 
 
 def normalize(obj, check_files=True):
     """The file's content as the tool uses it: {size, models_dir, scenes_dir, assign, theme, nam_pid, nam: {slot: {picture,
-    icon, ident}}, nam_set: {ident: png} or None, nam_given (the file has nam.slots), icon_size, cutout, mode, packs,
-    type_pictures: {preset id: png or None} or None}; None where the file says nothing. A slot
+    icon, ident}}, nam_set: {ident: png} or None, nam_given (the file has nam.slots), icon_size, cutout, mode, packs}; None
+    where the file says nothing (nam.type_pictures is ignored). A slot
     naming an ident of the set gets the set's png as its picture and icon (None when the file has no set: a look checks
     the ident against what is on the Floor)."""
     if not isinstance(obj, dict):
@@ -216,8 +198,7 @@ def normalize(obj, check_files=True):
     bg = obj.get("backgrounds") or {}
     nam = obj.get("nam") or {}
     out = {"size": None, "models_dir": None, "scenes_dir": None, "assign": None, "theme": None, "nam_pid": None,
-           "nam": {}, "nam_set": None, "nam_given": False, "icon_size": None, "cutout": False, "mode": 0, "packs": None,
-           "type_pictures": None}
+           "nam": {}, "nam_set": None, "nam_given": False, "icon_size": None, "cutout": False, "mode": 0, "packs": None}
     if pic.get("size") is not None:
         out["size"] = _size(pic["size"], "pictures.size", MAX_PICTURE_SIZE)
     if pic.get("models_dir") is not None:
@@ -250,8 +231,6 @@ def normalize(obj, check_files=True):
         if not isinstance(nam["set"], dict):
             raise StoreInputError("nam.set: an object {picture name: png} is expected")
         out["nam_set"] = {_ident(k, "nam.set"): _path(v, f"nam.set[{k}]", check_files) for k, v in nam["set"].items()}
-    if nam.get("type_pictures") is not None:
-        out["type_pictures"] = _type_pictures(nam["type_pictures"], check_files)
     out["nam_given"] = "slots" in nam                   # a look changes the capture slots only when the file lists them
     for key, entry in (nam.get("slots") or {}).items():
         try:

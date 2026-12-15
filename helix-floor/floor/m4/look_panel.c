@@ -1268,7 +1268,7 @@ FAR __attribute__((used)) static u32 lp_settings(u32 frame, u32 b, u32 c, u32 d)
 
 #define ICONS 0x29a00000u               /* the block picture store in RAM (m4/focus_emmc.s): "HXPI", +4 u16 size, +6 u16
                                          * preset ids, +12 u16 pictures, +14 u16 sectors a picture, +144 u16 picture[id],
-                                         * +1912 the NAM block's id; the pictures from 5120 on */
+                                         * +1912 the NAM marker (a NAM preset id); the pictures from 5120 on */
 
 /* preset id's picture in the store (its address and side), or 0; the NAM block has none of its own */
 FAR static u32 stored_picture(u32 id, int *side)

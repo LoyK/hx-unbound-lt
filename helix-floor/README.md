@@ -121,8 +121,8 @@ the preset plays as before; this works before or after the firmware install. Goi
 makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
 files as foreign, not as damage.
 
-**What a Floor has shown** (the builder's `SPMNLCI` and `MNLFI`: earlier files on 2026-12-13, the current files on
-2026-12-14):
+**What a Floor has shown** (builds of the builder's `SPMNLCI` and `MNLFI` run on 2026-12-13 and 2026-12-14, before
+every NAM block got its own capture picture):
 
 - The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures
   play from their store numbers.
@@ -180,7 +180,7 @@ experimental model layout. Keep independent NAM-preserving records and check the
 - The block is told apart by the instance word `P_LIM` (16) = `0x4E4C00FE`, set by the pedal's graph at creation. A pedal block refuses NAM captures and a NAM block refuses pedal models (silence), by the model's word count in IR word 4.
 - Test: `floor/test_nam_pedal.py` (bit-exact against `ped_ref`, refusals both ways, NAM blocks unchanged). Build: `NAM_PEDAL=1 NAM_PAIR=1 NAM_NOSENT=1 python floor/build_floor2.py <stock.hxf> -o <out>`.
 - With `NAM_LB_B0=2` placement (your installed FOCUS27 build) the pedal build lets the block chains fall back to R3, and `NAM_SCREEN_MIRROR` puts the mirror module after segment 1 (the seg0 cave is full otherwise).
-- Unit test (2026-11-17, FOCUS27 flags + pedal, `FOCUS28_NAMPEDAL`): NAM block unchanged, pedal block plays a pedal model (level within 0.3 dB of `ped_ref`, odd harmonics only), refuses NAM captures and NAM blocks refuse pedal models, NAM + pedal on one DSP steady for 30 s. Cost measured on the unit (cycles a call, median / worst): 9,888 / 12,448 against 47,272 / 56,656 for a NAM block at cost 3250, so the default cost is 750 (`NAM_PEDAL_COST`). The pedal's own pictures (an original stompbox: big picture for Focus View, 36 px icon for the chain view) are appended to the existing stores by `floor/auto/pedal_picture.py` (about 130 KB, no full store rewrite; `--preview DIR` writes the PNGs, `--dry-run` reads only); power cycle afterwards.
+- Unit test (2026-11-17, FOCUS27 flags + pedal, `FOCUS28_NAMPEDAL`): NAM block unchanged, pedal block plays a pedal model (level within 0.3 dB of `ped_ref`, odd harmonics only), refuses NAM captures and NAM blocks refuse pedal models, NAM + pedal on one DSP steady for 30 s. Cost measured on the unit (cycles a call, median / worst): 9,888 / 12,448 against 47,272 / 56,656 for a NAM block at cost 3250, so the default cost is 750 (`NAM_PEDAL_COST`).
 
 ## Layout
 

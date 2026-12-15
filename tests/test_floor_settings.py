@@ -58,7 +58,7 @@ MAIN_PLAIN = "c9a69a985b3dc4fd8291ed899443c0ca"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
 NO_STORE = {"NAM_TABLES_SDRAM": "", "NAM_STORE_CMD": "", "NAM_STORE_EMMC": ""}
-PM_NO_STORE = "a13538a3f0b74e6eddbb1fcdd06c9134"
+PM_NO_STORE = "7bbfa29b859c37dc4fa60d7b8516324a"
 
 
 def test_no_settings_no_module(tmp_path):

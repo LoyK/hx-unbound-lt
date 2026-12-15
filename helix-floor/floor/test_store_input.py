@@ -42,12 +42,16 @@ assert n["nam_set"] is None and n["nam_given"] is True
 # only the format key: every default stays the tool's
 e = si.normalize({"format": 1}, check_files=False)
 assert e == {"size": None, "models_dir": None, "scenes_dir": None, "assign": None, "theme": None, "nam_pid": None, "nam": {},
-             "nam_set": None, "nam_given": False, "icon_size": None, "cutout": False, "mode": 0, "packs": None,
-             "type_pictures": None}, e
+             "nam_set": None, "nam_given": False, "icon_size": None, "cutout": False, "mode": 0, "packs": None}, e
 
-# the pedal can share the table later: the first id is the one used today; unknown keys are ignored
+# only the first preset id is used (the headers' NAM marker); unknown keys are ignored
 n = si.normalize({"format": 1, "nam": {"preset_ids": [380, 768]}, "future": {"x": 1}}, check_files=False)
 assert n["nam_pid"] == 380
+
+# nam.type_pictures (an older editor's) is accepted and ignored, whatever it holds: nothing is checked, nothing kept
+for tp in ({"383": "/no/such/file.png", "768": None}, {"x": 5}, [1], "junk"):
+    n = si.normalize({"format": 1, "nam": {"preset_ids": [380], "type_pictures": tp}})
+    assert n == dict(e, nam_pid=380) and "type_pictures" not in n, n
 
 refused({"format": 2}, "format 2")
 refused([], "one JSON object")

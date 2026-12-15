@@ -684,7 +684,7 @@
    "within": "look-a-boot",
    "when": "Look A",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/look_a.json:63-93; helix-floor/floor/m4/look_boot.c:36-37; helix-floor/floor/auto/floor_emmc_art.py:554-569",
+   "source": "helix-floor/floor/m4/look_a.json:63-93; helix-floor/floor/m4/look_boot.c:36-37; helix-floor/floor/auto/floor_emmc_art.py:537-552",
    "evidence": "CODE"
   },
   {
@@ -1008,11 +1008,11 @@
    "start": "0x29900700",
    "end": "0x29900800",
    "owner": "focus-view",
-   "what": "Capture slot table in the picture-store header copy: u16 picture[128] by NAM capture slot (header +1792; +1784 holds the NAM block's id + 1). A look rewrites it in place (auto/floor_look.py, PR #48), so the Floor shows the new capture pictures at the next paint.",
+   "what": "Capture slot table in the picture-store header copy: u16 picture[128] by a NAM block's Model number (header +1792; +1784 holds the NAM marker: a NAM preset id + 1, 0 none). Every NAM block takes its picture from it (focus_emmc nam_slot). A look rewrites it in place (auto/floor_look.py, PR #48), so the Floor shows the new capture pictures at the next paint.",
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:54-56,100-109; helix-floor/floor/m4/focus_emmc.s:20",
+   "source": "helix-floor/floor/auto/floor_look.py:59-62,106-115; helix-floor/floor/m4/focus_emmc.s:20, 539-585",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_floor_look.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1168,11 +1168,11 @@
    "start": "0x29a00780",
    "end": "0x29a00880",
    "owner": "focus-view",
-   "what": "Capture slot table in the chain-icon store header copy: u16 picture[128] by NAM capture slot (header +1920; +1912 holds the NAM block's preset id). A look rewrites it in place (auto/floor_look.py, PR #48).",
+   "what": "Capture slot table in the chain-icon store header copy: u16 picture[128] by a NAM block's Model number (header +1920; +1912 holds the NAM marker: a NAM preset id, 0 none). Every NAM block takes its icon from it (focus_emmc nam_slot). A look rewrites it in place (auto/floor_look.py, PR #48).",
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:54-56,108-109; helix-floor/floor/m4/focus_emmc.s:54",
+   "source": "helix-floor/floor/auto/floor_look.py:59-62,114-115; helix-floor/floor/m4/focus_emmc.s:54, 539-585",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_block_icons.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1216,7 +1216,7 @@
    "kind": "fixed",
    "when": "auto/floor_ram_art.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_ram_art.py:20",
+   "source": "helix-floor/floor/auto/floor_ram_art.py:21",
    "evidence": "FLOOR",
    "evidence_note": "FOCUS15, 2026-11-14, 6.10 MB uploaded (docs/FINDINGS.md:958)",
    "within": "sdram-top"
@@ -1301,7 +1301,7 @@
    "kind": "fixed",
    "when": "auto/floor_look.py live --paint layer, floor_look.py paint --paint layer",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:856-860",
+   "source": "helix-floor/floor/auto/floor_look.py:930-934",
    "evidence": "CODE",
    "within": "sdram-top",
    "code_check": {
@@ -1556,7 +1556,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1 + auto/floor_emmc_art.py bg-live",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_emmc_art.py:419",
+   "source": "helix-floor/floor/auto/floor_emmc_art.py:402",
    "evidence": "CODE",
    "evidence_note": "EMU tests/test_floor_emmc_buffer.py; FLOOR only at the old 0x29f20000 (FOCUS20 2026-11-15)",
    "code_check": {
@@ -1623,8 +1623,8 @@
    "evidence": "FLOOR",
    "evidence_note": "read live through a poke call on the owner's Floor, 2026-11-14; one unit only",
    "code_check": {
-    "file": "helix-floor/floor/auto/pedal_picture.py",
-    "regex": "^CARD = (0x[0-9A-Fa-f]+)",
+    "file": "helix-floor/floor/auto/floor_emmc.py",
+    "regex": "sector \\+ count <= (0x[0-9A-Fa-f]+), hex\\(sector\\)",
     "field": "end"
    }
   },
@@ -1969,7 +1969,7 @@
    "what": "Our area past every partition, from floor_emmc.WRITE_LO to the card's end: picture store, icon store, manifest, scene table, backgrounds. floor_emmc.write asserts WRITE_LO <= sector and sector + count <= 0x760000.",
    "kind": "zone",
    "within": "emmc-card",
-   "when": "auto/floor_emmc_art.py, auto/floor_look.py, auto/pedal_picture.py (written from the PC over USB)",
+   "when": "auto/floor_emmc_art.py, auto/floor_look.py (written from the PC over USB)",
    "persist": "store",
    "source": "helix-floor/floor/auto/floor_emmc.py:34-58; helix-floor/docs/PICTURE_STORE.md:11-22",
    "evidence": "CODE",
@@ -1985,12 +1985,12 @@
    "start": "0x400000",
    "end": "0x40000c",
    "owner": "picture-store",
-   "what": "Picture store header \"HXPC\" (12 sectors): S, N, first picture sector, set A map, NAM table at 1784/1792, background section at 2048, set B map 3072 / slots 5072. Written last by floor_emmc_art.py write / bg-test / bg-off / bg-mode / erase, floor_look.py send and look, pedal_picture.py; read once per boot into 0x29900000 by fe_img (m4/focus_emmc.s), and by floor_look.py status.",
+   "what": "Picture store header \"HXPC\" (12 sectors): S, N, first picture sector, set A map (0xffff at the NAM blocks' ids), NAM marker and capture table at 1784/1792, background section at 2048, set B map 3072 / slots 5072. Written last by floor_emmc_art.py write / bg-test / bg-off / bg-mode / erase, floor_look.py send and look; read once per boot into 0x29900000 by fe_img (m4/focus_emmc.s), and by floor_look.py status.",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "NAM_EMMC_ART=1 firmware reads it",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:25-41; helix-floor/floor/auto/floor_emmc_art.py:64-65, 170-181, 217; helix-floor/floor/m4/focus_emmc.s:19, 28, 581-598",
+   "source": "helix-floor/docs/PICTURE_STORE.md:25-41; helix-floor/floor/auto/floor_emmc_art.py:67-68, 157-167, 204; helix-floor/floor/m4/focus_emmc.s:19, 28, 599-616",
    "evidence": "FLOOR",
    "evidence_note": "store read from a cold boot since FOCUS16 (2026-11-15, FINDINGS:957); 12-sector layout EMU test_focus_emmc.py, test_picture_store_doc.py",
    "code_check": {
@@ -2005,12 +2005,12 @@
    "start": "0x40000c",
    "end": "0x440000",
    "owner": "picture-store",
-   "what": "Focus View pictures, S x S RGB555 (bit 15 see-through), each on whole sectors (225 sectors at 240 px, 256 at 256 px); room for 262,132 sectors. Written by floor_emmc_art.py write, floor_look.py send, pedal_picture.py (one appended); read one at a time into 0x29910000 by fe_img. Writers refuse a store that would reach the icon store.",
+   "what": "Focus View pictures, S x S RGB555 (bit 15 see-through), each on whole sectors (225 sectors at 240 px, 256 at 256 px); room for 262,132 sectors. Written by floor_emmc_art.py write, floor_look.py send; read one at a time into 0x29910000 by fe_img. Writers refuse a store that would reach the icon store.",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:23, 43-44; helix-floor/floor/auto/floor_emmc_art.py:190-191, 206-208; helix-floor/floor/m4/focus_emmc.s:678-700",
+   "source": "helix-floor/docs/PICTURE_STORE.md:23, 43-44; helix-floor/floor/auto/floor_emmc_art.py:177-178, 193-195; helix-floor/floor/m4/focus_emmc.s:690-712",
    "evidence": "FLOOR",
    "evidence_note": "256 px store 2026-11-15 (FINDINGS:956); 240 px cut-out send 2026-12-02 per project notes",
    "code_check": {
@@ -2025,12 +2025,12 @@
    "start": "0x440000",
    "end": "0x44000a",
    "owner": "picture-store",
-   "what": "Icon store header \"HXPI\" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144, NAM block id at 1912, slot table at 1920, category colours at 2304. Written last by floor_emmc_art.py icons / floor_look.py send / pedal_picture.py; read with the icons into 0x29A00000 by fe_hook at the first home-view paint.",
+   "what": "Icon store header \"HXPI\" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: floor_emmc_art.ICON_NAM_NONE), NAM marker at 1912, capture table at 1920, category colours at 2304. Written last by floor_emmc_art.py icons / floor_look.py send; floor_look.py look and live rewrite the capture table and the map at the NAM blocks' ids; read with the icons into 0x29A00000 by fe_hook at the first home-view paint.",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:129-143; helix-floor/floor/auto/floor_emmc_art.py:226, 271, 346-352, 377; helix-floor/floor/m4/focus_emmc.s:53-60, 77-110",
+   "source": "helix-floor/docs/PICTURE_STORE.md:130-144; helix-floor/floor/auto/floor_emmc_art.py:213, 258, 333-339, 360; helix-floor/floor/m4/focus_emmc.s:53-61, 78-111",
    "evidence": "FLOOR",
    "evidence_note": "FOCUS17 cold boot shows block icons, 2026-11-15 (FINDINGS:973)",
    "code_check": {
@@ -2045,12 +2045,12 @@
    "start": "0x44000a",
    "end": "0x442800",
    "owner": "picture-store",
-   "what": "Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). Written by floor_emmc_art.py icons, floor_look.py send, pedal_picture.py; read whole by fe_hook (fh_icons).",
+   "what": "Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). Written by floor_emmc_art.py icons, floor_look.py send; read whole by fe_hook (fh_icons).",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/floor/m4/focus_emmc.s:57, 94-128; helix-floor/floor/auto/floor_emmc_art.py:319-320, 354-360",
+   "source": "helix-floor/floor/m4/focus_emmc.s:57, 95-129; helix-floor/floor/auto/floor_emmc_art.py:306-307, 340-346",
    "evidence": "FLOOR",
    "evidence_note": "FOCUS17, 2026-11-15; bounds EMU test_block_icons.py",
    "code_check": {
@@ -2070,7 +2070,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:161-165; tests/test_floor_manifest.py:213-221",
+   "source": "helix-floor/docs/PICTURE_STORE.md:162-166; tests/test_floor_manifest.py:213-221",
    "evidence": "EMU",
    "evidence_note": "test_place_is_free"
   },
@@ -2080,12 +2080,12 @@
    "start": "0x45fff0",
    "end": "0x45fff8",
    "owner": "picture-store",
-   "what": "Art packs manifest \"HXMF\": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. Written last by floor_look.py send and status --backfill, zeroed by floor_emmc_art.py write / bg-test / bg-off / erase and pedal_picture.py; read by floor_look.py status and by the firmware's identify query 0x4f (m4/unbound_info.s, into 0x29904000, no checks).",
+   "what": "Art packs manifest \"HXMF\": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. Written last by floor_look.py send and status --backfill, zeroed by floor_emmc_art.py write / bg-test / bg-off / erase; read by floor_look.py status and by the firmware's identify query 0x4f (m4/unbound_info.s, into 0x29904000, no checks).",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:145-195; helix-floor/floor/auto/floor_manifest.py:29-34; helix-floor/floor/m4/unbound_info.s:42-44",
+   "source": "helix-floor/docs/PICTURE_STORE.md:146-196; helix-floor/floor/auto/floor_manifest.py:30-35; helix-floor/floor/m4/unbound_info.s:42-44",
    "evidence": "FLOOR",
    "evidence_note": "back-filled on the test Floor 2026-12-03 (an earlier investigation note (not in the repository), not a repo source); format EMU tests/test_floor_manifest.py",
    "code_check": {
@@ -2100,7 +2100,7 @@
    "start": "0x45fff8",
    "end": "0x45fffe",
    "owner": "picture-store",
-   "what": "Block table \"HXBL\": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 | who (the model's preset id, or 0x8000 | NAM capture slot), u32 value = background (0xff no say, 0xfe the model's own), spare, u16 picture (0xffff no say)}; 6 sectors. Written by floor_look.py (contract 7) on a firmware with it; read once into 0x29902400 by block_look.s bl_load.",
+   "what": "Block table \"HXBL\": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 | who (the model's preset id, or 0x8000 | Model number 1..128 for any NAM block when the picture header's NAM marker is set), u32 value = background (0xff no say, 0xfe the model's own), spare, u16 picture (0xffff no say)}; 6 sectors. Written by floor_look.py (contract 7) on a firmware with it; read once into 0x29902400 by block_look.s bl_load.",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
@@ -2125,7 +2125,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:71-87; helix-floor/floor/bg_store.py:167-186; helix-floor/floor/m4/focus_emmc.s:35-39, 814-853",
+   "source": "helix-floor/docs/PICTURE_STORE.md:71-87; helix-floor/floor/bg_store.py:167-186; helix-floor/floor/m4/focus_emmc.s:35-39, 826-865",
    "evidence": "EMU",
    "evidence_note": "test_stored_scenes.py, test_focus_emmc.py; written in the 2026-12-02 send per project notes",
    "code_check": {
@@ -2145,7 +2145,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:21-24, 50-65; helix-floor/floor/bg_store.py:39-40, 58-65; helix-floor/floor/m4/focus_emmc.s:733-809; helix-floor/floor/auto/floor_emmc_art.py:193-197",
+   "source": "helix-floor/docs/PICTURE_STORE.md:21-24, 50-65; helix-floor/floor/bg_store.py:39-40, 58-65; helix-floor/floor/m4/focus_emmc.s:745-821; helix-floor/floor/auto/floor_emmc_art.py:180-184",
    "evidence": "FLOOR",
    "evidence_note": "two scenes in dev mode 2026-11-15 (FINDINGS:1010); 25 scenes in the 2026-12-02 send per project notes",
    "code_check": {
@@ -2165,7 +2165,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/floor/m4/focus_emmc.s:757-761; helix-floor/floor/auto/floor_emmc.py:49",
+   "source": "helix-floor/floor/m4/focus_emmc.s:769-773; helix-floor/floor/auto/floor_emmc.py:49",
    "evidence": "CODE"
   },
   {
@@ -2178,7 +2178,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:26-27, 769-796",
+   "source": "helix-floor/floor/m4/focus_emmc.s:26-27, 781-808",
    "evidence": "EMU",
    "evidence_note": "test_focus_emmc.py",
    "code_check": {
@@ -2739,7 +2739,7 @@
    "owner": "focus-view",
    "kind": "fixed",
    "within": "seg1-tail",
-   "what": "focus_emmc module, 2652 B at the fixed address after seg1 (fe_hook +0, fe_img +0x540, literals +0x880, fp_ret +0x9f0, fe_pre +0xa00)",
+   "what": "focus_emmc module, 2652 B at the fixed address after seg1 (fe_hook +0, nam_slot +0x4c4, fe_img +0x540, literals +0x880, fp_ret +0x9f0, fe_pre +0xa00)",
    "when": "NAM_EMMC_ART=1 (needs NAM_DSP_METER=1)",
    "persist": "image",
    "source": "helix-floor/floor/focus_emmc.py:17-27",
@@ -2757,7 +2757,7 @@
    "what": "dm_cfg_p: the meter's dm_cfg address, written by the build (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2772,7 +2772,7 @@
    "what": "the meter's focus_fill|1 (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2787,7 +2787,7 @@
    "what": "fi_state: icon store 0/1/2 (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2802,7 +2802,7 @@
    "what": "dim table 4 x {shift, mask}, poked live to tune (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2817,7 +2817,7 @@
    "what": "fe_fbs: 2 framebuffers seen (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2832,7 +2832,7 @@
    "what": "fe_rows: per framebuffer 32 words 'border drawn at' (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2847,7 +2847,7 @@
    "what": "fe_state: picture store 0/1/2 (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2862,7 +2862,7 @@
    "what": "fe_cached (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2877,7 +2877,7 @@
    "what": "fe_bgcached (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2892,7 +2892,7 @@
    "what": "fe_sbstate (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2907,7 +2907,7 @@
    "what": "fp_ret word (fe_pre's return into the meter) (inside the focus_emmc module)",
    "when": "NAM_EMMC_ART=1",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/focus_emmc.s:893-931",
+   "source": "helix-floor/floor/m4/focus_emmc.s:896-937",
    "evidence": "CODE",
    "evidence_note": "offsets computed from the .org's"
   },
@@ -2954,7 +2954,7 @@
    "space": "arm",
    "owner": "focus-view",
    "kind": "floating",
-   "what": "per-block looks (fe_choose, fe_pick, the table lookup), 344 B: seg0 cave when it fits (0x1001fc48 in the pedal + meter mixes), else after seg1 behind the other modules (0x1008c6c0 in M / ML); RAM state bl_state +4. The Focus module's fe_bg `bl fe_stored` (+0x6ea) and fe_img's `movw r1, #0xffff` at fe_nonam (+0x62c) are pointed at it; its layout is unchanged.",
+   "what": "per-block looks (fe_choose, fe_pick, the table lookup), 292 B: seg0 cave when it fits (0x1001fc48 in the pedal + meter mixes), else after seg1 behind the other modules (0x1008c6c0 in M / ML); RAM state bl_state +8. The Focus module's fe_bg `bl fe_stored` (+0x6ea) and fe_img's `movw r1, #0xffff` at fe_nonam (+0x62c) are pointed at it; its layout is unchanged. It calls the Focus module's nam_slot (+0x4c4) through bl_namslot (+4), a word the build fills as it fills bl_stored (+0).",
    "when": "NAM_EMMC_ART=1, NAM_BLOCK_LOOK=1",
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py; helix-floor/floor/block_look.py",
@@ -8886,7 +8886,7 @@
    "used_by": [
     "focus-view"
    ],
-   "source": "helix-floor/floor/m4/focus_emmc.s:38, 844-845",
+   "source": "helix-floor/floor/m4/focus_emmc.s:38, 856-857",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -9017,13 +9017,13 @@
    "name": "PARAM_FN",
    "kind": "function",
    "signature": "(ctx = PRESET_OBJ(), block id, query {-2, knob, 0} 12 B, out 12 B); value = out[4]<<24 | out[0]>>8",
-   "what": "block title's parameter reader (NAM capture slot via knob 0); not asserted (starts with push)",
+   "what": "block title's parameter reader (a NAM block's Model via knob 0: focus_emmc nam_slot); not asserted (starts with push)",
    "used_by": [
     "focus-view",
     "live-tools",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/focus_emmc.s:61",
+   "source": "helix-floor/floor/m4/focus_emmc.s:62",
    "evidence": "CODE"
   },
   {
@@ -15125,7 +15125,7 @@
     "floor_info",
     "editor via floor_look status"
    ],
-   "source": "helix-floor/floor/auto/floor_manifest.py:1-20,80-120",
+   "source": "helix-floor/floor/auto/floor_manifest.py:1-21,81-121",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_manifest.py (33 tests, stand-in Floor); PR #47 'Nothing here was run on a Floor'"
   },
@@ -16590,7 +16590,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:45",
+   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:46",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -16601,7 +16601,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:233",
+   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:220",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -16612,7 +16612,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:278",
+   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:265",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -16625,18 +16625,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:304",
-   "offline_evidence": "",
-   "floor_evidence": ""
-  },
-  {
-   "name": "NAM_PEDAL_ART",
-   "default": "unset (own drawn stompbox)",
-   "what": "PNG used as the NAM Pedal's picture",
-   "needs": [],
-   "excludes": [],
-   "group": "tool",
-   "read_at": "helix-floor/floor/auto/pedal_picture.py:36",
+   "read_at": "helix-floor/floor/auto/floor_emmc_art.py:291",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -17560,7 +17549,7 @@
   },
   {
    "mix": "M",
-   "reference_md5": "da7e0ff787cca93c5a855966fa06d240",
+   "reference_md5": "42ddae6d1e818a1a26da46d83953fd6f",
    "tested_mark": false
   },
   {
@@ -17570,17 +17559,17 @@
   },
   {
    "mix": "SM",
-   "reference_md5": "e0ba045527aa64074491fd581e1a1a24",
+   "reference_md5": "06cfffa67d74f448f328ebb9b8280942",
    "tested_mark": false
   },
   {
    "mix": "PM",
-   "reference_md5": "72a80cae97052de5df983386e5cbda32",
+   "reference_md5": "a096ee1a3489d71d88ee4d558e2aa95d",
    "tested_mark": false
   },
   {
    "mix": "SPM",
-   "reference_md5": "9b638dfd52fd42d2b4ce970f842c5c1a",
+   "reference_md5": "d754529fb5b17abb90445e8cc6edf78d",
    "tested_mark": false
   },
   {
@@ -17600,7 +17589,7 @@
   },
   {
    "mix": "MN",
-   "reference_md5": "62b9159878de1aa1a36e1cb6df353b9a",
+   "reference_md5": "f8434b74e0cf588deeeffbaf80565bc1",
    "tested_mark": false
   },
   {
@@ -17610,57 +17599,57 @@
   },
   {
    "mix": "SMN",
-   "reference_md5": "8db42dc13dd540d630852ae805c3a1d1",
+   "reference_md5": "a5f5c30ec12ecc275e0604c10d6f0cb9",
    "tested_mark": false
   },
   {
    "mix": "PMN",
-   "reference_md5": "42ad8884aa31234b58052c2c120cdc10",
+   "reference_md5": "85410347124362a48a97343bc997d222",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "7f64a93af2f96749b42962494d9346e9",
+   "reference_md5": "7313a7ca12b9c9f08f533202e5c4b19e",
    "tested_mark": false
   },
   {
    "mix": "ML",
-   "reference_md5": "e0687c72d568224a47c337c9502db23a",
+   "reference_md5": "40b7d934d13f8e6c2fd0132e4ab2d93c",
    "tested_mark": false
   },
   {
    "mix": "SML",
-   "reference_md5": "90723e31b1d394eb6f4fae92fc760bbb",
+   "reference_md5": "60813e5adf2efa6865c0d5c9379232f0",
    "tested_mark": false
   },
   {
    "mix": "PML",
-   "reference_md5": "fbac218fdde2c93f75346df1215723f8",
+   "reference_md5": "157219565504581bec43fc0efcfc5e43",
    "tested_mark": false
   },
   {
    "mix": "SPML",
-   "reference_md5": "e57f0d44d705bbfb449b41872caedd90",
+   "reference_md5": "f44dfb7542525a3e86c70dc258afb352",
    "tested_mark": false
   },
   {
    "mix": "MNL",
-   "reference_md5": "33a9e0a830b84b7f9ea41e75629fc2c1",
+   "reference_md5": "1db850e42cbab0db884335fe14ef524f",
    "tested_mark": false
   },
   {
    "mix": "SMNL",
-   "reference_md5": "357a0726c760fa4a3fc12489ea7c3a14",
+   "reference_md5": "8158034bf81dd166dc082289494f5790",
    "tested_mark": false
   },
   {
    "mix": "PMNL",
-   "reference_md5": "7d8d45d0cc9b1882983164b82854fed0",
+   "reference_md5": "14911042f1e1b2488edad3a8185ee147",
    "tested_mark": false
   },
   {
    "mix": "SPMNL",
-   "reference_md5": "a99c6ba418f95dde984e33eabc6a8236",
+   "reference_md5": "dae865ef9477f4697af316a5ac172262",
    "tested_mark": false
   },
   {
@@ -17680,7 +17669,7 @@
   },
   {
    "mix": "MC",
-   "reference_md5": "0f615d5cedcddd194a60ef43af9b7bbc",
+   "reference_md5": "7f9ebc90791aebac23544058c98303a0",
    "tested_mark": false
   },
   {
@@ -17690,17 +17679,17 @@
   },
   {
    "mix": "SMC",
-   "reference_md5": "8dbc8977eb7ba17c85c5b89fa57eb42e",
+   "reference_md5": "c7352c34b1c2a176a6a7ce79857016d8",
    "tested_mark": false
   },
   {
    "mix": "PMC",
-   "reference_md5": "725a5c5c7d2417136bf6ead7652c8818",
+   "reference_md5": "82db8c75165540a872e89eb1cd503baf",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "f40e5a5c9b65a41f17d000ecd85fcb4e",
+   "reference_md5": "df2c12eb103ca0ad8871ed53330f160b",
    "tested_mark": false
   },
   {
@@ -17720,7 +17709,7 @@
   },
   {
    "mix": "MNC",
-   "reference_md5": "41233e046407b2dc47505dff070c9e54",
+   "reference_md5": "964592ea9c1f890e5e509541f608b77f",
    "tested_mark": false
   },
   {
@@ -17730,57 +17719,57 @@
   },
   {
    "mix": "SMNC",
-   "reference_md5": "de129994a16ca10467d8fae28832f680",
+   "reference_md5": "8c46a9a8e7fff642b5d7f6f41e34ada3",
    "tested_mark": false
   },
   {
    "mix": "PMNC",
-   "reference_md5": "3d3ccd99f20e8af2371b7dacfc79dd98",
+   "reference_md5": "76e0e391668d6230757c243f85e60666",
    "tested_mark": false
   },
   {
    "mix": "SPMNC",
-   "reference_md5": "8ecb103ca7c6e1d2265ba369cf5a6e1f",
+   "reference_md5": "d3c03558ace4d2135da28868b93ef3f8",
    "tested_mark": false
   },
   {
    "mix": "MLC",
-   "reference_md5": "31e9c1d37a88effd63dd12e7d3e2117c",
+   "reference_md5": "8ddb8f80d93beb104b4c527caceeabad",
    "tested_mark": false
   },
   {
    "mix": "SMLC",
-   "reference_md5": "692019841355c3ae6ccc92713169e8a3",
+   "reference_md5": "4ec8924b9991aa7212e74742d5371591",
    "tested_mark": false
   },
   {
    "mix": "PMLC",
-   "reference_md5": "10e3976f8c971b31021d1073e8255b4c",
+   "reference_md5": "6156febaa593d56b58d1e5ca3a3e2cd2",
    "tested_mark": false
   },
   {
    "mix": "SPMLC",
-   "reference_md5": "b5e6969f8c0b3b88d2a3b3e750a3b268",
+   "reference_md5": "943d427fb48f47ac99c436e86d77e9ee",
    "tested_mark": false
   },
   {
    "mix": "MNLC",
-   "reference_md5": "c3c4c7379d87c91300d846fe62c2910c",
+   "reference_md5": "79d37bb4a477165d0a0acb2f8c7a5b84",
    "tested_mark": false
   },
   {
    "mix": "SMNLC",
-   "reference_md5": "88fe3e185d6e0f50e07d430a934db68b",
+   "reference_md5": "57d1520e25f2590b7f1599b62f79fd32",
    "tested_mark": false
   },
   {
    "mix": "PMNLC",
-   "reference_md5": "f318410b53711da1fbc92ce041135c8a",
+   "reference_md5": "13d6bce3d2ba47f5ecfe2cab54856ac3",
    "tested_mark": false
   },
   {
    "mix": "SPMNLC",
-   "reference_md5": "98acb5c1f87fef9e397d4463f56c8c63",
+   "reference_md5": "049da8660564755702c36f3a8b5ddbd1",
    "tested_mark": false
   },
   {
@@ -17795,12 +17784,12 @@
   },
   {
    "mix": "MF",
-   "reference_md5": "54f7876030d736865e68c740fcaa106f",
+   "reference_md5": "edf97bed54b411a49ad00986ece5b6f9",
    "tested_mark": false
   },
   {
    "mix": "SMF",
-   "reference_md5": "96920cf3614838a80350ebe14653776b",
+   "reference_md5": "6a8c649c997d179800e6529d7a65490c",
    "tested_mark": false
   },
   {
@@ -17815,32 +17804,32 @@
   },
   {
    "mix": "MNF",
-   "reference_md5": "aa185b0f2fef83121f23006e4ae43cef",
+   "reference_md5": "e76d77716785bb15d6f3577872866196",
    "tested_mark": false
   },
   {
    "mix": "SMNF",
-   "reference_md5": "a4264f3776e38426246a5bf1ae28b5dc",
+   "reference_md5": "89d08f1f9c297c30cc544d84149ba777",
    "tested_mark": false
   },
   {
    "mix": "MLF",
-   "reference_md5": "9f04de92225f3007eb826492ff73d08b",
+   "reference_md5": "7d9ae78b12b85aa72637b004725b1b1a",
    "tested_mark": false
   },
   {
    "mix": "SMLF",
-   "reference_md5": "5ee471c458b8d41fb6a0cd357a664ee6",
+   "reference_md5": "35b30f0f0ff58af5e6060467c0f02155",
    "tested_mark": false
   },
   {
    "mix": "MNLF",
-   "reference_md5": "6bdc0dd9dbd59cc2f7e3439735a1d3d1",
+   "reference_md5": "d5364278881bb34aa6ee371b407d68ed",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "945487e611dd9277e158ea93b4b9b358",
+   "reference_md5": "bb7fb5fb71b54baaf3716220a70b62a7",
    "tested_mark": false
   },
   {
@@ -17860,7 +17849,7 @@
   },
   {
    "mix": "MI",
-   "reference_md5": "4d97bc76c0a7eb0e0ea71eda3d7e2427",
+   "reference_md5": "4b40b404ca8ee29dd1d8ea35f863e2df",
    "tested_mark": false
   },
   {
@@ -17870,17 +17859,17 @@
   },
   {
    "mix": "SMI",
-   "reference_md5": "f6173df3054b88ab9d5d9ebd57792fa9",
+   "reference_md5": "c094570682ae955bb3b1d2da0cef6bd8",
    "tested_mark": false
   },
   {
    "mix": "PMI",
-   "reference_md5": "c7ea27b575a929b9c649b8f4e105cf00",
+   "reference_md5": "d1896f45347646dd8b2401c7fb78d055",
    "tested_mark": false
   },
   {
    "mix": "SPMI",
-   "reference_md5": "df97b6ed44e6822c90702cae324b3187",
+   "reference_md5": "afaf2c589414d06f2a21a101f5e1ea91",
    "tested_mark": false
   },
   {
@@ -17900,7 +17889,7 @@
   },
   {
    "mix": "MNI",
-   "reference_md5": "245e02d4cababccdbc0d1681807fee92",
+   "reference_md5": "1ba8dcbc4dae9bd9e4f4e3daa7620b04",
    "tested_mark": false
   },
   {
@@ -17910,47 +17899,47 @@
   },
   {
    "mix": "SMNI",
-   "reference_md5": "d7bd96857f85c85be21d1529540d9cb1",
+   "reference_md5": "36c4398c93ba3d5e5cc380b33ea4134f",
    "tested_mark": false
   },
   {
    "mix": "PMNI",
-   "reference_md5": "da849745b3fb3fee8a53748c92c7d31f",
+   "reference_md5": "2dc81f78fdffeaafb3fb1b87ab8561ce",
    "tested_mark": false
   },
   {
    "mix": "SPMNI",
-   "reference_md5": "230d02cfcb77c6941851592bf5773aa3",
+   "reference_md5": "0a992b5f667cfd720bc7e7c22cb0c7c5",
    "tested_mark": false
   },
   {
    "mix": "MLI",
-   "reference_md5": "1cac12e67edb5eda3f5331af763a41fc",
+   "reference_md5": "c1e530a20e5abdabea524e4a18f7771e",
    "tested_mark": false
   },
   {
    "mix": "SMLI",
-   "reference_md5": "8916335929efac27f2c117a597a44d6b",
+   "reference_md5": "03a31ca7b667293ea7f1c1d5016d1cdc",
    "tested_mark": false
   },
   {
    "mix": "PMLI",
-   "reference_md5": "8a32dec64572d4507a9793e95c766910",
+   "reference_md5": "a481c0a6504ea3678dd5b9764d77ae25",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "643c8a9c77ab1f7f7c00c3212ef61b85",
+   "reference_md5": "4ee1807defb554091d7ebf0e447a5781",
    "tested_mark": false
   },
   {
    "mix": "MNLI",
-   "reference_md5": "fb1d93d2071b994816d95ae79d59bc57",
+   "reference_md5": "2be8813f3f661b2bcf37914eecba2ac9",
    "tested_mark": false
   },
   {
    "mix": "SMNLI",
-   "reference_md5": "0326da16912b821669108380d841adb3",
+   "reference_md5": "113350738b2790dbb9438653f259ac56",
    "tested_mark": false
   },
   {
@@ -17970,7 +17959,7 @@
   },
   {
    "mix": "MCI",
-   "reference_md5": "ca7614571ad301aab922b2cf3d60e9c3",
+   "reference_md5": "3ac79b84e75bc812877b7da6303d5c59",
    "tested_mark": false
   },
   {
@@ -17980,17 +17969,17 @@
   },
   {
    "mix": "SMCI",
-   "reference_md5": "9f73ed7abab8fe6fe8a074b2002f654b",
+   "reference_md5": "5ba45ab8e5fc9ad24d4385be3a53e40f",
    "tested_mark": false
   },
   {
    "mix": "PMCI",
-   "reference_md5": "c88892f011e7a7dc993ae08ee9976e3f",
+   "reference_md5": "39638e0e51f5c187e10c5a95c51eb811",
    "tested_mark": false
   },
   {
    "mix": "SPMCI",
-   "reference_md5": "0b988d04f6f057a59c31808a4305cf10",
+   "reference_md5": "b2a5ae1c023d6fff34651cfaf0fb4437",
    "tested_mark": false
   },
   {
@@ -18010,7 +17999,7 @@
   },
   {
    "mix": "MNCI",
-   "reference_md5": "8f97d61df48f68b83f92530d2f2d3523",
+   "reference_md5": "0f35129a0e2dac43e5a453f1d66bd507",
    "tested_mark": false
   },
   {
@@ -18020,58 +18009,58 @@
   },
   {
    "mix": "SMNCI",
-   "reference_md5": "42818aba01ac998f09f3a7805d8366ab",
+   "reference_md5": "2d47c627ffef267f9783795832425735",
    "tested_mark": false
   },
   {
    "mix": "PMNCI",
-   "reference_md5": "7bd44b0a39faae90bdc9592b73e715a7",
+   "reference_md5": "d4432ebfd13318ac38ee197c91160346",
    "tested_mark": false
   },
   {
    "mix": "SPMNCI",
-   "reference_md5": "f6412becd697f25b6795f8b3f00e7e57",
+   "reference_md5": "ffae17a54e02273d8a7d9b1004daf5e9",
    "tested_mark": false
   },
   {
    "mix": "MLCI",
-   "reference_md5": "c5ba0f12575739a92cfdd467d066f993",
+   "reference_md5": "64bc077ece76bc224202dc18bca7b43e",
    "tested_mark": false
   },
   {
    "mix": "SMLCI",
-   "reference_md5": "c474570eb064fb1494c11de39dd3a5dd",
+   "reference_md5": "381af6c27e846fe62e2e2290bccc6624",
    "tested_mark": false
   },
   {
    "mix": "PMLCI",
-   "reference_md5": "0d5ed850686b1e81dbe30be3bf56d817",
+   "reference_md5": "57eababa012dd601d52eb3d188b30e26",
    "tested_mark": false
   },
   {
    "mix": "SPMLCI",
-   "reference_md5": "af4cf054b77a2c4572410306c94c9276",
+   "reference_md5": "5848695ddbf4df53d71757713ce905c8",
    "tested_mark": false
   },
   {
    "mix": "MNLCI",
-   "reference_md5": "ec51a3f22a274f262e330822344dab79",
+   "reference_md5": "77e956336a540a07bc0aceec16b5d376",
    "tested_mark": false
   },
   {
    "mix": "SMNLCI",
-   "reference_md5": "6218bf20d865e8b29206a39d56fb3638",
+   "reference_md5": "d37a4f74257de9d4ec44f3da9a145ceb",
    "tested_mark": false
   },
   {
    "mix": "PMNLCI",
-   "reference_md5": "3567c94537b9d60a722c1e7250a208e5",
+   "reference_md5": "67b0cf53d13108fab294861da8efb5ae",
    "tested_mark": false
   },
   {
    "mix": "SPMNLCI",
-   "reference_md5": "feb1d7639ce421bd2dfa7e808b94ecfc",
-   "tested_mark": true
+   "reference_md5": "ec1176195d4f31730d247f7360d7f2ec",
+   "tested_mark": false
   },
   {
    "mix": "FI",
@@ -18085,12 +18074,12 @@
   },
   {
    "mix": "MFI",
-   "reference_md5": "caa2efccec7a0ff9d749fa4d6d73f12c",
+   "reference_md5": "f104a5f67857a0170727613f0e98983d",
    "tested_mark": false
   },
   {
    "mix": "SMFI",
-   "reference_md5": "2415ff79ed32b4512fc36795bc452416",
+   "reference_md5": "e59c1eb5afe972c27c3ecd1ce54dd537",
    "tested_mark": false
   },
   {
@@ -18105,412 +18094,412 @@
   },
   {
    "mix": "MNFI",
-   "reference_md5": "9ad1efcea31115aa7e9bf05872bfa53f",
+   "reference_md5": "69ce38d97bcbc7768bb9055c696eccec",
    "tested_mark": false
   },
   {
    "mix": "SMNFI",
-   "reference_md5": "b58ac0494619f8fc06d2b1e9caf09c05",
+   "reference_md5": "8c559cd90589197448333181f6c99528",
    "tested_mark": false
   },
   {
    "mix": "MLFI",
-   "reference_md5": "44f44348a0e6ced5977d067e0da7b3f1",
+   "reference_md5": "475deb20b14f7b73ee95e533277466b9",
    "tested_mark": false
   },
   {
    "mix": "SMLFI",
-   "reference_md5": "f4a74b81882f88c6cac10fafaf23c425",
+   "reference_md5": "2ae396394556e70a0c8cf895fba3c72b",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "5c7ca1e079690a1ac7f56d791a0709d8",
-   "tested_mark": true
+   "reference_md5": "3e32b44b927d3ef673904ba111059e3d",
+   "tested_mark": false
   },
   {
    "mix": "SMNLFI",
-   "reference_md5": "5a58f9516bf0c2a41cb3e4735914c773",
+   "reference_md5": "228aa0ff32c2f54ce36c60708e4db465",
    "tested_mark": false
   },
   {
    "mix": "MV",
-   "reference_md5": "08a8b8cbb00d74752d62e2b9bed9502e",
+   "reference_md5": "637275b6eae06557a0a92351d3edda11",
    "tested_mark": false
   },
   {
    "mix": "SMV",
-   "reference_md5": "fa91accabb9cfa179a818f55cc52c85e",
+   "reference_md5": "b41d6b91b70ef130a6f39e095b87df21",
    "tested_mark": false
   },
   {
    "mix": "PMV",
-   "reference_md5": "8f51bca868af86320b19027357c381a7",
+   "reference_md5": "8312a32e3f58d0b5d0f5c18de3dcab79",
    "tested_mark": false
   },
   {
    "mix": "SPMV",
-   "reference_md5": "6da129fdcc0ed109bcebac6f3a68e4bf",
+   "reference_md5": "526d1c2ca1f3a0c8ddf70304775b6d2e",
    "tested_mark": false
   },
   {
    "mix": "MNV",
-   "reference_md5": "c5dc4605227e0bb478e7230e2ffd38d4",
+   "reference_md5": "700227c349c3ac8a7a3c416d5d1f7a35",
    "tested_mark": false
   },
   {
    "mix": "SMNV",
-   "reference_md5": "d6795df563d66f75653d4245f3428c78",
+   "reference_md5": "4601258c68df27901dbc6a216c46971c",
    "tested_mark": false
   },
   {
    "mix": "PMNV",
-   "reference_md5": "b441f1742f933e4b6db15de733433096",
+   "reference_md5": "fe0a242cec1786858d8e8b2a56776be2",
    "tested_mark": false
   },
   {
    "mix": "SPMNV",
-   "reference_md5": "03fe5ade0e06249b79c4402ee9686ff5",
+   "reference_md5": "f9ed7d0659cd9d31034620a1cc4001a0",
    "tested_mark": false
   },
   {
    "mix": "MLV",
-   "reference_md5": "2ed5c540a0d2fc6902fd9fc186b54a69",
+   "reference_md5": "0311e9ec2c42cefdd35be1d8f80dd807",
    "tested_mark": false
   },
   {
    "mix": "SMLV",
-   "reference_md5": "ee1ad526ab8531b6038c4b6fe4d1c8f9",
+   "reference_md5": "5e2d0f1b81b97dd4a665c3635fa59f6e",
    "tested_mark": false
   },
   {
    "mix": "PMLV",
-   "reference_md5": "4a886e25e0697e5dc91eed7315fda009",
+   "reference_md5": "a2c0a227664c529d50503db812afff49",
    "tested_mark": false
   },
   {
    "mix": "SPMLV",
-   "reference_md5": "0595cfe5e4c627871455b0e0466b9466",
+   "reference_md5": "13262215234d33464a7fe27c507ed0b4",
    "tested_mark": false
   },
   {
    "mix": "MNLV",
-   "reference_md5": "067d66faab20216dc65596e3c07fb4b7",
+   "reference_md5": "4a7c24aa4520d6063076dad0f7baa0ae",
    "tested_mark": false
   },
   {
    "mix": "SMNLV",
-   "reference_md5": "7a1b6dbdc8cbae806347c5f1297e92ca",
+   "reference_md5": "51ef7f172c62a765e11d1e8ef40bb48c",
    "tested_mark": false
   },
   {
    "mix": "PMNLV",
-   "reference_md5": "e43ab25ebfc49532b062694095f4d7c9",
+   "reference_md5": "218c8f767f463afde51f11bf937b6aec",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "4d459f21e14befbeeb61eb799f4b1fc4",
+   "reference_md5": "56e51ae0705a2cc5ebb4b6e0b572710c",
    "tested_mark": false
   },
   {
    "mix": "MCV",
-   "reference_md5": "b6925f8db3eab1ee976aca9492bd0fc3",
+   "reference_md5": "cc7acafefd133d7053e72939c331558f",
    "tested_mark": false
   },
   {
    "mix": "SMCV",
-   "reference_md5": "1e0815f4c33b149d23a72f0f63a12ba2",
+   "reference_md5": "334581da7b260a89e2172dc18fcd95c2",
    "tested_mark": false
   },
   {
    "mix": "PMCV",
-   "reference_md5": "9a984084c105acb4e5ec37ab66cb7f52",
+   "reference_md5": "348d42d1a43d4192f7cd73ad4f1e0034",
    "tested_mark": false
   },
   {
    "mix": "SPMCV",
-   "reference_md5": "76b9003c2319ed7ac156a466d94c99bd",
+   "reference_md5": "c7a6c30c0c3af5e5de36aa355c9cc247",
    "tested_mark": false
   },
   {
    "mix": "MNCV",
-   "reference_md5": "75c741f9717203b3e07c4ec0d9247d70",
+   "reference_md5": "127e10309f2827da9c02bc28af01551c",
    "tested_mark": false
   },
   {
    "mix": "SMNCV",
-   "reference_md5": "82b2a51c037e9f3e66c7386c39723324",
+   "reference_md5": "e79cc2b737f4dc42b9999af828a17462",
    "tested_mark": false
   },
   {
    "mix": "PMNCV",
-   "reference_md5": "4c556f0ecc414de2743cbd7b2e0c0ebb",
+   "reference_md5": "f69df0abc1080d016acbceca0b201e4d",
    "tested_mark": false
   },
   {
    "mix": "SPMNCV",
-   "reference_md5": "710bd3659c259548e37b4162dfa54649",
+   "reference_md5": "0a501dd1fe6d8880b63d2b6f8cb0b495",
    "tested_mark": false
   },
   {
    "mix": "MLCV",
-   "reference_md5": "29abe9dc8b42264d382e7abb83eecd85",
+   "reference_md5": "9dd9df920ea3c833f40e9efc61a06f28",
    "tested_mark": false
   },
   {
    "mix": "SMLCV",
-   "reference_md5": "408b6506b1475b82aad089a449adb99a",
+   "reference_md5": "823f65800497daf67e0b2cb3f3e2dbc3",
    "tested_mark": false
   },
   {
    "mix": "PMLCV",
-   "reference_md5": "8d5ab8886b5e88a99e4c24ff665fd2d1",
+   "reference_md5": "ce50805c435bbb944329a3e3b9328da3",
    "tested_mark": false
   },
   {
    "mix": "SPMLCV",
-   "reference_md5": "265a2f1f016759be0f4ee7c3ec1abc33",
+   "reference_md5": "4d3cbeace401b1917df4cd7f11390738",
    "tested_mark": false
   },
   {
    "mix": "MNLCV",
-   "reference_md5": "90a43186e2aa1905e14aee943a3ed062",
+   "reference_md5": "42f29ade672b998c1961ed6798ef8c7b",
    "tested_mark": false
   },
   {
    "mix": "SMNLCV",
-   "reference_md5": "e4c5baa12c3ec79b521f390c81f64025",
+   "reference_md5": "ee3283b644acfb03620b774b527369cc",
    "tested_mark": false
   },
   {
    "mix": "PMNLCV",
-   "reference_md5": "87ac1248909a51f6f7c4d578b6e7c05f",
+   "reference_md5": "40604c32ce689763baad89adf7388427",
    "tested_mark": false
   },
   {
    "mix": "SPMNLCV",
-   "reference_md5": "9c87c83596e1179a9f6e46cdaf302100",
+   "reference_md5": "811bbcaf3bdc320d62f2515ca1a9ed29",
    "tested_mark": false
   },
   {
    "mix": "MFV",
-   "reference_md5": "54f745782c255070de046cfc224cc1ef",
+   "reference_md5": "40d08ec635086f1e2089a09b82c65b40",
    "tested_mark": false
   },
   {
    "mix": "SMFV",
-   "reference_md5": "3e4a962b28c36f8c17e775f5a8389251",
+   "reference_md5": "aed43336d78c3b403fdcc5705b89b26e",
    "tested_mark": false
   },
   {
    "mix": "MNFV",
-   "reference_md5": "7b2c5db910002a8f8330a8fbfda2ea12",
+   "reference_md5": "d2397d5cd43bb422f4e4d7bcb73d3b50",
    "tested_mark": false
   },
   {
    "mix": "SMNFV",
-   "reference_md5": "6bce309253219208b4812a3a11dc445e",
+   "reference_md5": "a4a1a3468133f61ee7859e37afdf2ab9",
    "tested_mark": false
   },
   {
    "mix": "MLFV",
-   "reference_md5": "94b55814c7acd3e585eeafe619ada9e1",
+   "reference_md5": "9591b9c1fa1d0c4556156451c91a7569",
    "tested_mark": false
   },
   {
    "mix": "SMLFV",
-   "reference_md5": "9e1cc678b90878b11eacde3da77a9a2c",
+   "reference_md5": "2d0314756860f1b52dbfa12abcf288c6",
    "tested_mark": false
   },
   {
    "mix": "MNLFV",
-   "reference_md5": "32596ae012b0ce70d3cc18833ca70336",
+   "reference_md5": "d13d4cf935115ba523c4ce6f8df31a93",
    "tested_mark": false
   },
   {
    "mix": "SMNLFV",
-   "reference_md5": "659591da71e2bae06f0e350c1145aed4",
+   "reference_md5": "cdad9459d70f42253f2da34e90da1462",
    "tested_mark": false
   },
   {
    "mix": "MIV",
-   "reference_md5": "f7c21984b213df806e1a93ed6937851f",
+   "reference_md5": "15357cacf719de7920d1f54784901013",
    "tested_mark": false
   },
   {
    "mix": "SMIV",
-   "reference_md5": "432549bf2a2774f988ccbfa6593f101a",
+   "reference_md5": "198374a97596fc38dc37dab3da35d55a",
    "tested_mark": false
   },
   {
    "mix": "PMIV",
-   "reference_md5": "00fa532931525e0d2c34c02ad8ccdf16",
+   "reference_md5": "4f27c6e17bd9101eec7702ef83fdfeff",
    "tested_mark": false
   },
   {
    "mix": "SPMIV",
-   "reference_md5": "6ace237a10c853450b71ac73dab8eec1",
+   "reference_md5": "2b6173857fe9dbed5c1ebcb21bbab5dd",
    "tested_mark": false
   },
   {
    "mix": "MNIV",
-   "reference_md5": "50365d97cfe35495152ccca9301d564d",
+   "reference_md5": "b410fc75ff05dceff31bdcd69ca81154",
    "tested_mark": false
   },
   {
    "mix": "SMNIV",
-   "reference_md5": "d079d895aa9aee9f110c67566de5f34b",
+   "reference_md5": "45821278829aff7490a7a5f441ccfa9a",
    "tested_mark": false
   },
   {
    "mix": "PMNIV",
-   "reference_md5": "fd3887cbe4e7ef71d74dbeafe0782922",
+   "reference_md5": "cd351e58c1ca8528492f8e048bdc4a42",
    "tested_mark": false
   },
   {
    "mix": "SPMNIV",
-   "reference_md5": "2a9e288a7b78820125c14d367e0fcc1a",
+   "reference_md5": "b2d89e14fedeb826d495c1bd6e21fd6c",
    "tested_mark": false
   },
   {
    "mix": "MLIV",
-   "reference_md5": "51a1365a3e8427e793f2b2e8caa9ac03",
+   "reference_md5": "5eb276a0d698ba11165c6915bda39333",
    "tested_mark": false
   },
   {
    "mix": "SMLIV",
-   "reference_md5": "12a3b9e13283ed8d9867a71b17afc59b",
+   "reference_md5": "39bc120327f732c533b4da0bc3812f42",
    "tested_mark": false
   },
   {
    "mix": "MNLIV",
-   "reference_md5": "cc4a854e71119a9c10bdeaeeed8dd6e9",
+   "reference_md5": "4494ec0a57bac055205aba79f1168a88",
    "tested_mark": false
   },
   {
    "mix": "SMNLIV",
-   "reference_md5": "0b0d93b686f74b208fc1845a8ff34bd4",
+   "reference_md5": "55526c695c9b3dfe9b974523c4bb63fc",
    "tested_mark": false
   },
   {
    "mix": "MCIV",
-   "reference_md5": "69afe9c7a2fcd100b783530c186fc1ca",
+   "reference_md5": "916314059e0c1e40401983dffee44fc3",
    "tested_mark": false
   },
   {
    "mix": "SMCIV",
-   "reference_md5": "005a7e716f715e68cfa14c07e255ee4c",
+   "reference_md5": "534bd2b1dafff434ea360c7e1b6a0ee0",
    "tested_mark": false
   },
   {
    "mix": "PMCIV",
-   "reference_md5": "bb8bb73aa0df21453cff86a92be17f2a",
+   "reference_md5": "b379c5123e6b5758360b249ac86d1749",
    "tested_mark": false
   },
   {
    "mix": "SPMCIV",
-   "reference_md5": "f99564b699e486db36fb248b25c4360e",
+   "reference_md5": "5920f787a02614d098cad3ebf8cece63",
    "tested_mark": false
   },
   {
    "mix": "MNCIV",
-   "reference_md5": "bfaa5f66d60db14d3124537a581fb1ec",
+   "reference_md5": "eca613c3d9004b9db0a9639d85e592b8",
    "tested_mark": false
   },
   {
    "mix": "SMNCIV",
-   "reference_md5": "17117355bacdc9ae5622f9c6d3b9fec3",
+   "reference_md5": "be2e487a7aec11cde80f4e85888aa910",
    "tested_mark": false
   },
   {
    "mix": "PMNCIV",
-   "reference_md5": "dcd95e574c099a19a9db9b43df6ff759",
+   "reference_md5": "71713a933c91914becd4de134a20153c",
    "tested_mark": false
   },
   {
    "mix": "SPMNCIV",
-   "reference_md5": "79d18a5f7520df59f116f15dcb7e1c02",
+   "reference_md5": "00cf3ff15c90aaf0350d26847ab23335",
    "tested_mark": false
   },
   {
    "mix": "MLCIV",
-   "reference_md5": "6ccebe903872fb5888dfdb1e381cb36b",
+   "reference_md5": "e59f8598214a8cea2f2ffa3b3ed5b6b4",
    "tested_mark": false
   },
   {
    "mix": "SMLCIV",
-   "reference_md5": "7526d335964f017e9083df1e90395a65",
+   "reference_md5": "bea89c1cb5278ff1a98b2a712c8e8acb",
    "tested_mark": false
   },
   {
    "mix": "PMLCIV",
-   "reference_md5": "e27e2fa3017665883b6562d222f6538d",
+   "reference_md5": "a4a138262fc24dfee1586db4fc03a2b0",
    "tested_mark": false
   },
   {
    "mix": "SPMLCIV",
-   "reference_md5": "744da929d0a689b1c6577ffe919c5dd5",
+   "reference_md5": "74c3ae2b6d23dd61c12501800c5aef32",
    "tested_mark": false
   },
   {
    "mix": "MNLCIV",
-   "reference_md5": "96488ee875169b4792dd6ae7c9cf8872",
+   "reference_md5": "5a3c7407d27827da532fa0b9a99e4b8f",
    "tested_mark": false
   },
   {
    "mix": "SMNLCIV",
-   "reference_md5": "97f9b8f1f426be6aca48348d66364c3e",
+   "reference_md5": "199a62f691b7e352afa23b1b999c140b",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "93ff868d465a3fe33d95a3c159ffccf6",
+   "reference_md5": "7e4e25eb47d673521a07589696a69c93",
    "tested_mark": false
   },
   {
    "mix": "SPMNLCIV",
-   "reference_md5": "b68c4e3efcc39c1c96818cb886c4fed1",
+   "reference_md5": "5df68fbe64db627f3696b628285f0382",
    "tested_mark": false
   },
   {
    "mix": "MFIV",
-   "reference_md5": "571104c24a70b6e31a68b56510a21c2b",
+   "reference_md5": "9e675a91e9a3513d0180603783b9413a",
    "tested_mark": false
   },
   {
    "mix": "SMFIV",
-   "reference_md5": "319924625b1e9e48447fa9bc443e29ce",
+   "reference_md5": "d4c50cc5f789778f9586132971f35999",
    "tested_mark": false
   },
   {
    "mix": "MNFIV",
-   "reference_md5": "fd7c5859a574bc064beb77a7cb6e6a9c",
+   "reference_md5": "4bc39bae1d5fe616fa95b24cd1840b59",
    "tested_mark": false
   },
   {
    "mix": "SMNFIV",
-   "reference_md5": "7c0739e353deda702f3b468e1e927036",
+   "reference_md5": "4c8c424f006aac1178d92f9e006d227c",
    "tested_mark": false
   },
   {
    "mix": "MLFIV",
-   "reference_md5": "4de50c1010d04c1bb302ebfbd8979ae8",
+   "reference_md5": "151e8343cb54aaa18a4d0ce8ee6303bc",
    "tested_mark": false
   },
   {
    "mix": "SMLFIV",
-   "reference_md5": "7ab2755349a4c4f952b04e3c8f4359f0",
+   "reference_md5": "266f199d34d34db5ed6451d00fee9133",
    "tested_mark": false
   },
   {
    "mix": "MNLFIV",
-   "reference_md5": "d9ec647a6e7ba067e6fb85d92d1aa324",
+   "reference_md5": "a5c2fae5b073fc59e64c6dfe58ab2e0a",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "c8efb8a2a76c0c39ecbfca6961552742",
+   "reference_md5": "e45a66bbb588cc6923850111cfa3644c",
    "tested_mark": false
   }
  ],
@@ -19997,7 +19986,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c6c"
+      "0x3c38"
      ],
      [
       "0x28000000",
@@ -20077,7 +20066,7 @@
      {
       "module": "block-look",
       "start": "0x1008c544",
-      "end": "0x1008c69c"
+      "end": "0x1008c668"
      },
      {
       "module": "model-tables",
@@ -20086,7 +20075,7 @@
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1636,
+    "before_look_a": 1688,
     "look_a_fits": true,
     "hole_free": 38908,
     "note": "builder: meter + live look"
@@ -20121,7 +20110,7 @@
     "segments": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20190,7 +20179,7 @@
      {
       "module": "block-look",
       "start": "0x1001fc48",
-      "end": "0x1001fda0"
+      "end": "0x1001fd6c"
      },
      {
       "module": "focus-view-reader",
@@ -20213,7 +20202,7 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 608,
+    "cave_free": 660,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 39484,
@@ -20251,7 +20240,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c6c"
+      "0x3c38"
      ],
      [
       "0x28000000",
@@ -20331,7 +20320,7 @@
      {
       "module": "block-look",
       "start": "0x1008c544",
-      "end": "0x1008c69c"
+      "end": "0x1008c668"
      },
      {
       "module": "model-tables",
@@ -20340,7 +20329,7 @@
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1636,
+    "before_look_a": 1688,
     "look_a_fits": true,
     "hole_free": 38908,
     "segments_with_look_a": [
@@ -20394,7 +20383,7 @@
     "segments": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20463,7 +20452,7 @@
      {
       "module": "block-look",
       "start": "0x1001fc48",
-      "end": "0x1001fda0"
+      "end": "0x1001fd6c"
      },
      {
       "module": "focus-view-reader",
@@ -20486,14 +20475,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 608,
+    "cave_free": 660,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 39484,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20535,7 +20524,7 @@
     "segments": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20574,7 +20563,7 @@
      {
       "module": "block-look",
       "start": "0x1001fc48",
-      "end": "0x1001fda0"
+      "end": "0x1001fd6c"
      },
      {
       "module": "focus-view-reader",
@@ -20607,14 +20596,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 608,
+    "cave_free": 660,
     "before_look_a": 0,
     "look_a_fits": true,
     "seg1_end_below_reserve": "0x1008cd00",
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20664,7 +20653,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c6c"
+      "0x3c38"
      ],
      [
       "0x28000000",
@@ -20749,7 +20738,7 @@
      {
       "module": "block-look",
       "start": "0x1008c544",
-      "end": "0x1008c69c"
+      "end": "0x1008c668"
      },
      {
       "module": "model-tables",
@@ -20758,7 +20747,7 @@
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1636,
+    "before_look_a": 1688,
     "look_a_fits": true,
     "hole_free": 38812,
     "segments_with_look_a": [
@@ -20813,7 +20802,7 @@
     "segments": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",
@@ -20887,7 +20876,7 @@
      {
       "module": "block-look",
       "start": "0x1001fc48",
-      "end": "0x1001fda0"
+      "end": "0x1001fd6c"
      },
      {
       "module": "focus-view-reader",
@@ -20910,14 +20899,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 608,
+    "cave_free": 660,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 39388,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fda0"
+      "0x1fd6c"
      ],
      [
       "0x10088a30",

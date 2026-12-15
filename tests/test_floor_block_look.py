@@ -33,7 +33,7 @@ PEDAL = {"NAM_KERNEL": "nam_floor5", "NAM_DIAG": "1", "NAM_PEDAL": "1", "NAM_LAY
 MODEL_KEYS = ("NAM_KERNEL", "NAM_DIAG", "NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_PEDAL", "NAM_LAYERS", "NAM_DSP_COST")
 # mix -> (stage_main environment, Entry 0's MD5 with NAM_BLOCK_LOOK=0 = the image before per-block looks, or None)
 MIXES = {
-    "web_MN": (WEB, "dc4fed330dc3fb300335eeb13c6887ab"),           # test_floor_tables_sdram's pin (flag off)
+    "web_MN": (WEB, "12c67614f6f46c08acdf8140abf9ed9f"),           # test_floor_tables_sdram's pin (flag off)
     "web_PMN": ({**WEB, **PEDAL}, None),                            # the module in the seg0 cave
 }
 
@@ -151,15 +151,16 @@ def test_focus_view_from_the_built_image(builds, mix):
     for blocks in (None, bytes(3072), b"\xff" * 3072):        # no table on the card: as the image before
         old, sto = tb.machine(image=segs(off), stored=stored)
         new, stn = tb.machine(image=segs(on), blocks=blocks, stored=stored)
-        for pid, slot, preset in ((5, 0, 0), (9, 3, 0), (7, 0, 4), (9, 3, 4), (5, 0, 1)):
+        for pid, slot, preset in ((5, 0, 0), (tb.NAM_PID, 3, 0), (7, 0, 4), (tb.NAM_PID, 3, 4), (5, 0, 1)):
             assert old(pid, slot, preset) == new(pid, slot, preset), (pid, slot, preset)
             assert sto["reads"] == stn["reads"] and sto["asked"] == stn["asked"]
         assert len(stn["blreads"]) == 1
     t = block_look.table({key(4, 5): value(3), key(4, 0x8000 | 3): value(0xFE, 2), key(0, 7): value(0xFF, 3)})
     run_, st = tb.machine(image=segs(on), blocks=t, stored=stored)
     assert tb.bg_of(run_(5, 0, 4)) == 3                       # the block's scene over the preset's (2)
-    fb = run_(9, 3, 4)
-    assert tb.bg_of(fb) == 0 and tb.pic_of(fb) == 2           # NAM slot 3: the model's own scene, picture 2
+    for pid in tb.NAM_IDS:
+        fb = run_(pid, 3, 4)
+        assert tb.bg_of(fb) == 0 and tb.pic_of(fb) == 2, pid  # each NAM block, Model 3: the model's own scene, picture 2
     fb = run_(7, 0, 0)
     assert tb.pic_of(fb) == 3                                 # picture only
     assert struct.unpack_from("<4s", bytes(st["mu"].mem_read(block_look.BLT, 4)))[0] == b"HXBL"
