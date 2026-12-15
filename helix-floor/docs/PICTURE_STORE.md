@@ -359,7 +359,8 @@ When the headers' NAM marker is set, every NAM block shows the picture of its Mo
 | 768 | Pedal |
 
 - The Model number is a capture number of `nam.slots`: on a store build the store's Model number, on a store-off build
-  the User IR slot.
+  the User IR slot. The card holds one table, written for the build the editor finds: after switching between a store
+  build and a store-off build, one look update from the editor (Apply, or the live look) makes the NAM pictures match.
 - A number with no picture (`0xffff`) shows the stock frame. There are no pictures per NAM type.
 - So the stores hold no picture at these ids (`floor_emmc_art.NAM_PIDS`): `0xffff` in set A's and set B's `map` of the
   picture header, and `0xfffe` (`floor_emmc_art.ICON_NAM_NONE`) in the icon header's `map`. Look A treats an icon map

@@ -2449,7 +2449,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_DSP_OPT` | everyday | off on PC; builder runs the stage for every mix | nocaseguy's DSP rewrites (24 groups) in Entry 2 |  | helix-floor/floor/build_floor2.py:1033 | test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults) | 24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08 |
 | `NAM_UNBOUND_INFO` | everyday | on unless '0' | Editor identify command 0x4f (blocks, feat, ver, mf) |  | helix-floor/floor/unbound_info.py:55 | test_unbound_info.py; test_floor_emulator.py::test_info_module_fits_before_look_a | 0x4f answered on the test Floor 2026-11-28; ver/mf form not run on a Floor (git 36fce8c) |
 | `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1044 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
-| `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:179) |
+| `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:181) |
 | `NAM_PEDAL_COST` | everyday | 750 | NAM Pedal Table 1 cost | NAM_PEDAL | helix-floor/floor/stage_main.py:99 |  | measured 2026-11-18 (stage_main.py:96-97) |
 | `NAM_LAYERS` | everyday | off (builder P) | Layer skipping + NAM Lite 16 (516) / Lite 14 (572) | NAM_PEDAL | helix-floor/floor/stage_main.py:110 | test_nam_layers.py | 39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor |
 | `NAM_LITE16_COST` | everyday | 2800 | NAM Lite 16 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:111 |  | measured with meter image 88762000; c4cdd52b flashed 2026-11-29 |
@@ -2613,9 +2613,9 @@ without the store L, P and I with N or V, `build_floor2.needs_store`: Look A doe
 12 bytes past Look A's header; every V mix fits beside the store and every NAM type), each with a reference MD5 of the same mix built on a PC by `build_floor2.py --mix` (`REFERENCE` in
 `floor-worker.js`, written by `helix-floor/scripts/builder_references.py`) [code]. Live look adds nothing to a mix
 without V, and C adds nothing to a mix but the store. A mix's MD5 changes whenever one of its build inputs does, so
-the Floor builds table below names each build by its own name and MD5, not by the builder's letters. No mix carries a
-`TESTED` mark: builds of `SPMNLCI` and `MNLFI` ran on a Floor on 2026-12-14, and every mix with M (Focus View's pictures)
-has changed since [code] (the Floor builds table below).
+the Floor builds table below names each build by its own name and MD5, not by the builder's letters. `TESTED` marks
+the current files of `MNLFIV`, `MNLFI` and `SPMLI`, which ran on a Floor on 2026-12-15; no other mix carries a tested
+mark [code] (the Floor builds table below).
 
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
@@ -2699,7 +2699,7 @@ has changed since [code] (the Floor builds table below).
 | MLI | `c1e530a20e5abdabea524e4a18f7771e` | no |
 | SMLI | `03a31ca7b667293ea7f1c1d5016d1cdc` | no |
 | PMLI | `a481c0a6504ea3678dd5b9764d77ae25` | no |
-| SPMLI | `4ee1807defb554091d7ebf0e447a5781` | no |
+| SPMLI | `4ee1807defb554091d7ebf0e447a5781` | yes |
 | MNLI | `2be8813f3f661b2bcf37914eecba2ac9` | no |
 | SMNLI | `113350738b2790dbb9438653f259ac56` | no |
 | CI | `6bea8c743c1f9a791bbaedbfa3897ce6` | no |
@@ -2736,7 +2736,7 @@ has changed since [code] (the Floor builds table below).
 | SMNFI | `8c559cd90589197448333181f6c99528` | no |
 | MLFI | `475deb20b14f7b73ee95e533277466b9` | no |
 | SMLFI | `2ae396394556e70a0c8cf895fba3c72b` | no |
-| MNLFI | `3e32b44b927d3ef673904ba111059e3d` | no |
+| MNLFI | `3e32b44b927d3ef673904ba111059e3d` | yes |
 | SMNLFI | `228aa0ff32c2f54ce36c60708e4db465` | no |
 | MV | `637275b6eae06557a0a92351d3edda11` | no |
 | SMV | `b41d6b91b70ef130a6f39e095b87df21` | no |
@@ -2812,7 +2812,7 @@ has changed since [code] (the Floor builds table below).
 | SMNFIV | `4c8c424f006aac1178d92f9e006d227c` | no |
 | MLFIV | `151e8343cb54aaa18a4d0ce8ee6303bc` | no |
 | SMLFIV | `266f199d34d34db5ed6451d00fee9133` | no |
-| MNLFIV | `a5c2fae5b073fc59e64c6dfe58ab2e0a` | no |
+| MNLFIV | `a5c2fae5b073fc59e64c6dfe58ab2e0a` | yes |
 | SMNLFIV | `e45a66bbb588cc6923850111cfa3644c` | no |
 <!-- END TABLE -->
 
@@ -2858,7 +2858,7 @@ reading after that [guess]. The owner's Floor ran its first HX Unbound image on 
 | FOCUS16 → FOCUS24_HOMEFIX | EMMC_ART + meter/mirror (+ CLK_STOP from FOCUS20) | e.g. FOCUS20 487c3cf3…, FOCUS24 944728064fc66660ee6ef4377b9d7315 | 2026-11-15/16 | savedadodo's | installed, cold boot verified | FINDINGS.md:963-1040 |
 | FOCUS26_BYPASS | KERNEL=nam_floor5 MAX_BLOCKS=16 PAIR NOSENT LB_B0=2 DSP_COST=3250 SCREEN_MIRROR DSP_METER EMMC_ART ART=map ART_SIZE=44 ART_STORE=splash CLK_STOP (+ his private NAM_NAMES) | his: 501d157c26388cdf055966c7e66fc6e5 | 2026-11-16 | savedadodo's | running | project notes |
 | FOCUS27 | FOCUS26 flags + PR #9 | his: d3feb966a42761c1a2757e2cd174ff82; our rebuild 39e255de… matches entries 01-15 | 2026-11-17 | savedadodo's | running | project notes |
-| FOCUS28_NAMPEDAL | FOCUS27 + NAM_PEDAL | not given | 2026-11-17 | savedadodo's | NAM unchanged, pedal plays, refusals both ways, 30 s steady | helix-floor/README.md:179 |
+| FOCUS28_NAMPEDAL | FOCUS27 + NAM_PEDAL | not given | 2026-11-17 | savedadodo's | NAM unchanged, pedal plays, refusals both ways, 30 s steady | helix-floor/README.md:181 |
 | savedadodo's 2026-11-20 image | "PAIR, mirror, meter, art, clock stop, pedal, 0x4f" | not given (asked for; project notes) | 2026-11-20 | savedadodo's | ran | project notes |
 | focus28-pedal-38e87dc-newart (our candidate) | FOCUS27 + PEDAL, new art | e52912ddb08bfe2cf824b30a8110e00b | built 2026-11-21 | - | never flashed (an older project note says otherwise) | project notes |
 | SPMN (builder, main ad2ed42) | BASE with PR1=0 + SPMN | 807b4dbbecffb794eef10732361f4951 | 2026-11-27 | the owner's (and savedadodo's) | the owner: boots, meter visible. savedadodo: dropped off USB after 75 min of a 2 h soak | project notes |
@@ -2876,6 +2876,9 @@ reading after that [guess]. The owner's Floor ran its first HX Unbound image on 
 | MNLFI (builder: NAM Full with every NAM block, the engine hidden from the browser; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 2663570ff48e594ef7243d951ed3fb1b | 2026-12-13 | the test Floor | the NAM folder shows 5 blocks in the browser and in Look A; adding a Full puts the engine on path 2 and it plays; path 2 refuses adds; the Full plays after a … | helix-floor/README.md, Captures; DSP_OPT.md |
 | SPMNLCI (builder: the store, Look A, filter) | SPMNLCI (non-Full store, Look A, IR/NAM filter) | feb1d7639ce421bd2dfa7e808b94ecfc | 2026-12-14 | the test Floor | identify ver 1 with the store table; every Lite kind plays from the store; the Model knob steps only through stored numbers of the block's kind; store titles show [Floor] | helix-floor/README.md, Captures |
 | MNLFI (builder: NAM Full with every NAM block, the engine hidden from the browser; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 5c7ca1e079690a1ac7f56d791a0709d8 | 2026-12-14 | the test Floor | identify ver 1 with the store table; the NAM folder shows 5 blocks; a Full puts the engine on path 2 and plays beside an A2 Lite, also after a power-cycle [Floor] | helix-floor/README.md, Captures |
+| MNLFIV (builder: NAM Full, live look; per-capture pictures) | MNLFIV (NAM Full, Look A, real names, IR/NAM filter, live look) | a5c2fae5b073fc59e64c6dfe58ab2e0a | 2026-12-15 | the test Floor | every NAM block shows its own capture's picture by store Model (A2 Lite, A2 Full, Light 16, Lighter 14); a Model with no picture shows the stock frame, no per-type art; … | helix-floor/docs/PICTURE_STORE.md |
+| MNLFI (builder: NAM Full; per-capture pictures; release) | MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites) | 3e32b44b927d3ef673904ba111059e3d | 2026-12-15 | the test Floor | the store intact after a store-off build (every entry, mounted); a Full and an A2 Lite play; capture pictures show after the editor's look update, no restart [Floor] | helix-floor/README.md, Captures |
+| SPMLI (builder: store off, Look A, filter; per-capture pictures) | SPMLI (store off: boot screen, Pedal and Lite blocks, meter, Focus View, Look A, IR/NAM filter) | 4ee1807defb554091d7ebf0e447a5781 | 2026-12-15 | the test Floor | no store in the identify table; the editor sends an A2 Lite capture to a User IR slot; it plays after save and power-cycle; the filter on and off as described; the … | helix-floor/README.md, Captures |
 <!-- END TABLE -->
 
 ### The address file

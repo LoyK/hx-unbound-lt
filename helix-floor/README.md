@@ -101,7 +101,9 @@ IR slot where it can; it tells you which Model to set where it cannot); until th
 IR-slot copies until you are sure you will stay on a build with the NAM store: a build without it plays from them again.
 Without the store (the builder's option off, or the plain command under [Build](#build) without `NAM_STORE_CMD`) a build
 plays captures from User IR slots: turn a `.nam` A2 Lite file into a User IR `.wav` with the builder page's converter and
-import it into a User IR slot with HX Edit; in the NAM block, **Model** = the IR slot number; an empty slot is silent. Look A,
+import it into a User IR slot with HX Edit; in the NAM block, **Model** = the IR slot number; an empty slot is silent. A NAM block's picture follows its Model
+number the same way, so after switching between a build with the store and one without, apply the look once from the
+editor before the NAM pictures match. Look A,
 NAM Pedal and Lite blocks and the IR/NAM filter with real-gear names or live look fit only with the store: the builder asks for it.
 
 **The NAM store.** NAM Full, NAM A2 Lite and NAM Pedal captures live in the Floor's capture store, numbers 1 to 128, and
@@ -121,8 +123,8 @@ the preset plays as before; this works before or after the firmware install. Goi
 makes Model n an IR slot again. A store that holds Lites stays readable by an earlier NAM Full build: it treats the Lite
 files as foreign, not as damage.
 
-**What a Floor has shown** (builds of the builder's `SPMNLCI` and `MNLFI` run on 2026-12-13 and 2026-12-14, before
-every NAM block got its own capture picture):
+**What a Floor has shown** (builds of the builder's `SPMNLCI` and `MNLFI` on 2026-12-13 and 2026-12-14; the current
+files of `MNLFIV`, `MNLFI` and the store-off `SPMLI` on 2026-12-15):
 
 - The store in a build without NAM Full plays every Lite kind: NAM A2 Lite, NAM Lite 16, NAM Lite 14 and NAM Pedal captures
   play from their store numbers.

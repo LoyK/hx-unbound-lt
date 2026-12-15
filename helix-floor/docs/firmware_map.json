@@ -15895,7 +15895,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:179)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:181)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -17375,7 +17375,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:179"
+   "source": "helix-floor/README.md:181"
   },
   {
    "name": "savedadodo's 2026-11-20 image",
@@ -17528,6 +17528,33 @@
    "date": "2026-12-14",
    "whose_floor": "the test Floor",
    "outcome": "identify ver 1 with the store table; the NAM folder shows 5 blocks; a Full puts the engine on path 2 and plays beside an A2 Lite, also after a power-cycle [Floor]",
+   "source": "helix-floor/README.md, Captures"
+  },
+  {
+   "name": "MNLFIV (builder: NAM Full, live look; per-capture pictures)",
+   "flags": "MNLFIV (NAM Full, Look A, real names, IR/NAM filter, live look)",
+   "md5": "a5c2fae5b073fc59e64c6dfe58ab2e0a",
+   "date": "2026-12-15",
+   "whose_floor": "the test Floor",
+   "outcome": "every NAM block shows its own capture's picture by store Model (A2 Lite, A2 Full, Light 16, Lighter 14); a Model with no picture shows the stock frame, no per-type art; after one look update from the editor; live look beside store sends; Full and Lite play [Floor]",
+   "source": "helix-floor/docs/PICTURE_STORE.md"
+  },
+  {
+   "name": "MNLFI (builder: NAM Full; per-capture pictures; release)",
+   "flags": "MNLFI (NAM Full, Look A, real names, IR/NAM filter, DSP rewrites)",
+   "md5": "3e32b44b927d3ef673904ba111059e3d",
+   "date": "2026-12-15",
+   "whose_floor": "the test Floor",
+   "outcome": "the store intact after a store-off build (every entry, mounted); a Full and an A2 Lite play; capture pictures show after the editor's look update, no restart [Floor]",
+   "source": "helix-floor/README.md, Captures"
+  },
+  {
+   "name": "SPMLI (builder: store off, Look A, filter; per-capture pictures)",
+   "flags": "SPMLI (store off: boot screen, Pedal and Lite blocks, meter, Focus View, Look A, IR/NAM filter)",
+   "md5": "4ee1807defb554091d7ebf0e447a5781",
+   "date": "2026-12-15",
+   "whose_floor": "the test Floor",
+   "outcome": "no store in the identify table; the editor sends an A2 Lite capture to a User IR slot; it plays after save and power-cycle; the filter on and off as described; the capture's picture shows by IR slot [Floor]",
    "source": "helix-floor/README.md, Captures"
   }
  ],
@@ -17930,7 +17957,7 @@
   {
    "mix": "SPMLI",
    "reference_md5": "4ee1807defb554091d7ebf0e447a5781",
-   "tested_mark": false
+   "tested_mark": true
   },
   {
    "mix": "MNLI",
@@ -18115,7 +18142,7 @@
   {
    "mix": "MNLFI",
    "reference_md5": "3e32b44b927d3ef673904ba111059e3d",
-   "tested_mark": false
+   "tested_mark": true
   },
   {
    "mix": "SMNLFI",
@@ -18495,7 +18522,7 @@
   {
    "mix": "MNLFIV",
    "reference_md5": "a5c2fae5b073fc59e64c6dfe58ab2e0a",
-   "tested_mark": false
+   "tested_mark": true
   },
   {
    "mix": "SMNLFIV",

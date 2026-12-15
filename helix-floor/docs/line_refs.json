@@ -9,10 +9,10 @@
  "cites": {
   "EDITOR.md:35": ["387d7a1849", "Pair it with HX Edit Unbound [PR #28](https://github.com/Sud"],
   "REVIEW-2026-11-12.md:36": ["8f42261857", "The amended handler still needs a deliberate hardware valida"],
-  "floor-web/floor-worker.js:219-220": ["2f406e7961", "var TESTED = {          // mix -> MD5 of the build that was "],
-  "floor-web/floor-worker.js:233-238": ["7e1e21e166", "var BASE_ENV = {"],
+  "floor-web/floor-worker.js:219-223": ["f7a6fd5001", "var TESTED = {          // mix -> MD5 of the build that was "],
+  "floor-web/floor-worker.js:236-241": ["7e1e21e166", "var BASE_ENV = {"],
   "floor-web/index.html:88": ["1e8797a919", "<label><input type=\"checkbox\" data-opt=\"look\"><div><b>New sc"],
-  "helix-floor/README.md:179": ["869723f81e", "- Excludes `NAM_GR_METER` and `NAM_555`. The pedal counts as"],
+  "helix-floor/README.md:181": ["869723f81e", "- Excludes `NAM_GR_METER` and `NAM_555`. The pedal counts as"],
   "helix-floor/README.md:31": ["648d1b218a", "overload a DSP. With the faster PAIR kernel layout (`NAM_PAI"],
   "helix-floor/docs/FINDINGS.md:100-107": ["7d74754ec0", "| a | `0x96ba4..0x9ba5f` | 0x4ebb | Block 0 |"],
   "helix-floor/docs/FINDINGS.md:1005": ["012e581b80", "- **RAM-only rule**: still **host-side only**. The firmware'"],
