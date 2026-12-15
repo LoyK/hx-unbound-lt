@@ -20,6 +20,7 @@ FLOOR = ROOT / "helix-floor/floor"
 sys.path[:0] = [str(AUTO), str(AUTO / "hx"), str(FLOOR)]
 msgpack = pytest.importorskip("msgpack")
 
+import floor_link_sim  # noqa: E402
 import floor_manifest as fm  # noqa: E402
 import floor_look as fl  # noqa: E402
 import floor_emmc  # noqa: E402
@@ -30,11 +31,15 @@ hx_ctl = fl.fea.floor_poke.hx_ctl
 LO = 0x28000000
 STATUS_KEYS = {"event", "message", "via", "store", "pictures", "size", "backgrounds", "mode", "icons", "table",
                "focus_read", "matches_record", "partial", "manifest", "manifest_state", "manifest_why", "verified",
-               "backfilled", "firmware"}
+               "backfilled", "firmware", "link"}
 FIRMWARE_KEYS = {"artPacks", "answers", "identify", "version", "names", "feat"}
 
 
 # ---- the stand-in Floor ---------------------------------------------------------------------------------------------------
+
+# The build the stand-in Floor answers the identify query for (unbound_info.table). Tests patch it: per-block looks
+# (test_floor_block_look_tools) add NAM_BLOCK_LOOK, which puts "blk" in the reply's feat.
+FLOOR_ENV = {"NAM_SCREEN_MIRROR": "1", "NAM_DSP_METER": "1", "NAM_EMMC_ART": "1"}
 
 class Floor:
     def __init__(self, identify=True, answers=True, poke=True, developer_file=True, busy=False):
@@ -42,6 +47,7 @@ class Floor:
         self.emmc = {}
         self.identify, self.answers, self.poke, self.developer_file, self.busy = identify, answers, poke, developer_file, busy
         self.windows = self.requests = 0
+        self.paints = []                        # floor_link_sim.run_paint: the paints asked
         self.writes = []                    # eMMC writes: (sector, sectors)
 
     def sectors(self, s, n):
@@ -57,9 +63,8 @@ class Floor:
         the map without "ver" and "mf"."""
         if not self.answers:
             raise hx_ctl.HxError("cmd 0x4f refused: status 1, error None")
-        env = {"NAM_SCREEN_MIRROR": "1", "NAM_DSP_METER": "1", "NAM_EMMC_ART": "1"}
         if self.identify:
-            raw = unbound_info.table([(380, 3250)], env) + self.sectors(fm.SECTOR, fm.SECTORS)
+            raw = unbound_info.table([(380, 3250)], FLOOR_ENV) + self.sectors(fm.SECTOR, fm.SECTORS)
         else:
             raw = unbound_info.pack({"fmt": 1, "blocks": [[380, 3250]], "feat": ["mirror", "meter", "focus", "art"]})
         return msgpack.unpackb(raw, raw=True, strict_map_key=False)
@@ -106,6 +111,10 @@ class Poke:
         self.f.requests += 4
         if not self.f.poke:
             return
+        if floor_link_sim.run_paint(self.f, addr):            # (floor_look.py's paint request)
+            return
+        if floor_link_sim.is_link(self.f.mem, addr):          # (floor_emmc.write_many's chain)
+            return floor_link_sim.run_link(self.f, addr)
         buf, sector, count, fn, result = struct.unpack_from("<5I", self.f.mem, addr - LO + 24)
         assert floor_emmc.BUF <= buf and buf + count * 512 <= floor_emmc.LOOK_A, "a transfer over Look A"
         if fn == floor_emmc.READ:
@@ -114,7 +123,7 @@ class Poke:
             assert fn == floor_emmc.WRITE and sector >= floor_emmc.WRITE_LO
             self.f.put(sector, self.f.mem[buf - LO:buf - LO + count * 512])
             self.f.writes.append((sector, count))
-        struct.pack_into("<i", self.f.mem, result - LO, 0)
+        struct.pack_into("<i", self.f.mem, result - LO, floor_link_sim.done(count))     # (as the Floor: 512 a sector)
 
 
 class Peek:

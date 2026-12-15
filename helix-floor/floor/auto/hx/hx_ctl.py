@@ -34,6 +34,9 @@ Blocks: preset[0][22] is a list of 20 entries {19: type, 20: body}:
   body {24: {23: amp+cab?, 25: preset_id, 26: cab id or -1}, 9: kind, 10: enabled,
         11: {2: n, 3: n, 4: [values]}, 12: {2: 0, 3: 0, 4: []}}.
 
+The link (hx_link.py): direct USB, or HX Edit Unbound's link bridge while HX Edit runs (HX_LINK=usb | pipe | auto,
+the default: the bridge when its pipe exists). Through the bridge only the editor stream is open, to port 0x03F1.
+
 Examples:
   hx_ctl.py status
   hx_ctl.py select 3                    # preset 3 (0-based) of the current setlist, via USB
@@ -60,6 +63,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import msgpack                                    # noqa: E402
 import hx_dfu_reboot as hxu                       # noqa: E402  (UsbLink, Stream; not modified)
+import hx_link                                    # noqa: E402  (HX_LINK: direct USB or HX Edit's link bridge)
 
 EDITOR = dict(local=0x1000, remote=0x03ED, svc=6)
 LIBRARIAN = dict(local=0x1001, remote=0x03EF, svc=2)
@@ -96,7 +100,22 @@ class HxError(Exception):
     pass
 
 
+class NotOnBridge(HxError):
+    """Asked of the link bridge, which serves only the editor stream's reads and the HX Unbound poke."""
+
+
+class MixedReply(HxError):
+    """Through the link bridge, a reply that is not for the request just sent: the bridge-port firmware (#53) built it
+    while it answered HX Edit, and mixed the two (stress run, 2026-12-07: our reply came wrapped in one for HX Edit's
+    request). Refused, never used: what it holds may be HX Edit's."""
+
+
 PENDING = object()      # request accepted (status 1); completion is reported on the notify port
+
+# The editor commands sent through the link bridge (BRIDGE_PORT.md, "What could go wrong": the PC's allowlist): the reads
+# 0x16 (edit buffer) and 0x17 (current preset), the HX Unbound firmware's identify 0x4f, poke and peek 0x50 and screen
+# mirror 0x52. Nothing that changes what HX Edit shows, and nothing that might remember the port it came from.
+BRIDGE_COMMANDS = frozenset({0x16, 0x17, 0x4F, 0x50, 0x52})
 
 
 # --------------------------------------------------------------------------- preset codec
@@ -443,6 +462,14 @@ class _Quiet:
 # Routed: every message goes to the stream it is for; every open stream keeps its heartbeat.
 _STREAMS = []
 
+# The link bridge's stalled-reply nudge (Channel._take): seconds with no new byte in the middle of a message before a
+# window update goes out; HX_LINK_NUDGE=0 turns it off. NUDGES: one dict per nudge, with 'rest_came' when it worked.
+try:
+    NUDGE = float(os.environ.get('HX_LINK_NUDGE', '0.25'))
+except ValueError:
+    NUDGE = 0.25
+NUDGES = []
+
 
 def _routed_poll(self, timeout_ms=100):
     b = self.link.read(timeout_ms)
@@ -473,43 +500,121 @@ hxu.Stream.poll = _routed_poll
 class Channel:
     """One stream to a device service, with the select-service handshake done."""
 
-    def __init__(self, link, local, remote, svc, verbose=False, timeout=3.0):
+    def __init__(self, link, local, remote, svc, verbose=False, timeout=3.0, bridge=False):
         self.link, self.svc, self.verbose, self.timeout = link, svc, verbose, timeout
         self.seq = 0
         self.log = []
+        self.bridge = bridge
         with _Quiet(verbose):
             self.st = hxu.Stream(link, local, remote, heartbeat=True)
-            # the unit keeps a stream that was not closed until its heartbeat timeout
-            # (~4 s); a new SYN is ignored meanwhile, so retry for a while
-            for attempt in range(4):
-                try:
-                    self.st.connect(timeout)
-                    break
-                except hxu.ProtocolError:
-                    if attempt == 3:
-                        raise
-                    self.st = hxu.Stream(link, local, remote, heartbeat=True)
+            if bridge:
+                self._connect_bridge()
+            else:
+                # the unit keeps a stream that was not closed until its heartbeat timeout
+                # (~4 s); a new SYN is ignored meanwhile, so retry for a while
+                for attempt in range(4):
+                    try:
+                        self.st.connect(timeout)
+                        break
+                    except hxu.ProtocolError:
+                        if attempt == 3:
+                            raise
+                        self.st = hxu.Stream(link, local, remote, heartbeat=True)
             _STREAMS.append(self.st)
             self._write(struct.pack('<HHIB', 1, svc, 1, svc))
             a, s, body = self._read_msg(timeout)
         if body != bytes([svc]):
             raise HxError('service %d select: unexpected reply %r' % (svc, (a, s, body)))
 
+    def _connect_bridge(self):
+        """One SYN to the bridge port, no retry: a Floor without the port never answers it. Unanswered within
+        hx_link.SYN_WAIT (or refused), a FIN closes the half-open stream and NoBridgePort says why."""
+        try:
+            self.st.connect(hx_link.SYN_WAIT)
+            return
+        except hx_link.BridgeError:
+            raise
+        except hxu.ProtocolError as error:
+            why = error
+        try:
+            self.st._send(hxu.F_FIN, what='FIN (no SYN reply)')
+            self.st.heartbeat = False
+            self.st.sleep(0.2)                  # (as close() does: the FIN goes out before the pipe closes)
+        except hx_link.BridgeError:
+            raise
+        raise hx_link.NoBridgePort('%s [%s]' % (hx_link.NO_BRIDGE_PORT, why))
+
     def _write(self, data):
         mx = (self.st.peer_mtu or 512) - 16
         for i in range(0, len(data), mx):
             self.st.write(data[i:i + mx], 'msg', self.timeout)
 
+    def _take(self, n, timeout, what, mid=False):
+        """n bytes of the stream (hxu.Stream.read), and on the link bridge two more things, for a reply that stalls part
+        way (session A's step 5, 2026-12-07: the Floor sent 16 of a reply's 17 bytes while it answered HX Edit in the
+        same millisecond, and the last byte never came):
+          - a timeout says how far it got and shows the bytes it has, so the next one can be told apart;
+          - after NUDGE seconds with no new byte in the middle of a message, the bytes that are there are taken and a
+            window update goes out, once, as HX Edit sends one after every read. NUDGES counts these, and whether the
+            rest then came. HX_LINK_NUDGE=0 turns this off (to catch the stall itself)."""
+        st = self.st
+        if not self.bridge:
+            return st.read(n, timeout, what)
+        end = time.monotonic() + timeout
+        got, seen, since, nudged = b'', len(st.rxbuf), time.monotonic(), None
+        while len(got) + len(st.rxbuf) < n:
+            now = time.monotonic()
+            if len(st.rxbuf) != seen:
+                seen, since = len(st.rxbuf), now
+            if (NUDGE and nudged is None and (mid or got or st.rxbuf) and now - since >= NUDGE):
+                part, st.rxbuf = st.rxbuf, b''
+                st.consumed += len(part)
+                got += part
+                seen = 0
+                st._send(hxu.F_WIN, what='window update (a stalled reply)')
+                nudged = {'what': what, 'had': len(got), 'of': n, 'after': round(now - since, 3)}
+                NUDGES.append(nudged)
+                sys.stderr.write('link bridge: %s stalled at %d of %d bytes for %.2f s; window update sent\n'
+                                 % (what, len(got), n, now - since))
+            if now > end:
+                have = got + st.rxbuf
+                raise hxu.ProtocolError('timed out after %.1f s waiting for %s (%d of %d bytes%s): %s'
+                                        % (timeout, what, len(have), n, ', after a window update' if nudged else '',
+                                           have[:64].hex() or '-'))
+            st.poll()
+        k = n - len(got)
+        out, st.rxbuf = got + st.rxbuf[:k], st.rxbuf[k:]
+        st.consumed += k
+        if nudged is not None:
+            nudged['rest_came'] = True
+        return out
+
     def _read_msg(self, timeout):
-        hdr = self.st.read(8, timeout, 'message header')
+        hdr = self._take(8, timeout, 'message header')
         a, s, ln = struct.unpack('<HHI', hdr)
         body = b''
         while len(body) < ln:
-            body += self.st.read(min(ln - len(body), 0x400), timeout, 'message body')
+            body += self._take(min(ln - len(body), 0x400), timeout, 'message body', mid=True)
             self.st.window_update()
         if not ln:
             self.st.window_update()
         return a, s, body
+
+    def _reply(self, cmd, body):
+        """The reply map. Through the link bridge it must be for the request just sent (MixedReply otherwise)."""
+        try:
+            rep = msgpack.unpackb(body, raw=True, strict_map_key=False)    # strings/buffers -> bytes
+        except ValueError as e:
+            if getattr(self, 'bridge', False):
+                raise MixedReply('cmd 0x%02x: the reply does not parse (%s): %s' % (cmd, e, body[:64].hex()))
+            raise
+        if not isinstance(rep, dict):
+            raise HxError('cmd 0x%02x: reply is not a map: %r' % (cmd, rep))
+        self.log.append((cmd, rep.get(K_SEQ), rep.get(K_STATUS)))
+        if getattr(self, 'bridge', False) and rep.get(K_SEQ) != self.seq:
+            raise MixedReply('cmd 0x%02x: the reply is for request %r, not %d: %s'
+                             % (cmd, rep.get(K_SEQ), self.seq, body[:64].hex()))
+        return rep
 
     def request(self, cmd, params=None, timeout=None, pending_wait=1.5):
         """Send {seq, cmd, params}; return the result (key 0x68) or raise HxError.
@@ -519,16 +624,16 @@ class Channel:
         wait pending_wait seconds for a final reply on this stream and otherwise return
         PENDING; callers verify the effect by reading state back."""
         timeout = timeout or self.timeout
+        if getattr(self, 'bridge', False) and cmd not in BRIDGE_COMMANDS:     # (Channel.__new__ users set no bridge)
+            raise NotOnBridge('cmd 0x%02x is not sent through the link bridge (HX Edit holds the Floor; only reads and '
+                              'the HX Unbound poke go this way): close HX Edit and use HX_LINK=usb' % cmd)
         self.seq = (self.seq + 1) & 0xFFFF
         # HX Edit's packer writes L6Buffer values as MessagePack str (not bin); do the same
         req = msgpack.packb({K_SEQ: self.seq, K_CMD: cmd, K_PARAMS: params}, use_bin_type=False)
         with _Quiet(self.verbose):
             self._write(struct.pack('<HHI', 1, self.svc, len(req)) + req)
             a, s, body = self._read_msg(timeout)
-        rep = msgpack.unpackb(body, raw=True, strict_map_key=False)    # strings/buffers -> bytes
-        if not isinstance(rep, dict):
-            raise HxError('cmd 0x%02x: reply is not a map: %r' % (cmd, rep))
-        self.log.append((cmd, rep.get(K_SEQ), rep.get(K_STATUS)))
+        rep = self._reply(cmd, body)
         if rep.get(K_STATUS) == 1:
             end = time.monotonic() + pending_wait
             with _Quiet(self.verbose):
@@ -537,8 +642,7 @@ class Channel:
                 if len(self.st.rxbuf) < 8:
                     return PENDING
                 a, s, body = self._read_msg(timeout)
-            rep = msgpack.unpackb(body, raw=True, strict_map_key=False)
-            self.log.append((cmd, rep.get(K_SEQ), rep.get(K_STATUS)))
+            rep = self._reply(cmd, body)
         if rep.get(K_STATUS) != 0:
             err = rep.get(K_RESULT, {}).get(K_ERR) if isinstance(rep.get(K_RESULT), dict) else None
             raise HxError('cmd 0x%02x refused: status %s, error %s' % (cmd, rep.get(K_STATUS), err))
@@ -578,10 +682,22 @@ class Channel:
 
 
 class HxCtl:
-    """Session with the editor (and, on demand, librarian) service of a running HX Stomp."""
+    """Session with the editor (and, on demand, librarian) service of a running HX Stomp.
 
-    def __init__(self, verbose=False, timeout=3.0, pid=None):
+    link: None (HX_LINK decides: hx_link.choose), an hx_link.Choice, or 'usb' / 'pipe'. Through HX Edit's link bridge
+    (link_kind 'bridge') the session has the editor stream only, to the bridge port 0x03F1: no notify stream (HX Edit
+    services its own) and no librarian. connect: a test's pipe connector for hx_link.PipeLink."""
+
+    def __init__(self, verbose=False, timeout=3.0, pid=None, link=None, connect=None):
         self.verbose, self.timeout = verbose, timeout
+        if link is None:
+            link = hx_link.choose()
+        elif isinstance(link, str):
+            link = hx_link.choose(dict(os.environ, HX_LINK=link))
+        self.link_kind = link.kind
+        if link.kind == 'bridge':
+            self._open_bridge(link, connect)
+            return
         with _Quiet(verbose):
             self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose)
             self.link.purge(0.5)
@@ -594,6 +710,22 @@ class HxCtl:
         self.nf = None if os.environ.get('HX_NO_NOTIFY') else \
             Channel(self.link, verbose=verbose, timeout=timeout, **NOTIFY)
         self.notes = []
+
+    def _open_bridge(self, link, connect):
+        if link.host not in hx_link.BRIDGE_HOSTS:
+            raise hx_link.LinkSettingError('bridge host 0x%04x is not in 0x10F0..0x10F3' % link.host)
+        self.link = hx_link.PipeLink(link.pipe, self.verbose, connect)
+        self._lib = self.nf = None
+        self.notes = []
+        try:
+            with _Quiet(self.verbose):
+                self.link.purge(0.2)
+            self.ed = Channel(self.link, link.host, hx_link.BRIDGE_PORT, hx_link.BRIDGE_SVC, verbose=self.verbose,
+                              timeout=self.timeout, bridge=True)
+        except BaseException:
+            _STREAMS[:] = [s for s in _STREAMS if s.link is not self.link]
+            self.link.close()
+            raise
 
     def _complete(self, seconds=2.0):
         """Wait for (and consume) the notify stream's messages after a 0x14/0x15 request."""
@@ -618,6 +750,9 @@ class HxCtl:
 
     @property
     def lib(self):
+        if self.link_kind == 'bridge':
+            raise NotOnBridge('The librarian is not available through the link bridge: HX Edit holds it. Close HX Edit '
+                              'and use the direct USB link (HX_LINK=usb).')
         if self._lib is None:
             self._lib = Channel(self.link, verbose=self.verbose, timeout=self.timeout, **LIBRARIAN)
         return self._lib
@@ -811,7 +946,7 @@ def main(argv=None):
 
     try:
         hx = HxCtl(args.verbose, args.timeout, args.pid)
-    except hxu.ProtocolError as e:
+    except (hxu.ProtocolError, hx_link.LinkSettingError) as e:
         sys.exit('error: %s' % e)
     try:
         if args.cmd == 'status':

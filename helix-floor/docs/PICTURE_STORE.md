@@ -14,6 +14,7 @@ the page. The test vectors at the bottom are checked by `test_picture_store_doc.
 | Picture store | `0x400000` | `floor_emmc_art.py write SIZE [--scenes DIR --assign JSON [--theme JSON]]` | gear pictures for Focus View, composited on their backgrounds, plus the header that maps models to pictures and backgrounds to models |
 | Icon store | `0x440000` | `floor_emmc_art.py icons` | 36 px (up to 44 px) pictures for the block frames in the signal-flow view, one per model and one per capture picture on the Floor |
 | Manifest | `0x45fff0` (8 sectors) | `floor_look.py send` (last), `status --backfill` | what the last finished send put on the Floor (art packs, captures, scenes), for HX Edit Unbound's Art packs tab |
+| Block table | `0x45fff8` (6 sectors) | `floor_look.py` (contract 7, on a firmware with it) | which scene and picture one block shows inside one stored preset |
 | Scene table | `0x45fffe` (2 sectors) | `floor_emmc_art.py stored` | which scene each stored preset (setlist x 128 + preset) shows behind its gear |
 | Background store | `0x460000` | `floor_emmc_art.py write --scenes` | the scenes: 288 rows of 800 pixels each, 900 sectors a scene |
 
@@ -84,6 +85,39 @@ model's own scene as before. A store without a background section draws no backg
 carries it as `"stored": {"<setlist x 128 + preset>": "<scene name>"}` beside `category` and `preset`; precedence: `stored`,
 then `preset` (the model), then `category`, then `default`.
 
+## Per-block looks (the block table)
+
+A block can have its own scene, and its own picture, inside one preset: "in stored preset P, the block with model M shows
+scene B and picture X". The table is **6 sectors at `0x45fff8`** (between the manifest and the scene table), read once into
+free SDRAM at `0x29902400` at the first Focus View paint, by firmware built with it (`block_look.py`, `m4/block_look.s`,
+`NAM_BLOCK_LOOK=1`: off by default, the builder's "Live look (preview)" toggle; identify `"blk"` in `feat`). A block's
+picture is used only when its index is below the store's picture count (the header's +6). On Focus View the last of these wins: the model's own slot, the preset's scene (the scene
+table), the block's entry.
+
+Before that first paint the RAM holds whatever power-on left there: on Nick's Floor (read 2026-12-11, firmware without
+the table) it was mostly `0xaa` with stray bits (`ab`, `ba`, `a2`, `2a`), not `00` or `ff`; the card's sectors were all
+`00`. The firmware never takes that for a table: the first paint reads the card and writes an empty `HXBL` when the read
+fails or the magic is wrong (`test_block_look.py`). The tools write the RAM copy only once it starts with `HXBL`.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `"HXBL"` |
+| 4 | u16 | count, at most 383 |
+| 6 | u16 | format, 1 |
+| 8 | 8 x count | entries: u32 key, u32 value |
+
+- **key** = stored preset (setlist x 128 + preset, as the scene table) << 16 | who. `who` is the model's preset id, or
+  `0x8000 | capture slot` (1..128) for the NAM block that the picture header names at 1784. A NAM block is looked up by its
+  slot first, then by its model. `0xffffffff` is an empty entry; entries need no order.
+- **value** byte 0: the scene (a slot of the background section); `0xff` no say (the preset's, then the model's), `0xfe`
+  the model's own slot even in a preset with a scene. Byte 1: 0. Bytes 2-3: the picture index (as `map` gives one),
+  `0xffff` no say.
+- A wrong magic, another format, a count above 383 or a failed read: no entries, Focus View as before. With no table on the
+  card the firmware puts an empty one (format 1, count 0) in its RAM copy, so the tools can fill it live.
+- More than 383 block looks: the tools refuse (`block-table-full`) and write nothing.
+- The tools change the RAM copy for a look not saved yet (lower the count first, or raise it last) and write the card when
+  the preset is saved, as with the scene table. On firmware without it they never write `0x29902400`.
+
 ### See-through gear
 
 A scene that differs from the model's own would show a box around a gear picture that was stored composited on its model's
@@ -126,6 +160,7 @@ The rest of the 8 sectors is zero.
 **Why there.** Nothing else reads or writes `0x442800..0x45fffd`:
 - the icon store's firmware read ends by `0x442800` (10 header sectors and at most 10230 picture sectors, `m4/focus_emmc.s` MAXSEC);
 - `pedal_picture.py` stays inside that too;
+- the block table is `0x45fff8..0x45fffd` (its firmware reads exactly those 6 sectors);
 - the scene table is `0x45fffe..0x45ffff`;
 - the backgrounds start at `0x460000`.
 
@@ -171,7 +206,8 @@ map. From firmware `ver` 1 it is:
 ```
 
 - `ver`: the HX Unbound firmware's release number for HX Edit, an integer. 1 is the first with this query. It goes up
-  when something HX Edit relies on changes.
+  when something every build relies on changes. An optional feature never changes it: it says itself in `feat` (the
+  block table: `"blk"`, only with `"art"`), so builds of different branches never disagree on what a number means.
 - `mf`: the manifest's 8 sectors, read from the eMMC when the command comes and sent as they are (blank sectors when there
   is no manifest). The firmware does no checks; the PC parses them like the eMMC way in (magic, length, CRC).
 - `feat` has `"art"` when the build has the Floor's pictures (Art packs work at all), and `"real"` when it was built with
@@ -192,7 +228,8 @@ One JSON line. Every key is always there:
  "manifest": {"v": 1, "...": "the manifest above"},
  "manifest_state": "ok", "manifest_why": "", "verified": false, "backfilled": null,
  "firmware": {"artPacks": true, "answers": true, "identify": true, "version": 1, "names": "helix",
-              "feat": ["pair", "mirror", "meter", "focus", "art", "clk"]}}
+              "feat": ["pair", "mirror", "meter", "focus", "art", "clk"]},
+ "link": "usb"}
 ```
 
 | Key | Meaning |
@@ -211,22 +248,44 @@ One JSON line. Every key is always there:
 | `firmware.artPacks` | `false`: firmware without Art packs. Either its `feat` has no `"art"` (no Floor pictures), or it cannot say what art it has (no identify query, and the eMMC read did not work). |
 | `firmware.answers` | The firmware answered 0x4f at all. |
 | `firmware.identify` | It answered with the `mf` key (the manifest readable with no developer file, one request). |
+| `link` | The link the run used: `"usb"` (the Floor's own USB link, HX Edit closed) or `"bridge"` (through HX Edit, below). Every `--json` line of `send`, `look` and `status` has it. |
 | `firmware.version`, `names`, `feat` | From 0x4f (`null` when it does not say). `version` is `ver`, an integer. `names` is the build's: `"real"` (`"real"` in `feat`, the builder's "Show real-gear names") or `"helix"`; `null` from a build older than `ver` 1. |
 
 A Floor that cannot be reached is an error line instead, exit code 1:
 
 ```json
-{"event": "error", "message": "The Floor's USB link is in use: close HX Edit, then try again.", "code": 1, "busy": true, "why": "busy"}
+{"event": "error", "message": "The Floor's USB link is in use: close HX Edit, then try again.", "code": 1, "busy": true, "why": "busy", "link": "usb"}
 ```
 
 `why` is one of:
-- `"busy"`;
+- `"busy"` (the USB link is in use: HX Edit holds it; `"busy": true` too);
+- `"no-bridge-port"`, `"bridge-busy"`, `"bridge-gone"` (through HX Edit, below);
 - `"not-connected"`;
 - `"no-developer-file"` (only for `--backfill`, which writes);
 - `"unsupported"` (`--backfill` on a Floor that cannot be read);
 - `"error"`.
 
 A send's `done` line carries the manifest it wrote as `manifest`.
+
+### Through HX Edit (the link bridge)
+
+`floor_look.py` (`send`, `look`, `status`) takes the link `HX_LINK` names (`helix-floor/floor/auto/hx/README.md`):
+
+- `HX_LINK=usb`: the Floor's own USB link, as before; HX Edit must be closed.
+- `HX_LINK=pipe`: HX Edit Unbound's link bridge, while HX Edit runs. It needs a Floor firmware with the bridge port (`NAM_BRIDGE_PORT=1`, `BRIDGE_PORT.md`).
+- Unset or `auto`: the bridge when its pipe is there, else USB.
+
+The bridge's errors, as `error` lines with code 1:
+
+| `why` | |
+|---|---|
+| `"no-bridge-port"` | The pipe is there, but this Floor's firmware has no bridge port: `0x03F1` did not answer. |
+| `"bridge-busy"` | Another program has the bridge. |
+| `"bridge-gone"` | The bridge closed during the run (HX Edit closed), or `HX_LINK=pipe` and there is no bridge. |
+
+**Pacing.** Our writes and HX Edit's requests share the Floor's one command queue, so through the bridge the writes are paced. `--pace DUTY` (0 < DUTY <= 1) puts a pause of `took * (1 - DUTY) / DUTY` after each write request (each poke request: the pointer, a byte, a call, a bulk chunk). The default is `HX_LINK_PACE`, else 0.5 through the bridge (a pause as long as the request took) and 1 (no pause) on USB. Reads (the peek windows) are not paced. A send's `start` and `done` lines say `"pace"`, and `done` also `"paused"` (seconds).
+
+A send stopped by any of them, or cancelled, keeps `RECORD.partial`. The same `send` goes on where it stopped, by either link. `store_input.CONTRACT` 3 says the tools do all this.
 
 ## The capture set
 
@@ -287,6 +346,8 @@ instead of a send.
 - `fe_img` (Focus View): the selected block's preset id gives the picture, via `map` (set A, or set B when the mode word is
   1). For the NAM block (preset id at 1784, minus 1) it asks the block's knob 0 for the capture slot and takes `nam[slot-1]`
   when that is not `0xffff`. The background comes from `slot[preset id]`. The header is read once, at the first call.
+- The block table (`"blk"` in `feat`): the selected block's entry in the stored preset, if any, overrides the scene and the picture
+  (above).
 - `fe_hook` (signal-flow view): each block's frame gets its picture from the icon store, dimmed 0 % on a bypassed frame,
   with a category-coloured outline.
 - A store that is missing, has a wrong magic or fails a read: nothing is drawn, and nothing else changes.
@@ -311,6 +372,13 @@ NAM table for NAM preset id 380, capture slot 2 -> picture 1, others none:
 
 ```
 7d01 000000000000 ffff 0100 ffff ffff
+```
+
+Block table, model 380 in stored preset 3 with scene 4, and capture slot 2 in stored preset 129 with the model's own scene
+and picture 7 (first 24 bytes):
+
+```
+4858424c 0200 0100 7c010300 0400ffff 02808100 fe000700
 ```
 
 Scene table for `{"0": "neon_rain", "5": "synthwave", "129": "dusk"}` with scenes `[synthwave, neon_rain, dusk]` (first 16

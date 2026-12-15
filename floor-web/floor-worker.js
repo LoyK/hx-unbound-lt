@@ -2,7 +2,7 @@
 // Pyodide runs the repository's own Python on the user's stock Helix Floor 3.80.0 file, without the SHARC simulator check
 // (minutes here), then compares the result's MD5 with the same mix built on a PC.
 //
-// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look } }
+// In:  { stock: ArrayBuffer, options: { splash, pedal, meter, names, look, live } }
 // Out: { type: "progress", step, of, text } | { type: "log", text }
 //      { type: "done", file, bytes: ArrayBuffer, md5, mix, reference, tested, live } | { type: "error", text }
 //      live: the developer file (<file>.live.json, as build_floor2.py writes it) for helix-floor/floor/auto's live tools, or null
@@ -15,37 +15,57 @@ var NAMES_CSV = "helix-floor/names/real_names.csv";
 var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 
 // A mix is a letter per toggle that is on: S boot screen, P NAM Pedal + NAM Lite 16 / 14, M meter and Focus View,
-// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M).
+// N real-gear names, L the new screens (Look A, helix-floor/floor/stage_look.py; needs M), V live look, a preview (the
+// bridge port 0x03F1 with its reply lock, bridge_port.py, and per-block looks, block_look.py; needs M).
 // (P builds the extra NAM blocks together: the layer code is laid out for the pedal kernel.)
 var REFERENCE = {        // mix -> MD5 of the PC build of the same mix (build_floor2.py, same environment)
-  "": "574d809dc34413ece835bb6611078217",
-  "S": "7090592fefb02564b936f8118c9fd26c",
-  "P": "a6ab1a494ee5fe50f42227a6c7575f9c",
-  "M": "54b49eaa5364ff109a89948dfba5db57",
-  "SP": "6640bf365a831b02872567e03993f7be",
-  "SM": "55df437a9c1ffa8c288dbbc6c302fc4f",
-  "PM": "3799f73c48edb10784b77aed1e04f24a",
-  "SPM": "1c3ae154a83343c516b28244dc25d418",
-  "N": "d39d1f1f6c2457a7e101e0acc21e9242",
-  "SN": "f6cf28061797319600d6797fac80bd46",
-  "PN": "9b584b272ddeb28f00f69347def8af8f",
-  "MN": "332ce0a4d0cb3e230f1acd1716c9e1c0",
-  "SPN": "d39e4f1534629a0f17a21aac8a2e206f",
-  "SMN": "6c1c3ddb1de4ccdbda318dd822030b43",
-  "PMN": "306bcb5268f92a639ef72109f7ff9315",
-  "SPMN": "9c08879e2efd9a7b2d8abf5e82ef99f4",
-  "ML": "a606d85e8f91e49a9262d28366be5f88",
-  "SML": "c4ebbd1682ab6371e4e9187bd34a205e",
-  "PML": "48fdcbda5d552c52d8735abbe55ca746",
-  "SPML": "6f1907ac87e8efaf211c97cad6a696f4",
-  "MNL": "369c318bc6a16d4e4cea30b7ebc8e0a7",
-  "SMNL": "8695b7f9108517b8a0e5cc9e81425035",
-  "PMNL": "aa69258c911486de42eddd510e5e58ae",
-  "SPMNL": "3d1e4ede461155301ccaeeb68e9c4059",
+  "": "a739f2c31de12b8963c8131a3df8843b",
+  "S": "841fca78ad5eee199cd4492f663150d5",
+  "P": "8ab12ea33329e12cd8d5188c25dbe404",
+  "M": "4d04ef4a87a16e55d805c5c22a9fb4b1",
+  "SP": "a9dacd63afef8a2ba03c0685bd8ae4c6",
+  "SM": "b5462922c077a306754f816228c4f796",
+  "PM": "0dd606f32accc41919a1359df54a8a59",
+  "SPM": "6738d4220d029092ecf5a293a722c945",
+  "N": "7b75bdd789ee8a8bcab08026a7508f3b",
+  "SN": "ef1e23d9cddd146b42c983e1950fc081",
+  "PN": "75ab0688b978fe59dee3301a93262622",
+  "MN": "86d225367638983c9bee84d444b10ae1",
+  "SPN": "43e6b531ad3f08cafd19ae6492af8c3f",
+  "SMN": "22215c33c43b77dc22d8a2b87d0c6926",
+  "PMN": "e017502e4ec3c704d0099fc4fed8d755",
+  "SPMN": "77d19864b973b149f1d7697f88bc5849",
+  "ML": "57d5402b5933d32b0d7871db972b09c9",
+  "SML": "f5ede4b2327ab71ce676d8639a88808b",
+  "PML": "49d213f8b1ebd40910dec53da98bfabd",
+  "SPML": "210d4db346900596f17a5f5a9071c41a",
+  "MNL": "8fd849afb85884f419301f40fcf1df6b",
+  "SMNL": "48d0f2d65227aabe12042893a6f16a94",
+  "PMNL": "0ec352c9db127e9e6961b7a3a64ca77d",
+  "SPMNL": "369da1767d4ecf34cf7b35abd7ea64f6",
+  "MV": "96a3d44a9db73cdbebce3812ffd30dbf",
+  "SMV": "afb67693bd3e6d741f400ab08e7dfeb7",
+  "PMV": "a4efb837fbaf28cb0963700c3fa72ea3",
+  "SPMV": "797215dbb8d260d9e1f47d23c971994d",
+  "MNV": "0239245994e5809d250b09c02646466e",
+  "SMNV": "c9236d8d33acb575bcb21a8ed7b409ed",
+  "PMNV": "f2a8c3c8e19f4322e73f44353b99a7ad",
+  "SPMNV": "de980e0aabae9d377b8ab1eccb550ada",
+  "MLV": "825d5fff5dd4467b7efe79a02553817c",
+  "SMLV": "1f5010dbe4c9cf3dd2985eca86232d8d",
+  "PMLV": "510163078074f9536508da61029bbf99",
+  "SPMLV": "e7057379ba460259b13e16528cbcd370",
+  "MNLV": "3ea56576f1a3afbb8f0556eb3ce11fe7",
+  "SMNLV": "c8342e291cea4ebaf73d31c1bf6a6b9d",
+  "PMNLV": "b7fe7efc43427742719ea6367edd9446",
+  "SPMNLV": "cf306c00151df7d41bc3455ce9073db1",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
-  // (none of this build yet: the identify query changed every image; SPMN c4cdd52b was play-tested 2026-11-29)
+  // (none of these images yet: dropping DSP_OPT's nonlin_taps_a/_b (#66) changed every image; SPMN c4cdd52b was play-tested 2026-11-29)
 };
+// The fingerprint of what the builds read (SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py) when REFERENCE was made.
+// tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
+var INPUTS_SHA256 = "8734d379257f427a1fe9161270db6291fde4e6780db9bdd32e8a3250248e73e2";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix.
 var BASE_ENV = {
@@ -57,6 +77,7 @@ var TOGGLE_ENV = {
   pedal: { NAM_PEDAL: "1", NAM_LAYERS: "1" },        // NAM Pedal, NAM Lite 16 and NAM Lite 14
   meter: { NAM_DSP_METER: "1", NAM_FOCUS_VIEW: "1", NAM_EMMC_ART: "1" },
   names: { NAM_NAMES: "/work/names.csv" },
+  live: { NAM_BRIDGE_PORT: "1", NAM_BLOCK_LOOK: "1" },  // live look: HX Edit Unbound's tools beside HX Edit, per-block looks
 };
 
 // What the build reads, relative to the repository root (the page sits in floor-web/).
@@ -67,6 +88,8 @@ var SOURCES = [
   "helix-floor/floor/screen_mirror.py",
   "helix-floor/floor/dsp_meter.py",
   "helix-floor/floor/focus_emmc.py",
+  "helix-floor/floor/block_look.py",
+  "helix-floor/floor/bridge_port.py",
   "helix-floor/floor/clk_stop.py",
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/partition_guard.py",
@@ -97,6 +120,10 @@ var SOURCES = [
   "helix-floor/floor/m4/floor_mirror.bin",
   "helix-floor/floor/m4/floor_mirror.json",
   "helix-floor/floor/m4/focus_emmc.bin",
+  "helix-floor/floor/m4/block_look.bin",
+  "helix-floor/floor/m4/block_look.json",
+  "helix-floor/floor/m4/bridge_port.bin",
+  "helix-floor/floor/m4/bridge_port.json",
   "helix-floor/floor/m4/ir_filter.bin",
   "helix-floor/floor/m4/ir_filter.json",
   "helix-floor/floor/m4/unbound_info.bin",
@@ -178,11 +205,13 @@ async function boot() {
 }
 
 function mixOf(o) {
-  return (o.splash ? "S" : "") + (o.pedal ? "P" : "") + (o.meter ? "M" : "") + (o.names ? "N" : "") + (o.look ? "L" : "");
+  return (o.splash ? "S" : "") + (o.pedal ? "P" : "") + (o.meter ? "M" : "") + (o.names ? "N" : "") + (o.look ? "L" : "") +
+         (o.live ? "V" : "");
 }
 
 async function build(stock, options) {
   if (options.look && !options.meter) throw new Error("The new screens need the DSP meter and Focus View: switch it on too.");
+  if (options.live && !options.meter) throw new Error("Live look needs the DSP meter and Focus View: switch it on too.");
   var mix = mixOf(options), total = 8 + (options.splash ? 1 : 0) + (options.look ? 1 : 0), n = 0;
   function step(text) { post({ type: "progress", step: ++n, of: total, text: text }); }
   step("Loading Python and the build tools (first time: about a minute)");

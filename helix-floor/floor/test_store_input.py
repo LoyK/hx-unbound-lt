@@ -27,7 +27,13 @@ def refused(obj, text):
 
 n = si.normalize(POSTED, check_files=False)
 assert n["size"] == 256 and n["models_dir"] == "/models" and n["scenes_dir"] == "/scenes" and n["theme"] is None
-assert n["assign"] == {"scenes": ["synthwave"], "default": "synthwave", "category": {}, "preset": {}, "stored": {}}
+assert n["assign"] == {"scenes": ["synthwave"], "default": "synthwave", "category": {}, "preset": {}, "stored": {}, "blocks": None}
+# a block's own look inside one preset (CONTRACT 7): {"<stored>": {model symbol or "slot:n": {scene | default, picture}}}
+b = si.normalize(dict(POSTED, backgrounds=dict(POSTED["backgrounds"], assign=dict(POSTED["backgrounds"]["assign"], blocks={
+    "5": {"HD2_AmpA": {"default": True, "picture": "model:HD2_AmpA"}, "slot:21": {"scene": "synthwave", "picture": "capture:x"}}}))),
+    check_files=False)
+assert b["assign"]["blocks"] == {"5": {"HD2_AmpA": {"default": True, "picture": "model:HD2_AmpA"},
+                                     "slot:21": {"scene": "synthwave", "picture": "capture:x"}}}, b["assign"]["blocks"]
 assert n["nam_pid"] == 380 and n["icon_size"] == 36
 assert n["nam"] == {1: {"picture": "/p1.png", "icon": "/i1.png", "ident": None},
                     2: {"picture": "/p2.png", "icon": None, "ident": None}}, n["nam"]

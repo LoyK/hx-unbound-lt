@@ -74,18 +74,50 @@ def test_look_a_parts_not_stale():
     assert man["sources"] == stage_look.sources_md5(), "Look A's sources changed: run stage_look.py --prebuild"
 
 
-def test_every_toggle_mix_has_a_reference():
+def toggle_mixes():
     letters = ("S", "P", "M", "N")
     mixes = {"".join(c) for n in range(5) for c in itertools.combinations(letters, n)}
     mixes |= {m + "L" for m in mixes if "M" in m}           # Look A needs the meter
+    return mixes | {m + "V" for m in mixes if "M" in m}     # so does live look (40 mixes in all)
+
+
+def test_every_toggle_mix_has_a_reference():
     table = WORKER.split("var REFERENCE")[1].split("};")[0]
-    assert set(re.findall(r'"([SPMNL]*)": "[0-9a-f]{32}"', table)) == mixes
+    have = set(re.findall(r'"([SPMNLV]*)": "[0-9a-f]{32}"', table))
+    assert have == toggle_mixes() and len(have) == 40
+
+
+def test_references_are_for_these_build_inputs():
+    """REFERENCE was built from the files the worker fetches as they are now (issue #67: #66 changed every image and the
+    table stayed, so every browser build said "not the same file"). CI has no stock firmware to rebuild with, so it
+    checks the inputs' fingerprint instead."""
+    import sys
+    sys.path.insert(0, str(ROOT / "helix-floor/scripts"))
+    import builder_references as br
+    _, recorded = br.recorded()
+    now = br.fingerprint()
+    assert recorded == now, (f"the build inputs changed (INPUTS_SHA256 {recorded}, now {now}): regenerate the references "
+                             "with python helix-floor/scripts/builder_references.py <stock Helix_Floor_v3.80.0 .hxf>")
+
+
+def test_fingerprint_covers_what_the_worker_fetches():
+    import sys
+    sys.path.insert(0, str(ROOT / "helix-floor/scripts"))
+    import builder_references as br
+    fetched = listed() | {re.search(rf'var {n} = "([^"]+)"', WORKER).group(1) for n in ("NAMES_CSV", "SPLASH")}
+    assert set(br.inputs()) == fetched
+    assert set(re.findall(r'(?<!function )\bput\((\w+)', WORKER)) <= {"SOURCES", "NAMES_CSV", "SPLASH"}
+    assert br.mixes() and set(br.mixes()) == set(re.findall(r'"([SPMNLV]*)": "[0-9a-f]{32}"', WORKER.split("var REFERENCE")[1].split("};")[0]))
 
 
 def test_page_toggles_match_the_worker():
     page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
     assert re.findall(r'data-opt="(\w+)" checked', page) == ["splash", "pedal", "meter", "names"]
-    assert re.findall(r'<input type="checkbox" data-opt="(\w+)"', page) == ["splash", "pedal", "meter", "names", "look"]  # Look A off
+    assert re.findall(r'<input type="checkbox" data-opt="(\w+)"', page) == ["splash", "pedal", "meter", "names", "look", "live"]  # Look A, live look off
+    # live look: the bridge port (with its reply lock) and per-block looks together, behind one toggle that needs the meter
+    assert 'live: { NAM_BRIDGE_PORT: "1", NAM_BLOCK_LOOK: "1" }' in WORKER
+    assert 'if (options.live && !options.meter) throw new Error(' in WORKER
+    assert not re.search(r"NAM_BRIDGE_PORT|NAM_BLOCK_LOOK", WORKER.split("var BASE_ENV")[1].split("};")[0])
     # one toggle builds the NAM Pedal and the NAM Lite 16 / 14 blocks together (layer code laid out for the pedal kernel)
     assert 'pedal: { NAM_PEDAL: "1", NAM_LAYERS: "1" }' in WORKER
     assert "NAM_LAYERS" not in WORKER.split("var BASE_ENV")[1].split("};")[0]
