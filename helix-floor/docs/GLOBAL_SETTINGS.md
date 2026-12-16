@@ -3,9 +3,10 @@
 What every Global Setting of a Helix Floor is (stock 3.80.0, and ours), how a PC reads and writes them, and which ones
 it should leave alone. For a feature's own settings page on the Floor, see [SETTINGS.md](SETTINGS.md).
 
-Everything here was read from files: the stock firmware (run in an emulator), HX Edit 3.82's program file, HX Edit
-backups, USB captures other people made, and settings tables read from a test Floor earlier. **No setting has been
-changed from a PC on a Floor yet.** The rows say how each fact is known.
+Almost everything here was read from files: the stock firmware (run in an emulator), HX Edit 3.82's program file, HX Edit
+backups, USB captures other people made, and settings tables read from a test Floor earlier. The read-all command (85) has
+also been run on that Floor (2026-12-16, our build), and the values matched its menu. **No setting has been changed from a
+PC on a Floor yet.** The rows say how each fact is known.
 
 The list is kept in [settings_list.json](settings_list.json); the tables below are written from it.
 
@@ -34,7 +35,7 @@ MessagePack messages on the editor service (channel 0x1080), the one HX Edit use
 | 24 (0x18) | read one setting | `0x280f3f8c`, which calls `GET_VALUE` `0x28150828` | stock code, TonePush's captures |
 | 25 (0x19) | write one setting | `0x280f2464`, which calls `0x28150914` | stock code, TonePush's captures |
 | 76 (0x4c), 77 (0x4d) | read, reset the Global EQ | | TonePush's captures |
-| 85 (0x55) | read all settings | `0x280f42f0` | stock code, TonePush's captures |
+| 85 (0x55) | read all settings | `0x280f42f0` | stock code, TonePush's captures, a Floor |
 | 86 (0x56) | write all settings (HX Edit's restore) | `0x280f337c`, then `0x280fad4c` | stock code, TonePush's captures |
 
 [TonePush](https://github.com/crmne/tonepush) (Carmine Paolino, MIT licence) named these commands from USB captures of
