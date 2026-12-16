@@ -35,6 +35,11 @@ compares, test_arm_guards.py, test_ir_title.py) are skipped; the bytes do not de
 --full's simulator check (image L's KernelCheck in the fn6a images step, about two minutes): skipped with --no-check or
 with NAM_DIAG set in the caller's environment (as the web builder sets it, as for the Lite kernel's KernelCheck in
 stage_kernel); the bytes do not depend on it (test_fn_release.py's test_diag_does_not_change_bytes).
+--meter (a TEST image, never in the builder's REFERENCE; off, every build is unchanged): the cycles meter, each NAM
+block plays meter frames instead of audio (no KernelCheck). Alone it is the meter kernel (nam_floor5m) in the personal
+build; with --mix it is that mix's build with the meter kernel, or, in a mix with F or with --full, the cycles meter
+(fn_meter.py) in NAM Full's Lite-kind code (image L and F0L 13 / 14: every item stays at the release's address, two
+CALLs replace one instruction each and the stubs sit in spare words). A --mix meter image is named *_METER.hxf.
 --check (--full): also reassemble the ARM modules' sources (nam_store.py / nam_afb.py / unbound_info.py --check, zig, in
 child processes) and compare them with the committed m4 binaries the build uses.
 
@@ -290,14 +295,15 @@ def mix_env(mix):
     return env
 
 
-def mix_file(mix):
-    return f"Helix_Floor_v3.80.0_UNBOUND{'_' + mix if mix else ''}.hxf"   # (the page's download name)
+def mix_file(mix, meter=False):
+    return f"Helix_Floor_v3.80.0_UNBOUND{'_' + mix if mix else ''}{'_METER' if meter else ''}.hxf"   # (the page's name)
 
 
 def _mix_builds(stock, mixes, argv):
     """--mix all / A,B,...: each mix by --mix in a clean stage (fn_run.stage), into the -o folder; prints the REFERENCE
-    table of the MD5s."""
+    table of the MD5s (not with --meter: those are test images, named *_METER.hxf, and no part of the REFERENCE)."""
     import time
+    meter = "--meter" in argv
     import fn_run
     folder = os.path.abspath(argv[argv.index("-o") + 1]) if "-o" in argv else os.path.join(ROOT, "build", "mixes")
     os.makedirs(folder, exist_ok=True)
@@ -305,16 +311,18 @@ def _mix_builds(stock, mixes, argv):
                NAM_STAGE_DIR=os.path.join(folder, "stages"))
     rows = []
     for mix in mixes:
-        out, t = os.path.join(folder, mix_file(mix)), time.time()
-        log = fn_run.stage([os.path.abspath(__file__), stock, "--mix", mix or "none", "-o", out], env=env, cwd=HERE)
+        out, t = os.path.join(folder, mix_file(mix, meter)), time.time()
+        log = fn_run.stage([os.path.abspath(__file__), stock, "--mix", mix or "none", "-o", out] +
+                           (["--meter"] if meter else []), env=env, cwd=HERE)
         with open(out + ".build.log", "w", encoding="utf-8") as f:
             f.write(log)
         md5 = hashlib.md5(open(out, "rb").read()).hexdigest()
         rows.append(f'  "{mix}": "{md5}",')
         print(f"{rows[-1]}   ({time.time() - t:.0f} s, {out})", flush=True)
+    table = mixes == page_mixes() and not meter
     print("\nvar REFERENCE = {        // mix -> MD5 of its PC build: build_floor2.py <stock> --mix all prints this table"
-          if mixes == page_mixes() else "")
-    print("\n".join(rows) + ("\n};" if mixes == page_mixes() else ""))
+          if table else "")
+    print("\n".join(rows) + ("\n};" if table else ""))
 
 
 class _Tee:
@@ -428,6 +436,8 @@ def images_stage_env(drop=("NAM_",), family=None):
     env.update(fn_lite_layout())
     if family is not None:
         env.update(fn_kernel_flags(family))
+    if os.environ.get(FN_METER_ENV) == "1":            # --meter (main() sets it, and only with F): the Lite kernels
+        env[FN_METER_ENV] = "1"
     return env
 
 
@@ -482,6 +492,19 @@ def layout_arrived(res, names, step, env=None):
     return got
 
 
+FN_METER_ENV = "NAM_FN_METER"                   # --meter with F: the cycles meter in image L / F0L (fn_meter.py)
+
+
+def meter_arrived(res, names, on, step):
+    """An images step's pickle says, per Lite kernel, whether its stage built it with the cycles meter (fn_meter
+    {name: the meter's placement or None}): exactly `names`, all metered with --meter (on), none without. -> the dict."""
+    got = res.get("fn_meter") or {}
+    assert sorted(got) == sorted(names), f"{step}: the pickle's meter kernels {sorted(got)}, want {sorted(names)}"
+    bad = [n for n in names if (got[n] is not None) != on]
+    assert not bad, f"{step}: {bad} built {'without' if on else 'with'} the cycles meter (--meter {'on' if on else 'off'})"
+    return got
+
+
 def pool_arrived(res, want, step):
     """An images step's pickle says nam_floor.LITE_POOL as its stage built the Lite kernels: it must be the profile's
     (want). -> want."""
@@ -516,6 +539,7 @@ def _fn6a_images_step(s3, b, check=True):
     pool_arrived(res, os.environ.get("NAM_LITE_POOL") == "1", "the FN6a images step (image L)")
     layout_arrived(res, ("L",), "the FN6a images step (image L)")
     flags_arrived(res, {"L": "image_l"}, "the FN6a images step (image L)")
+    meter_arrived(res, ("L",), os.environ.get(FN_METER_ENV) == "1", "the FN6a images step (image L)")
     return res
 
 
@@ -561,6 +585,8 @@ def _fn6c_images_step(s3, b, on):
     pool_arrived(res, os.environ.get("NAM_LITE_POOL") == "1", "the FN6c images step (F0L 13 / 14)")
     layout_arrived(res, ("L_insured", "F0L13", "F0L14"), "the FN6c images step (image L insured, F0L 13 / 14)")
     flags_arrived(res, {"L_insured": "image_l", "F0L13": "f0l", "F0L14": "f0l"},
+                  "the FN6c images step (image L insured, F0L 13 / 14)")
+    meter_arrived(res, ("L_insured", "F0L13", "F0L14"), os.environ.get(FN_METER_ENV) == "1",
                   "the FN6c images step (image L insured, F0L 13 / 14)")
     return res
 
@@ -820,9 +846,11 @@ def _main():
         if val == "all" or "," in val:
             return _mix_builds(stock, page_mixes() if val == "all" else
                                [mix_check("" if m == "none" else m) for m in val.split(",")], argv)
-        assert not set(argv) & {FULL_FLAG, "--fn6c", "--diag", "--meter", "--probe", "--profile", "--profile2", "--cal",
+        assert not set(argv) & {FULL_FLAG, "--fn6c", "--diag", "--probe", "--profile", "--profile2", "--cal",
                                 "--ch1", "--e555", "--check"}, "--mix is the web builder's build: no other build flag"
         mix = mix_check("" if val == "none" else val)
+        if "--meter" in argv and "-o" in argv and "METER" not in os.path.basename(argv[argv.index("-o") + 1]):
+            sys.exit("build_floor2: --mix with --meter is a test image: name its output *_METER.hxf")
         # (a mix with C: NAM_FN_OVERLAY stays, the debug twin's selector, as --full's; with F the page's build)
         twin = "C" in mix and fn_profile.debug() and fn_overlay.path()
         if twin and "-o" in argv and "_DEBUG" not in os.path.basename(argv[argv.index("-o") + 1]):
@@ -844,9 +872,15 @@ def _main():
                  "stage: FN_F0L_FLAGS)")
     assert hashlib.md5(open(stock, "rb").read()).hexdigest() == bf.STOCK_MD5, "not the stock Floor 3.80.0 file"
     fn6c = FULL_FLAG in argv or "F" in (mix or "")   # the FN6c image: NAM A2 Full beside Lite, tone knobs, captures store
-    assert not (fn6c and any(a in argv for a in ("--diag", "--meter", "--probe", "--profile", "--profile2", "--cal",
+    assert not (fn6c and any(a in argv for a in ("--diag", "--probe", "--profile", "--profile2", "--cal",
                                                   "--ch1", "--e555"))), "--full is its own image"
-    sim = "--no-check" not in argv and not os.environ.get("NAM_DIAG")   # --full: image L's KernelCheck (the docstring)
+    fn_meter = "--meter" in argv and fn6c    # with NAM Full: the cycles meter in image L / F0L (fn_meter.py)
+    if os.environ.pop(FN_METER_ENV, None) is not None:
+        print(f"build_floor2: {FN_METER_ENV} removed from this build's environment (--meter sets it)")
+    if fn_meter:
+        os.environ[FN_METER_ENV] = "1"       # (images_stage_env hands it to the images stages only)
+    sim = "--no-check" not in argv and not os.environ.get("NAM_DIAG") and not fn_meter   # --full: image L's
+    #                                          KernelCheck (the docstring; never on a meter image: its output is the meter)
     modules = "--check" in argv              # --full: the ARM modules reassembled (zig) == the committed binaries
     # (fullnam_cost reads NAM_FN6B at import and the stages get this environment: nothing may have imported it yet.
     #  Every image but --full is built with NAM_FN6B unset, so a NAM_FN6B=1 left in the shell cannot make an LWF 1
@@ -888,6 +922,8 @@ def _main():
         os.path.join(ROOT, "build", (mix_file(mix) if fn6c or not fn_profile.debug() else
                                      mix_file(mix)[:-4] + "_DEBUG.hxf") if mix is not None else FN6C_OUT if fn6c else
                      "Helix_Floor_v3.80.0_NAM2_PERSONAL.hxf")
+    if "--meter" in argv and "-o" not in argv and (mix is not None or fn6c):
+        out = out[:-4] + "_METER.hxf"          # (the personal build's NAM2_PERSONAL is renamed below)
     b = os.path.join(ROOT, "build", FN6C_BUILDS[FULL_FLAG][2]) if fn6c else os.path.join(ROOT, "build")
     if fn6c:
         sys.stdout = _Tee(sys.stdout, open(out + ".log", "w", encoding="utf-8"))
@@ -919,7 +955,7 @@ def _main():
     s0, s1, s2, s3, s4 = (os.path.join(b, f"floor2_{n}.l6ia") for n in ("stock", "s1", "s2", "s3", "s4"))
     bf.run(os.path.join(TOOLS, "hxf.py"), "unpack", stock, s0)
     diag = "--diag" in argv                  # the beep-code test image (nam_floor5d)
-    meter = "--meter" in argv                # the cycles meter test image (nam_floor5m)
+    meter = "--meter" in argv and not fn6c   # the cycles meter test image (nam_floor5m; with F: fn_meter, above)
     probe = "--probe" in argv                # the tap-list DMA probe image (nam_floor5t)
     profile = "--profile" in argv            # the where-does-the-time-go image (nam_floor5p)
     profile2 = "--profile2" in argv          # the compute split by section (nam_floor5q)

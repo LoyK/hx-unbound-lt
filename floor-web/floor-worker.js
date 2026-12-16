@@ -224,7 +224,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
-var INPUTS_SHA256 = "d68a706091cabe63e1fd5ab2550f3926e1c290ef951359ae6380e640720f59ad";
+var INPUTS_SHA256 = "541e4f45e5d09e2cfc18cd1ae4f256209acb3e55b5d8d5babb8d8e96fd50a194";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
 // the model tables in SDRAM. The store (C) puts the captures store in the cave hole the tables leave
@@ -390,6 +390,7 @@ var FULL_SOURCES = [
   "helix-floor/floor/stallmap.py",
   "helix-floor/floor/t2_layout.py",
   "helix-floor/floor/fn_chip_pre.py",                 // (fn6a_images reads its text)
+  "helix-floor/floor/fn_meter.py",                    // (fn6_relink / fn6b_f0l import it only for --meter with NAM Full, a PC test image)
   "helix-floor/floor/auto/floor_emmc.py",            // (fn6c_checks reads its store constants from its text)
   "helix-floor/floor/m4/nam_afb.bin",
   "helix-floor/floor/m4/nam_afb.json",

@@ -62,8 +62,10 @@ The build runs every stage's own checks (the NAM kernel's bit-exact KernelCheck 
 simulator, ~5 minutes; partition sizes; the main-program guard tests) and stops on any failure.
 
 Test images (not for playing): `--meter` replaces the NAM output with numbers about each call
-(cycles, the instance's memory, the guard state; read them from USB 1 at 48 kHz), `--probe` runs
-a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
+(cycles, the instance's memory, the guard state; read them from USB 1 at 48 kHz with `floor/meter_read.py`). It works
+alone and with `--mix <letters>` (the mix's build with the meter kernel, named `*_METER.hxf`, never a REFERENCE mix); with
+NAM Full (`--full`, or a mix with F) it meters the Lite blocks in image L and F0L instead (cycles a call, the DSP's load,
+which record and slot). `--probe` runs a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
 
 Optional extras (each its own environment flag; none is on by default):
 `NAM_DSP_METER=1` the DSP meter and its two settings (Global Settings > Unbound > DSP Meter: Blocks and Paths; their
