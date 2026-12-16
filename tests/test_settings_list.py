@@ -39,6 +39,16 @@ def test_a_changed_list_is_noticed(m):
     assert sl.doc_problems(other)
 
 
+def test_our_settings_have_their_own_range(m):
+    """ID 61's stock range is 0..1023; the IR/NAM filter has two values, so the list gives it its own range."""
+    other = copy.deepcopy(m)
+    row = next(r for r in other["settings"] if r["id"] == 61)
+    assert (sl.as_built(row)["min"], sl.as_built(row)["max"]) == (0, 1)
+    del row["ours"]["max"]
+    bad = sl.problems(other)
+    assert "ID 61: 2 words for our 0..1023" in bad and "ID 61 max: the list says 1023, the feature declares 1" in bad
+
+
 @pytest.mark.firmware
 def test_stock_file(m):
     hxf = os.environ.get("HX_FLOOR_HXF")

@@ -159,9 +159,23 @@ def stock_problems(m, hxf, update=False):
 
 # ---- without firmware ----
 
+def as_built(r):
+    """The row as an Unbound build has it: the fields under "ours" in place of the stock ones."""
+    return {**r, **(r.get("ours") or {})}
+
+
+def declared():
+    """{ID: Setting} of our settings declared in floor/ as settings.Setting (Look A's two, 118 and 119, are not)."""
+    sys.path.insert(0, fm.FLOOR)
+    import dsp_meter
+    import ir_filter
+    return {s.id: s for s in dsp_meter.SETTINGS + ir_filter.SETTINGS}
+
+
 def problems(m):
     sys.path.insert(0, fm.FLOOR)
     import settings as S
+    features = declared()
     bad, seen = [], set()
     for r in m["settings"]:
         sid = r["id"]
@@ -182,6 +196,17 @@ def problems(m):
             bad.append(f"ID {sid}: settings.py claims it as {S.IDS[sid]}, the list says {(r.get('ours') or {}).get('key')}")
         if r.get("ours") and sid not in S.IDS:
             bad.append(f"ID {sid}: the list calls it ours, settings.py does not claim it")
+        if r.get("ours"):
+            b = as_built(r)
+            if "words" in b and len(b["words"]) != b["max"] - b["min"] + 1:
+                bad.append(f"ID {sid}: {len(b['words'])} words for our {b['min']}..{b['max']}")
+            if not b["min"] <= b["default"] <= b["max"]:
+                bad.append(f"ID {sid}: our default is out of our range")
+            if sid in features:
+                s = features[sid]
+                want = {"min": s.min, "max": s.max, "default": s.default, "words": list(s.choices)}
+                bad += [f"ID {sid} {k}: the list says {b.get(k)!r}, the feature declares {v!r}"
+                        for k, v in want.items() if b.get(k) != v]
         if sid in S.POOL and sid not in S.IDS and not r.get("spare"):
             bad.append(f"ID {sid}: spare in settings.py, not marked in the list")
     missing = [i for i in MAIN if i not in seen]

@@ -73,7 +73,7 @@ The knob keeps a value in its range before it calls the routine. Command 25 does
 ### Rules for a program that writes settings
 
 1. Use command 25, one setting at a time. Never a memory write, and not command 86 for a single change.
-2. Check the ID, the type and the range against [settings_list.json](settings_list.json) first. Offer only rows marked `ok` or `ask`.
+2. Check the ID, the type and the range against [settings_list.json](settings_list.json) first. For our settings, the fields under `ours` replace the stock ones. Offer only rows marked `ok` or `ask`.
 3. Offer our own settings only when the build on the Floor has them.
 4. Read the setting back (command 24) and show what the Floor says.
 5. Do not write while a backup, a restore or a firmware update is running.
