@@ -1730,6 +1730,8 @@ setting by its ID. Our features add their own switches by borrowing IDs that Lin
 never pick the same ID: there is only one value per ID, so the second feature would read and change the first one's
 setting without any warning (switching one would silently switch the other).
 
+Every setting by ID, with its range, its default and whether a PC may change it: [GLOBAL_SETTINGS.md](GLOBAL_SETTINGS.md).
+
 ### How the stock firmware stores them
 
 | Part | Address | What it does | Evidence |

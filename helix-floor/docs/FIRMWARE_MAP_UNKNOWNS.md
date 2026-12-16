@@ -295,13 +295,18 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
 35. **What do HX Edit's own Global Settings backup and restore do with PR #38's marker in ID 57 (outside stock 0..1023)?**
     - **Why it matters / what it unlocks:** A restore could clamp or reject the marker and make `fs_keep` lose settings
       over an install, and players' backups would be affected.
-    - **How to answer:** Back up and restore Global Settings with HX Edit on a Floor running PR #38.
+    - **Answer from the files (2026-12-15):** a restore writes the backup's value into 57 without a range check. A backup made
+      on stock firmware holds 0, so the marker is lost and the next install resets our settings. 61 goes to the backup's
+      value too; 74, 118, 119 and 122 are not touched. See GLOBAL_SETTINGS.md.
+    - **Still to do:** Back up and restore Global Settings with HX Edit on a Floor running our firmware.
     - **Needs:** A Floor.
     - **Source:** an earlier investigation (not in the repository).
 
 36. **Are the defaults of IDs 118 and 119 really 1, as the source comments say?**
     - **Why it matters / what it unlocks:** Decides which screen (Grid / QWERTY or stock) a fresh install shows. Only
       74 and 122 are checked against the stock limits function `0x2814ea2c`.
+    - **Answer (2026-12-15):** yes, the stock limits function gives both a default of 1 (range 0 to 1), checked by
+      `scripts/settings_list.py stock`.
     - **How to answer:** Read the stock limits function for IDs 118 and 119.
     - **Needs:** Offline reading.
     - **Source:** an earlier investigation (not in the repository).
