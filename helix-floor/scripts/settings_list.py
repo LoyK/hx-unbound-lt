@@ -90,12 +90,14 @@ class StockCode:
         return bytes(self.u.mem_read(at, n)).split(b"\0")[0].decode("latin1")
 
     def limits(self, sid):
-        """(type, min, max, default) as the stock limits function gives them."""
+        """(type, min, max, default) as the stock limits function gives them. The default is the one at +0x24, which the
+        stock reset routine (0x28150930) writes. The value at +0xc is what a record starts with at boot; the two differ
+        for one setting only, Auto Impedance (127)."""
         self.u.mem_write(self.BUF, struct.pack("<II", 0, sid) + bytes(0x20))
         self.call(LIMITS, self.BUF)
         r = bytes(self.u.mem_read(self.BUF, 0x28))
         t = r[8]
-        val = [struct.unpack_from("<f" if t == 3 else "<i", r, o)[0] for o in (0x14, 0x1C, 0xC)]
+        val = [struct.unpack_from("<f" if t == 3 else "<i", r, o)[0] for o in (0x14, 0x1C, 0x24)]
         return (TYPES[t],) + tuple(round(v, 4) if t == 3 else v for v in val)
 
     def text(self, sid, t, value):

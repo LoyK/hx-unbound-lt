@@ -165,7 +165,7 @@ tables read from a test Floor agree; *HX Edit* = its program file has the name.
 
 | Knob | ID | Name | Values | Default | From a PC | Why | Known from |
 |---|---|---|---|---|---|---|---|
-| 1 | 127 | Auto Impedance | 0 = First Block, 1 = First Enabled | 0 | yes |  | stock file, a Floor, HX Edit |
+| 1 | 127 | Auto Impedance | 0 = First Block, 1 = First Enabled | 1 | yes |  | stock file, a Floor, HX Edit |
 | 2 | 136 | Link Dual Cabs | 0 = Off, 1 = On | 0 | yes |  | stock file, a Floor, HX Edit |
 
 **MIDI/Tempo, page 1**
@@ -221,8 +221,10 @@ tables read from a test Floor agree; *HX Edit* = its program file has the name.
 | 4 | 126 | Tempo BPM Display | 0 = Temporary, 1 = Persistent | 0 | yes |  | stock file, a Floor, HX Edit |
 <!-- /list:menu -->
 
-Auto Impedance (127) read 1 on the test Floor after each firmware install on record, although the stock range code says the default is 0.
-Why is not known.
+Auto Impedance (127) defaults to 1, First Enabled. The stock range code (`0x2814ea2c`) gives each setting two values: the one a record
+starts with at boot (`+0xc`) and the one a reset writes (`+0x24`, read by the reset routine `0x28150930`). They are equal for every
+setting but this one, which starts at 0 and resets to 1. "Default" in this document is the reset value. The test Floor read 1 after each
+firmware install on record; which step of an install sets it has not been traced.
 
 ## Our settings
 
@@ -537,5 +539,5 @@ Store at `0x284e6bf8`. Only of use with one of those on L6 LINK. Values and defa
 | The ranges of the eight menu settings in the second store | Read 660 bytes at `0x284e66fc` on a Floor (reading only) |
 | What a Sample Rate change does to a running USB link | Try it on a Floor |
 | How long after a change the settings are saved, and whether a power cut in between loses it | [FIRMWARE_MAP_UNKNOWNS.md](FIRMWARE_MAP_UNKNOWNS.md), question 11 |
-| Why Auto Impedance reads 1 after an install | Read the table on a Floor right after "Restore Global Settings" |
+| Which step of an install sets Auto Impedance to 1 | Read the table on a Floor right after "Restore Global Settings" |
 | What restoring a stock backup does on a Floor that runs our firmware | Try it, with the settings noted first |
