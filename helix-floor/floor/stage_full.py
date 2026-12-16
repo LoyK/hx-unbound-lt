@@ -4,7 +4,7 @@ NAM_FULL=1; a build without it never reads this file or the modules it imports.
 
 What it adds to stage_main (the caller passes what it owns; nothing here imports stage_main at import time):
 - the settings: NAM_DISPLAY (another display name for the NAM model), NAM_FULL_COST, NAM_FN6A, NAM_FN6B (configure);
-- NAM_FN6A=1: three NAM models. The main row is NAM A2 Lite (HD2_AmpNAMLite, the first free id 380, 3,600, "NAM A2 Lite":
+- NAM_FN6A=1: three NAM models. The main row is NAM A2 Lite (HD2_AmpNAMLite, the first free id 380, 3,250 (3,600 in the Full-only fallback), "NAM A2 Lite":
   NAM_DSP_COST / NAM_DISPLAY must be unset or those values); the extras are NAM A2 Full (383, 100) and the engine (517,
   7,500 in Table 1: PRE adds nothing for it, a one-character name, Table 2 counts 1 / n / n: one knob shown, Model; its
   browser item in the NAM folder only, last, and not listed once the boot stub has run: hide_engine). ir_title names
@@ -58,6 +58,7 @@ import arm_guards  # noqa: E402
 import unbound_info  # noqa: E402
 import fullnam_guard  # noqa: E402
 import fullnam_cost  # noqa: E402
+import nam_cost  # noqa: E402
 
 E_MAIN = 0
 CAVE = arm_guards.CAVE
@@ -65,7 +66,9 @@ FULL_COST = os.environ.get("NAM_FULL_COST") == "1"
 FN6A = os.environ.get("NAM_FN6A") == "1"
 FN6B = FN6A and os.environ.get("NAM_FN6B") == "1"
 FN6A_ENGINE_DISPLAY = "-"
-FN6A_COSTS = {"lite": 3600, "full": 100, "engine": 7500}   # NAM_FN6A's Table 1 costs (configure; the Lite's is NAM_DSP_COST's)
+# NAM_FN6A's Table 1 costs (configure). The Lite's is nam_cost's default for the build: 3250 in the release and debug
+# profiles (the Lite kernels image L measures, 2026-12-16), 3600 in the Full-only fallback (no Lite pool; its bytes stay).
+FN6A_COSTS = {"lite": nam_cost.default("NAM_DSP_COST", os.environ), "full": 100, "engine": 7500}
 
 
 def _fn6a_blocks():
@@ -155,12 +158,11 @@ def configure(pedal, layers, e555, dsp_cost, display, name, extras):
     engine: (internal name, display name, preset id, DSP cost, folder only, Table 2 display count); with
     fn1_arm_facts.FN_ALL_BLOCKS, then NAM Pedal, NAM Lite 16 and NAM Lite 14 (fn_all_rows, whatever NAM_PEDAL / NAM_LAYERS
     say: stage_model adds the six models either way; a row stage_main passes in must be the same) and only NAM_555 is
-    refused. Their costs are nam_cost.DEFAULTS' (as the main row's 3,600): NAM_PEDAL_COST / NAM_LITE16_COST /
+    refused. Their costs are nam_cost.DEFAULTS' (the main row's is nam_cost.default's: 3,250, the Full-only fallback's 3,600): NAM_PEDAL_COST / NAM_LITE16_COST /
     NAM_LITE14_COST naming another value is refused."""
     display = os.environ.get("NAM_DISPLAY", display)
     if FN6A:
         import fn1_arm_facts as F
-        import nam_cost
         assert FULL_COST, "NAM_FN6A=1 needs NAM_FULL=1 and NAM_FULL_COST=1"
         every = fn_all_blocks()
         if every:
@@ -174,7 +176,7 @@ def configure(pedal, layers, e555, dsp_cost, display, name, extras):
         else:
             assert not (pedal or layers or e555), "NAM_FN6A excludes NAM_PEDAL, NAM_LAYERS and NAM_555"
         assert dsp_cost == FN6A_COSTS["lite"] and display == "NAM A2 Lite" and name == F.FN6A_LITE_NAME, \
-            "NAM_FN6A: the main row is NAM A2 Lite at 3,600 (unset NAM_DSP_COST / NAM_DISPLAY)"
+            f"NAM_FN6A: the main row is NAM A2 Lite at {FN6A_COSTS['lite']:,} (unset NAM_DSP_COST / NAM_DISPLAY)"
         extras = [(F.FN6A_FULL_NAME, "NAM A2 Full", F.FN6A_PIDS["full"], FN6A_COSTS["full"], False, None),
                   (F.FN6A_ENGINE_NAME, FN6A_ENGINE_DISPLAY, F.FN6A_PIDS["engine"], FN6A_COSTS["engine"], True, 1)] + \
             (rows if every else [])

@@ -192,17 +192,17 @@ OVERLAY_ENV = "NAM_FN_OVERLAY"
 # The release carries the Lite captures in the store (fn_profile.RELEASE: NAM_STORE_LITE, NAM_LITE_POOL);
 # NAM_FN_FULL_ONLY (fn_profile.FULL_ONLY_ENV, FULL_ONLY_EXTRA as a build's extra) builds it without them: the Full-only's bytes, the fallback image.
 FULL_ONLY_EXTRA = ("NAM_FN_FULL_ONLY=1",)
-RELEASE_S4_MD5 = "72c6cd880cfb6c08f2967f7b3faa62a2"     # the release --full s4 (the blank Full table, tables in SDRAM)
+RELEASE_S4_MD5 = "afd6357dda9ae3fe3fbc462a5954b74e"     # the release --full s4 (the blank Full table, tables in SDRAM)
 FULL_ONLY_PLAIN_S4_MD5 = "9eeab4614a25d76d0c9e30fe2b0117be"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "08a3ba88652f09c7f02b5918d585879b"
-LITE_RELEASE_MD5 = "3e32b44b927d3ef673904ba111059e3d"
+LITE_RELEASE_S4_MD5 = "77dc6a9a0ccbfd0deb572c564a49660c"
+LITE_RELEASE_MD5 = "ffb329061fc4f783b1504ce41b6b471d"
 FULL_ONLY_RELEASE_S4_MD5 = "c97cf5372b79b1c839e44db6464af4e0"
 FULL_ONLY_RELEASE_MD5 = "a5b17cad00551ec16518686a49640940"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "04c2a9bad64f070d3993adc0d8f03460"
+LITE_NOFILTER_S4_MD5 = "c1a020def79bb0d6337213c0c5521225"
 FULL_ONLY_NOFILTER_S4_MD5 = "558b4c0bb26bcdcdebb73c0b49244ab7"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
@@ -2074,12 +2074,13 @@ def test_meter_at_prebuilt():
           f"(bl fe_hook); Look A layout {d['layout']}")
 
 
-def nofn_build(extra=()):
+def nofn_build(extra=(), lite_cost=None):
     """stage_main WITHOUT NAM_FULL on the release build's input (its s4 with Entry 0 = Entry 1, the stock copy that
     stage_main leaves: stage_main reads only Entries 0 / 1 and the model database, which no later step changes), in the
-    release's mix (NAM_TABLES_SDRAM=1, NAM_SCREEN_MIRROR=1, NAM A2 Lite at 3,600) + extra ("NAM_X=1", ...) -> (s4, its
-    live.json dict)."""
-    key = ("nofn", tuple(extra))
+    release's mix (NAM_TABLES_SDRAM=1, NAM_SCREEN_MIRROR=1, NAM A2 Lite at 3,600; lite_cost: another cost, as the NAM Full
+    release's 3,250, which the no-Full build's default layout only takes with NAM_COST_UNSAFE) + extra ("NAM_X=1", ...)
+    -> (s4, its live.json dict)."""
+    key = ("nofn", tuple(extra), lite_cost)
     if key not in _CACHE:
         stage, _rc, _log, _audit = fn6c_build(None)
         tmp = os.path.dirname(stage)
@@ -2092,6 +2093,8 @@ def nofn_build(extra=()):
             assert r.returncode == 0, r.stderr[-2000:]
         out = os.path.join(tmp, "nofn_%d.l6ia" % len([k for k in _CACHE if k[0] == "nofn"]))
         env = dict(base_env(), NAM_TABLES_SDRAM="1", NAM_SCREEN_MIRROR="1", NAM_MAX_BLOCKS="16")
+        if lite_cost:
+            env.update(NAM_DSP_COST=str(lite_cost), NAM_COST_UNSAFE="1")
         env.update(a.split("=", 1) for a in extra)
         r = subprocess.run([PY, os.path.join(HERE, "stage_main.py"), src, out], env=env, cwd=HERE, capture_output=True,
                            text=True, timeout=900)
@@ -2430,7 +2433,8 @@ def same_mix(mix):
     Every other byte is equal."""
     stage, _rc, _log, _audit = fn6c_build(None, mix)
     tmp = os.path.dirname(stage)
-    ref, _rlive = nofn_build(tuple(x for x in mix if x not in FULL_ONLY_EXTRA))
+    ref, _rlive = nofn_build(tuple(x for x in mix if x not in FULL_ONLY_EXTRA),
+                             3600 if form_of(mix) == "full_only" else 3250)   # (the Lite row's cost in the image compared)
     r = run_child(_SAME, base_env(), os.path.join(stage, "floor2_s4.l6ia"), os.path.join(tmp, "fn6c.hxf.fn6c.json"),
                   os.path.join(tmp, "fn6c.hxf.live.json"), ref, ref + ".live.json", form_of(mix), timeout=900)
     assert r.returncode == 0 and "SAME " in r.stdout, f"{r.stdout[-2000:]}\n{r.stderr[-3000:]}"

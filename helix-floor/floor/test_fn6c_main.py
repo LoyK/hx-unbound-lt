@@ -93,7 +93,7 @@ assert IMAGE_MODELS is None or (IMAGE_MODELS == 6) == F.fn_all_blocks() == (len(
     f"the release image has {IMAGE_MODELS} FN models, this process builds {1 + len(sm.EXTRAS)}"
 
 # 0x4f's blocks [preset id, DSP cost]: the three FN models; with every NAM block the Pedal and the Lite n blocks too
-BLOCKS = [[380, 3600], [383, 100], [517, 7500]] + ([[768, 750], [516, 2800], [572, 2575]] if IMAGE_MODELS == 6 else [])
+BLOCKS = [[380, 3250 if IMAGE_MODELS == 6 else 3600], [383, 100], [517, 7500]] + ([[768, 750], [516, 2800], [572, 2575]] if IMAGE_MODELS == 6 else [])
 assert IMAGE_MODELS is None or BLOCKS == [list(b) for b in sf.fn6a_blocks()], sf.fn6a_blocks()
 LOCK_SIZE = 0x684                                         # the plain lock module (no HOLD)
 MF_READ = (0x29904000, 0x45FFF0, 8)                       # the identify reply's one card read: MFBUF, sector, count

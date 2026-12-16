@@ -1218,7 +1218,7 @@ program's cave (unused RAM we add code to) and keeps the stock rule. It adds tha
 |---|---|---|
 | NAM A2 Lite | 3600 default (`NAM_DSP_COST`) | ~35 % a call, 2026-11-07 [Floor] |
 | NAM A2 Lite, PAIR kernel | 3250 | build kept on the test Floor 2026-11-13 [Floor] |
-| NAM A2 Lite in a NAM Full build | 3600 (`stage_full.FN6A_COSTS`) | NAM Full builds drop `NAM_DSP_COST` from their environment (`build_floor2.MIX_FULL_DROPS`), so the Lite row takes `FN6A_COSTS["lite"]` [code] |
+| NAM A2 Lite in a NAM Full build | 3250 (`stage_full.FN6A_COSTS`; the Full-only fallback `NAM_FN_FULL_ONLY=1` 3600) | NAM Full builds drop `NAM_DSP_COST` from their environment (`build_floor2.MIX_FULL_DROPS`), so the Lite row takes `FN6A_COSTS["lite"]`; image L's Lite measures 47,752 cycles a call (3,184 units), kept on the test Floor at 3250, 2026-12-16 [Floor] |
 | NAM Pedal | 750 | 9,888 cycles median vs 47,272 for NAM, 2026-11-18 [code] (source comment) |
 | NAM Lite 16 / 14 | 2800 / 2575 | 0.857 / 0.787 of a full NAM, 2026-11-29 [code] (source comment) |
 
@@ -2686,7 +2686,7 @@ Experimental flags:
 | N | `NAM_NAMES` = `helix-floor/names/real_names.csv` |
 | L | the `stage_look.py` stage (Look A, savedadodo's work); needs M |
 | C | the NAM capture store (preview): `NAM_STORE_CMD=1 NAM_STORE_EMMC=1` and `store_mix_env` (`NAM_STORE_LITE=1 NAM_STORE_TITLE=1 NAM_LITE_POOL=1 NAM_RELEASE=1`); not with F (NAM Full has the store) |
-| F | NAM Full (beta): `build_floor2.py --mix` takes the `--full` path; the captures store (NAM Full's own: `NAM_STORE_CMD=1 NAM_STORE_EMMC=1`); drops `PAIR`, `NOSENT`, `LB_B0`, cost 3250 (NAM A2 Lite costs 3600); not with P |
+| F | NAM Full (beta): `build_floor2.py --mix` takes the `--full` path; the captures store (NAM Full's own: `NAM_STORE_CMD=1 NAM_STORE_EMMC=1`); drops `PAIR`, `NOSENT`, `LB_B0`, cost 3250 (NAM A2 Lite costs 3250; 3600 in the Full-only fallback); not with P |
 | I | `NAM_IR_FILTER=1` |
 | V | live look (preview): `NAM_BRIDGE_PORT=1 NAM_BLOCK_LOOK=1` (the second editor port and per-block looks); needs M |
 
@@ -2750,18 +2750,18 @@ mark [code] (the Floor builds table below).
 | SMNLC | `57d1520e25f2590b7f1599b62f79fd32` | no |
 | PMNLC | `13d6bce3d2ba47f5ecfe2cab54856ac3` | no |
 | SPMNLC | `049da8660564755702c36f3a8b5ddbd1` | no |
-| F | `6cdddc2de104515d533a1b715b050aee` | no |
-| SF | `428497926a4af2d1e540c12c2e826fe2` | no |
-| MF | `edf97bed54b411a49ad00986ece5b6f9` | no |
-| SMF | `6a8c649c997d179800e6529d7a65490c` | no |
-| NF | `5ea0166978f651b7f01e8d445f978901` | no |
-| SNF | `15a61d7e6e582cde5370b6bca9657736` | no |
-| MNF | `e76d77716785bb15d6f3577872866196` | no |
-| SMNF | `89d08f1f9c297c30cc544d84149ba777` | no |
-| MLF | `7d9ae78b12b85aa72637b004725b1b1a` | no |
-| SMLF | `35b30f0f0ff58af5e6060467c0f02155` | no |
-| MNLF | `d5364278881bb34aa6ee371b407d68ed` | no |
-| SMNLF | `bb7fb5fb71b54baaf3716220a70b62a7` | no |
+| F | `fed974db94e981212c014ae87f81b986` | no |
+| SF | `7fa4c7d4ccdbe892ed53a6dd55b53fc3` | no |
+| MF | `17e4d50fa78cc053f730bf0c4d7cb608` | no |
+| SMF | `36f645d4a5937bb99dba64c03c866332` | no |
+| NF | `824c47840599fb5d80bd8ac9f087b468` | no |
+| SNF | `82e610d267ed1dad6d6d8b1e659b72a4` | no |
+| MNF | `3760568a9f07b341f4e29f9c9cc40a3b` | no |
+| SMNF | `1bc4ed9b90d57ed901b36d1c0d6cee6c` | no |
+| MLF | `2202c03084b87adf4cae6bbdc725b4a2` | no |
+| SMLF | `f017cc11fa141455032336593f56e019` | no |
+| MNLF | `af8ea1e77b98a8e238a4a556a85b110a` | no |
+| SMNLF | `d6ef4364b86b8e6ec0b3928881871b51` | no |
 | I | `2cd3086522bc5e88fe7740544d6d820e` | no |
 | SI | `24413155ecfe9ed2109559151f7e900a` | no |
 | PI | `9403e65621bbe605c10ee49d5c5c9b47` | no |
@@ -2808,18 +2808,18 @@ mark [code] (the Floor builds table below).
 | SMNLCI | `d37a4f74257de9d4ec44f3da9a145ceb` | no |
 | PMNLCI | `67b0cf53d13108fab294861da8efb5ae` | no |
 | SPMNLCI | `ec1176195d4f31730d247f7360d7f2ec` | no |
-| FI | `1ad11236086b4e16db4f77f5ef8a8894` | no |
-| SFI | `1f187a3ab6ad0ce5468110e2f413388c` | no |
-| MFI | `f104a5f67857a0170727613f0e98983d` | no |
-| SMFI | `e59c1eb5afe972c27c3ecd1ce54dd537` | no |
-| NFI | `092419734e955ad0f46870834d5c7fc8` | no |
-| SNFI | `54d8f4eeca963cb32d4962dfd21b36ae` | no |
-| MNFI | `69ce38d97bcbc7768bb9055c696eccec` | no |
-| SMNFI | `8c559cd90589197448333181f6c99528` | no |
-| MLFI | `475deb20b14f7b73ee95e533277466b9` | no |
-| SMLFI | `2ae396394556e70a0c8cf895fba3c72b` | no |
-| MNLFI | `3e32b44b927d3ef673904ba111059e3d` | yes |
-| SMNLFI | `228aa0ff32c2f54ce36c60708e4db465` | no |
+| FI | `6ff92f68270cf58b466b7f41c6f7f651` | no |
+| SFI | `79e217c2a2291b5c6923a28715fce03e` | no |
+| MFI | `5da078c4d00976a42f6c394be30dfef4` | no |
+| SMFI | `104f7bcfa3d31feb86bf8e8a1e687adb` | no |
+| NFI | `30fc4e9906c726bf45239ce13fa085d8` | no |
+| SNFI | `bae71caa7471c150d263fdb7226b46dc` | no |
+| MNFI | `4a4df1029a14806e51a97ef3292f024d` | no |
+| SMNFI | `cf173bb80b32841b8ce1f921cc5f96ba` | no |
+| MLFI | `8b56b1a5711c8508f08cb0ce773b4075` | no |
+| SMLFI | `f7d3a0e0956d6bb261d7e7236dc8bce8` | no |
+| MNLFI | `ffb329061fc4f783b1504ce41b6b471d` | no |
+| SMNLFI | `04bf6d61c4432b91829b734e10c129ff` | no |
 | MV | `637275b6eae06557a0a92351d3edda11` | no |
 | SMV | `b41d6b91b70ef130a6f39e095b87df21` | no |
 | PMV | `8312a32e3f58d0b5d0f5c18de3dcab79` | no |
@@ -2852,14 +2852,14 @@ mark [code] (the Floor builds table below).
 | SMNLCV | `ee3283b644acfb03620b774b527369cc` | no |
 | PMNLCV | `40604c32ce689763baad89adf7388427` | no |
 | SPMNLCV | `811bbcaf3bdc320d62f2515ca1a9ed29` | no |
-| MFV | `40d08ec635086f1e2089a09b82c65b40` | no |
-| SMFV | `aed43336d78c3b403fdcc5705b89b26e` | no |
-| MNFV | `d2397d5cd43bb422f4e4d7bcb73d3b50` | no |
-| SMNFV | `a4a1a3468133f61ee7859e37afdf2ab9` | no |
-| MLFV | `9591b9c1fa1d0c4556156451c91a7569` | no |
-| SMLFV | `2d0314756860f1b52dbfa12abcf288c6` | no |
-| MNLFV | `d13d4cf935115ba523c4ce6f8df31a93` | no |
-| SMNLFV | `cdad9459d70f42253f2da34e90da1462` | no |
+| MFV | `439740ea192d8123f3111beff6167daa` | no |
+| SMFV | `0b348ebed66ff9af4642f3cd4183e950` | no |
+| MNFV | `afbc60e3ce2ba66853927535a49cc1d6` | no |
+| SMNFV | `47fec8809df52b3a568c978768f0b835` | no |
+| MLFV | `ca7bf06e61e2a3eb94b9be5a7306294a` | no |
+| SMLFV | `36d2f0ba5a502d98d3c4a4d5484ce3b3` | no |
+| MNLFV | `2d376e5502885edb57ec70a057008a3c` | no |
+| SMNLFV | `2967ebf7b95bef26a76dcb7c2ed20f14` | no |
 | MIV | `15357cacf719de7920d1f54784901013` | no |
 | SMIV | `198374a97596fc38dc37dab3da35d55a` | no |
 | PMIV | `4f27c6e17bd9101eec7702ef83fdfeff` | no |
@@ -2888,14 +2888,14 @@ mark [code] (the Floor builds table below).
 | SMNLCIV | `199a62f691b7e352afa23b1b999c140b` | no |
 | PMNLCIV | `7e4e25eb47d673521a07589696a69c93` | no |
 | SPMNLCIV | `5df68fbe64db627f3696b628285f0382` | no |
-| MFIV | `9e675a91e9a3513d0180603783b9413a` | no |
-| SMFIV | `d4c50cc5f789778f9586132971f35999` | no |
-| MNFIV | `4bc39bae1d5fe616fa95b24cd1840b59` | no |
-| SMNFIV | `4c8c424f006aac1178d92f9e006d227c` | no |
-| MLFIV | `151e8343cb54aaa18a4d0ce8ee6303bc` | no |
-| SMLFIV | `266f199d34d34db5ed6451d00fee9133` | no |
-| MNLFIV | `a5c2fae5b073fc59e64c6dfe58ab2e0a` | yes |
-| SMNLFIV | `e45a66bbb588cc6923850111cfa3644c` | no |
+| MFIV | `50496a9e347830873f1ecf0df7a51a26` | no |
+| SMFIV | `b4440244bfc3a9316144f6c3089e4eb4` | no |
+| MNFIV | `30ad3974dfaac70d154eefbc6cea647f` | no |
+| SMNFIV | `3a9f61420b9ce89b019df7a5c4b28995` | no |
+| MLFIV | `b33949026a91251086bcee53c5521a2c` | no |
+| SMLFIV | `82ed7fb67b1fc04b443c615dac71ef41` | no |
+| MNLFIV | `7c9706141d576157a867e727451e67fd` | no |
+| SMNLFIV | `827f4888c106efbe5746568095ca87aa` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

@@ -32,10 +32,11 @@ are recorded in [the November 12 review](../REVIEW-2026-11-12.md).
   tested on the unit: it lets one ~800-unit block (e.g. Chamber) share a DSP with two NAMs. Keep 3,600
   for the default kernel. See FINDINGS "NAM DSP cost 3250" and `floor/auto/headroom/`.
   The build refuses a cost below what the block measures for the kernel layout being built (`floor/nam_cost.py`:
-  3,520 default, 3,162 PAIR; NAM Pedal 660, NAM Lite 16 / 14 2,711 / 2,490): a cost set too low switches the
+  3,520 default, 3,162 PAIR; NAM Pedal 660, NAM Lite 16 / 14 2,711 / 2,490; a NAM Full build's Lite kernels, image L:
+  NAM A2 Lite 3,184, NAM Lite 16 / 14 2,761 / 2,542): a cost set too low switches the
   Floor's overload protection off, and an overloaded DSP leaves the screen and USB dead until a power cycle
   (issue #21). `NAM_COST_UNSAFE=1` builds it anyway, for an experiment. These floors are lower bounds (the kernel
-  call alone, on one unit), not costs to ship: the tested costs are 3,600 default and 3,250 PAIR. A new measurement
+  call alone, on one unit), not costs to ship: the tested costs are 3,600 default, 3,250 PAIR and in a NAM Full build 3,250 / 2,800 / 2,575 (the Full-only fallback keeps 3,600). A new measurement
   on a unit goes into `CYCLES` in `floor/nam_cost.py`; `stage_main.py` takes its default costs from that file.
 - **Optional kernel path** (off by default, verified bit-exact in the simulator and on the unit):
   `NAM_GATHER=1` fetches each far layer's taps with one scatter/gather (tap-list) DMA and writes

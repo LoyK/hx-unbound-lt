@@ -863,7 +863,9 @@ def _main():
         os.environ.update(mix_env(mix))
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
-    nam_cost.check()                         # before the long stages: a cost below what the block measures (issue #21)
+    # before the long stages: a cost below what the block measures (issue #21); a NAM Full build (--full, a mix with F)
+    # is checked as the stages will see it (full_build_env: the Lite pool, so nam_cost's "full" layout)
+    nam_cost.check(dict(os.environ, **full_build_env()) if FULL_FLAG in argv or "F" in (mix or "") else None)
     if os.environ.get("NAM_PEDAL") == "1" and not (os.environ.get("NAM_PAIR") == "1" and os.environ.get("NAM_NOSENT") == "1"):
         sys.exit("NAM_PEDAL=1 needs the PAIR kernel layout: set NAM_PAIR=1 and NAM_NOSENT=1 too (without them the pedal's code does not fit)")
     if os.environ.get("NAM_LAYERS") == "1" and os.environ.get("NAM_PEDAL") != "1":
