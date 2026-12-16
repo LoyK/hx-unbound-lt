@@ -4,7 +4,7 @@ A feature can put its own options on the Floor, in **Global Settings > Unbound**
 Displays (an open padlock), with a page per feature titled "Unbound: <feature>". The feature declares its options in
 Python and the build does the rest: labels, value strings, range and default, the page, saving, and carrying the values
 over firmware installs. The feature's M4 code reads a value from one address. Code: `helix-floor/floor/settings.py` and
-`m4/settings.s`.
+`m4/settings.s`. Every setting the Floor has, and changing them from a PC: [GLOBAL_SETTINGS.md](GLOBAL_SETTINGS.md).
 
 A build where no enabled feature declares a setting is unchanged: no module, no patch.
 
@@ -69,8 +69,8 @@ value = *(u32 *)settings.value_addr(id)        # = 0x284e80ac + 0x28 * id + 0xc
 - A single word load needs no lock, so it is safe from any task and inside hooks that run under other locks.
   `GET_VALUE` (0x28150828) also works (the DSP meter uses it), but it takes the settings store's mutex. Use it only
   where taking that lock can't cause trouble, for example in paint code.
-- **Treat a value outside the range as the default.** A stored value only changes through the knob, which keeps it in
-  range, but a unit can hold an old value from an experiment.
+- **Treat a value outside the range as the default.** The knob keeps it in range, but a PC can store any number
+  (command 25 and a backup restore do not check it), and a unit can hold an old value from an experiment.
 - A change on the unit takes effect at the next read; nothing has to be notified.
 
 ## What a user gets
@@ -84,7 +84,7 @@ value = *(u32 *)settings.value_addr(id)        # = 0x284e80ac + 0x28 * id + 0xc
 | Global Settings > "Restore Global Settings" | default | default |
 | Footswitch "reset Global Settings" at power-on | **kept** (the firmware can't tell it from an install) | reset |
 | Other power-on factory resets | default | reset |
-| HX Edit restoring a Global Settings backup | the backup's value | the backup's |
+| HX Edit restoring a Global Settings backup | 74, 118, 119, 122: kept. 61 and the marker (57): the backup's value, 0 from a stock backup (read from the files, not tried on a Floor: [GLOBAL_SETTINGS.md](GLOBAL_SETTINGS.md#what-a-restore-does-to-our-settings)) | the backup's |
 
 How the "kept" rows work: every firmware install ends in a boot that deletes the Global Settings file before the settings
 are loaded. The module reads our values from the file first. It keeps a value only when the file came from a build that
@@ -106,6 +106,8 @@ to be saved, so the file holds the value again before the next power-off or inst
   | 122 | `dsp_meter.paths` | DSP Meter / Paths |
 
   Free IDs: 58, 59, 60, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132.
+
+  Prefer 120, 121, 123, 124, 125 or 132: HX Edit's backup restore leaves those alone and overwrites the others.
 
   118 and 119 belong to Look A (`stage_look.py`): its boot code labels them and puts them in Preferences page 2's last
   two slots itself, and the stock code keeps their values. `settings.RESERVED_OWN_CODE` refuses a declaration of either,
