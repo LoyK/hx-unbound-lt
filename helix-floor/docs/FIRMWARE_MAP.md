@@ -2266,6 +2266,85 @@ a full send of 429 pictures of 240 px, 25 backgrounds and icons in 2,017 s [Floo
 repo source). The slowdown is probably the per-piece read-back checks [guess]. A firmware-side "write sectors"
 command is only mentioned in `FLOOR-RELEASE-DRAFT.md`; no plan or code is in the repo.
 
+### What the stock firmware reaches (3.80.0)
+
+Asked for issue 76 part 3: can stock 3.80.0 ever read or write `0x3c8100..0x3f0100`, the planned second capture-store
+region? Read offline from Entry 0 of the stock file; `helix-floor/scripts/emmc_users.py STOCK.hxf` prints every
+fact in this subsection that is marked [code] (2026-12-16). Nothing was run on a Floor.
+
+**Verdict: no use found, with holes (below).** No file-system volume or fixed stream reaches past `0x2a4405`. Only
+partition 15 (`0x2a3c07..0x3b7607`, the cabs) lies beyond, reached by the updater and the cab reads. Nothing in Entry 0
+points past `0x3b7607`, so nothing at `0x3c8100..0x3f0100` [code].
+
+The path, bottom up [code]:
+
+- **One driver.** Only `0x10004544..0x1000530a` touches the SD/MMC controller (`0x40004000`, as an immediate; no
+  aligned literal word of it anywhere in Entry 0). Its command sender `0x100046e8` is called with
+  CMD0/1/2/3/5/7/8/9/13/16, ACMD41/ACMD6, CMD18 and CMD25 (or 17/24). CMD6 writes only EXT_CSD 185 (HS timing) and 183 (bus width). There is no
+  erase, trim, discard or sanitize command (CMD32/33/35/36/38) anywhere: the stock firmware cannot erase a range.
+- **One stream class.** All nine calls of the sector read `0x1000504c` and write `0x10005194` sit in sdStream's
+  methods (`0x1000421c` seek, `0x100042d4` flush, `0x10004310` write, `0x100043bc` read, `0x1000446c` open); no
+  word holds either function's address. The vtable `0x1000c114` is named only by the open. A stream's sector is
+  `base + position / 512` with no upper bound, and a flush writes back its whole window (2^log2 sectors from the
+  window start): the bound is always the caller's.
+- **26 stream opens** (`0x28156c68`, a veneer to `0x1000446c`). Fixed bases: `0x8007` (x2), `0x880a` (x2), `0x130e9`,
+  `0x1327c` (x2, window 2^15: reads run past partition 9, reads only), `0x11f5c9`, `0x1a134e`, `0x12086d`,
+  `0x1207cc`, `0x12090d`, `0x1d27e`, `0x2a3c07`, `0x2a3c08`. From tables: `0x2811641c` / `0x28116438`
+  (`0x1cfbd`, `0x1cffe`, `0x890d`, `0x9110`), `0x890d` + an offset (`0x28114cc8`), the two factory objects
+  (partitions 11 and 12), and the updater's four (`0x28113200`, `0x28113360`, `0x28113b94`, `0x28114004`), which take
+  the partition table at `0x2811619c`. The rest (`0x28111dcc`, `0x28111eb6`, `0x28111f2c`) are rJFS's own.
+- **rJFS volumes.** `rjfs_init 0x2811268c` and `rjfs_init_buffered 0x281125ec` (base, total sectors, sectors a file)
+  are called from 32 places, all with constants or the two factory registrations; no word holds their address:
+
+| Base | Files x sectors | End | Note |
+|---|---|---|---|
+| `0x1da80` | 128 x `0x24` | `0x1ec82` | user IR store shape (two 8 KB copies a slot) [guess]; replaces the `0x1d27f` guess above |
+| `0x1ec82` | 8 x `0x14` | `0x1ed22` | the Globals volume: `0x280fa758` (the Globals reset) opens it [code] |
+| `0x1ed24` | 8 x `0x14` | `0x1edc4` | |
+| `0x1edc6`, `0x9f1c8` | 1,026 x `0x200` each | `0x9f1c6`, `0x11f5c8` | `0x281054a6`, `0x28104d64` delete all 1,026 files, then read partition 11 / 14: a factory restore [inferred] |
+| `0x12086d`, `0x12090d` | 8 x `0x14`, 1,026 x `0x1ff` | partitions 12, 11 | the factory objects |
+| `0x1a0d0d` | 1 x `0x640` | `0x1a134d` | between partitions 11 and 14; window 2^11 |
+| `0x22174a` | 4 x `0x28` | `0x2217ea` | starts 4 sectors inside partition 14 (Entry 14 is 5.7 MB, so no clash) |
+| `0x2217ea`, `0x22186c` | 128 x 1, 1,030 x 1 | `0x22186a`, `0x221c72` | |
+| `0x222073` | 1,026 x `0x200` | `0x2a2473` | |
+| `0x2a2474` | 128 x `0x24` | `0x2a3676` | IR store shape again |
+| `0x2a3677` | 1 x 4 | `0x2a367b` | the update-mode flag (`0x28110b60`, see FINDINGS) [code] |
+| `0x2a367c`, `0x2a377e` | 1 x `0x100`, 1 x `0x488` | `0x2a377c`, `0x2a3c06` | the last one ends at partition 15's header; window 2^11 |
+
+So Line 6's own data also sits between partitions 11 and 14 and between 14 and 15, not only in the gap after
+partition 7, as the region table above says. None of it reaches past `0x2a3c06`; with the largest writable window
+(2^11) a write-back ends by `0x2a4405` [code].
+
+**What grows.** rJFS volumes are fixed in size: a full store refuses, it does not spill [inferred from the fixed
+geometry]. The one path whose reach depends on data is the updater: it writes each entry of an installed file to its
+partition with the file's own length, unchecked (the FOCUS11 loss). Stock 3.80.0's Entry 15 is 54,264,320 B and ends
+near `0x2bda08`; an Entry 15 would need over 578 MB before it passed `0x3b7607` [code].
+
+**Same standing as today's stores.** Nothing above separates `0x3c8100..0x3f0100` from the present store
+(`0x3c0000..0x3c8100`) or the picture store (`0x400000+`): all three sit past `0x3b7607`, beyond every constant. The
+new range is marginally further from partition 15. Whatever could hit one (an oversized update, a future Line 6 table,
+a bad file index) threatens the present store first, since it is nearer [inferred].
+
+**Holes static reading can't close**
+
+- rJFS does not check the file index (`rjfs_open` computes `base + f x spf` at `0x28112040`). The 22 open sites (4
+  direct, 18 through `0x281125dc`) and 24 delete sites were not all traced. Reaching `0x3c8100` needs f >= 1,033
+  even from the nearest volume (`0x2a377e`, 1 file), f >= 3,376 from `0x222073`; no such index was seen.
+- Read-only streams take offsets from data (the cab directory at `0x2a3c07`, the model database at `0x890d`). A corrupt
+  directory could make a read land anywhere; a read changes nothing.
+- Not in the file, so not read: the LPC boot loader in internal flash. Entry 0 holds the controller address only in
+  the driver [code]; whether the M0 core's code is in Entry 0 is not known. The other entries are for other chips
+  (SHARCs, Entry 3's MCU) that are not on the eMMC bus [inferred].
+- Computed calls: no word holds the driver's, stream's or rJFS's entry points, but a pointer built at run time
+  would not show.
+- Another firmware version (an update after 3.80.0) brings its own table and volumes.
+
+**Smallest Floor check (read-only):** read the rJFS volume objects in RAM on a running stock Floor
+(e.g. `0x281db6bc`, `0x281931c0`, `0x281984b0`, `0x281faa50`, `0x281f9870`, `0x281fdc58`, `0x281fb3a0`,
+`0x282c4f98`, `0x283c8500`, `0x282c69b8`, `0x281db738`; words +0 files, +4 sectors a file, +8 base) to confirm the
+table above, then one full zero-check of `0x3c8100..0x3f0100` (163,840 sectors), not a sample, on the Floor with the longest stock
+use.
+
 ### What survives what
 
 | Event | Store | Evidence |
