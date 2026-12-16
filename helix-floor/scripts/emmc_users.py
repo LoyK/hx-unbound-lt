@@ -188,7 +188,7 @@ def main():
         f = max(0, -(-(lo - base - spf + 1) // spf))
         vols.append((base, end))
         print(f"   {site:#x}  base {base:#x} total {total:#x} spf {spf:#x} -> {n} files, end {end:#x};"
-              f" reach f >= {f}" + (" (inside)" if f < n else ""))
+              + (f" reach f >= {f}" + (" (inside)" if f < n else "") if base + f * spf < hi else " no file index meets it"))
     top = max(e for _, e in vols)
     print(f"   highest constant volume end {top:#x}; last partition end {LAST_PART_END:#x}")
 
