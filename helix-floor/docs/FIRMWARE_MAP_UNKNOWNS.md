@@ -350,7 +350,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       with the mirror off; builder images have 3250 with the mirror on, those with NAM Full too (the Full-only fallback 3600).
     - **How to answer:** Read the `DSP_COST` default in `stage_main`; decide which wording is true.
     - **Needs:** Offline reading; a person (the owner).
-    - **Source:** FINDINGS.md:881; helix-floor/README.md:31; floor-web/floor-worker.js:234-239.
+    - **Source:** FINDINGS.md:881; helix-floor/README.md:31; floor-web/floor-worker.js:235-240.
 
 42. **What are SHARC heaps d, e, f and g for (heap e is about 21K words in Block 1)?**
     - **Why it matters / what it unlocks:** Heap e is the only large unexplained on-chip memory. If over-sized it could
@@ -508,7 +508,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
 
 | Question | Needs | Source |
 | --- | --- | --- |
-| Do the guards behave correctly with `NAM_MAX_BLOCKS=16` (shipped value)? Tests only run the 13-block rules. | Offline reading | floor/build_floor2.py:971 |
+| Do the guards behave correctly with `NAM_MAX_BLOCKS=16` (shipped value)? Tests only run the 13-block rules. | Offline reading | floor/build_floor2.py:970 |
 | Units of the task sleep at `0x1008971c`: microseconds, ticks x 10, or milliseconds (three sources differ)? | Offline reading | floor/m4/floor_mirror.s:47 |
 | LCD init address: `0x2808ab8a` or `0x2808ab56` (call site versus function)? | Offline reading | floor_mirror.s:29 |
 | Can `GET_VALUE` `0x28150828` fail at run time for IDs 74/122 (meter keeps last value)? | Offline reading | m4/floor_dsp_meter.s:39 |
