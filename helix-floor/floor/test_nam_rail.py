@@ -99,6 +99,7 @@ class Floor:
             u.mem_write(a, bytes(im.b[q:q + 4 * w]))
         if os.environ.get("NAMRAIL_FRESH") == "1":            # (while working on look_panel.c: the parts as just built)
             self.places, _ = places("nam")
+            self.tag = "nam"
             for a, path in zip((lp.VA, lp.FAR_VA), lp.variant_paths("nam")[:2]):
                 u.mem_write(a, open(path, "rb").read())
         else:
@@ -111,6 +112,7 @@ class Floor:
                      and variant_md5(im.b[far:far + 4 * w], t) == places(t)[1]]
             assert found, f"not a NAM far part ({got})"
             self.places, _ = places(found[0])
+            self.tag = found[0]
         u.mem_write(RET, b"\x00\xbf\x00\xbf")
         self.syms = al.load()[1]
         self.base = self.u32(al.AL_VENEER + 4) - self.syms["al_pic_r4"] - 1
@@ -331,6 +333,10 @@ class Floor:
                        else "")
         return out
 
+    def nam_colour(self, fits=True):
+        """the NAM row's colour: Amp's, or violet (NAM_VIOLET's nam_note_violet: 0x7f66ff, dim 0x332966)"""
+        return (0x7F66FF if fits else 0x332966) if self.tag == "nam_note_violet" else self.colour(12, fits)
+
     def colour(self, cat, fits=True):
         return self.u32(CAT_INFO + 0x2C * cat + (0x1C if fits else 0x20)) & 0xFFFFFF
 
@@ -362,7 +368,7 @@ class TestRail(unittest.TestCase):
         self.assertEqual([t for t, _, _ in f.rail()], RAIL[7:15])
         self.assertEqual(f.chosen_row(), "NAM")
         nam = f.rail()[NAM_ROW - 7]
-        self.assertEqual(nam, ("NAM", True, f.colour(12)), "NAM: Amp's colour")
+        self.assertEqual(nam, ("NAM", True, f.nam_colour()), "NAM: Amp's colour (or violet)")
         f.open(0, 13, 0, top=7)                                     # Preamp: one row lower than the stock has it
         self.assertEqual([t for t, _, _ in f.rail()], RAIL[7:15])
         self.assertEqual(f.chosen_row(), "Preamp")
@@ -564,7 +570,7 @@ class TestRail(unittest.TestCase):
         f.key(DOWN)
         self.assertEqual(f.chosen_row(), "Amp")
         nam = [r for r in f.rail() if r[0] == "NAM"][0]
-        self.assertEqual(nam[2], f.colour(12, False), "NAM grey")
+        self.assertEqual(nam[2], f.nam_colour(False), "NAM grey")
         f.key(DOWN)
         self.assertEqual(f.chosen_row(), "Preamp")
         f.key(UP)
