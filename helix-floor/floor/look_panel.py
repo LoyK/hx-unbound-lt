@@ -430,7 +430,7 @@ def parts(elf):
 
 
 AMP_LIST_PLACES = ("named", "pictured", "picture_of_name", "stored_picture")    # what amp_list.py's module calls / keeps
-NAM_PLACES = AMP_LIST_PLACES + ("lp_turn", "nam_rail", "nam_top", "nam_tab")     # and what test_nam_rail.py calls / reads
+NAM_PLACES = AMP_LIST_PLACES + ("lp_turn", "nam_rail", "nam_top", "nam_tab", "nam_open")   # and what test_nam_rail.py calls / reads
 NOTE_PLACES = ("note_locked", "noted", "lp_home", "note_box")          # what full_note.py writes, test_full_note.py reads
 LAST_SYMBOLS = {}
 

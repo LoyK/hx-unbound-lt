@@ -876,6 +876,46 @@ class TestKindTabs(unittest.TestCase):
         self.assertEqual(f.picks[-1], ("block", 383))
         self.assertEqual(TestRail.notice(f, n - 4)["mtop"], n - 8, "the stock's own placing leaves the page")
 
+    def test_open_on_the_blocks_own_capture(self):
+        """The list shown on a NAM block (lp_ml -> nam_open): the stock chose the first entry with the block's preset id;
+        ours is the capture at the block's Model, of that block type, on its page (nam_page's rule), nothing picked. A
+        Model with no capture stored: the plain block's entry. Not a capture chosen, or the grid off: as the stock left"""
+        for kinds in (KINDS, None):
+            f = Floor(CAPS, kinds=kinds)
+            lst = f.nam_list()
+            n = len(lst)
+            pid = [struct.unpack_from("<H", it, 12)[0] for it in lst]
+            ours = [it[0x2A:0x2C] == bytes(al.TAG) for it in lst]
+            refresh = []
+            f.stubs[0x28114A1C] = lambda: f.r0(0x28700000)
+            f.stubs[0x280C9ACC] = lambda: (refresh.append(1), f.r0(0))
+            models = [(lst[i][0x29], i) for i in range(n) if ours[i]] + [(99, None), (128, None)]
+            for model, want in models:
+                for stock in sorted({pid.index(p) for p in set(pid)}):
+                    if not ours[stock] or (want is not None and pid[want] != pid[stock]):
+                        continue
+                    f.open(2, 12, 2, top=7, chosen=stock, mtop=0)
+                    f.cur, f.picks[:], refresh[:] = model, [], []
+                    f.call(f.places["nam_open"])
+                    s = f.state()
+                    to = want if want is not None else next(i for i in range(n) if pid[i] == pid[stock] and not ours[i])
+                    self.assertEqual(s["chosen"], to, (kinds is None, model, stock))
+                    self.assertEqual(lst[to][0x29] if ours[to] else None, model if want is not None else None)
+                    top = to & ~3
+                    page = 0 if n <= 8 else (n - 8 if to >= n - 8 and top > n - 12 else min(top, n - 8))
+                    self.assertEqual(s["mtop"], page if to != stock else 0, (model, to, n))
+                    self.assertEqual(f.picks, [], "nothing picked: the block keeps its model")
+                    self.assertEqual(len(refresh), int(to != stock))
+            f.open(2, 12, 2, top=7, chosen=n - 1, mtop=0)           # a plain block chosen: the stock's own
+            f.cur = lst[0][0x29]
+            f.call(f.places["nam_open"])
+            self.assertEqual(f.state()["chosen"], n - 1)
+        f.open(2, 12, 2, top=7, chosen=0, mtop=0)                   # the grid off
+        f.w32(lp.GRID_VALUE, 0)
+        f.cur = lst[1][0x29]
+        f.call(f.places["nam_open"])
+        self.assertEqual(f.state()["chosen"], 0)
+
     def test_junk_and_zero_tables(self):
         """Junk bytes (above 4) count as 0; every byte 0 or junk, or no "HXPI", or the marker 0: the tabs of before"""
         for card in (kind_header({n: 7 for n in CAPS}), kind_header({}), kind_header(KINDS, marker=0),

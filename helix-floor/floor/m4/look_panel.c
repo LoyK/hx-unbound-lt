@@ -374,7 +374,12 @@ FAR __attribute__((used)) static u32 lp_gs(u32 event, u32 shown, u32 view)
     return result;
 }
 
-/* in place of the model list's show / hide handler, which it calls: the panel's knobs lifted while it is shown */
+#ifdef NAM_RAIL
+FAR static void nam_open(void);
+#endif
+
+/* in place of the model list's show / hide handler, which it calls: the panel's knobs lifted while it is shown; on a
+ * NAM block the list opened on the block's own capture (nam_open) */
 FAR __attribute__((used)) static u32 lp_ml(u32 event, u32 shown, u32 view)
 {
     if (!event && !shown && ML_ON) {
@@ -385,6 +390,9 @@ FAR __attribute__((used)) static u32 lp_ml(u32 event, u32 shown, u32 view)
     if (!event && shown) {
         ML_ON = 1;
         replace();
+#ifdef NAM_RAIL
+        nam_open();
+#endif
     }
     return result;
 }
@@ -1766,6 +1774,58 @@ FAR static int nam_page(int top, int chosen)
     if (chosen >= n - 8 && top > n - 12)
         return n - 8;
     return top > n - 8 ? n - 8 : top;
+}
+
+/* The list shown on a NAM block: the stock chose the first entry with the block's preset id (0x280c921c, by
+ * 0x2814868c), the first capture of that block type, as every capture of a type shares its id. Ours: the capture whose
+ * number is the block's Model (knob 0, read as the block title reads it: 0x2813aab9), of the same block type; none
+ * stored at that Model: the plain block's entry, as the stock would choose with no capture before it. Only the chosen
+ * entry and the first shown move (nothing is picked: the block keeps its model), then the stock's own refresh after a
+ * place (0x280c9acc, as its notice does) and a paint. Grid only; any other list, or a chosen entry not a capture: as
+ * the stock left it */
+#define NAM_PARAM ((void (*)(u32, u32, void *, void *))0x2813aab9)
+#define NAM_PRESET ((u32 (*)(void))0x28114a1d)
+#define NAM_VIEW 0x28188eb8u
+
+FAR __attribute__((used, noinline)) static void nam_open(void)
+{
+    u32 which = 0, view = NAM_VIEW;
+    u32 id = SEL_BLOCK(&which);
+    int dsp = which & 0xff;
+    if (!GRID || dsp > 1 || R8(view + 0x4f + dsp) != AMP_CAT || R8(view + 0x51 + dsp) != NAM_TYPE)
+        return;
+    u32 list = 4 * AMP_CAT + NAM_TYPE, e = R32(MODEL_TABLE + 4 * list), at = view + 0x54 + 4 * dsp;
+    int n = (int)R32(MODEL_COUNTS + 4 * list), chosen = (int)R32(at);
+    if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n <= 0 || n > 200 || chosen < 0 ||
+        chosen >= n || !nam_ours(e + 48 * chosen))
+        return;
+    u32 q[6];
+    for (int k = 0; k < 6; k++)
+        ((volatile u32 *)q)[k] = 0;
+    ((volatile u32 *)q)[0] = 0xfffffffeu;
+    NAM_PARAM(NAM_PRESET(), id, q, q + 3);
+    u32 model = ((volatile u32 *)q)[3] >> 8 | (u32)((volatile u8 *)q)[16] << 24;
+    u32 pid = *(volatile u16 *)(e + 48 * chosen + 12);
+    int to = -1, plain = -1;
+    for (int i = 0; i < n && to < 0; i++) {
+        u32 m = e + 48 * i;
+        if (*(volatile u16 *)(m + 12) != pid)
+            continue;
+        if (!nam_ours(m)) {
+            if (plain < 0)
+                plain = i;
+        } else if (model - 1 < 128 && R8(m + 0x29) == model) {
+            to = i;
+        }
+    }
+    if (to < 0)
+        to = plain;
+    if (to < 0 || to == chosen)
+        return;
+    R32(at) = (u32)to;
+    R8(view + 0x49) = (u8)nam_page(to & ~3, to);
+    ((void (*)(u32))0x280c9acd)(view);
+    ((void (*)(int, int))0x2808a061)(1, 0);
 }
 
 /* the joystick on the rail and the bar around Amp and NAM; 1: done here. turn: the joystick's turn (stays in the bar).
