@@ -20,7 +20,8 @@ import amp_list as al  # noqa: E402
 import look_panel as lp  # noqa: E402
 
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE  # noqa: E402
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC  # noqa: E402
+from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_LR, UC_ARM_REG_SP,  # noqa: E402
+                               UC_ARM_REG_PC)
 
 BUILD = os.environ.get("HX_FLOOR_NOTE")
 NEED = unittest.skipUnless(BUILD, "HX_FLOOR_NOTE (a NAM_FULL_NOTE=1 build, or NOTE_FRESH=1 with an FN6c Look A build)")
@@ -61,7 +62,7 @@ class Floor:
             u.mem_write(d, bytes(im.b[p:p + l]))
         for a, w, q in al.look_blob(im)[1]:              # Look A's reset copy
             u.mem_write(a, bytes(im.b[q:q + 4 * w]))
-        tag = os.environ.get("NOTE_TAG") or self.tag_of(im)
+        tag = self.tag = os.environ.get("NOTE_TAG") or self.tag_of(im)
         if os.environ.get("NOTE_FRESH") == "1":
             for a, path in zip((lp.VA, lp.FAR_VA), lp.variant_paths(tag)[:2]):
                 u.mem_write(a, open(path, "rb").read())
@@ -77,6 +78,10 @@ class Floor:
         self.paints, self.instructions = [], 0
         u.hook_add(UC_HOOK_CODE, self.stock_paint, begin=OLDP, end=OLDP)
         u.hook_add(UC_HOOK_CODE, self.count)
+        if tag == "nam_note_violet":    # NAM_VIOLET reads the selected block (SEL_BLOCK, its preset's description):
+            self.selected, self.pids = 0, {}        # stand-ins, none selected unless a test says (test_nam_violet.py)
+            for at, f in ((0x281043E8, self.sel_stub), (0x28114A1C, self.obj_stub), (0x28148CCC, self.desc_stub)):
+                u.hook_add(UC_HOOK_CODE, f, begin=at, end=at)
         self.p2_y, self.p2_shown = P2_Y, True
         self.empty_core()
         self.w32(PAINT_FRAME, 0)
@@ -98,6 +103,25 @@ class Floor:
                 if hashlib.md5(bytes(far)).hexdigest() == json.load(fh)["parts"]["far"]["md5"]:
                     return tag
         raise AssertionError("not a note variant's far part (NOTE_FRESH=1 and NOTE_TAG to run m4's over it)")
+
+    # NAM_VIOLET's stand-ins: the selection, the preset, a block's description (+1 its preset id, 24 bits + 8 at +4)
+    def sel_stub(self, uc, a, s, _):
+        self.u.mem_write(uc.reg_read(UC_ARM_REG_R0), b"\0")
+        self.ret(uc, self.selected)
+
+    def obj_stub(self, uc, a, s, _):
+        self.ret(uc, 0x28700000)
+
+    def desc_stub(self, uc, a, s, _):
+        pid = self.pids.get(uc.reg_read(UC_ARM_REG_R1))
+        if pid is not None:
+            self.u.mem_write(uc.reg_read(UC_ARM_REG_R2) + 1, struct.pack("<I", pid))
+        self.ret(uc, 0 if pid is not None else 0xFFFFFFFF)
+
+    @staticmethod
+    def ret(uc, r0):
+        uc.reg_write(UC_ARM_REG_R0, r0)
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
 
     # memory
     def u32(self, a):
@@ -172,7 +196,7 @@ class Floor:
         return struct.unpack("<384000H", bytes(self.u.mem_read(FB0 + FB_SIZE * n, FB_SIZE)))
 
     def ink(self):
-        rgb = self.u32(0x280F87D4 + 0x2C * 12 + 0x1C)
+        rgb = 0x7F66FF if self.tag == "nam_note_violet" else self.u32(0x280F87D4 + 0x2C * 12 + 0x1C)    # (NAM_VIOLET)
         return (rgb >> 19 & 31) * 3 // 4 << 10 | (rgb >> 11 & 31) * 3 // 4 << 5 | (rgb >> 3 & 31) * 3 // 4
 
     def note_in(self, n):

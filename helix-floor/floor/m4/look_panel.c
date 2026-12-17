@@ -4122,13 +4122,11 @@ FAR static u16 violet_uncover(u16 v, u16 c, int n)   /* what was under c at n / 
  * underline and the dot (grey when bypassed); was: the dot's colour the header used */
 FAR static void violet_tile(u16 *fb, int x, int y, int sel, u16 mark, u16 was)
 {
-    u16 under[6][6];
-    for (int j = 0; j < 6; j++)                 /* first what the header's dot lies on */
-        for (int i = 0; i < 6; i++)
-            under[j][i] = violet_uncover(fb[(y + 4 + j) * 800 + x + 4 + i], was, vt_dot[j][i]);
-    for (int j = 0; j < 6; j++)
-        for (int i = 0; i < 6; i++)
-            fb[(y + 4 + j) * 800 + x + 4 + i] = under[j][i];
+    for (int j = 0; j < 6 && mark != was; j++)  /* first what the header's dot lies on (a grey one stays) */
+        for (int i = 0; i < 6; i++) {
+            u16 *p = fb + (y + 4 + j) * 800 + x + 4 + i;
+            *p = violet_uncover(*p, was, vt_dot[j][i]);
+        }
     if (sel) {
         int n = 54, side = 9;
         u16 *top = fb + (y - 3) * 800 + x - 3;
@@ -4156,7 +4154,7 @@ FAR static void violet_tile(u16 *fb, int x, int y, int sel, u16 mark, u16 was)
         for (int i = 2; i < 34; i++)
             row[i] = mark;
     }
-    for (int j = 0; j < 6; j++) {
+    for (int j = 0; j < 6 && mark != was; j++) {
         u16 *row = fb + (y + 4 + j) * 800 + x + 4;
         for (int i = 0; i < 6; i++)
             if (vt_dot[j][i])
