@@ -69,7 +69,7 @@ TABLES_HOME, E2_COPY, E2_COPY_MD5 = 0x28001000, (0x28000000, 0x2807BDC0), "3d5ce
 # real, and saw an overloaded DSP hang the UI/USB while audio plays on (the freezes seen on the test unit).
 # 3800 refuses 2 NAMs on one path (7,600 + the ~1,500 an empty preset counts > 9,000), as the unit
 # needs, and admits ~3,700 units of effects beside one. Floor calibration still to measure.
-DSP_COST = int(os.environ.get("NAM_DSP_COST", nam_cost.DEFAULTS["NAM_DSP_COST"]))   # 11-07: measured ~35% a call on the unit (meter 52.8K of ~150K cycles)
+DSP_COST = int(os.environ.get("NAM_DSP_COST", nam_cost.default("NAM_DSP_COST", os.environ)))   # 11-07: measured ~35% a call on the unit (meter 52.8K of ~150K cycles)
 NAME, DISPLAY, SHORT, FOLDER = 'HD2_AmpNAMLite', 'NAM A2 Lite', 'NAM A2 Lite', (12, 'NAM')
 # NAM_FULL=1: NAM Full's part of this stage (NAM_DISPLAY, the record-reset guard and the budget pre-hook in the cave, the
 # FN6a layout NAM_FN6A, and the ARM modules after the lock) is stage_full.py, loaded only then

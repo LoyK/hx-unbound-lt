@@ -32,10 +32,11 @@ are recorded in [the November 12 review](../REVIEW-2026-11-12.md).
   tested on the unit: it lets one ~800-unit block (e.g. Chamber) share a DSP with two NAMs. Keep 3,600
   for the default kernel. See FINDINGS "NAM DSP cost 3250" and `floor/auto/headroom/`.
   The build refuses a cost below what the block measures for the kernel layout being built (`floor/nam_cost.py`:
-  3,520 default, 3,162 PAIR; NAM Pedal 660, NAM Lite 16 / 14 2,711 / 2,490): a cost set too low switches the
+  3,520 default, 3,162 PAIR; NAM Pedal 660, NAM Lite 16 / 14 2,711 / 2,490; a NAM Full build's Lite kernels, image L:
+  NAM A2 Lite 3,184, NAM Lite 16 / 14 2,761 / 2,542): a cost set too low switches the
   Floor's overload protection off, and an overloaded DSP leaves the screen and USB dead until a power cycle
   (issue #21). `NAM_COST_UNSAFE=1` builds it anyway, for an experiment. These floors are lower bounds (the kernel
-  call alone, on one unit), not costs to ship: the tested costs are 3,600 default and 3,250 PAIR. A new measurement
+  call alone, on one unit), not costs to ship: the tested costs are 3,600 default, 3,250 PAIR and in a NAM Full build 3,250 / 2,800 / 2,575 (the Full-only fallback keeps 3,600). A new measurement
   on a unit goes into `CYCLES` in `floor/nam_cost.py`; `stage_main.py` takes its default costs from that file.
 - **Optional kernel path** (off by default, verified bit-exact in the simulator and on the unit):
   `NAM_GATHER=1` fetches each far layer's taps with one scatter/gather (tap-list) DMA and writes
@@ -62,8 +63,10 @@ The build runs every stage's own checks (the NAM kernel's bit-exact KernelCheck 
 simulator, ~5 minutes; partition sizes; the main-program guard tests) and stops on any failure.
 
 Test images (not for playing): `--meter` replaces the NAM output with numbers about each call
-(cycles, the instance's memory, the guard state; read them from USB 1 at 48 kHz), `--probe` runs
-a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
+(cycles, the instance's memory, the guard state; read them from USB 1 at 48 kHz with `floor/meter_read.py`). It works
+alone and with `--mix <letters>` (the mix's build with the meter kernel, named `*_METER.hxf`, never a REFERENCE mix); with
+NAM Full (`--full`, or a mix with F) it meters the Lite blocks in image L and F0L instead (cycles a call, the DSP's load,
+which record and slot). `--probe` runs a tap-list DMA probe, `--diag` beeps a code where the block would be silent.
 
 Optional extras (each its own environment flag; none is on by default):
 `NAM_DSP_METER=1` the DSP meter and its two settings (Global Settings > Unbound > DSP Meter: Blocks and Paths; their

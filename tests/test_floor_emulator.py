@@ -43,7 +43,7 @@ EXTERNAL_INPUTS = {
 # hand. Most need the owner's stock firmware (HX_FLOOR_HXF) and skip their tests without it; some take many minutes.
 HAND_RUN_SCRIPTS = [
     "test_afb", "test_fn6c_main", "test_fn_all_blocks", "test_fn_f0l_layers", "test_fn_f0l_trim",
-    "test_fn_pair_layout", "test_fn_release", "test_fn_six_models", "test_fn_slot192", "test_fn_variant_flags",
+    "test_fn_meter", "test_fn_pair_layout", "test_fn_release", "test_fn_six_models", "test_fn_slot192", "test_fn_variant_flags",
     "test_lite_build", "test_lite_feed", "test_lite_pool_wiring", "test_nam_title", "test_store_cmd",
     "test_store_contract", "test_store_emmc", "test_store_foreign_lite", "test_store_lite", "test_store_off",
     "test_store_tick",
