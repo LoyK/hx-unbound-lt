@@ -29,7 +29,9 @@ NAM_FAR_BIN = os.path.join(HERE, "m4", "look_panel_far_nam.bin")
 # the variants' defines, by tag (m4/look_panel_<tag>.bin, m4/look_panel_far_<tag>.bin, m4/look_a_<tag>.json): nam for
 # NAM_AMP_LIST=1, note for NAM_FULL_NOTE=1 (FULL_NOTE: "Used by NAM Full" on path 2's row while the engine lock holds),
 # nam_note for both
-VARIANTS = {"nam": ("NAM_RAIL",), "note": ("FULL_NOTE",), "nam_note": ("NAM_RAIL", "FULL_NOTE")}
+VARIANTS = {"nam": ("NAM_RAIL",), "note": ("FULL_NOTE",), "nam_note": ("NAM_RAIL", "FULL_NOTE"),
+            "nam_note_violet": ("NAM_RAIL", "FULL_NOTE", "NAM_VIOLET")}
+# nam_note_violet for NAM_VIOLET=1 (with both above): a NAM block's colours violet (VIOLET) instead of Amp's red
 
 
 def variant_paths(tag):
@@ -411,6 +413,19 @@ def header():
             f"{{ {', '.join(map(str, words))} }};\n")
 
 
+def violet_header():
+    """look_violet.h: the header module's tile tables (look_header.tile_tables()) under names of their own (vt_...,
+    VT_GREY), in the SDRAM part, for NAM_VIOLET's tiles (m4/look_panel.c violet_tile draws a tile as the header does)."""
+    import re
+    import look_header as lh
+    t = lh.tile_tables()
+    t = re.sub(r"#define TILE_EDGE \d+\n", "", t).replace("#define TILE_GREY", "#define VT_GREY")
+    t = re.sub(r"static const (u16|u8) tile_corner\[.*?\};\n", "", t, flags=re.S)
+    t = re.sub(r"static const (u16|u8) (\w+)\[", lambda m: "static const %s vt_%s[" % (
+        "unsigned short" if m.group(1) == "u16" else "unsigned char", m.group(2)), t)
+    return t.replace("] = {", "] __attribute__((section(\".far.rodata\"))) = {")
+
+
 def parts(elf):
     """The loaded sections of the linked file as two images: the one from VA and the one from FAR_VA."""
     shoff, = struct.unpack_from("<I", elf, 32)
@@ -476,6 +491,7 @@ def build(nam=False, tag=None):
         ld, elf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf")
         open(ld, "w").write(LD % (VA, FAR_VA))
         open(os.path.join(d, "look_dial.h"), "w").write(header())
+        open(os.path.join(d, "look_violet.h"), "w").write(violet_header())
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-Os", "-ffreestanding",

@@ -90,7 +90,7 @@ class Floor:
         """the image's note variant, by its far part's MD5 with note_locked put back to 0"""
         import hashlib
         a, w, q = [x for x in al.look_blob(im)[1] if x[0] == lp.FAR_VA][0]
-        for tag in ("note", "nam_note"):
+        for tag in ("note", "nam_note", "nam_note_violet"):
             far = bytearray(im.b[q:q + 4 * w])
             o = built_places(tag)["note_locked"] - lp.FAR_VA
             far[o:o + 4] = bytes(4)

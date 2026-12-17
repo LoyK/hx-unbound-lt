@@ -91,6 +91,9 @@
  * list, +84 / +88 for Global Settings' show / hide handler, +92 GS_ON: 1 while it is shown, +96 / +100 the preset
  * list's show / hide handler and the old one, +104 PL_ON: 1 while it is shown. */
 #include "look_dial.h"
+#if defined(NAM_VIOLET) && !(defined(NAM_RAIL) && defined(FULL_NOTE))
+#error "NAM_VIOLET goes with NAM_RAIL and FULL_NOTE (the nam_note_violet variant)"
+#endif
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -614,6 +617,16 @@ FAR static void take_keys(void)
 
 #define ACCENT 0xb072e0u                /* Unbound's purple */
 #define SEPARATOR 0x262932u
+#ifdef NAM_VIOLET
+/* NAM_VIOLET (the owner's choice): everything of a NAM block in violet, apart from Amp's red and the stock purple of
+ * Pitch, Filter and Wah; the dim one in the stock's proportion (its dims are 0.4 of the colour). The violet part of this
+ * file is under the name violet_ (after lp_picture) */
+#define VIOLET 0x7f66ffu
+#define VIOLET_DIM 0x332966u
+FAR static void violet_picture(u32 canvas, u32 w);
+FAR static void violet_panel(void);
+FAR static void violet_tiles(u16 *fb, u32 view);
+#endif
 
 __attribute__((used)) static u32 recolour(u32 w, u32 h, u32 colour)
 {
@@ -1677,6 +1690,10 @@ FAR static void nam_rail(void)
         int row = top + k, c = rail_cat(row), fits = row_fits(row), chosen = row == now;
         u32 info = CAT_INFO + 0x2c * c, text = row == NAM_ROW ? (u32)nam_label : info, w = CATEGORIES + 0x30 * k;
         u32 colour = R32(info + (fits ? 0x1c : 0x20)), s = R32(w);
+#ifdef NAM_VIOLET
+        if (row == NAM_ROW)                     /* NAM's row in violet: its pill, tabs and chosen card follow (colours()) */
+            colour = fits ? VIOLET : VIOLET_DIM;
+#endif
         if (s - 0x28000000 < 0x2000000 && same_text(s, text) && ((R32(w + 0x1c) ^ colour) & 0xffffff) == 0 &&
             (R8(w + 0x18) == BOLD) == chosen)
             continue;
@@ -2904,6 +2921,9 @@ FAR __attribute__((used)) static u32 lp_models(u32 frame, u32 b, u32 c, u32 d)
 #ifdef NAM_RAIL
     nam_rail();
 #endif
+#ifdef NAM_VIOLET
+    violet_panel();
+#endif
     wipes_nothing(MODEL_ARROWS + 0x24);         /* the lower scroll arrows, which would lie on the panel's top line */
     wipes_nothing(MODEL_ARROWS + 5 * 0x24);
     u32 result = ((u32 (*)(u32, u32, u32, u32))R32(VA + 80))(frame, b, c, d);
@@ -3123,6 +3143,10 @@ __attribute__((used)) static void lp_picture(u32 canvas, u32 clip, u32 w)
     int button = w - BUTTONS < 6 * 0x24 && R32(w + 0x14) == 128 && R32(w + 0x18) == 85 && R8(w + 0x1d) == 1 &&
                  R8(w + 0x1c) == 1 && R32(w + 0x20) && R8(R32(w + 0x20) + 0x24) == 1;
     stock_picture(canvas, clip, w);
+#ifdef NAM_VIOLET
+    if (w == TITLE_PICTURES || w - CATEGORY_ICONS < 8 * 0x24)     /* a NAM block's sign, NAM's in the rail */
+        violet_picture(canvas, w);
+#endif
     if (w - HOME_VIEW < HOME_SIZE && R32(w) - 563 < 6)          /* the six corner pictures */
         soften((u16 *)canvas, w);
     if (button) {
@@ -3902,10 +3926,249 @@ FAR static int note_kept(u16 *fb, u32 box)
 FAR static void note_draw(u16 *fb, u32 box)
 {
     int x = (int)(box >> 16), y = (int)(box & 0xffff);
+#ifdef NAM_VIOLET
+    u32 rgb = VIOLET;
+#else
     u32 rgb = R32(NOTE_CAT);
+#endif
     u16 ink = (u16)C5((rgb >> 19 & 31) * 3 / 4, (rgb >> 11 & 31) * 3 / 4, (rgb >> 3 & 31) * 3 / 4);   /* quiet */
     plain(fb + y * 800 + x, NOTE_W, NOTE_H, 0);
     label(fb, (u32)note_text, 16, x + NOTE_W / 2, y + NOTE_H / 2, NOTE_W - 8, ink, 0);
+}
+#endif
+
+#ifdef NAM_VIOLET
+/* ---- NAM in violet (NAM_VIOLET: with NAM_AMP_LIST and NAM_FULL_NOTE) --------------------------------------------------
+ * A NAM block (its preset id one of violet_ids, the NAM blocks the build has) takes the Amp category's colours wherever
+ * the stock draws it: red (0xff0000, dim 0x660000), and in the title the IR's pink (0xf12f91, 0x8f4168), which ir_title
+ * gives it. Only the selected block's screens and Look A's own drawings change, nothing the stock keeps:
+ *   - the knob panel (home, Bypass / Controller Assign, the model list): before each paint of those views the colours
+ *     the stock gave the selected block's panel widgets (the knobs' sliders and values, the top line and page marker,
+ *     the title's texts) are made violet, the widget marked to be drawn (the stock's setters set red again whenever
+ *     they run; the next paint makes it violet again before it is drawn). Look A's dials take the slider's colour;
+ *   - the title's sign (a picture) and NAM's in the rail: drawn by the stock, their red or pink pixels then made
+ *     violet in the same proportion (anti-aliased edges included); other pixels stay;
+ *   - the home view's block tiles (the header module's underline, dot and the selected block's ring, drawn in the
+ *     picture store's colour for the frame image, which a NAM block shares with Amp): after the home paint a NAM
+ *     block's tile is drawn again in violet, the dot's blend over the picture undone first;
+ *   - the rail's NAM row (nam_rail) and "Used by NAM Full" (note_draw) take VIOLET directly. */
+#define VIOLET5 C5(15, 12, 31)
+#define TILE_ICONS_MAGIC 0x49505848u
+#define LH_TILES_ON (LH + 72)
+#define LH_DM_CFG (LH + 76)
+#define DIRTY ((void (*)(u32))0x2808ee29)
+#define WLOCK ((void (*)(void))0x2808ee39)
+#define WUNLOCK ((void (*)(void))0x2808ee45)
+#include "look_violet.h"                /* the header module's tile tables (look_panel.py, from look_header.py) */
+
+static const u16 violet_ids[6] __attribute__((section(".far.rodata"))) = { 380, 383, 516, 517, 572, 768 };
+
+FAR static u32 violet_pid(u32 id)       /* block id's preset id; -1: none */
+{
+    u32 d[13];
+    for (int k = 0; k < 13; k++)
+        ((volatile u32 *)d)[k] = 0;
+    if (BLOCK_DESC(PRESET_OBJ(), id, d) < 0)
+        return 0xffffffffu;
+    return d[0] >> 8 | (u32)((u8 *)d)[4] << 24;
+}
+
+FAR static int violet_nam(u32 pid)
+{
+    for (int k = 0; k < 6; k++)
+        if (pid == violet_ids[k])
+            return 1;
+    return 0;
+}
+
+FAR static int violet_selected(void)
+{
+    u32 spare;
+    return violet_nam(violet_pid(SEL_BLOCK(&spare)));
+}
+
+FAR static u32 violet_of(u32 c)         /* Amp's and IR's colours as a NAM block's */
+{
+    c &= 0xffffff;
+    return c == 0xff0000 || c == 0xf12f91 ? VIOLET : c == 0x660000 || c == 0x8f4168 ? VIOLET_DIM : c;
+}
+
+/* a colour word at `at`: violet where it was red or pink; then the widget's surface (if drawn) marked to be drawn */
+FAR static void violet_word(u32 at, u32 surface, int shown)
+{
+    u32 c = R32(at), v = violet_of(c);
+    if (v == (c & 0xffffff))
+        return;
+    R32(at) = (c & 0xff000000u) | v;
+    if (surface && shown)
+        DIRTY(surface);
+}
+
+FAR static void violet_panel(void)
+{
+    if (!violet_selected())
+        return;
+    WLOCK();
+    for (int i = 0; i < 6; i++) {
+        u32 v = VALUES + 0x30 * i, s = SLIDERS + 0x5c * i;
+        violet_word(v + 0x1c, R32(v + 0x2c), R8(v + 0x2a));
+        for (int k = 0; k < 3; k++)             /* the slider's colour, its dim one and the one between */
+            violet_word(s + (k == 0 ? 0x1c : k == 1 ? 0xc : 0x10), R32(s + 0x58), R8(s + 0x3d));
+    }
+    for (int i = 0; i < 3; i++) {
+        u32 t = TITLE_TEXTS + 0x30 * i;
+        violet_word(t + 0x1c, R32(t + 0x2c), R8(t + 0x2a));
+    }
+    for (int i = 0; i < 2; i++) {               /* the top line and the page marker: rect widgets, colour at +0 */
+        u32 r = TOP_RECTS + 0x1c * i;
+        violet_word(r, R32(r + 0x18), R8(r + 0x15));
+    }
+    WUNLOCK();
+}
+
+/* pixel p of the family of `from` (5-bit parts: p = from x t, t 0..1, give or take 2 in a part) -> `to` x t */
+FAR static u16 violet_tint(u16 p, int fr, int fg, int fb, u16 to)
+{
+    int r = p >> 10 & 31, g = p >> 5 & 31, b = p & 31;
+    if (!r)
+        return p;
+    int dg = g * fr - fg * r, db = b * fr - fb * r;
+    if (dg < -2 * fr || dg > 2 * fr || db < -2 * fr || db > 2 * fr)
+        return p;
+    int tr = ((to >> 10 & 31) * r + fr / 2) / fr, tg = ((to >> 5 & 31) * r + fr / 2) / fr, tb = ((to & 31) * r + fr / 2) / fr;
+    return (u16)((tr > 31 ? 31 : tr) << 10 | (tg > 31 ? 31 : tg) << 5 | (tb > 31 ? 31 : tb));
+}
+
+/* after the stock drew picture widget w: the title's sign of a NAM block, and NAM's sign in the rail, red or pink
+ * pixels to violet */
+FAR static void violet_picture(u32 canvas, u32 w)
+{
+    if (R8(w + 0x1d) != 1 || (canvas != FB0 && canvas != FB0 + FB_SIZE))
+        return;
+    if (w == TITLE_PICTURES) {
+        if (!violet_selected())
+            return;
+    } else {
+        u32 s = R32(CATEGORIES + 0x30 * ((w - CATEGORY_ICONS) / 0x24));
+        if (!(R32(MODELS_NODE) & 1) || s - 0x28000000 >= 0x2000000 || !same_text(s, (u32)nam_label))
+            return;
+    }
+    int pw = (int)R32(w + 0x14), ph = (int)R32(w + 0x18), anchor = R8(w + 0x1c);
+    int x = (int)R32(w + 0xc) - (anchor % 3) * pw / 2, y = (int)R32(w + 0x10) - (anchor / 3) * ph / 2;
+    if (anchor > 8 || pw <= 0 || ph <= 0 || pw > 128 || ph > 128 || x < 0 || y < 0 || x + pw > 800 || y + ph > 480)
+        return;
+    u16 *p = (u16 *)canvas + y * 800 + x;
+    for (int j = 0; j < ph; j++, p += 800)
+        for (int i = 0; i < pw; i++) {
+            u16 v = p[i];
+            if (v) {
+                u16 to = violet_tint(v, 31, 0, 0, VIOLET5);
+                p[i] = to != v ? to : violet_tint(v, 30, 5, 18, VIOLET5);
+            }
+        }
+}
+
+FAR static u16 violet_cover(u16 b, u16 c, int n)     /* the header's cover(): c at n / 16 over b */
+{
+    int out = 0;
+    for (int sh = 10; sh >= 0; sh -= 5) {
+        int from = b >> sh & 31, to = c >> sh & 31;
+        out |= ((from * (16 - n) + to * n + 8) >> 4) << sh;
+    }
+    return (u16)out;
+}
+
+FAR static u16 violet_uncover(u16 v, u16 c, int n)   /* what was under c at n / 16, as near as it can be told */
+{
+    if (n >= 16)
+        return v;
+    int out = 0;
+    for (int sh = 10; sh >= 0; sh -= 5) {
+        int b = ((v >> sh & 31) * 16 - (c >> sh & 31) * n + (16 - n) / 2) / (16 - n);
+        out |= (b < 0 ? 0 : b > 31 ? 31 : b) << sh;
+    }
+    return (u16)out;
+}
+
+/* a block's tile again in violet, as the header's tile() draws it: the selected block's ring (its margin), then the
+ * underline and the dot (grey when bypassed); was: the dot's colour the header used */
+FAR static void violet_tile(u16 *fb, int x, int y, int sel, u16 mark, u16 was)
+{
+    u16 under[6][6];
+    for (int j = 0; j < 6; j++)                 /* first what the header's dot lies on */
+        for (int i = 0; i < 6; i++)
+            under[j][i] = violet_uncover(fb[(y + 4 + j) * 800 + x + 4 + i], was, vt_dot[j][i]);
+    for (int j = 0; j < 6; j++)
+        for (int i = 0; i < 6; i++)
+            fb[(y + 4 + j) * 800 + x + 4 + i] = under[j][i];
+    if (sel) {
+        int n = 54, side = 9;
+        u16 *top = fb + (y - 3) * 800 + x - 3;
+        for (int j = 0; j < n; j++) {
+            u16 *row = top + j * 800;
+            int m = j < n / 2 ? j : n - 1 - j, full = m < side, upto = full ? 12 : side;
+            for (int i = 0; i < upto; i++) {
+                u16 v = i < 12 && m < 12 ? violet_cover(violet_cover(0, VIOLET5, vt_ring_out[m][i]), 0, vt_ring_in[m][i])
+                                         : i < 4 || m < 4 ? VIOLET5 : 0;
+                row[i] = v;
+                row[n - 1 - i] = v;
+            }
+            if (full)
+                for (int i = 12; i < n - 12; i++)
+                    row[i] = m < 4 ? VIOLET5 : 0;
+        }
+    }
+    for (int j = 0; j < 3; j++) {
+        u16 *row = fb + (y + 43 + j) * 800 + x + 6;
+        for (int i = 0; i < 2; i++) {
+            u16 v = violet_cover(0, mark, vt_line_end[j][i]);
+            row[i] = v;
+            row[35 - i] = v;
+        }
+        for (int i = 2; i < 34; i++)
+            row[i] = mark;
+    }
+    for (int j = 0; j < 6; j++) {
+        u16 *row = fb + (y + 4 + j) * 800 + x + 4;
+        for (int i = 0; i < 6; i++)
+            if (vt_dot[j][i])
+                row[i] = violet_cover(row[i], mark, vt_dot[j][i]);
+    }
+}
+
+/* after the home paint (the header module's tiles() in it): each NAM block's tile again in violet, under the same
+ * conditions and at the same place as tiles() */
+FAR static void violet_tiles(u16 *fb, u32 view)
+{
+    u32 cfg = R32(LH_DM_CFG);
+    if (view != HOME_VIEW || !R32(LH_TILES_ON) || R32(ICONS) != TILE_ICONS_MAGIC || *(volatile u16 *)(ICONS + 4) > 36 ||
+        !cfg || R8(cfg + 2))
+        return;
+    u32 spare, selected = SEL_BLOCK(&spare);
+    for (int i = 0; i < 32; i++) {
+        u32 w = HOME_VIEW + 0x64 + 0x4c0 * (u32)(i >> 4) + 0x4c * (u32)(i & 15);
+        if (!R8(w + 0x1d) || R32(w + 0x14) != 48 || R32(w + 0x18) != 48)
+            continue;
+        u32 image = R32(w);
+        if (image >= 1024)
+            continue;
+        u16 colour = *(volatile u16 *)(ICONS + 2304 + 2 * image);
+        if (!colour)
+            continue;
+        int anchor = R8(w + 0x1c);
+        int x = (int)R32(w + 0xc) - (anchor % 3) * 24, y = (int)R32(w + 0x10) - (anchor / 3) * 24;
+        if (anchor > 8 || x < 3 || x > 800 - 51 || y < 61 + 3 || y > 480 - 51)
+            continue;
+        u32 id = 10 * (u32)(2 * (i >> 4) + ((i & 15) >> 3)) + (u32)(i & 7) + 1, pid = violet_pid(id);
+        if (!violet_nam(pid))
+            continue;
+        int off = R8(ICONS + 16 + (image >> 3)) >> (image & 7) & 1;
+        int sel = id == selected && pid < *(volatile u16 *)(ICONS + 6) &&      /* the header's pictured() */
+                  (pid == *(volatile u16 *)(ICONS + 1912) || *(volatile u16 *)(ICONS + 144 + 2 * pid) != 0xffff);
+        if (off && !sel)
+            continue;                           /* grey underline and dot, no ring: nothing of it is violet */
+        violet_tile(fb, x, y, sel, off ? VT_GREY : VIOLET5, off ? VT_GREY : colour);
+    }
 }
 #endif
 
@@ -3930,9 +4193,16 @@ FAR __attribute__((used)) static u32 lp_home(u32 a, u32 b, u32 c, u32 d)
 #endif
     if (hidden)
         *focus = 0;
+#ifdef NAM_VIOLET
+    violet_panel();
+#endif
     u32 result = ((u32 (*)(u32, u32, u32, u32))R32(VA + 148))(a, b, c, d);
     if (hidden && *focus == 0)                  /* pressed meanwhile: left as pressed */
         *focus = 1;
+#ifdef NAM_VIOLET
+    if (a == FB0 || a == FB0 + FB_SIZE)
+        violet_tiles((u16 *)a, b);
+#endif
 #ifdef FULL_NOTE
     if (box && (noted[n] != box + 1 || !note_kept(fb, box))) {     /* drawn again only where the stock drew */
         note_draw(fb, box);

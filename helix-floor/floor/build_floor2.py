@@ -226,7 +226,7 @@ MIX_SPLASH = os.path.join(HERE, "splash", "unbound_boot.png")
 MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell (LOOK_COMPILE starts zig; FN6* leak)
 # what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
 # off by default and not one of the page's; with it on the image is not the page's REFERENCE)
-MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE")    # (NAM_FULL_NOTE: full_note.py, the same kind)
+MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET")    # (NAM_FULL_NOTE: full_note.py, the same kind)
 
 
 def needs_store(mix):
@@ -1086,6 +1086,9 @@ def _main():
     if splash:
         bf.run(os.path.join(HERE, "stage_splash.py"), s4, s4 + ".splash", splash)
         os.replace(s4 + ".splash", s4)
+    if os.environ.get("NAM_VIOLET") == "1":     # NAM in violet: Look A's nam_note_violet parts (stage_look.variant_tag)
+        assert "L" in (mix or "") and os.environ.get("NAM_AMP_LIST") == "1" and os.environ.get("NAM_FULL_NOTE") == "1", \
+            "NAM_VIOLET=1 needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
     if "L" in (mix or ""):                   # Look A, as the web builder adds it: before packing, in its environment
         env_now = dict(os.environ)
         os.environ.update(mix_env(mix))

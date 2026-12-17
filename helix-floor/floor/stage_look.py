@@ -50,6 +50,9 @@ NAM_MANIFEST = os.path.join(M4, "look_a_nam.json")
 def variant_tag():
     """Which of Look A's variants this build takes (look_panel.py's VARIANTS), or None for the plain parts."""
     nam, note = os.environ.get("NAM_AMP_LIST") == "1", os.environ.get("NAM_FULL_NOTE") == "1"
+    if os.environ.get("NAM_VIOLET") == "1":     # NAM in violet: only with both
+        assert nam and note, "NAM_VIOLET=1 needs NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
+        return "nam_note_violet"
     return "nam_note" if nam and note else "nam" if nam else "note" if note else None
 # Segments 0 and 1 are the builds' own (NAM Pedal / Lite and the options change their sizes); Look A starts above
 # segment 1's end. Segments 2 and 3 must be these, since Look A's parts follow them at fixed addresses.

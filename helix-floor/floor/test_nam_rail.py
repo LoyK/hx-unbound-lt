@@ -107,7 +107,7 @@ class Floor:
             got = hashlib.md5(im.b[far:far + 4 * w]).hexdigest()
             # (with NAM_FULL_NOTE the far part's note_locked word holds the lock's address: the nam_note part as built
             # but that word, which full_note.py writes)
-            found = [t for t in ("nam", "nam_note") if os.path.exists(lp.variant_paths(t)[2])
+            found = [t for t in ("nam", "nam_note", "nam_note_violet") if os.path.exists(lp.variant_paths(t)[2])
                      and variant_md5(im.b[far:far + 4 * w], t) == places(t)[1]]
             assert found, f"not a NAM far part ({got})"
             self.places, _ = places(found[0])

@@ -23,7 +23,7 @@ FAR_AT = 0x29F90000
 def manifests():
     """{far MD5 as built: (tag, places)} of the note variants."""
     out = {}
-    for tag in ("note", "nam_note"):
+    for tag in ("note", "nam_note", "nam_note_violet"):
         path = os.path.join(HERE, "m4", f"look_a_{tag}.json")
         with open(path, encoding="utf-8") as fh:
             man = json.load(fh)
