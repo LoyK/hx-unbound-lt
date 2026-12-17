@@ -355,7 +355,8 @@ class TestListViolet(unittest.TestCase):
         self.assertEqual((full, half, white), (VIOLET5, c5(7, 6, 15), 0x7FFF), "NAM's sign: violet, its shade too")
         self.assertEqual(f.draw_sign(amp), [RED5, c5(15, 0, 0), 0x7FFF], "Amp's sign: as drawn")
         f.sign = c5(29, 3, 4)                                   # the signs' own red, as a Floor shows it (0xef1821)
-        self.assertEqual(f.draw_sign(nam), [VIOLET5, c5(7, 6, 15), 0x7FFF], "NAM's sign in the signs' red: violet")
+        self.assertEqual(f.draw_sign(nam), [VIOLET5, c5(7, 5, 14), 0x7FFF],      # (its half, 14 1 2, is within pure
+                         "NAM's sign in the signs' red: violet")                    # red's family, so tinted from it)
         self.assertEqual(f.draw_sign(amp), [c5(29, 3, 4), c5(14, 1, 2), 0x7FFF], "Amp's: as drawn")
 
 
