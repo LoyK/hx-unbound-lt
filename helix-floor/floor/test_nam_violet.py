@@ -37,6 +37,9 @@ PICTURE_AT, STOCK_PICTURE = 56, 0x2808E574
 VALUES, SLIDERS, TITLE_TEXTS, TOP_RECTS = 0x281B8FF0, 0x281B9200, 0x281B8ACC, 0x281B8914
 TITLE_PICTURES, CATEGORY_ICONS = 0x281B899C, 0x28189164
 LH, ICONS = 0x1008CD00, 0x29A00000
+SET_TEXT, SET_SLIDER, SET_SLIDER_DIM, SET_SLIDER_MID, SET_RECT = 0x2808E080, 0x2808DD50, 0x2808DC90, 0x2808DCC0, 0x2808EA84
+SET_VALUE, SET_TOP, SET_MARKER = 0x280CDE4C, 0x280CD420, 0x280CD438   # (value i, colour); (colour); (colour)
+LDR_PC_PC = 0xF000F8DF
 NAM_PIDS, AMP_PID = (380, 383, 516, 517, 572, 768), 100     # (100: a stock amp's preset id, any not NAM's)
 AMP_IMAGE = 40                                              # the slots' frame picture (the store's colour table's index)
 
@@ -141,6 +144,31 @@ class Home(TF.Floor):
                 [self.u32(TITLE_TEXTS + 0x30 * i + 0x1C) & 0xFFFFFF for i in range(3)],
                 self.u32(TOP_RECTS) & 0xFFFFFF, self.u32(TOP_RECTS + 0x1C) & 0xFFFFFF)
 
+    def call(self, fn, *args):
+        """stock code fn(args) as its callers run it"""
+        u = self.u
+        for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2), args):
+            u.reg_write(r, v & 0xFFFFFFFF)
+        u.reg_write(UC_ARM_REG_SP, TF.STACK)
+        u.reg_write(UC_ARM_REG_LR, TF.RET | 1)
+        u.ctl_flush_tb()
+        u.emu_start(fn | 1, TF.RET, count=1_000_000)
+        assert u.reg_read(UC_ARM_REG_PC) == TF.RET and u.reg_read(UC_ARM_REG_SP) == TF.STACK
+
+    def stock_sets(self, full, dim, title):
+        """the panel's colours set as the stock sets them on a block change: through its own setters (the knobs' value
+        texts by the knob routine's 0x280cde4c, the top line and the page marker by the panel build's 0x280cd420 and
+        0x280cd438)"""
+        for i in range(6):
+            self.call(SET_VALUE, i, 0xFF000000 | full)
+            self.call(SET_SLIDER, SLIDERS + 0x5C * i, 0xFF000000 | full)
+            self.call(SET_SLIDER_DIM, SLIDERS + 0x5C * i, 0xFF000000 | dim)
+            self.call(SET_SLIDER_MID, SLIDERS + 0x5C * i, 0xFF000000 | dim)
+        for i in range(3):
+            self.call(SET_TEXT, TITLE_TEXTS + 0x30 * i, 0xFF000000 | title)
+        self.call(SET_TOP, 0xFF000000 | dim)
+        self.call(SET_MARKER, 0xFF000000 | full)
+
     def tile(self, n, k):
         """slot k's tile in buffer n: (underline middle pixel, ring pixel above the frame, dot's middle pixel)"""
         f = self.frame(n)
@@ -170,6 +198,42 @@ class TestHomeViolet(unittest.TestCase):
             f.stock_colours(full, dim)
             f.paint()
             self.assertEqual(f.panel_colours()[1], [full] * 6)
+
+    def test_stock_setters(self):
+        """the stock's own setters, once the first paint hooked them: a NAM block's words violet from the setting on, a
+        stock Amp's (and a NAM's other colours, and a widget outside the panel) as set; the same block's model NAM, then
+        a stock amp, then NAM again"""
+        f = Home()
+        f.blocks(3, 5)
+        f.selected = 6
+        f.paint()
+        for at in (SET_TEXT, SET_SLIDER, SET_SLIDER_DIM, SET_SLIDER_MID, SET_RECT):
+            self.assertEqual(f.u32(at), LDR_PC_PC, hex(at))
+            self.assertEqual(f.u32(at + 4), f.places["violet_" + {SET_TEXT: "text", SET_SLIDER: "slider",
+                             SET_SLIDER_DIM: "slider_dim", SET_SLIDER_MID: "slider_mid", SET_RECT: "rect"}[at]] | 1)
+        violet = ([VIOLET] * 6, [VIOLET] * 6, [VIOLET_DIM] * 6, [VIOLET] * 3, VIOLET_DIM, VIOLET)
+        amp = ([RED] * 6, [RED] * 6, [RED_DIM] * 6, [PINK] * 3, RED_DIM, RED)
+        f.stock_sets(RED, RED_DIM, PINK)
+        self.assertEqual(f.panel_colours(), amp, "a stock Amp selected")
+        f.selected = 4
+        f.dirty.clear()
+        f.stock_sets(RED, RED_DIM, PINK)
+        self.assertEqual(f.panel_colours(), violet, "a NAM block selected")
+        f.selected = 6
+        f.stock_sets(RED, RED_DIM, PINK)
+        self.assertEqual(f.panel_colours(), amp, "back to the stock Amp")
+        f.selected = 4
+        f.stock_sets(0x00FF00, 0x006600, 0x00FF00)
+        self.assertEqual(f.panel_colours()[1], [0x00FF00] * 6, "a colour not Amp's or IR's: as set")
+        for pid, want in ((383, violet), (AMP_PID, amp), (516, violet)):     # block 4's model changed in the list
+            f.pids[4] = pid
+            f.stock_sets(RED, RED_DIM, PINK)
+            self.assertEqual(f.panel_colours(), want, pid)
+        f.call(SET_TEXT, 0x281897CC, 0xFFFF0000)                         # the rail's first category text
+        self.assertEqual(f.u32(0x281897CC + 0x1C) & 0xFFFFFF, RED, "outside the panel: as set")
+        hooked = [f.u32(a) for a in (SET_TEXT, SET_RECT)]
+        f.paint()
+        self.assertEqual([f.u32(a) for a in (SET_TEXT, SET_RECT)], hooked, "hooked once")
 
     def test_tiles(self):
         f = Home()
@@ -290,6 +354,9 @@ class TestListViolet(unittest.TestCase):
         full, half, white = f.draw_sign(nam)
         self.assertEqual((full, half, white), (VIOLET5, c5(7, 6, 15), 0x7FFF), "NAM's sign: violet, its shade too")
         self.assertEqual(f.draw_sign(amp), [RED5, c5(15, 0, 0), 0x7FFF], "Amp's sign: as drawn")
+        f.sign = c5(29, 3, 4)                                   # the signs' own red, as a Floor shows it (0xef1821)
+        self.assertEqual(f.draw_sign(nam), [VIOLET5, c5(7, 6, 15), 0x7FFF], "NAM's sign in the signs' red: violet")
+        self.assertEqual(f.draw_sign(amp), [c5(29, 3, 4), c5(14, 1, 2), 0x7FFF], "Amp's: as drawn")
 
 
 @LIST

@@ -447,6 +447,8 @@ def parts(elf):
 AMP_LIST_PLACES = ("named", "pictured", "picture_of_name", "stored_picture")    # what amp_list.py's module calls / keeps
 NAM_PLACES = AMP_LIST_PLACES + ("lp_turn", "nam_rail", "nam_top", "nam_tab", "nam_open")   # and what test_nam_rail.py calls / reads
 NOTE_PLACES = ("note_locked", "noted", "lp_home", "note_box")          # what full_note.py writes, test_full_note.py reads
+VIOLET_PLACES = ("violet_text", "violet_slider", "violet_slider_dim", "violet_slider_mid", "violet_rect",
+                 "violet_hooked", "violet_panel")       # what test_nam_violet.py calls / reads (NAM_VIOLET's setter hooks)
 LAST_SYMBOLS = {}
 
 
@@ -504,7 +506,8 @@ def build(nam=False, tag=None):
         LAST_SYMBOLS.clear()
         if tag:
             LAST_SYMBOLS.update(elf_symbols(raw, (NAM_PLACES if "NAM_RAIL" in defines else ()) +
-                                            (NOTE_PLACES if "FULL_NOTE" in defines else ())))
+                                            (NOTE_PLACES if "FULL_NOTE" in defines else ()) +
+                                            (VIOLET_PLACES if "NAM_VIOLET" in defines else ())))
     code += bytes(-len(code) % 4)
     far += bytes(-len(far) % 4)
     assert 0 < len(far) <= FAR_LIMIT, f"the SDRAM part is {len(far)} bytes"

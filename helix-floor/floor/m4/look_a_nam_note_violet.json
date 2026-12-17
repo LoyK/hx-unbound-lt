@@ -2,13 +2,13 @@
  "sources": {
   "look_layout.py": "8c3dcee36a101382c992b2af94118b63",
   "m4/look_header.c": "d77f01fc20aed7fb071e6fca80210763",
-  "m4/look_panel.c": "8f22873ccd27ac2b2af191f3f0528f5e",
+  "m4/look_panel.c": "7ec86010d49b3bf77558dba40ee2fd4e",
   "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
   "m4/look_boot.c": "2245f648810c31f17b9c07f0ae0b10f4",
   "m4/look_reset.s": "bdb69b304be2906fbb5ccee281ae16dc",
   "m4/m0_idle.s": "c3fd455c54869079199673598b449b87",
   "look_header.py": "b362b86bf97ece5fb11f3f5519e30555",
-  "look_panel.py": "79dfa81217af626a7dc8833436842e9f",
+  "look_panel.py": "a566cccf2cdd30c3d1ca95791124db5d",
   "io_meter.py": "2ece3fd76fcb866ba627148ef73a3cac",
   "look_boot.py": "e46019a902bdad3dba710f56c5096ea6",
   "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
@@ -19,27 +19,34 @@
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_nam_note_violet.bin",
-   "md5": "c122bbf3b59edf029da65a253f09033e"
+   "md5": "f68ee9b6afac4ae6c5cbefc77f23cbe7"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_nam_note_violet.bin",
-   "md5": "eb3119a29838c11dc56b62081d72b215"
+   "md5": "6af527a1377e332658cff94636682e38"
   }
  },
  "places": {
-  "lp_home": "0x29f93660",
+  "lp_home": "0x29f9379c",
   "nam_open": "0x29f90314",
-  "nam_tab": "0x29f96ef8",
+  "nam_tab": "0x29f97054",
   "lp_turn": "0x29f9106a",
   "nam_rail": "0x29f917b2",
-  "nam_top": "0x29f96efc",
+  "violet_panel": "0x29f91970",
+  "nam_top": "0x29f97058",
   "pictured": "0x10090e64",
-  "stored_picture": "0x29f94516",
-  "note_box": "0x29f93818",
+  "stored_picture": "0x29f94652",
+  "note_box": "0x29f93954",
   "named": "0x10090f04",
-  "picture_of_name": "0x29f9466e",
-  "noted": "0x29f96ef0",
-  "note_locked": "0x29f96eec"
+  "picture_of_name": "0x29f947aa",
+  "violet_hooked": "0x10090f2c",
+  "violet_text": "0x29f936e8",
+  "violet_slider": "0x29f9370c",
+  "violet_slider_dim": "0x29f93730",
+  "violet_slider_mid": "0x29f93754",
+  "violet_rect": "0x29f93778",
+  "noted": "0x29f9704c",
+  "note_locked": "0x29f97048"
  }
 }

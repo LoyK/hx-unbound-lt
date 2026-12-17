@@ -4021,37 +4021,91 @@ FAR static u32 violet_of(u32 c)         /* Amp's and IR's colours as a NAM block
     return c == 0xff0000 || c == 0xf12f91 ? VIOLET : c == 0x660000 || c == 0x8f4168 ? VIOLET_DIM : c;
 }
 
-/* a colour word at `at`: violet where it was red or pink; then the widget's surface (if drawn) marked to be drawn */
-FAR static void violet_word(u32 at, u32 surface, int shown)
+/* The stock gives the panel's widgets their colours through five setters (widget, colour): a text's (+0x1c), a slider's
+ * (+0x1c), its dim one (+0xc) and the one between (+0x10), a rect's (+0). Each begins push {r3, r4, r5, lr}; mov r4, r0;
+ * mov r5, r1; bl WLOCK (10 bytes), then compares and stores the colour and marks the widget to be drawn. In front of
+ * each (patched in at the first home or list paint, as look_boot patches its hooks): violet_colour, then those
+ * instructions and on into the setter. So a NAM block's panel is violet from the stock's own setting on, whatever then
+ * paints it, and a stock block's stays as the stock sets it */
+#define VS_N 5
+static const u32 violet_setter[VS_N][4] __attribute__((section(".far.rodata"))) = {    /* at, its first words, +8 */
+    { 0x2808e080, 0x4604b538, 0xf000460d, 0xfed7 }, { 0x2808dd50, 0x4604b538, 0xf001460d, 0xf86f },
+    { 0x2808dc90, 0x4604b538, 0xf001460d, 0xf8cf }, { 0x2808dcc0, 0x4604b538, 0xf001460d, 0xf8b7 },
+    { 0x2808ea84, 0x4604b538, 0xf000460d, 0xf9d5 } };
+#define LDR_PC_PC 0xf000f8dfu           /* ldr.w pc, [pc, #0]: the next word */
+
+/* colour c for widget w as a NAM block's: Amp's red and IR's pink (the title, ir_title) to violet; else c */
+FAR __attribute__((used)) static u32 violet_colour(u32 w, u32 c)
 {
-    u32 c = R32(at), v = violet_of(c);
-    if (v == (c & 0xffffff))
+    u32 v = violet_of(c);
+    if (w - PANEL_LO >= PANEL_HI - PANEL_LO || v == (c & 0xffffff) || !violet_selected())
+        return c;
+    return (c & 0xff000000u) | v;
+}
+
+#define VIOLET_HOOK(name, back)                                                                                       \
+    __attribute__((naked, used, section(".far"))) void name(void)                                                    \
+    {                                                                                                                 \
+        __asm__("push {r0, r2, r3, lr}\n bl violet_colour\n mov r1, r0\n pop {r0, r2, r3, lr}\n"                     \
+                " push {r3, r4, r5, lr}\n mov r4, r0\n mov r5, r1\n ldr.w r3, 2f\n blx r3\n ldr.w pc, 1f\n"         \
+                " .p2align 2\n 1: .word " #back "\n 2: .word 0x2808ee39\n");                                          \
+    }
+VIOLET_HOOK(violet_text, 0x2808e08b)
+VIOLET_HOOK(violet_slider, 0x2808dd5b)
+VIOLET_HOOK(violet_slider_dim, 0x2808dc9b)
+VIOLET_HOOK(violet_slider_mid, 0x2808dccb)
+VIOLET_HOOK(violet_rect, 0x2808ea8f)
+
+static u32 violet_hooked __attribute__((section(".data"))) = 0;
+
+/* once: each setter found as the stock has it (or as patched) is patched, interrupts off, as look_boot's patch */
+FAR static void violet_hooks(void)
+{
+    static const u32 hook[VS_N] __attribute__((section(".far.rodata"))) = {
+        (u32)violet_text, (u32)violet_slider, (u32)violet_slider_dim, (u32)violet_slider_mid, (u32)violet_rect };
+    if (violet_hooked)
         return;
-    R32(at) = (c & 0xff000000u) | v;
-    if (surface && shown)
-        DIRTY(surface);
+    violet_hooked = 1;
+    for (int k = 0; k < VS_N; k++) {
+        u32 at = violet_setter[k][0], to = hook[k] | 1;
+        if (R32(at) == LDR_PC_PC && R32(at + 4) == to)
+            continue;
+        if (R32(at) != violet_setter[k][1] || R32(at + 4) != violet_setter[k][2] ||
+            *(volatile u16 *)(at + 8) != violet_setter[k][3])
+            continue;                           /* not the stock's: left alone (violet_panel still does what it can) */
+        u32 mask;
+        __asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(mask) :: "memory");
+        R32(at) = LDR_PC_PC;
+        R32(at + 4) = to;
+        __asm__ volatile("dsb\n isb\n msr primask, %0" :: "r"(mask) : "memory");
+    }
+}
+
+/* the fallback, before the home view's and the list's paints: a red or pink colour word of a NAM block's panel (set
+ * before the hooks were in) set again through its own setter, so it is drawn */
+FAR static void violet_set(u32 setter, u32 w, u32 at)
+{
+    u32 c = R32(at), want = (c & 0xff000000u) | violet_of(c);
+    if (want != c)
+        ((void (*)(u32, u32))(setter | 1))(w, want);
 }
 
 FAR static void violet_panel(void)
 {
+    violet_hooks();
     if (!violet_selected())
         return;
-    WLOCK();
     for (int i = 0; i < 6; i++) {
         u32 v = VALUES + 0x30 * i, s = SLIDERS + 0x5c * i;
-        violet_word(v + 0x1c, R32(v + 0x2c), R8(v + 0x2a));
-        for (int k = 0; k < 3; k++)             /* the slider's colour, its dim one and the one between */
-            violet_word(s + (k == 0 ? 0x1c : k == 1 ? 0xc : 0x10), R32(s + 0x58), R8(s + 0x3d));
+        violet_set(0x2808e080, v, v + 0x1c);
+        violet_set(0x2808dd50, s, s + 0x1c);
+        violet_set(0x2808dc90, s, s + 0xc);
+        violet_set(0x2808dcc0, s, s + 0x10);
     }
-    for (int i = 0; i < 3; i++) {
-        u32 t = TITLE_TEXTS + 0x30 * i;
-        violet_word(t + 0x1c, R32(t + 0x2c), R8(t + 0x2a));
-    }
-    for (int i = 0; i < 2; i++) {               /* the top line and the page marker: rect widgets, colour at +0 */
-        u32 r = TOP_RECTS + 0x1c * i;
-        violet_word(r, R32(r + 0x18), R8(r + 0x15));
-    }
-    WUNLOCK();
+    for (int i = 0; i < 3; i++)
+        violet_set(0x2808e080, TITLE_TEXTS + 0x30 * i, TITLE_TEXTS + 0x30 * i + 0x1c);
+    for (int i = 0; i < 2; i++)                 /* the top line and the page marker */
+        violet_set(0x2808ea84, TOP_RECTS + 0x1c * i, TOP_RECTS + 0x1c * i);
 }
 
 /* pixel p of the family of `from` (5-bit parts: p = from x t, t 0..1, give or take 2 in a part) -> `to` x t */
@@ -4068,7 +4122,8 @@ FAR static u16 violet_tint(u16 p, int fr, int fg, int fb, u16 to)
 }
 
 /* after the stock drew picture widget w: the title's sign of a NAM block, and NAM's sign in the rail, red or pink
- * pixels to violet */
+ * pixels to violet. (The rail's signs are not pure red: their art is 29, 3, 4 in 5-bit parts and darker shades of it,
+ * which the first test, pure red give or take 2, did not take: NAM's sign stayed red on the Floor) */
 FAR static void violet_picture(u32 canvas, u32 w)
 {
     if (R8(w + 0x1d) != 1 || (canvas != FB0 && canvas != FB0 + FB_SIZE))
@@ -4089,8 +4144,11 @@ FAR static void violet_picture(u32 canvas, u32 w)
     for (int j = 0; j < ph; j++, p += 800)
         for (int i = 0; i < pw; i++) {
             u16 v = p[i];
-            if (v) {
+            if (v) {                            /* pure red; the category signs' red (29, 3, 4: 0xef1821, read on a
+                                                 * Floor); IR's pink */
                 u16 to = violet_tint(v, 31, 0, 0, VIOLET5);
+                if (to == v)
+                    to = violet_tint(v, 29, 3, 4, VIOLET5);
                 p[i] = to != v ? to : violet_tint(v, 30, 5, 18, VIOLET5);
             }
         }
