@@ -130,6 +130,22 @@ def load():
     return open(BIN, "rb").read(), json.load(open(SYMS))
 
 
+def cut_name(name):
+    """The name an entry gets (the rule al_fill follows): printable bytes (others '?'), at most 59; a longer one than
+    ROOM is cut at ROOM, or at its last space from position 12 on, then loses the spaces, dashes, underscores,
+    commas, slashes and open brackets at its end."""
+    s = "".join(c if 0x20 <= ord(c) < 0x7F else "?" for c in name[:59])
+    if len(s) <= ROOM:
+        return s
+    n = ROOM
+    if s[ROOM] != " ":
+        sp = [j for j in range(12, ROOM) if s[j] == " "]
+        n = sp[-1] if sp else ROOM
+    while n > 1 and s[n - 1] in " -_,/(":
+        n -= 1
+    return s[:n]
+
+
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
     assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["LSN"] + 0x1c

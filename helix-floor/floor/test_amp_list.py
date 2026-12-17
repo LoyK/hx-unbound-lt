@@ -63,18 +63,20 @@ NAME_CASES = [                          # (the name cache's name, the entry's)
 _IMAGES = {}
 
 
-def images():
-    """(stock Image, base Entry 0, amp Entry 0, info)"""
-    if not _IMAGES:
+def images(path=None):
+    """{stock: Image, base: Entry 0 as built, amp: with the amp list, info, log} for BUILD (or path)"""
+    path = path or BUILD
+    if path not in _IMAGES:
         import stage_main as sm
         data, _ = sm.pa.load_l6ia_from_any(STOCK_HXF)
-        _IMAGES["stock"] = sm.Image(sm.pa.get_entry_swapped(data, 0))
-        data, _ = sm.pa.load_l6ia_from_any(BUILD)
+        out = {"stock": sm.Image(sm.pa.get_entry_swapped(data, 0))}
+        data, _ = sm.pa.load_l6ia_from_any(path)
         base = sm.pa.get_entry_swapped(data, 0)
         new, info, log = al.apply_e0(base)
         al.verify_e0(new, base, info)
-        _IMAGES.update(base=base, amp=new, info=info, log=log)
-    return _IMAGES
+        out.update(base=base, amp=new, info=info, log=log)
+        _IMAGES[path] = out
+    return _IMAGES[path]
 
 
 def word(kind, cls=0, state="NAMED", gen=1):
@@ -82,24 +84,13 @@ def word(kind, cls=0, state="NAMED", gen=1):
     return NS.TITLE_TAG << 24 | gen << 8 | NS.TITLE_STATE[state] | (k - 1) << 2 | cls << 4
 
 
-def cut(name):
-    """The rule al_fill follows (the reference)."""
-    s = "".join(c if 0x20 <= ord(c) < 0x7F else "?" for c in name[:59])
-    if len(s) <= al.ROOM:
-        return s
-    n = al.ROOM
-    if s[al.ROOM] != " ":
-        sp = [j for j in range(12, al.ROOM) if s[j] == " "]
-        n = sp[-1] if sp else al.ROOM
-    while n > 1 and s[n - 1] in " -_,/(":
-        n -= 1
-    return s[:n]
+cut = al.cut_name
 
 
 class Floor:
-    def __init__(self, amp=True):
+    def __init__(self, amp=True, path=None):
         import stage_main as sm
-        I = images()
+        I = images(path)
         e0 = I["amp"] if amp and not WITHOUT else I["base"]
         self.amp, self.info = amp, I["info"]
         self.base = I["info"]["base"]

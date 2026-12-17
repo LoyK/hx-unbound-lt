@@ -1,0 +1,128 @@
+"""auto/amp_list_live.py against the emulator only: its reads, its writes and `off`, on a unicorn machine holding the
+image the trial is for (test_amp_list.Floor without the module: the unit as it boots that image), with floor_peek /
+floor_poke replaced by the machine's memory (reads only in floor_peek's SDRAM range; writes only in floor_poke's RAM
+ranges; patch_atomic word aligned, at most 16 bytes; a call runs the code). Nothing touches USB.
+
+Needs HX_FLOOR_HXF (stock) and HX_FLOOR_TRIAL (the image on the unit, e.g. the all-in-one SMNLFIV_3250 .hxf; else
+HX_FLOOR_BUILD); skipped without them.
+"""
+import contextlib
+import io
+import os
+import struct
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "auto"))
+import amp_list as al  # noqa: E402
+import test_amp_list as T  # noqa: E402
+import amp_list_live as live  # noqa: E402
+
+TRIAL = os.environ.get("HX_FLOOR_TRIAL") or T.BUILD
+NEED = unittest.skipUnless(T.STOCK_HXF and TRIAL, "HX_FLOOR_HXF and HX_FLOOR_TRIAL (or HX_FLOOR_BUILD) not set")
+RAM = ((0x10000000, 0x10020000), (0x10080000, 0x10092000), (0x20000000, 0x20010000), (0x28000000, 0x2A000000))
+
+
+class Unit:
+    """floor_peek's read and floor_poke's writes over a machine."""
+    def __init__(self, f):
+        self.f, self.log = f, []
+
+    def read(self, a, n):
+        assert 0x28000000 <= a and a + n <= 0x29FFB800, hex(a)
+        self.log.append(("read", a, n))
+        return self.f.rd(a, n)
+
+    def write_bulk(self, a, b):
+        assert any(lo <= a and a + len(b) <= hi for lo, hi in RAM)
+        self.log.append(("write", a, len(b)))
+        self.f.u.mem_write(a, bytes(b))
+
+    def patch_atomic(self, a, b):
+        assert a % 4 == 0 and len(b) % 4 == 0 and 0 < len(b) <= 16
+        self.log.append(("patch", a, bytes(b)))
+        self.f.u.mem_write(a, bytes(b))
+
+    def call(self, a, arg=0):
+        self.log.append(("call", a))
+        self.f.call(a, arg)
+
+
+@NEED
+class TestTrial(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = live.Plan(TRIAL)
+
+    def unit(self, **ready):
+        f = T.Floor(amp=False, path=TRIAL)
+        f.u.mem_write(al.AL_VENEER, b"\xaa" * 16)             # the boot's free-RAM pattern
+        f.ready(**ready)
+        f.store({3: ("lite", 0, "NAMED", "Trial Three"), 4: ("l16", 1, "NAMED", "Trial Four"),
+                 6: ("pedal", 0, "NAMED", "Trial Six"), 7: ("full", 0, "NAMED", "Full")})
+        T.TestPictures.icons(None, f, {3: 5})
+        return f, Unit(f)
+
+    def test_dry_run_connects_nothing(self):
+        out = io.StringIO()
+        sys.modules.pop("floor_poke", None)
+        sys.argv = ["amp_list_live.py", TRIAL]
+        with contextlib.redirect_stdout(out):
+            live.main()
+        self.assertIn("dry run: nothing connected", out.getvalue())
+        self.assertNotIn("floor_poke", sys.modules)
+        self.assertIn("READS", out.getvalue())
+
+    def test_reads_then_on(self):
+        f, u = self.unit()
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        self.assertIn("[(3, 380, 'Trial Three'), (4, 516, 'Trial Four'), (6, 768, 'Trial Six')]", lines[-1])
+        self.assertTrue(all(k == "read" for k, *_ in u.log))
+        out = live.on(self.plan, u.read, u)
+        self.assertEqual(f.folder(), (live.TITEMS, 8))
+        self.assertEqual([(i[0x29], T.pid_of(i), T.name_of(i)) for i in f.items()[:3]],
+                         [(3, 380, "Trial Three"), (4, 516, "Trial Four"), (6, 768, "Trial Six")])
+        kinds = [k for k, *_ in u.log]
+        self.assertEqual([x for x in kinds if x != "read"], ["write", "write", "call", "patch", "patch", "patch"])
+        # the assign path and the pictures, as in the build
+        f.w32(T.FILTER, 1)
+        r, calls = T.TestAssign.run_assign(None, f, al.RETS[1], idx=1, cur=1)
+        self.assertEqual(calls[-1], ("adjust", T.CTX, T.BLOCK, (-2, 0, 0), 3, 0, 0))
+        self.assertEqual(T.TestPictures.by_name(None, f, "Trial Three"), T.ICONS + 5120 + 5 * T.SECTORS * 512)
+        # off: the image's words again; the folder as built
+        live.off(self.plan, u.read, u)
+        self.assertEqual(f.folder(), (self.plan.info["folder"], 5))
+        self.assertEqual(f.rd(al.ASSIGN_STUB, 8), self.plan.im.rd(al.ASSIGN_STUB, 8))
+        self.assertEqual(f.rd(0x29F91944, 8), self.plan.grid_old)
+        self.assertEqual(f.rd(0x29F9347C, 4), self.plan.name_old)
+        r, calls = T.TestAssign.run_assign(None, f, al.RETS[1], idx=1, cur=1)
+        self.assertNotIn("get", [c[0] for c in calls])
+        self.assertTrue(out)
+
+    def test_refuses(self):
+        for kw, poke in ((dict(models=1), None), (dict(home=0), None), (dict(tready=0), None),
+                         (dict(), lambda f: f.w32(al.FOLDER_CNT, 6)),
+                         (dict(), lambda f: f.u.mem_write(live.TBASE + 8, b"\x01")),
+                         (dict(), lambda f: f.u.mem_write(0x29F9347C, b"\0\0\0\0")),
+                         (dict(), lambda f: f.u.mem_write(al.AL_VENEER, b"\x12\x34\x56\x78"))):
+            f, u = self.unit(**kw)
+            if poke:
+                poke(f)
+            ok, lines = live.reads(self.plan, u.read)
+            self.assertFalse(ok, (kw, lines))
+
+    def test_fill_refused_writes_no_hook(self):
+        f, u = self.unit()
+        f.w32(T.MODELS_NODE, 1)                           # the browser opened between the reads and the call
+        out = live.on(self.plan, u.read, u)
+        self.assertIn("not written", out[-1])
+        self.assertEqual(f.rd(al.ASSIGN_STUB, 8), self.plan.im.rd(al.ASSIGN_STUB, 8))
+        self.assertEqual(f.folder(), (self.plan.info["folder"], 5))
+        self.assertNotIn("patch", [k for k, *_ in u.log])
+
+
+if __name__ == "__main__":
+    unittest.main()
