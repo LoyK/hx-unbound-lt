@@ -187,8 +187,10 @@ How it works (`floor/amp_list.py`, `m4/amp_list.s`, `docs/FIRMWARE_MAP.md`):
   and Bass; on NAM it shows the tabs Amps (Lite captures), Pedals and Blocks, each only when it has something. The
   tabs jump to their part of one list (not a filter), so the stock's chosen index, scrolling and assign stay as they
   are. Every move is made by the stock's own key routine (nothing new is stored in the view or a preset); the
-  joystick's turn steps the rail and the tabs as up/down and left/right do (the knobs do not scroll this list).
-  The list view and Look A off keep Amp > NAM. Tests: `floor/test_nam_rail.py` (the stock's key and turn routines,
+  joystick's turn steps the rail and the tabs as up/down and left/right do (the knobs do not scroll this list); a
+  move between tabs presses no stock key, so it asks for the stock's paint itself. On NAM the tab jump and paging
+  down never leave the first shown model past the stock's own last page (N - 8), the place the stock itself goes
+  back to when the engine the Full's pick adds tells the list of a block change. The list view and Look A off keep Amp > NAM. Tests: `floor/test_nam_rail.py` (the stock's key and turn routines,
   rail fill and assign in the emulator, on a built image).
 - Known limits: the browser opened on a capture block highlights the first entry of its kind; a store change after
   boot shows after a restart.
@@ -204,8 +206,10 @@ drawn dimmed. Look A's "note" parts (`look_panel.c` with `-DFULL_NOTE`, `python 
 `NAM_AMP_LIST=1` too the "nam_note" parts); `floor/full_note.py` writes the lock's LOCKED address into the far part.
 Each of the two screen buffers keeps the box drawn in it: a box that goes or moves is wiped before the stock paint and
 the stock is asked to draw everything again; the note is drawn again only where the stock drew over it (a few probe
-pixels), about 460 instructions a steady home paint, about 105,000 when it is drawn. Nothing is drawn where path 2's
-row is not shown, or in Focus View. Tests: `floor/test_full_note.py`.
+pixels), about 460 instructions a steady home paint, about 105,000 when it is drawn. The box goes by the places of
+path 2's row A slots (all eight, laid out on one line), not by their pictures: the lock leaves path 2's slots empty, and
+the Floor shows no picture of an empty slot. Nothing is drawn where the row is not laid out as one line, or in Focus
+View. Tests: `floor/test_full_note.py`.
 
 ## Install and recovery
 

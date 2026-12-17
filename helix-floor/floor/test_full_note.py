@@ -35,6 +35,8 @@ SPILL = 0x2818F624
 FULL_PID, ENGINE_PID, LITE_PID = 383, 517, 380
 LINE = 0x2529                           # the stand-in's path colour
 P1_Y = 88
+# path 2's row as the Floor lays it out under Look A (stock y 270, or 234 / 306 split; Look A's rows: 241, 211 / 272)
+P2_Y, P2_SPLIT_Y = 241, 211
 
 
 def built_places(tag):
@@ -75,7 +77,7 @@ class Floor:
         self.paints, self.instructions = [], 0
         u.hook_add(UC_HOOK_CODE, self.stock_paint, begin=OLDP, end=OLDP)
         u.hook_add(UC_HOOK_CODE, self.count)
-        self.p2_y, self.p2_shown = 240, 8
+        self.p2_y, self.p2_shown = P2_Y, True
         self.empty_core()
         self.w32(PAINT_FRAME, 0)
         for n in (0, 1):                                # the screen as the stock drew it before: both buffers
@@ -124,13 +126,17 @@ class Floor:
         self.block(16, ENGINE_PID)
 
     def slots(self):
-        """path 2's row A slot pictures as the stock places them (x 103 + 85 k, the row's y), path 1's too"""
-        for p, y, shown in ((0, P1_Y, 8), (1, self.p2_y, self.p2_shown)):
+        """the slot pictures as the Floor has them (read on a unit): x 103 + 85 k, the row's y; shown (+0x1d) only
+        where a block or the cursor is: path 1's block (k 3) and the cursor on it; every slot of path 2 is empty while
+        locked, so none of its pictures is shown (row B 31 px under row A). p2_shown False: path 2's row not laid out
+        (its places 0, as before the first layout)"""
+        for p, y in ((0, P1_Y), (1, self.p2_y)):
             for k in range(16):
                 w = HOME_VIEW + 0x64 + 0x4C0 * p + 0x4C * k
-                self.w32(w + 0xC, 103 + 85 * (k & 7))
-                self.w32(w + 0x10, y)
-                self.u.mem_write(w + 0x1D, bytes([1 if k < shown else 0]))
+                laid = p == 0 or self.p2_shown
+                self.w32(w + 0xC, 103 + 85 * (k & 7) if laid else 0)
+                self.w32(w + 0x10, (y + (31 if k >= 8 else 0)) if laid else 0)
+                self.u.mem_write(w + 0x1D, bytes([1 if p == 0 and k == 3 else 0]))
 
     # the paint
     def stock_paint(self, uc, a, s, _):
@@ -191,11 +197,37 @@ class TestNote(unittest.TestCase):
             self.assertGreater(ink, 40, "the note's letters")
             x, y = (rec - 1) >> 16, (rec - 1) & 0xFFFF
             self.assertEqual(x + 84, (103 + 103 + 85 * 7) // 2, "centred between the row's first and last slot")
-            self.assertEqual(y + 11, 240, "centred on the line")
+            self.assertEqual(y + 11, P2_Y, "centred on the line")
             fr = f.frame(n)
-            self.assertEqual(fr[240 * 800 + 70], LINE, "the line outside the box kept")
-            self.assertEqual(fr[240 * 800 + x - 1], LINE)
-            self.assertEqual(sum(1 for v in fr[:240 * 800 - 20 * 800] if v == f.ink()), 0, "nothing above the box")
+            self.assertEqual(fr[P2_Y * 800 + 70], LINE, "the line outside the box kept")
+            self.assertEqual(fr[P2_Y * 800 + x - 1], LINE)
+            self.assertEqual(sum(1 for v in fr[:P2_Y * 800 - 20 * 800] if v == f.ink()), 0, "nothing above the box")
+
+    def test_every_slot_of_path2_empty(self):
+        """The Floor shows no picture of an empty slot (+0x1d 0), and the lock leaves all of path 2's slots empty: the
+        note goes by the row's places, not its pictures (on the unit the note never showed while it went by them)"""
+        f = Floor()
+        f.full_preset()
+        f.slots()
+        self.assertEqual([f.u.mem_read(P2_SLOTS + 0x4C * k + 0x1D, 1)[0] for k in range(16)], [0] * 16)
+        self.both(f)
+        for n in (0, 1):
+            rec, ink = f.note_in(n)
+            self.assertTrue(rec, n)
+            self.assertGreater(ink, 40)
+
+    def test_row_not_one_line_draws_nothing(self):
+        """A row whose slots are not on one line (one place set apart) is not taken for path 2's row: nothing"""
+        f = Floor()
+        f.full_preset()
+        f.slots()
+        f.w32(P2_SLOTS + 0x4C * 5 + 0x10, P2_Y + 40)
+        u = f.u
+        u.reg_write(UC_ARM_REG_SP, STACK)
+        u.reg_write(UC_ARM_REG_LR, RET | 1)
+        u.ctl_flush_tb()
+        u.emu_start(f.places["note_box"] | 1, RET, count=1_000_000)
+        self.assertEqual(u.reg_read(UC_ARM_REG_R0), 0)
 
     def test_not_locked_cases(self):
         """no Full; only the engine left over (Full removed by hand, the lock's heal not yet run); Spillover on;
@@ -226,7 +258,7 @@ class TestNote(unittest.TestCase):
         self.assertEqual(f.paints, [(0, 1), (1, 1)], "both buffers repainted whole, once each")
         for n in (0, 1):
             self.assertEqual(f.note_in(n), (0, 0))
-            self.assertTrue(all(v == LINE for v in f.frame(n)[240 * 800 + 60:240 * 800 + 740]), "the line whole")
+            self.assertTrue(all(v == LINE for v in f.frame(n)[P2_Y * 800 + 60:P2_Y * 800 + 740]), "the line whole")
         f.paints.clear()
         self.both(f)
         self.assertEqual(f.paints, [(0, 0), (1, 0)], "nothing more asked")
@@ -247,21 +279,22 @@ class TestNote(unittest.TestCase):
         print(f"\nlp_home with the note: {max(costs)} instructions a paint (the stand-in paint not counted)")
 
     def test_moves_with_the_row_and_goes_with_it(self):
-        """the long home view: path 1 split moves path 2's row (here 240 -> 286): the old box wiped, the new one
-        drawn, nothing left at the old place; path 2's row not shown: nothing, wiped"""
+        """path 2's row moves (here to the split layout's row A, 241 -> 211): the old box wiped, the new one drawn,
+        nothing left at the old place; path 2's row not laid out: nothing, wiped"""
         f = Floor()
         f.full_preset()
         self.both(f)
-        f.p2_y = 286
+        f.p2_y = P2_SPLIT_Y
         f.paints.clear()
         self.both(f)
         self.assertEqual([p[1] for p in f.paints], [1, 1])
         for n in (0, 1):
             rec, ink = f.note_in(n)
-            self.assertEqual((rec - 1) & 0xFFFF, 286 - 11)
+            self.assertEqual((rec - 1) & 0xFFFF, P2_SPLIT_Y - 11)
             fr = f.frame(n)
-            self.assertEqual(sum(1 for v in fr[220 * 800:265 * 800] if v == f.ink()), 0, "nothing at the old place")
-        f.p2_shown = 0
+            self.assertEqual(sum(1 for v in fr[(P2_Y - 15) * 800:(P2_Y + 15) * 800] if v == f.ink()), 0,
+                             "nothing at the old place")
+        f.p2_shown = False
         self.both(f)
         for n in (0, 1):
             self.assertEqual(f.note_in(n), (0, 0))
@@ -278,7 +311,7 @@ class TestNote(unittest.TestCase):
         self.assertGreater(f.note_in(n)[1], 40)
         fr = f.frame(n)
         rec = f.note_in(n)[0] - 1
-        self.assertEqual(fr[240 * 800 + (rec >> 16) + 2], 0, "the box black at its margin, not the line")
+        self.assertEqual(fr[P2_Y * 800 + (rec >> 16) + 2], 0, "the box black at its margin, not the line")
 
     def test_preset_change_full_repaint(self):
         """a preset change (the stock repaints everything) keeps the note on a locked preset, both buffers"""

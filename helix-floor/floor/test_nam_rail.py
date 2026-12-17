@@ -458,12 +458,13 @@ class TestRail(unittest.TestCase):
         f.key(DOWN)
         self.assertEqual(f.state()["chosen"], len(LITES) + len(PEDALS))
         self.assertEqual(f.picks, [("block", 380)], "Blocks: the A2 Lite block, no number set")
-        # the grid's rows of four start at a multiple of four (14 is a row's third card): right, down (to the last),
-        # then left along the next row
-        for key, pid in ((RIGHT, 383), (DOWN, 572), (LEFT, 516), (LEFT, 768)):
+        # Blocks is on the stock's last page (N - 8 = 11: lines 11..14, 15..18), so 14 ends its line: right moves
+        # nothing; down to the last, then left along that line
+        self.assertEqual(f.state()["mtop"], 11)
+        for key, pid in ((RIGHT, None), (DOWN, 572), (LEFT, 516), (LEFT, 768), (LEFT, 383)):
             f.picks.clear()
             f.key(key)
-            self.assertEqual(f.picks, [("block", pid)], (key, f.state()))
+            self.assertEqual(f.picks, [("block", pid)] if pid else [], (key, f.state()))
 
     def test_cancel_leaves_nothing(self):
         """Up and down the rail across NAM and into the bar picks nothing; leaving (the view hidden) writes nothing
@@ -590,6 +591,101 @@ class TestRail(unittest.TestCase):
         self.assertEqual(f.chosen_row(), "Amp")
         f.open(2, 12, 1, top=8)
         self.assertEqual(f.chosen_row(), "Amp")
+
+    def test_tab_change_asks_for_a_paint(self):
+        """Left / right (and the joystick's turn) along NAM's tabs press no stock key: the bar's highlight is ours, so
+        the module asks for the paint itself (the stock keys' REPAINT(1, 0)); none when nothing changed"""
+        f = Floor(CAPS)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        f.key(UP)
+        self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, 0))
+        for move, want_tab, want_paints in (((f.key, RIGHT), 1, 1), ((f.key, RIGHT), 2, 1), ((f.key, RIGHT), 2, 0),
+                                            ((f.turn, -1), 1, 1), ((f.turn, 1), 2, 1), ((f.turn, 1), 2, 0),
+                                            ((f.key, LEFT), 1, 1)):
+            f.repaints = 0
+            move[0](move[1])
+            self.assertEqual(f.u32(f.places["nam_tab"]), want_tab, move)
+            self.assertEqual(f.repaints, want_paints, (move, want_tab))
+
+    def test_last_page_never_past_the_stocks_limit(self):
+        """N = 31 entries (24 Lite, 2 Pedal captures, the five block types). The stock's own last page starts at N - 8
+        (0x280c921c). The tab jump to Blocks and paging down never leave the first shown past it, and a page that would
+        show the last four is the stock's last page; a block-model notice the list did not cause (the engine the Full's
+        pick adds) makes the stock place its page again by its own rule: on the Full that is N - 8, so nothing moves"""
+        caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
+        caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
+        f = Floor(caps)
+        n = len(f.nam_list())
+        self.assertEqual(n, 31)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        f.key(UP)
+        f.key(RIGHT)
+        f.key(RIGHT)
+        s = f.key(DOWN)
+        self.assertEqual(s["chosen"], 26, "Blocks: NAM A2 Lite")
+        self.assertEqual(s["mtop"], n - 8, "the jump: the stock's last page")
+        for key in (DOWN, LEFT, LEFT, LEFT):                       # (the grid's lines from N - 8: 23..26, 27..30)
+            s = f.key(key)
+        self.assertEqual((s["chosen"], s["mtop"]), (n - 4, n - 8), "on the Full")
+        self.assertEqual(self.notice(f, n - 4)["mtop"], n - 8, "the stock's own placing leaves the page")
+        # paging down from the top: never past N - 8; the page showing the Full is the stock's last
+        f.open(2, 12, 2, top=7, chosen=1, mtop=0)
+        for _ in range(9):
+            s = f.key(DOWN)
+            self.assertLessEqual(s["mtop"], n - 8, s)
+            self.assertLessEqual(s["mtop"], s["chosen"])
+            self.assertLess(s["chosen"], s["mtop"] + 8)
+            if s["mtop"] + 7 >= n - 4:
+                self.assertEqual(s["mtop"], n - 8, ("the Full shown: the stock's last page", s))
+        self.assertEqual(s["chosen"], n - 2)
+
+    def test_stock_places_its_page_on_a_notice(self):
+        """What the stock does at the Full's pick: the list's own pick marks its notice (+0x4a), the engine's add is a
+        second one it did not cause, and for that the stock places its page again (first shown: chosen - 4, or N - 8
+        past N - 4) and fills the rows from there"""
+        caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
+        caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
+        f = Floor(caps)
+        for mtop, chosen, want in ((24, 27, 23), (20, 27, 23), (23, 27, 23), (24, 26, 22)):
+            f.open(2, 12, 2, top=7, chosen=chosen, mtop=mtop)
+            self.assertEqual(self.notice(f, chosen)["mtop"], want, (mtop, chosen))
+            row0 = f.rd(f.u32(MODELS), 26).split(b"\0")[0]
+            self.assertEqual(row0, f.nam_list()[want][14:40].split(b"\0")[0], "the rows filled from there")
+            f.open(2, 12, 2, top=7, chosen=chosen, mtop=mtop)
+            self.assertEqual(self.notice(f, chosen, own=True)["mtop"], mtop, "its own pick's notice: nothing")
+
+    def test_other_lists_page_as_before(self):
+        """Amp > Guitar (not NAM): down from the second line turns the page by four as before, also past N - 8"""
+        f = Floor(CAPS)
+        n = f.u32(MODEL_COUNTS + 4 * (4 * 12 + 0))
+        top = n - 9
+        f.open(2, 12, 0, top=7, chosen=top + 4, mtop=top)
+        s = f.key(DOWN)
+        self.assertEqual((s["chosen"], s["mtop"]), (n - 1, top + 4), (n, s))
+        self.assertGreater(s["mtop"], n - 8, "(past the stock's limit: as it was)")
+
+    @staticmethod
+    def notice(f, chosen, own=False):
+        """a block-model notice (5, 0x0a) to the list's handler (0x280c9d78), the selected block on NAM's entry
+        `chosen`; own: as after the list's own pick (+0x4a set)"""
+        def info():
+            out = f.regs(3)[2]
+            f.u.mem_write(out + 0xC, bytes([12, 2]))
+            f.w32(out + 0x10, chosen)
+            f.r0(0)
+        f.stubs[0x28148CCC] = info                           # the selected block's place in the lists
+        f.stubs[0x28104C9C] = f.zero                         # not a message of the other kind
+        f.stubs[0x280B2A38] = lambda: f.r0(0xFFFF)           # not among the favorites
+        f.stubs[0x28114A1C] = lambda: f.r0(0x28700000)
+        f.u.mem_write(EV + 0x100, bytes(4) + bytes([5, 0x0A]) + bytes(10))
+        f.u.mem_write(VIEW + 0x4A, b"\1" if own else b"\0")
+        f.call(0x280C9D78, VIEW, EV + 0x100)
+        f.paint()
+        for a in (0x28148CCC, 0x28104C9C, 0x280B2A38, 0x28114A1C):
+            del f.stubs[a]
+        return f.state()
 
     def test_list_view_is_the_stocks(self):
         """With the grid off (the list view) the rail is the stock's: no NAM row, Amp > NAM as before"""

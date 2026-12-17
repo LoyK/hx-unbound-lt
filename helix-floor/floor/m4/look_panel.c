@@ -444,6 +444,7 @@ FAR static void move(u32 old, u32 event, u32 view, int key, u32 at, int from, in
 static u32 slid __attribute__((section(".data"))) = 0;    /* the strips' row changed with no stock page to turn */
 #ifdef NAM_RAIL
 FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn);
+FAR static int nam_page(int top, int chosen);
 #endif
 
 FAR __attribute__((used)) static void lp_keys(u32 event, u32 view)
@@ -511,6 +512,12 @@ FAR __attribute__((used)) static void lp_keys(u32 event, u32 view)
             int to = chosen + 4 > last ? last : chosen + 4;
             if (to <= chosen || (to - top) >> 2 <= place >> 2)
                 return;                                 /* no line below */
+#ifdef NAM_RAIL
+            if (col == 2 && cat == 12 && type == 2) {   /* NAM: never past the stock's own last page */
+                move(old, event, view, DOWN, at, to - 1, nam_page(place >= 4 ? top + 4 : top, to));
+                return;
+            }
+#endif
             move(old, event, view, DOWN, at, to - 1, place >= 4 ? top + 4 : top);
         }
     }
@@ -1726,7 +1733,23 @@ FAR static int nam_chosen_part(u32 view)
     return nam_part(e + 48 * at);
 }
 
-/* the joystick on the rail and the bar around Amp and NAM; 1: done here. turn: the joystick's turn (stays in the bar) */
+/* the first model shown on NAM's page with `chosen` on it, from `top` as the grid would turn it: never past the stock's
+ * own limit (N - 8 from nine models on, 0 below; 0x280c921c), and the stock's own last page (N - 8) whenever the page
+ * would show the list's last four. A block-model notice the list did not cause (the engine the Full's pick adds on path
+ * 2) makes the stock place its page again by its own rule: for the Full (always the fourth from the end) that is N - 8,
+ * so a page already there does not move under the grid */
+FAR static int nam_page(int top, int chosen)
+{
+    int n = MODEL_COUNT(AMP_CAT, NAM_TYPE);
+    if (n <= 8)
+        return 0;
+    if (chosen >= n - 8 && top > n - 12)
+        return n - 8;
+    return top > n - 8 ? n - 8 : top;
+}
+
+/* the joystick on the rail and the bar around Amp and NAM; 1: done here. turn: the joystick's turn (stays in the bar).
+ * The bar's tabs are ours alone: a tab change that presses no stock key asks for the paint itself */
 FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn)
 {
     if (!GRID || key < UP || key > RIGHT)
@@ -1779,12 +1802,15 @@ FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn)
                 e[0] = 1u | (u32)DOWN << 8;
                 e[1] = 1;
                 if (to > 0)
-                    move(KEYS_STOCK, (u32)e, view, DOWN, at, to - 1, to & ~3);
+                    move(KEYS_STOCK, (u32)e, view, DOWN, at, to - 1, nam_page(to & ~3, to));
                 else
                     move(KEYS_STOCK, (u32)e, view, UP, at, 1, 0);
             }
         }
-        nam_tab = (u32)t;
+        if ((u32)t != nam_tab) {        /* the bar's highlight moved: no stock key asks for that paint, so ask here */
+            nam_tab = (u32)t;
+            ((void (*)(int, int))0x2808a061)(1, 0);
+        }
         return 1;
     }
     if (col == 2 && nam && key == UP) {
@@ -1792,8 +1818,8 @@ FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn)
         SEL_BLOCK(&which);
         if (R32(view + 0x54 + 4 * (which & 0xff)) < 4) {      /* over the first line: the bar, on the choice's tab */
             int part = nam_chosen_part(view);
+            nam_tab = part < 0 ? 0 : (u32)part;     /* (set before the stock's key, which asks for the paint) */
             nam_press(view, LEFT);
-            nam_tab = part < 0 ? 0 : (u32)part;
             return 1;
         }
     }
@@ -3741,11 +3767,14 @@ FAR static int empty_selected(void)
  * DSP 0 holds the Full, DSP 1 the engine, Spillover off, its UNLOCK word 0), path 2's row, which the lock shows as an
  * empty path, carries "Used by NAM Full" centred on its line. Per buffer (the render loop paints the two in turn) the
  * box drawn is kept: a box that goes or moves is wiped in black before the stock paint, which is then asked to draw
- * everything over it (the DSP meter's and Focus View's way); the note is drawn after it, every home paint. Nothing is
- * drawn where path 2's row is not shown (no slot picture of it shown), in Focus View, or when the build left
- * note_locked 0 */
+ * everything over it (the DSP meter's and Focus View's way); the note is drawn after it, every home paint. The box goes
+ * by the row's slot places (x 103 + 85 k, the row's y), not by its pictures: the lock leaves every slot of path 2 empty
+ * and an empty slot's picture is hidden. The stock lays path 2's row out at y 270, or 234 / 306 split (0x280d38a0,
+ * table 0x280d8544), always inside the home view, so a row laid out is a row shown. Nothing is drawn when the row is
+ * not laid out as one (positions not set yet), in Focus View, or when the build left note_locked 0 */
 #define PAINT_FRAME 0x28173654u         /* the render loop's buffer: it paints FB0 + FB_SIZE x this, then swaps */
-#define P2_SLOTS (HOME_VIEW + 0x64 + 0x4c0)     /* path 2's 16 slot pictures (row A 0..7): +0xc x, +0x10 y (centres) */
+#define P2_SLOTS (HOME_VIEW + 0x64 + 0x4c0)     /* path 2's 16 slot pictures (row A 0..7): +0xc x, +0x10 y (centres);
+                                                 * an empty slot's is hidden (+0x1d 0): all eight while locked */
 #define NOTE_W 168
 #define NOTE_H 22
 #define NOTE_CAT (0x280f87d4u + 0x2c * 12 + 0x1c)       /* Amp's colour, NAM's on the Floor (the stock's categories) */
@@ -3757,19 +3786,17 @@ FAR static u32 note_box(void)           /* the note's box now, x << 16 | y; 0: n
 {
     if (!note_locked || !((u32 (*)(void))(note_locked | 1))())
         return 0;
-    int lo = 800, hi = -1, y = 0;
-    for (int k = 0; k < 8; k++) {
+    int lo = 800, hi = -1, y = (int)R32(P2_SLOTS + 0x10);
+    for (int k = 0; k < 8; k++) {       /* every slot of the row, empty ones too (their pictures are hidden: +0x1d 0) */
         u32 w = P2_SLOTS + 0x4c * k;
-        if (R8(w + 0x1d) != 1)
-            continue;
         int x = (int)R32(w + 0xc);
-        if (hi < 0)
-            y = (int)R32(w + 0x10);
+        if ((int)R32(w + 0x10) != y || x < 0 || x > 800)
+            return 0;                   /* not laid out as one row */
         lo = x < lo ? x : lo;
         hi = x > hi ? x : hi;
     }
     int x = (lo + hi) / 2 - NOTE_W / 2, top = y - NOTE_H / 2;
-    if (hi < 0 || x < 0 || x + NOTE_W > 800 || top < 60 || top + NOTE_H > 340)
+    if (hi <= lo || x < 0 || x + NOTE_W > 800 || top < 60 || top + NOTE_H > 340)
         return 0;
     return (u32)x << 16 | (u32)top;
 }
