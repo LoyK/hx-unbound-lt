@@ -245,11 +245,11 @@ def main():
     if cmd == "plan" or not go:
         print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")
         return
+    os.environ.setdefault("HX_LIVE_JSON", hxf + ".live.json")      # floor_poke reads it when it is imported
     import floor_poke
     import floor_peek
     live = json.load(open(os.environ.get("HX_LIVE_JSON") or hxf + ".live.json"))
     assert live.get("hxf_md5") == plan.hxf_md5, "the live.json is not this image's"
-    os.environ.setdefault("HX_LIVE_JSON", hxf + ".live.json")
     with floor_poke.Poke() as poke:
         pk = floor_peek.Peek(poke.ctl)
         try:
