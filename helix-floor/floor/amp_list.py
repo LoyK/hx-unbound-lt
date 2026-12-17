@@ -10,9 +10,13 @@ m4/amp_list.s (position independent, its bytes and symbols checked in like knob_
 - the boot stub's last init word (stage_full's: afb_init, or nc_init) -> al_init, which registers the UI tick
   listener that writes the list once, then calls that init;
 - the assign stub's word 0x28148a88 (the IR filter's tramp; a stock stub gets the tramp) -> al_assign;
-- with Look A: a 16-byte SDRAM part AL_VENEER in Look A's reset copy (two `ldr.w pc` veneers), and the two calls of
-  stored_picture in Look A's far part (model grid, picture_of_name) -> the veneers -> al_pic_r4 / al_pic_r3.
-Every stock byte the module relies on is asserted first (STOCK); the list (ITEMS, 128 x 48 B) and the module go into
+- with Look A: a 32-byte SDRAM part AL_VENEER in Look A's reset copy (four `ldr.w pc` veneers), and in Look A's far
+  part: the two calls of stored_picture (model grid, picture_of_name) -> al_pic_r4 / al_pic_r3; row_name's first
+  word -> a branch to al_row (a row of ours: its 25-character name and its number's picture); the preview's
+  `add.w r0, r4, #0xe` (an item's name) -> a call of al_pname (ours: the 25-character name).
+The items carry the name cut to 16 (the stock copies a row's name with strncpy(17) and no NUL: a longer name runs
+into the stack, "FNDR BFDRI VB Cle???Amp" on a Floor); NAMES (128 x 26 B) the name cut to 25, for Look A.
+Every stock byte the module relies on is asserted first (STOCK); NAMES, the list (ITEMS, 128 x 48 B) and the module go into
 the tables' hole's zeros, below KNOB_ROOM bytes kept free under the lowest module at its top (room for the parked
 knob lock). A build without NAM_AMP_LIST=1 is byte for byte as before.
 
@@ -35,10 +39,13 @@ SRC = os.path.join(HERE, "m4", "amp_list.s")
 BIN = os.path.join(HERE, "m4", "amp_list.bin")
 SYMS = os.path.join(HERE, "m4", "amp_list.json")
 SYMBOLS = ("al_init", "al_tick", "al_fill", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
+           "al_cutlen", "al_putname", "al_rowitem", "al_row", "al_pname",
            "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
-D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48)
+CODE_SYMBOLS = 14                       # the first 14: code (Thumb, even offsets)
+D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76)
 TAG = (0xA1, 0x5E)                      # +0x2a, +0x2b of an entry of ours; +0x29 its store number
-MAXN, ISIZE, ROOM = 128, 48, 25
+MAXN, ISIZE, ROOM = 128, 48, 25         # ROOM: the names Look A draws (NAMES, 26 B each)
+SROOM, SCUTMIN = 16, 8                  # the item's own name (+0xe): what the stock's rows hold (strncpy 17, no NUL)
 KNOB_ROOM = 1024                        # kept free right below the lowest module at the hole's top (knob_lock.py)
 
 FOLDER = (12, 2)
@@ -56,9 +63,18 @@ VISIBLE = (380, 383, 768, 516, 572)     # the folder's block types as built (the
 # Look A's far part (m4/look_panel_far.bin at 0x29f90000, as stage_look adds it): its two calls of stored_picture
 FAR_AT, FAR_MD5 = 0x29F90000, "3abb9dab33e41fa026f40dd29981d310"
 SPIC = 0x29F93234                       # stored_picture(id, &side)
+ROW_SITE, ROW_STOCK = 0x29F9329C, "f0b581b0"    # row_name: push {r4-r7, lr}; sub sp, #4 -> b.w the al_row veneer
+PNAME_SITE, PNAME_STOCK = 0x29F91A78, "04f10e00"    # model_grid's preview: add.w r0, r4, #0xe -> bl the al_pname veneer
+# what m4/amp_list.s takes from the pinned far part's row_name: named (movw/movt r0, 0x10090ee4), pictured (r1,
+# 0x10090e44), its call of picture_of_name (0x29f933fa) and the model rows (r2, 0x28189ff4)
+LOOK_A_REFS = {0x29F932D8: "40f6e460c1f20900", 0x29F932F2: "40f64461c1f20901", 0x29F932A6: "49f6f472",
+               0x29F932AC: "c2f61802"}
+NAMED, PICTURED, PON, MODELS = 0x10090EE4, 0x10090E44, 0x29F933FA, 0x28189FF4
 PIC_SITES = {0x29F91942: ("a08913a9", "r4"),    # ldrh r0, [r4, #0xc]; add r1, sp, #0x4c; bl stored_picture (grid)
              0x29F93478: ("988901a9", "r3")}    # ldrh r0, [r3, #0xc]; add r1, sp, #4; bl stored_picture (by name)
-AL_VENEER = 0x29FA1800                  # 16 B in the free SDRAM after Look A's graphic-EQ state (FIRMWARE_MAP)
+AL_VENEER = 0x29FA1800                  # 32 B in the free SDRAM after Look A's graphic-EQ state (FIRMWARE_MAP)
+VENEER_TARGETS = ("al_pic_r4", "al_pic_r3", "al_row", "al_pname")    # 8 B each, in this order
+VENEER_SIZE = 8 * len(VENEER_TARGETS)
 LOOK_MAGIC = 0x3141414C
 
 # The stock bytes the patches and the module rely on (firmware 3.80.0)
@@ -129,17 +145,17 @@ def load():
     return open(BIN, "rb").read(), json.load(open(SYMS))
 
 
-def cut_name(name):
-    """The name an entry gets (the rule al_fill follows): printable bytes (others '?'), at most 59; a longer one than
-    ROOM is cut at ROOM, or at its last space from position 12 on, then loses the spaces, dashes, underscores,
-    commas, slashes and open brackets at its end."""
+def cut_name(name, room=ROOM, cutmin=12):
+    """The name an entry gets (the rule al_fill follows; room=SROOM, cutmin=SCUTMIN for the item's own): printable
+    bytes (others '?'), at most 59; a longer one than room is cut at room, or at its last space from position cutmin
+    on, then loses the spaces, dashes, underscores, commas, slashes and open brackets at its end."""
     s = "".join(c if 0x20 <= ord(c) < 0x7F else "?" for c in name[:59])
-    if len(s) <= ROOM:
+    if len(s) <= room:
         return s
-    n = ROOM
-    if s[ROOM] != " ":
-        sp = [j for j in range(12, ROOM) if s[j] == " "]
-        n = sp[-1] if sp else ROOM
+    n = room
+    if s[room] != " ":
+        sp = [j for j in range(cutmin, room) if s[j] == " "]
+        n = sp[-1] if sp else room
     while n > 1 and s[n - 1] in " -_,/(":
         n -= 1
     return s[:n]
@@ -147,27 +163,48 @@ def cut_name(name):
 
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["LSN"] + 0x1c
+    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["NAMES"] + 4
     assert not any(code[syms["al_data"]:]), "al_data is zeros in the binary"
     assert code[syms["al_lname"]:syms["al_lname"] + 10] == b"nam_alist\0"
     assert code[syms["al_cap"]:syms["al_cap"] + 8] == b"Capture "
     assert code[syms["al_trim"]:syms["al_trim"] + 7] == b" -_,/(\0"
-    for name in SYMBOLS[:9]:
+    for name in SYMBOLS[:CODE_SYMBOLS]:
         assert syms[name] % 2 == 0
 
 
-def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc):
+def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names):
     """The module's bytes with al_data's build words written."""
     check_layout(code, syms)
     c = bytearray(code)
     o = syms["al_data"]
     struct.pack_into("<6I", c, o, items, anchor, ntypes, oldinit, oldassign, spic)
     struct.pack_into("<4I", c, o + D["ANC"], *anc)
+    struct.pack_into("<I", c, o + D["NAMES"], names)
     return bytes(c)
 
 
 def veneers(base, syms):
-    return TRAMP + struct.pack("<I", (base + syms["al_pic_r4"]) | 1) + TRAMP + struct.pack("<I", (base + syms["al_pic_r3"]) | 1)
+    return b"".join(TRAMP + struct.pack("<I", (base + syms[t]) | 1) for t in VENEER_TARGETS)
+
+
+def veneer(name):
+    return AL_VENEER + 8 * VENEER_TARGETS.index(name)
+
+
+def b_w(at, to):
+    """Thumb-2 b.w at `at` to `to`."""
+    w = bl(at, to)
+    return w[:2] + struct.pack("<H", struct.unpack_from("<H", w, 2)[0] & ~0x4000)
+
+
+def far_patches(base, syms):
+    """{site: (the pinned far part's bytes there, the new bytes)}: Look A's sites the amp list rewrites."""
+    out = {}
+    for site, (head, reg) in PIC_SITES.items():
+        out[site + 4] = (bl(site + 4, SPIC), bl(site + 4, veneer("al_pic_" + reg)))
+    out[ROW_SITE] = (bytes.fromhex(ROW_STOCK), b_w(ROW_SITE, veneer("al_row")))
+    out[PNAME_SITE] = (bytes.fromhex(PNAME_STOCK), bl(PNAME_SITE, veneer("al_pname")))
+    return out
 
 
 def bl(at, to):
@@ -237,8 +274,9 @@ def boot_stub(im):
 
 
 def place(im, size):
-    """(module address, ITEMS address): in the tables' hole, KNOB_ROOM below the lowest module at its top (as
-    knob_lock.place finds it), the module, then ITEMS below it; all zeros, and 256 zero bytes below ITEMS."""
+    """(module address, ITEMS address, top, NAMES address): in the tables' hole, KNOB_ROOM below the lowest module at
+    its top (as knob_lock.place finds it), the module, then ITEMS, then NAMES below; all zeros, and 256 zero bytes
+    below NAMES."""
     import fullnam_route as FR
     import settings
     import unbound_info
@@ -257,10 +295,11 @@ def place(im, size):
     top = min(t for t in tops if lo < t <= hi)
     base = (top - KNOB_ROOM - size) & ~7
     items = (base - MAXN * ISIZE) & ~7
-    assert lo <= items - 256 and items < 0x10100000, "amp list: no room in the tables' hole"
-    assert not any(im.rd(items - 256, top - KNOB_ROOM - (items - 256))), \
-        f"amp list: {items - 256:#x}..{top - KNOB_ROOM:#x} is not zeros"
-    return base, items, top
+    names = (items - MAXN * (ROOM + 1)) & ~7
+    assert lo <= names - 256 and items < 0x10100000, "amp list: no room in the tables' hole"
+    assert not any(im.rd(names - 256, top - KNOB_ROOM - (names - 256))), \
+        f"amp list: {names - 256:#x}..{top - KNOB_ROOM:#x} is not zeros"
+    return base, items, top, names
 
 
 def look_blob(im):
@@ -310,7 +349,7 @@ def apply_e0(e0, code=None, syms=None):
     assert hide[0] == FOLDER_CNT and pids[:hide[1]] == list(VISIBLE) and pids[hide[1]:] == [517], \
         f"amp list: the NAM folder is not the build's ({pids}, shown {hide[1]})"
     anc = [next(a for a, _, p in items_in if p == want) for want in ANCHOR_PIDS]
-    base, items, top = place(im, len(code))
+    base, items, top, names = place(im, len(code))
     w = im.rd(ASSIGN_STUB, 8)
     if w[:4] == TRAMP:
         oldassign = struct.unpack_from("<I", w, 4)[0]
@@ -326,13 +365,17 @@ def apply_e0(e0, code=None, syms=None):
         assert len(far) == 1 and all(a != AL_VENEER for a, _, _ in blob[1])
         a, wn, q = far[0]
         assert hashlib.md5(im.b[q:q + 4 * wn]).hexdigest() == FAR_MD5, "amp list: Look A's far part is not the pinned one"
+        for at, h in LOOK_A_REFS.items():
+            assert im.b[q + at - FAR_AT:q + at - FAR_AT + len(h) // 2].hex() == h, f"Look A at {at:#x}"
+        assert im.b[q + 0x29F932EE - FAR_AT:q + 0x29F932F2 - FAR_AT] == bl(0x29F932EE, PON)
         far = far[0]
     spic = (SPIC | 1) if far else 0
-    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc)
+    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names)
     patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch}
     for va, b in patches.items():
         im.wr(va, b)
-    log = [f"NAM amp list: module {len(code)} B at {base:#x}, ITEMS {MAXN} x {ISIZE} B at {items:#x}..{items + MAXN * ISIZE:#x} "
+    log = [f"NAM amp list: module {len(code)} B at {base:#x}, ITEMS {MAXN} x {ISIZE} B at {items:#x}..{items + MAXN * ISIZE:#x}, "
+           f"NAMES {MAXN} x {ROOM + 1} B at {names:#x} "
            f"in the tables' hole ({KNOB_ROOM} B kept free below {top:#x}); boot init word {pool_word:#x}: "
            f"{inits[-1][1]:#x} -> al_init; assign {ASSIGN_STUB:#x} -> al_assign (then {oldassign:#x}); "
            f"anchors {', '.join(f'{p}@{a:#x}' for p, a in zip(ANCHOR_PIDS, anc))}; folder {arr:#x}, {hide[1]} types"]
@@ -342,20 +385,22 @@ def apply_e0(e0, code=None, syms=None):
         _, p2, _, d2, _ = im.segs[2]
         for site, (head, _) in PIC_SITES.items():
             o = q + site - FAR_AT
-            assert im.b[o:o + 4].hex() == head and im.b[o + 4:o + 8] == bl(site + 4, SPIC), f"Look A at {site:#x}"
-            k = 0 if site == 0x29F91942 else 8
-            segdata[2][o + 4 - p2:o + 8 - p2] = bl(site + 4, AL_VENEER + k)
+            assert im.b[o:o + 4].hex() == head, f"Look A at {site:#x}"
+        for site, (was, new) in far_patches(base, syms).items():
+            o = q + site - FAR_AT
+            assert im.b[o:o + 4] == was, f"Look A at {site:#x}"
+            segdata[2][o - p2:o + 4 - p2] = new
         ho = blob[0] - p2
         nparts, = struct.unpack_from("<I", segdata[2], ho + 4)
         struct.pack_into("<I", segdata[2], ho + 4, nparts + 1)
-        segdata[2] += struct.pack("<2I", AL_VENEER, 4) + veneers(base, syms)
+        segdata[2] += struct.pack("<2I", AL_VENEER, VENEER_SIZE // 4) + veneers(base, syms)
         assert d2 + len(segdata[2]) < 0x285A3210
-        log.append(f"NAM amp list: Look A's pictures by number: veneers at {AL_VENEER:#x} (a 5th reset-copy part, "
-                   f"16 B), the stored_picture calls at {', '.join(hex(s + 4) for s in PIC_SITES)} -> them")
+        log.append(f"NAM amp list: Look A's names and pictures by entry: veneers at {AL_VENEER:#x} (a 5th reset-copy "
+                   f"part, {VENEER_SIZE} B), Look A at {', '.join(hex(s) for s in far_patches(base, syms))} -> them")
     else:
         log.append("NAM amp list: no Look A in this image: the entries show no picture of their own")
     out = l6ia.fix_internal_crcs(rebuild(bytes(im.b), segdata))
-    info = dict(base=base, items=items, syms=syms, pool_word=pool_word, assign=assign_patch, far=bool(far),
+    info = dict(base=base, items=items, names=names, syms=syms, pool_word=pool_word, assign=assign_patch, far=bool(far),
                 anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code))
     return out, info, log
 
@@ -370,10 +415,10 @@ def verify_e0(new, old, info):
         blob = look_blob(b)
         _, p2, _, d2, _ = b.segs[2]
         q = [q for at, _, q in blob[1] if at == FAR_AT][0]
-        allowed += [(d2 + q - p2 + s + 4 - FAR_AT, 4) for s in PIC_SITES]     # (the far part's copy in segment 2)
+        allowed += [(d2 + q - p2 + s - FAR_AT, 4) for s in far_patches(info["base"], info["syms"])]  # (its copy in seg 2)
         allowed.append((d2 + blob[0] - p2 + 4, 4))                              # the blob's part count
     assert [s[2] for k, s in enumerate(a.segs) if k != 2] == [s[2] for k, s in enumerate(b.segs) if k != 2]
-    assert a.segs[2][2] == b.segs[2][2] + (24 if info["far"] else 0)
+    assert a.segs[2][2] == b.segs[2][2] + (8 + VENEER_SIZE if info["far"] else 0)
     changed = 0
     for (_, p, l, d, _), (_, q, _, _, _) in zip(b.segs, a.segs):
         for i in range(l):
@@ -383,8 +428,8 @@ def verify_e0(new, old, info):
                 changed += 1
     if info["far"]:
         blob = look_blob(a)
-        part = [q for at, w, q in blob[1] if at == AL_VENEER and w == 4]
-        assert len(part) == 1 and a.b[part[0]:part[0] + 16] == veneers(info["base"], info["syms"])
+        part = [q for at, w, q in blob[1] if at == AL_VENEER and w == VENEER_SIZE // 4]
+        assert len(part) == 1 and a.b[part[0]:part[0] + VENEER_SIZE] == veneers(info["base"], info["syms"])
     return f"amp list read back: {changed} bytes changed in Entry 0's segments, all in the module and its patches"
 
 

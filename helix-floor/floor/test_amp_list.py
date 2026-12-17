@@ -49,15 +49,17 @@ KEPT = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R
         UC_ARM_REG_R11)
 KINDS = {"lite": (2, 0), "l16": (2, 1), "l14": (2, 2), "pedal": (3, 0), "full": (1, 0)}
 PID = {"lite": 380, "l16": 516, "l14": 572, "pedal": 768}
-NAME_CASES = [                          # (the name cache's name, the entry's)
-    ("Plexi", "Plexi"),
-    ("Exactly twenty-five chars", "Exactly twenty-five chars"),
-    ("Mesa Boogie Mark IV Lead Channel", "Mesa Boogie Mark IV Lead"),       # cut at the last space before 25
-    ("Friedman BE-100 Deluxe - Clean", "Friedman BE-100 Deluxe"),           # ... and the dash before it
-    ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", "ABCDEFGHIJKLMNOPQRSTUVWXY"),          # no space: the room
-    ("Short then averyveryverylongword", "Short then averyveryveryl"),      # the space before position 12: the room
-    ("Twenty-five then a space here", "Twenty-five then a space"),          # a space right at the room
-    ("Bad\x01byte", "Bad?byte"),
+NAME_CASES = [                          # (the name cache's name, Look A's (NAMES, 25), the item's own (16))
+    ("Plexi", "Plexi", "Plexi"),
+    ("Exactly twenty-five chars", "Exactly twenty-five chars", "Exactly twenty-f"),   # no space from 8 on: the room
+    ("Mesa Boogie Mark IV Lead Channel", "Mesa Boogie Mark IV Lead", "Mesa Boogie Mark"),  # the last space / at 16
+    ("Friedman BE-100 Deluxe - Clean", "Friedman BE-100 Deluxe", "Friedman BE-100"),  # ... and the dash before it
+    ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", "ABCDEFGHIJKLMNOPQRSTUVWXY", "ABCDEFGHIJKLMNOP"),    # no space: the room
+    ("Short then averyveryverylongword", "Short then averyveryveryl", "Short then"),  # (25: the space before 12)
+    ("Twenty-five then a space here", "Twenty-five then a space", "Twenty-five then"),  # a space right at the room
+    ("FNDR BFDRI VB Clean Amp", "FNDR BFDRI VB Clean Amp", "FNDR BFDRI VB"),    # names a Floor showed cut wrong
+    ("APP-SD1-Boost-III Amp", "APP-SD1-Boost-III Amp", "APP-SD1-Boost-II"),
+    ("Bad\x01byte", "Bad?byte", "Bad?byte"),
 ]
 
 _IMAGES = {}
@@ -218,6 +220,12 @@ class Floor:
     def folder(self):
         return self.u32(al.FOLDER_PTR), self.u32(al.FOLDER_CNT)
 
+    def long_name(self, k):
+        """NAMES[k]: entry k's name as Look A draws it"""
+        b = self.rd(self.info["names"] + (al.ROOM + 1) * k, al.ROOM + 1)
+        assert b[-1] == 0 and not any(b[b.index(0):])
+        return b.split(b"\0")[0].decode("latin-1")
+
     def items(self):
         p, n = self.folder()
         return [self.rd(p + al.ISIZE * k, al.ISIZE) for k in range(n)]
@@ -372,14 +380,18 @@ class TestFill(unittest.TestCase):
                        (9, 516, "Capture 9"), (128, 572, "Last")])
 
     def test_names_cut_and_equal(self):
-        e = {10 + k: ("lite", 0, "NAMED", n) for k, (n, _) in enumerate(NAME_CASES)}
+        e = {10 + k: ("lite", 0, "NAMED", n) for k, (n, _, _) in enumerate(NAME_CASES)}
         e[30] = e[31] = ("lite", 0, "NAMED", "Same name")
         e.update({100: ("lite", 0, "NONAME", ""), 5: ("lite", 0, "NONAME", "")})
-        want = [(5, 380, "Capture 5")] + [(10 + k, 380, w) for k, (_, w) in enumerate(NAME_CASES)] + \
+        want = [(5, 380, "Capture 5")] + [(10 + k, 380, w) for k, (_, _, w) in enumerate(NAME_CASES)] + \
             [(30, 380, "Same name"), (31, 380, "Same name"), (100, 380, "Capture 100")]
         self.check(e, want)
-        for n, w in NAME_CASES:
+        longs = ["Capture 5"] + [w for _, w, _ in NAME_CASES] + ["Same name", "Same name", "Capture 100"]
+        self.assertEqual([self.f.long_name(k) for k in range(len(longs))], longs)
+        for n, w, w16 in NAME_CASES:
             self.assertEqual(cut(n), w, n)
+            self.assertEqual(cut(n, al.SROOM, al.SCUTMIN), w16, n)
+            self.assertLessEqual(len(w16), 16)
 
     def test_not_now(self):
         f = self.f
@@ -425,7 +437,7 @@ class TestFill(unittest.TestCase):
         f.store({n: ("lite", n % 3, "NAMED", f"N{n}") for n in range(1, 40)})
         f.writes.clear()
         self.assertEqual(f.fill(), 1)
-        items, data = f.info["items"], f.sym("al_data")
+        items, data, names = f.info["items"], f.sym("al_data"), f.info["names"]
         seq = [(a, n) for a, n, _ in f.writes if not 0x20000000 <= a < 0x20100000]
         kinds = []
         for a, n in seq:
@@ -435,6 +447,8 @@ class TestFill(unittest.TestCase):
                 kinds.append("ptr")
             elif a == al.FOLDER_CNT:
                 kinds.append("count")
+            elif names <= a < names + al.MAXN * (al.ROOM + 1):
+                kinds.append("name")
             elif data <= a < data + al.D["LSN"]:
                 kinds.append("data")
             else:
@@ -680,6 +694,131 @@ class TestPictures(unittest.TestCase):
         f = self.setup(False)
         self.assertEqual(self.by_name(f, "Pic Three"), 0)
         self.assertEqual(self.grid(f, f.folder()[0])[0], 0)
+
+
+VIEW, ROWS, ROW_TEXT = 0x28188EB8, 0x28189FF4, 0x28189F04        # the model list's view, its rows' widgets and texts
+CTOR, FILL_ROWS, SEL = 0x280CC1BC, 0x280C9798, 0x281043E8        # the stock's view build, model rows' fill, SEL_BLOCK
+ROW_NAME, NAMED, PICTURED = 0x29F9329C, 0x10090EE4, 0x10090E44   # Look A's row_name and its named[] / pictured[]
+LOCKS = (0x2808EE38, 0x2808EE44, 0x2808EE28, 0x2808EE50, 0x28156C78)     # the screen lock, unlock, ... (stubbed)
+
+
+@NEED
+class TestRows(unittest.TestCase):
+    """The stock's own row painter (the view's build 0x280cc1bc, then its model rows' fill 0x280c9798) over the list,
+    then Look A's row_name (the grid's and the list's names and pictures) and the preview's name site."""
+    CAPS = {2: ("lite", 0, "NAMED", "FNDR BFDRI VB Clean Amp"), 4: ("lite", 1, "NAMED", "APP-SD1-Boost-III Amp"),
+            6: ("pedal", 0, "NAMED", "Tube Screamer Gain Boost"), 9: ("lite", 2, "NAMED", "Same Name Capture"),
+            12: ("lite", 0, "NAMED", "Same Name Capture"), 20: ("lite", 0, "NAMED", "Plexi")}
+
+    def floor(self, amp=True, caps=None, col=2, cat=12, type_=2, top=0):
+        f = Floor(amp)
+        f.ready()
+        f.store(self.CAPS if caps is None else caps)
+        if amp:
+            self.assertEqual(f.fill(), 1)
+        for a in LOCKS:
+            f.stubs[a] = f._zero
+        f.stubs[SEL] = lambda: (f.u.mem_write(f.u.reg_read(UC_ARM_REG_R0), b"\0"), f.u.reg_write(UC_ARM_REG_R0, 0))
+        f.call(CTOR, VIEW, count=20_000_000)
+        self.view(f, col, cat, type_, top)
+        TestPictures.icons(None, f, {2: 5, 6: 9, 9: 1, 12: 3, 20: 11})
+        return f
+
+    def view(self, f, col, cat, type_, top):
+        f.u.mem_write(VIEW + 0x43, bytes([col]))
+        f.u.mem_write(VIEW + 0x49, bytes([top]))
+        f.u.mem_write(VIEW + 0x4F, bytes([cat, cat]))
+        f.u.mem_write(VIEW + 0x51, bytes([type_, type_]))
+        f.call(FILL_ROWS, VIEW, count=20_000_000)
+
+    def rows(self, f):
+        return [f.rd(ROW_TEXT + 26 * i, 26) for i in range(8)]
+
+    def row_name(self, f, i):
+        f.w32(BUF, 0xDEADBEEF)
+        r = f.call(ROW_NAME, i, BUF) & 0xFFFFFFFF
+        s = f.rd(r, 26).split(b"\0")[0].decode("latin-1") if r else None
+        return s, f.u32(BUF), f.u32(PICTURED + 4 * i)
+
+    def at(self, p):
+        return ICONS + 5120 + p * SECTORS * 512
+
+    def test_the_stock_rows_are_whole_names(self):
+        """The stock's rows end at the item's name: 16 at most, with its NUL (no stack bytes, no 'Amp' after it)."""
+        rows = self.rows(self.floor())
+        want = ["FNDR BFDRI VB", "APP-SD1-Boost-II", "Tube Screamer", "Same Name", "Same Name", "Plexi",
+                "NAM A2 Lite", "NAM A2 Full"]
+        self.assertEqual([r.split(b"\0")[0].decode() for r in rows], want)
+        for r in rows:
+            self.assertFalse(any(r[r.index(0):]), r)
+
+    def test_the_stock_bug_with_a_long_name(self):
+        """What a Floor showed: a name of 17 or more in an item runs into the stack (strncpy(17), no NUL) and the
+        type's label: the reason the items carry 16."""
+        f = self.floor()
+        p = f.folder()[0]
+        f.u.mem_write(p + 0xE, b"FNDR BFDRI VB Clean Amp".ljust(26, b"\0"))
+        self.view(f, 2, 12, 2, 0)
+        r = self.rows(f)[0]
+        self.assertEqual(r[:17], b"FNDR BFDRI VB Cle")
+        self.assertNotEqual(r[17], 0)
+        self.assertIn(b"Amp", r[17:])
+
+    def test_row_name_whole_names_and_pictures_by_number(self):
+        f = self.floor()
+        got = [self.row_name(f, i) for i in range(8)]
+        names = [g[0] for g in got]
+        self.assertEqual(names[:6], ["FNDR BFDRI VB Clean Amp", "APP-SD1-Boost-III Amp", "Tube Screamer Gain Boost",
+                                     "Same Name Capture", "Same Name Capture", "Plexi"])
+        self.assertEqual(names[6:], ["NAM A2 Lite", "NAM A2 Full"])
+        self.assertEqual([g[2] for g in got[:6]], [self.at(5), 0, self.at(9), self.at(1), self.at(3), self.at(11)])
+        self.assertEqual([g[2] for g in got[6:]], [0, 0], "the block types: as today")
+        self.assertNotEqual(got[3][1], got[4][1], "two captures of one name: their own hash and picture")
+        for i, g in enumerate(got):
+            self.assertEqual(f.u32(NAMED + 4 * i), g[1])
+
+    def test_scrolled(self):
+        f = self.floor(top=3)
+        self.assertEqual([self.row_name(f, i)[0] for i in range(3)],
+                         ["Same Name Capture", "Same Name Capture", "Plexi"])
+        self.assertEqual(self.row_name(f, 1)[2], self.at(3))
+
+    def test_row_name_as_before_elsewhere(self):
+        """Other categories, the favourites' column, the categories' column, the 128 entry: row_name as built."""
+        for col, cat, type_ in ((2, 12, 0), (2, 11, 0), (1, 12, 0), (6, 12, 2), (0, 12, 2)):
+            a, b = self.floor(True, col=col, cat=cat, type_=type_), self.floor(False, col=col, cat=cat, type_=type_)
+            ra, rb = self.rows(a), self.rows(b)
+            if (cat, type_) != (12, 2):
+                self.assertEqual(ra, rb, (col, cat, type_))
+                self.assertEqual([self.row_name(a, i) for i in range(8)], [self.row_name(b, i) for i in range(8)])
+            else:                                       # the rows are ours, the column is not: by the row's string
+                got = [self.row_name(a, i) for i in range(2)]
+                self.assertEqual([g[0] for g in got], ["FNDR BFDRI VB", "APP-SD1-Boost-II"], col)
+
+    def test_row_that_does_not_match_its_item(self):
+        """A row whose string is not the item's (the view moved under it): by the string, as before."""
+        f = self.floor()
+        f.u.mem_write(VIEW + 0x49, b"\x01")              # the view says one further, the rows are not refilled
+        s, _, pic = self.row_name(f, 0)
+        self.assertEqual(s, "FNDR BFDRI VB")
+        self.assertEqual(pic, self.at(5), "picture_of_name's own way (by the 16-character name, then the number)")
+
+    def test_preview_name(self):
+        f = self.floor()
+        p, n = f.folder()
+        u = f.u
+        for k, want in ((0, "FNDR BFDRI VB Clean Amp"), (3, "Same Name Capture"), (n - 1, "NAM Lite 14")):
+            u.reg_write(UC_ARM_REG_R4, p + al.ISIZE * k)
+            for r, v in ((UC_ARM_REG_R1, 0x1111), (UC_ARM_REG_R2, 0x2222), (UC_ARM_REG_R3, 0x3333)):
+                u.reg_write(r, v)
+            u.reg_write(UC_ARM_REG_SP, STACK - 0x100)
+            u.emu_start(al.PNAME_SITE | 1, al.PNAME_SITE + 4, count=500)
+            self.assertEqual(u.reg_read(UC_ARM_REG_PC), al.PNAME_SITE + 4)
+            r0 = u.reg_read(UC_ARM_REG_R0)
+            self.assertEqual(f.rd(r0, 26).split(b"\0")[0].decode(), want)
+            self.assertEqual([u.reg_read(r) for r in (UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)],
+                             [0x1111, 0x2222, 0x3333])
+            self.assertEqual(u.reg_read(UC_ARM_REG_SP), STACK - 0x100)
 
 
 class TestAssembled(unittest.TestCase):

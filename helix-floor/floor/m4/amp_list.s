@@ -12,8 +12,10 @@
 @   the model list hidden, and the folder's words as the build left them (its pointer the build's array, its count
 @   the visible block types). Reads the name cache lock-free (word, name, word again: a change means not now), copies
 @   the anchor item of the capture's kind and layer class into ITEMS (A2 Lite, Lite 16, Lite 14, Pedal: Full, empty,
-@   damaged and unread numbers get none), writes the name (cut to the item's 25 characters) and the store number at
-@   +0x29 with the tag at +0x2a / +0x2b (the firmware writes only +0x28 and the word +0x2c). Then the visible block
+@   damaged and unread numbers get none), writes the name cut to 16 characters at +0xe (the stock copies a model's
+@   name for its rows with strncpy(17) and no NUL: a longer one runs into its stack; its own names are 16 at most), the
+@   name cut to 25 into NAMES (26 B an entry, for Look A), and the store number at +0x29 with the tag at +0x2a /
+@   +0x2b (the firmware writes only +0x28 and the word +0x2c). Then the visible block
 @   types (copies of the build's own items), the pointer word, and the count word last. With no capture: nothing.
 @   The build's own items (the boot scan's anchors) are never written.
 @ al_assign: the assign stub's word (0x28148a88) names it. Called from one of the browser's three model choices
@@ -23,6 +25,12 @@
 @ al_pic_r4 / al_pic_r3: Look A's far part calls stored_picture(id, &side) from its model grid (item in r4) and from
 @   picture_of_name (item in r3). For one of our tagged entries, the capture table's picture of its number
 @   (ICONS + 1920, u16 per number - 1, 0xffff none) when the icon store has one; else stored_picture as before.
+@ al_row: Look A's row_name (0x29f9329c, its first word a branch here): the same for every row but ours; a row that
+@   shows one of our entries (the view's column 1 or 2, its category and type the folder, the first shown + the row
+@   its index, the row's string its name) gives the entry's 25-character name, a hash of that and its number, and
+@   the picture of its number: so the grid draws the whole name, and two captures of one name their own pictures.
+@ al_pname: Look A's preview (the joystick on the categories) takes an item's name at 0x29f91a78 (add.w r0, r4,
+@   #0xe, now a bl here): our entry's 25-character name, any other item's own.
 .syntax unified
 .thumb
 
@@ -49,8 +57,17 @@
 .equ ISIZE, 48
 .equ TAG0, 0xA1                     @ an entry of ours: +0x2a, +0x2b
 .equ TAG1, 0x5E
-.equ ROOM, 25                       @ the item's name room (+0xe, 26 bytes with the NUL)
+.equ ROOM, 25                       @ NAMES' room (26 bytes with the NUL), for Look A
 .equ CUTMIN, 12                     @ a long name is cut at its last space at or after this
+.equ SROOM, 16                      @ the item's name (+0xe): the most the stock's rows copy with their NUL
+.equ SCUTMIN, 8
+.equ KEYS_VIEW, 0x28188EB8          @ the model list's view: +0x43 column, +0x49 first shown, +0x4f/+0x51 cat/type a DSP
+.equ MODELS, 0x28189FF4             @ its eight model rows' text widgets, 0x30 apart: +0 the string
+.equ MODEL_TABLE, 0x28134220        @ the lists' pointers (19 x 4), their counts 0x130 on
+.equ SEL_BLOCK, 0x281043E9          @ (&which): the selected block, its DSP in the low byte (as Look A and the stock)
+.equ NAMED, 0x10090EE4              @ Look A's named[8] and pictured[8] (its pinned far part's row_name uses them)
+.equ PICTURED, 0x10090E44
+.equ PON, 0x29F933FB                @ Look A's picture_of_name(name)
 .equ D_ITEMS, 0                     @ al_data's words
 .equ D_ANCHOR, 4
 .equ D_NTYPES, 8
@@ -61,6 +78,7 @@
 .equ D_STATE, 40
 .equ D_COUNT, 44
 .equ D_LSN, 48                      @ the listener (0x1c bytes)
+.equ D_NAMES, 76                    @ NAMES (MAXN x 26 B), the build's
 
     .text
     .align 2
@@ -226,45 +244,28 @@ f_noname:                           @ "Capture <n>"
 4:  adds r0, #0x30
     strb r0, [sp, r2]
     adds r2, #1
-f_cut:                              @ r2 the name's length: cut to ROOM
-    cmp r2, #ROOM
-    bls f_put
+f_cut:                              @ r2 the name's length (on the stack)
+    mov r9, r2
+    mov r0, sp
+    mov r1, r9
     movs r2, #ROOM
-    ldrb r0, [sp, #ROOM]
-    cmp r0, #0x20
-    beq 2f                          @ a word ends at the room
-    movs r1, #(ROOM - 1)
-1:  ldrb r0, [sp, r1]
-    cmp r0, #0x20
-    beq 3f
-    subs r1, #1
-    cmp r1, #CUTMIN
-    bhs 1b
-    b 2f
-3:  mov r2, r1                      @ at the last space
-2:  cmp r2, #1                      @ no spaces, dashes, ... at the end of a cut
-    bls f_put
-    subs r1, r2, #1
-    ldrb r0, [sp, r1]
-    adr.w r3, al_trim
-4:  ldrb r12, [r3], #1
-    cmp r12, #0
-    beq f_put
-    cmp r12, r0
-    bne 4b
-    mov r2, r1
-    b 2b
-f_put:
-    movs r1, #0                     @ the name at +0xe, NUL padded to 26
-1:  movs r0, #0
-    cmp r1, r2
-    it lo
-    ldrblo r0, [sp, r1]
-    add r3, r11, r1
-    strb r0, [r3, #0xe]
-    adds r1, #1
-    cmp r1, #(ROOM + 1)
-    blo 1b
+    movs r3, #CUTMIN
+    bl al_cutlen                    @ the whole name, to NAMES[entry]
+    mov r2, r0
+    ldr r0, [r8, #D_NAMES]
+    movs r1, #(ROOM + 1)
+    mla r0, r6, r1, r0
+    mov r1, sp
+    bl al_putname
+    mov r0, sp
+    mov r1, r9
+    movs r2, #SROOM
+    movs r3, #SCUTMIN
+    bl al_cutlen                    @ the item's
+    mov r2, r0
+    add r0, r11, #0xe
+    mov r1, sp
+    bl al_putname
     strb r4, [r11, #0x29]           @ the store number
     movs r0, #TAG0
     strb r0, [r11, #0x2a]
@@ -461,6 +462,206 @@ p_stock:
     ldr r12, [r12, #D_SPIC]
     bx r12
 
+al_cutlen:                          @ (name, length, room, cutmin) -> the length cut_name keeps
+    push {r4, r5, lr}
+    cmp r1, r2
+    bls 9f                          @ fits: as it is
+    ldrb r4, [r0, r2]
+    cmp r4, #0x20
+    beq 2f                          @ a word ends at the room
+    subs r5, r2, #1
+1:  ldrb r4, [r0, r5]
+    cmp r4, #0x20
+    beq 3f
+    subs r5, #1
+    cmp r5, r3
+    bhs 1b
+2:  mov r1, r2
+    b 4f
+3:  mov r1, r5                      @ at the last space
+4:  cmp r1, #1                      @ no spaces, dashes, ... at the end of a cut
+    bls 9f
+    subs r5, r1, #1
+    ldrb r4, [r0, r5]
+    adr.w r3, al_trim
+5:  ldrb r12, [r3], #1
+    cmp r12, #0
+    beq 9f
+    cmp r12, r4
+    bne 5b
+    mov r1, r5
+    b 4b
+9:  mov r0, r1
+    pop {r4, r5, pc}
+
+al_putname:                         @ (to, from, length): length bytes, then NULs to ROOM + 1
+    movs r3, #0
+1:  movs r12, #0
+    cmp r3, r2
+    it lo
+    ldrblo r12, [r1, r3]
+    strb r12, [r0, r3]
+    adds r3, #1
+    cmp r3, #(ROOM + 1)
+    blo 1b
+    bx lr
+
+al_rowitem:                         @ (row i, its string) -> the entry of ours row i shows, or 0
+    push {r4, r5, r6, r7, lr}
+    sub sp, #12
+    mov r4, r0
+    mov r5, r1
+    ldr r6, =KEYS_VIEW
+    ldrb r0, [r6, #0x43]            @ the column: 1 types, 2 models (the rows show the type's models)
+    subs r0, #1
+    cmp r0, #1
+    bhi ri_no
+    movs r0, #0
+    str r0, [sp, #4]
+    add r0, sp, #4
+    ldr r3, =SEL_BLOCK
+    blx r3
+    ldrb r0, [sp, #4]               @ the DSP
+    cmp r0, #1
+    bhi ri_no
+    add r0, r6
+    ldrb r1, [r0, #0x4f]
+    ldrb r2, [r0, #0x51]
+    cmp r1, #18
+    bhi ri_no
+    cmp r2, #3
+    bhi ri_no
+    add r1, r2, r1, lsl #2
+    ldr r2, =MODEL_TABLE
+    ldr r3, [r2, r1, lsl #2]        @ the list
+    adr.w r12, al_data
+    ldr r0, [r12, #D_ITEMS]
+    cmp r3, r0
+    bne ri_no
+    add r2, r2, #0x130
+    ldr r2, [r2, r1, lsl #2]        @ its count
+    ldrb r0, [r6, #0x49]
+    add r0, r4                      @ the row's index
+    cmp r0, r2
+    bhs ri_no
+    add r0, r0, r0, lsl #1
+    add r7, r3, r0, lsl #4
+    ldrb r0, [r7, #0x2a]
+    cmp r0, #TAG0
+    bne ri_no
+    ldrb r0, [r7, #0x2b]
+    cmp r0, #TAG1
+    bne ri_no
+    movs r2, #0                     @ the row shows the entry's name (else the view is not what it says)
+1:  ldrb r0, [r5, r2]
+    add r1, r7, r2
+    ldrb r1, [r1, #0xe]
+    cmp r0, r1
+    bne ri_no
+    cbz r0, 2f
+    adds r2, #1
+    cmp r2, #(ROOM + 1)
+    blo 1b
+2:  mov r0, r7
+    b 3f
+ri_no:
+    movs r0, #0
+3:  add sp, #12
+    pop {r4, r5, r6, r7, pc}
+
+al_row:                             @ (row i, &hash) -> its name, 0 none: Look A's row_name, which branches here
+    push {r4, r5, r6, r7, r8, lr}
+    sub sp, #8
+    mov r5, r0
+    mov r6, r1
+    add r0, r0, r0, lsl #1
+    ldr r2, =MODELS
+    add r2, r2, r0, lsl #4
+    ldr r4, [r2]                    @ the row's string
+    and r0, r4, #0xFE000000
+    cmp r0, #0x28000000
+    bne r_none
+    mov r0, r5
+    mov r1, r4
+    bl al_rowitem
+    mov r8, r0
+    cmp r0, #0
+    beq 1f
+    adr.w r12, al_data              @ ours: its whole name
+    ldr r1, [r12, #D_ITEMS]
+    subs r0, r8, r1
+    movs r1, #ISIZE
+    udiv r0, r0, r1
+    movs r1, #(ROOM + 1)
+    ldr r2, [r12, #D_NAMES]
+    mla r4, r0, r1, r2
+1:  movw r7, #5381                  @ the hash, as row_name's
+    movs r0, #0
+2:  ldrb r1, [r4, r0]
+    cbz r1, 3f
+    add r7, r7, r7, lsl #5
+    add r7, r1
+    adds r0, #1
+    cmp r0, #(ROOM + 1)
+    bne 2b
+3:  cmp r8, #0
+    beq 4f
+    ldrb r0, [r8, #0x29]            @ and ours: its number too
+    add r7, r7, r7, lsl #5
+    add r7, r0
+    add r7, r7, #0x5E00
+4:  ldr r0, =NAMED
+    ldr r1, [r0, r5, lsl #2]
+    cmp r1, r7
+    beq 6f
+    str r7, [r0, r5, lsl #2]
+    cmp r8, #0
+    bne 5f
+    mov r0, r4
+    ldr r3, =PON
+    blx r3
+    b 7f
+5:  ldrh r0, [r8, #0xc]             @ ours: the picture of its number
+    movs r1, #0
+    str r1, [sp]
+    mov r1, sp
+    mov r2, r8
+    bl al_pic
+    ldr r1, [sp]
+    cmp r1, #36
+    it ne
+    movne r0, #0
+7:  ldr r1, =PICTURED
+    str r0, [r1, r5, lsl #2]
+6:  str r7, [r6]
+    mov r0, r4
+    b 8f
+r_none:
+    movs r0, #0
+8:  add sp, #8
+    pop {r4, r5, r6, r7, r8, pc}
+
+al_pname:                           @ r4 an item -> r0 its name for the preview; r1..r3, r12 kept
+    push.w {r1, r2, r3, r12, lr}
+    add r0, r4, #0xe
+    adr.w r12, al_data
+    ldr r1, [r12, #D_ITEMS]
+    subs r2, r4, r1
+    cmp r2, #(MAXN * ISIZE)
+    bhs 1f
+    ldrb r3, [r4, #0x2a]
+    cmp r3, #TAG0
+    bne 1f
+    ldrb r3, [r4, #0x2b]
+    cmp r3, #TAG1
+    bne 1f
+    movs r1, #ISIZE
+    udiv r2, r2, r1
+    movs r1, #(ROOM + 1)
+    ldr r3, [r12, #D_NAMES]
+    mla r0, r2, r1, r3
+1:  pop.w {r1, r2, r3, r12, pc}
+
 al_fillnow:                         @ (arg) -> the result: al_fill once, if not written yet (the RAM trial's call)
     push {r4, lr}
     adr.w r4, al_data
@@ -479,6 +680,6 @@ al_cap:
 al_trim:
     .asciz " -_,/("
     .align 2
-al_data:                            @ the build writes D_ITEMS .. D_ANC + 12; the rest run time
-    .space 48 + 0x1c
+al_data:                            @ the build writes D_ITEMS .. D_ANC + 12 and D_NAMES; the rest run time
+    .space 48 + 0x1c + 4
 al_end:

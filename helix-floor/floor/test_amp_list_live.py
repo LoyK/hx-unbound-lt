@@ -39,11 +39,13 @@ class Unit:
         assert any(lo <= a and a + len(b) <= hi for lo, hi in RAM)
         self.log.append(("write", a, len(b)))
         self.f.u.mem_write(a, bytes(b))
+        self.f.u.ctl_remove_cache(a, a + len(b))         # unicorn keeps code it translated before (an earlier trial's)
 
     def patch_atomic(self, a, b):
         assert a % 4 == 0 and len(b) % 4 == 0 and 0 < len(b) <= 16
         self.log.append(("patch", a, bytes(b)))
         self.f.u.mem_write(a, bytes(b))
+        self.f.u.ctl_remove_cache(a, a + len(b))
 
     def call(self, a, arg=0):
         self.log.append(("call", a))
@@ -91,18 +93,31 @@ class TestTrial(unittest.TestCase):
         self.assertEqual([(i[0x29], T.pid_of(i), T.name_of(i)) for i in f.items()[:3]],
                          [(3, 380, "Trial Three"), (4, 516, "Trial Four"), (6, 768, "Trial Six")])
         kinds = [k for k, *_ in u.log]
-        self.assertEqual([x for x in kinds if x != "read"], ["write", "write", "call", "patch", "patch", "patch"])
+        self.assertEqual([x for x in kinds if x != "read"], ["write", "write", "call"] + ["patch"] * 5)
+        self.assertEqual(live.state(self.plan, u.read)[0], "this")
+        self.assertEqual(f.rd(live.TNAMES, 26).split(b"\0")[0], b"Trial Three")
         # the assign path and the pictures, as in the build
         f.w32(T.FILTER, 1)
         r, calls = T.TestAssign.run_assign(None, f, al.RETS[1], idx=1, cur=1)
         self.assertEqual(calls[-1], ("adjust", T.CTX, T.BLOCK, (-2, 0, 0), 3, 0, 0))
         self.assertEqual(T.TestPictures.by_name(None, f, "Trial Three"), T.ICONS + 5120 + 5 * T.SECTORS * 512)
+        # the stock's rows, then Look A's row_name over them: the whole name, the number's picture
+        rows = T.TestRows()
+        for a in T.LOCKS:
+            f.stubs[a] = f._zero
+        f.stubs[T.SEL] = lambda: (f.u.mem_write(f.u.reg_read(T.UC_ARM_REG_R0), b"\0"),
+                                  f.u.reg_write(T.UC_ARM_REG_R0, 0))
+        f.call(T.CTOR, T.VIEW, count=20_000_000)
+        rows.view(f, 2, 12, 2, 0)
+        self.assertEqual(rows.row_name(f, 0)[::2], ("Trial Three", T.ICONS + 5120 + 5 * T.SECTORS * 512))
+        self.assertEqual(rows.row_name(f, 2)[0], "Trial Six")
         # off: the image's words again; the folder as built
         live.off(self.plan, u.read, u)
         self.assertEqual(f.folder(), (self.plan.info["folder"], 5))
         self.assertEqual(f.rd(al.ASSIGN_STUB, 8), self.plan.im.rd(al.ASSIGN_STUB, 8))
-        self.assertEqual(f.rd(0x29F91944, 8), self.plan.grid_old)
-        self.assertEqual(f.rd(0x29F9347C, 4), self.plan.name_old)
+        for what, a, old, _ in self.plan.sites:
+            self.assertEqual(f.rd(a, len(old)), old, what)
+        self.assertEqual(live.state(self.plan, u.read)[0], "leftovers")
         r, calls = T.TestAssign.run_assign(None, f, al.RETS[1], idx=1, cur=1)
         self.assertNotIn("get", [c[0] for c in calls])
         self.assertTrue(out)
@@ -133,6 +148,51 @@ class TestTrial(unittest.TestCase):
             out = live.off(self.plan, u.read, u)
             self.assertIn("nothing written", out[-1])
             self.assertTrue(all(k == "read" for k, *_ in u.log))
+
+    def earlier(self, f):
+        """The first trial (8bc76a5) as it was on a Floor: its module, its 16 B of veneers, its list, its hooks."""
+        import json
+        import subprocess
+        git = lambda path: subprocess.run(["git", "show", "8bc76a5:helix-floor/floor/" + path], cwd=HERE,
+                                          capture_output=True, check=True).stdout
+        code, syms = bytearray(git("m4/amp_list.bin")), json.loads(git("m4/amp_list.json"))
+        i = self.plan.info
+        struct.pack_into("<6I", code, syms["al_data"], live.TITEMS, i["folder"], i["ntypes"], 0, i["oldassign"],
+                         al.SPIC | 1)
+        struct.pack_into("<4I", code, syms["al_data"] + 24, *i["anchors"])
+        f.u.mem_write(live.TBASE, bytes(code))
+        f.u.mem_write(al.AL_VENEER, al.TRAMP + struct.pack("<I", (live.TBASE + syms["al_pic_r4"]) | 1) +
+                      al.TRAMP + struct.pack("<I", (live.TBASE + syms["al_pic_r3"]) | 1))
+        self.assertEqual(f.call(live.TBASE + syms["al_fillnow"]), 1)
+        f.w32(al.ASSIGN_WORD, (live.TBASE + syms["al_assign"]) | 1)
+        f.u.mem_write(0x29F91946, al.bl(0x29F91946, al.AL_VENEER))
+        f.u.mem_write(0x29F9347C, al.bl(0x29F9347C, al.AL_VENEER + 8))
+
+    def test_an_earlier_trial_still_on(self):
+        """The first trial left on (no restart since): `state` names it, `on` refuses, `off` takes it out (every
+        hook back as the image has it), then `on` goes ahead over its leftovers."""
+        f, u = self.unit()
+        self.earlier(f)
+        self.assertEqual(f.folder()[0], live.TITEMS)
+        st, _ = live.state(self.plan, u.read)
+        self.assertEqual(st, "earlier")
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertFalse(ok)
+        self.assertIn("`off` first", "\n".join(lines))
+        u.log.clear()
+        out = live.off(self.plan, u.read, u)
+        self.assertEqual(f.folder(), (self.plan.info["folder"], 5))
+        self.assertEqual(f.rd(al.ASSIGN_WORD, 4), self.plan.stub_old)
+        for what, a, old, _ in self.plan.sites:
+            self.assertEqual(f.rd(a, len(old)), old, what)
+        self.assertEqual([k for k, *_ in u.log if k != "read"], ["patch"] * 5, out)
+        self.assertEqual(live.state(self.plan, u.read)[0], "leftovers")
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        live.on(self.plan, u.read, u)
+        self.assertEqual(live.state(self.plan, u.read)[0], "this")
+        self.assertEqual(f.folder(), (live.TITEMS, 8))
+        self.assertEqual(T.name_of(f.items()[0]), "Trial Three")
 
     def test_fill_refused_writes_no_hook(self):
         f, u = self.unit()
