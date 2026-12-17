@@ -26,6 +26,16 @@ FAR_BIN = os.path.join(HERE, "m4", "look_panel_far.bin")
 # pictures through its veneers), compiled from the same source; the plain pair above stays as it is
 NAM_BIN = os.path.join(HERE, "m4", "look_panel_nam.bin")
 NAM_FAR_BIN = os.path.join(HERE, "m4", "look_panel_far_nam.bin")
+# the variants' defines, by tag (m4/look_panel_<tag>.bin, m4/look_panel_far_<tag>.bin, m4/look_a_<tag>.json): nam for
+# NAM_AMP_LIST=1, note for NAM_FULL_NOTE=1 (FULL_NOTE: "Used by NAM Full" on path 2's row while the engine lock holds),
+# nam_note for both
+VARIANTS = {"nam": ("NAM_RAIL",), "note": ("FULL_NOTE",), "nam_note": ("NAM_RAIL", "FULL_NOTE")}
+
+
+def variant_paths(tag):
+    m4 = os.path.join(HERE, "m4")
+    return (os.path.join(m4, f"look_panel_{tag}.bin"), os.path.join(m4, f"look_panel_far_{tag}.bin"),
+            os.path.join(m4, f"look_a_{tag}.json"))
 DIAL = 72
 NAME_PX, NAME_SQUEEZE = 23, 0.76    # the model list's cards' names: small enough that none reaches its picture
 ASPECT = 1.07                   # a screen pixel's width over its height (the dials looked stretched sideways on the unit)
@@ -421,6 +431,7 @@ def parts(elf):
 
 AMP_LIST_PLACES = ("named", "pictured", "picture_of_name", "stored_picture")    # what amp_list.py's module calls / keeps
 NAM_PLACES = AMP_LIST_PLACES + ("lp_turn", "nam_rail", "nam_top", "nam_tab")     # and what test_nam_rail.py calls / reads
+NOTE_PLACES = ("note_locked", "noted", "lp_home", "note_box")          # what full_note.py writes, test_full_note.py reads
 LAST_SYMBOLS = {}
 
 
@@ -456,9 +467,11 @@ def elf_symbols(elf, names):
     return out
 
 
-def build(nam=False):
-    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; nam: the NAM_AMP_LIST builds' pair,
-    m4/look_panel_nam.bin and m4/look_panel_far_nam.bin)."""
+def build(nam=False, tag=None):
+    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; a variant (tag, or nam: "nam") to
+    its own pair, variant_paths(tag))."""
+    tag = tag or ("nam" if nam else None)
+    defines = VARIANTS[tag] if tag else ()
     with tempfile.TemporaryDirectory() as d:
         ld, elf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf")
         open(ld, "w").write(LD % (VA, FAR_VA))
@@ -468,42 +481,50 @@ def build(nam=False):
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-Os", "-ffreestanding",
                               "-fno-builtin", "-fno-sanitize=undefined", "-fno-unwind-tables",
                               "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0", f"-DVA={VA:#x}", "-Wall", "-Werror"] +
-                             (["-DNAM_RAIL=1", "-g"] if nam else []) + [
+                             [f"-D{d}=1" for d in defines] + (["-g"] if tag else []) + [
                               "-I", d, "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf], check=True, timeout=180, env=env)
         raw = open(elf, "rb").read()
         code, far = parts(raw)
         LAST_SYMBOLS.clear()
-        if nam:
-            LAST_SYMBOLS.update(elf_symbols(raw, NAM_PLACES))
+        if tag:
+            LAST_SYMBOLS.update(elf_symbols(raw, (NAM_PLACES if "NAM_RAIL" in defines else ()) +
+                                            (NOTE_PLACES if "FULL_NOTE" in defines else ())))
     code += bytes(-len(code) % 4)
     far += bytes(-len(far) % 4)
     assert 0 < len(far) <= FAR_LIMIT, f"the SDRAM part is {len(far)} bytes"
-    open(NAM_BIN if nam else BIN, "wb").write(code)
-    open(NAM_FAR_BIN if nam else FAR_BIN, "wb").write(far)
+    near_bin, far_bin = variant_paths(tag)[:2] if tag else (BIN, FAR_BIN)
+    open(near_bin, "wb").write(code)
+    open(far_bin, "wb").write(far)
     return code
 
 
-def write_nam_manifest():
+def write_nam_manifest(tag="nam"):
     """m4/look_a_nam.json: the NAM_AMP_LIST builds' panel and far parts (just built), their MD5s, the sources they were
     made from (stage_look's list) and the places amp_list.py and test_nam_rail.py use."""
     import hashlib
     import json
     import stage_look
     parts = {}
-    for name, at, path in (("panel", VA, NAM_BIN), ("far", FAR_VA, NAM_FAR_BIN)):
+    near_bin, far_bin, manifest = variant_paths(tag)
+    for name, at, path in (("panel", VA, near_bin), ("far", FAR_VA, far_bin)):
         data = open(path, "rb").read()
         parts[name] = {"at": hex(at), "file": os.path.basename(path), "md5": hashlib.md5(data).hexdigest()}
     man = {"sources": stage_look.sources_md5(), "parts": parts, "places": {k: hex(v) for k, v in LAST_SYMBOLS.items()}}
-    with open(stage_look.NAM_MANIFEST, "w", newline="\n") as fh:
+    with open(manifest, "w", newline="\n") as fh:
         json.dump(man, fh, indent=1)
         fh.write("\n")
-    return stage_look.NAM_MANIFEST
+    return manifest
 
 
 if __name__ == "__main__":
-    nam = "--nam" in sys.argv                   # NAM as a row of the grid's rail (NAM_AMP_LIST builds): own parts
-    code = build(nam)
-    print(f"code {len(code)} bytes at {VA:#x} (limit {CODE_LIMIT}), "
-          f"{os.path.getsize(NAM_FAR_BIN if nam else FAR_BIN)} bytes at {FAR_VA:#x}")
-    if nam:
-        print(f"wrote {write_nam_manifest()}")
+    # --nam (NAM_AMP_LIST builds), --note (NAM_FULL_NOTE builds), --variants (all three variants); none: the plain pair
+    tags = list(VARIANTS) if "--variants" in sys.argv else \
+        ["nam_note" if "--nam" in sys.argv and "--note" in sys.argv else "nam" if "--nam" in sys.argv else
+         "note" if "--note" in sys.argv else None]
+    for tag in tags:
+        code = build(tag=tag)
+        far = variant_paths(tag)[1] if tag else FAR_BIN
+        print(f"{tag or 'plain'}: code {len(code)} bytes at {VA:#x} (limit {CODE_LIMIT}), "
+              f"{os.path.getsize(far)} bytes at {FAR_VA:#x}")
+        if tag:
+            print(f"wrote {write_nam_manifest(tag)}")

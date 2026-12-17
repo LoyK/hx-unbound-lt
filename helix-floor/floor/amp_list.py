@@ -176,11 +176,17 @@ def check_layout(code, syms):
         assert syms[name] % 2 == 0
 
 
-def nam_look():
-    """The NAM_AMP_LIST builds' far part: (its MD5, its places), from m4/look_a_nam.json."""
-    with open(os.path.join(HERE, "m4", "look_a_nam.json"), encoding="utf-8") as fh:
-        man = json.load(fh)
-    return man["parts"]["far"]["md5"], {k: int(v, 16) for k, v in man["places"].items()}
+def nam_looks():
+    """The NAM_AMP_LIST builds' far parts: {MD5: places}, from m4/look_a_nam.json (and look_a_nam_note.json, with
+    NAM_FULL_NOTE too)."""
+    out = {}
+    for tag in ("nam", "nam_note"):
+        path = os.path.join(HERE, "m4", f"look_a_{tag}.json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                man = json.load(fh)
+            out[man["parts"]["far"]["md5"]] = {k: int(v, 16) for k, v in man["places"].items()}
+    return out
 
 
 def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None):
@@ -377,14 +383,14 @@ def apply_e0(e0, code=None, syms=None):
         far = [(a, wn, q) for a, wn, q in blob[1] if a == FAR_AT]
         assert len(far) == 1 and all(a != AL_VENEER for a, _, _ in blob[1])
         a, wn, q = far[0]
-        got, (nam_md5, nam_places) = hashlib.md5(im.b[q:q + 4 * wn]).hexdigest(), nam_look()
-        assert got in (FAR_MD5, nam_md5), "amp list: Look A's far part is neither the pinned one nor the NAM one"
+        got, nam = hashlib.md5(im.b[q:q + 4 * wn]).hexdigest(), nam_looks()
+        assert got == FAR_MD5 or got in nam, "amp list: Look A's far part is neither the pinned one nor a NAM one"
         if got == FAR_MD5:
             for at, h in LOOK_A_REFS.items():
                 assert im.b[q + at - FAR_AT:q + at - FAR_AT + len(h) // 2].hex() == h, f"Look A at {at:#x}"
             assert im.b[q + 0x29F932EE - FAR_AT:q + 0x29F932F2 - FAR_AT] == bl(0x29F932EE, PON)
         else:
-            look = nam_places
+            look = nam[got]
         far = far[0]
     spic = (look["stored_picture"] | 1) if far else 0
     mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look)

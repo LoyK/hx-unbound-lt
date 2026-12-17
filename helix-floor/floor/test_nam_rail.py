@@ -42,10 +42,22 @@ RAIL = ["None", "Favorites", "Distortion", "Dynamics", "EQ", "Modulation", "Dela
 NAM_ROW = 13
 
 
-def places():
-    with open(os.path.join(HERE, "m4", "look_a_nam.json"), encoding="utf-8") as fh:
+def places(tag):
+    """Look A's NAM variant (nam, or nam_note with NAM_FULL_NOTE too): its places and its far part's MD5"""
+    with open(lp.variant_paths(tag)[2], encoding="utf-8") as fh:
         man = json.load(fh)
     return {k: int(v, 16) for k, v in man["places"].items()}, man["parts"]["far"]["md5"]
+
+
+def variant_md5(far, tag):
+    """the far part's MD5 as built (the note_locked word the build writes put back to 0)"""
+    import hashlib
+    pl = places(tag)[0]
+    far = bytearray(far)
+    if "note_locked" in pl:
+        o = pl["note_locked"] - lp.FAR_VA
+        far[o:o + 4] = bytes(4)
+    return hashlib.md5(bytes(far)).hexdigest()
 
 
 _E0 = {}
@@ -63,7 +75,6 @@ class Floor:
     def __init__(self, caps, bits=0xF, nam_bits=0x7):
         import hashlib
         im = entry0()
-        self.places, far_md5 = places()
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         for b, s in ((0x10000000, 0x100000), (0x20000000, 0x100000), (0x28000000, 0x2000000), (0x50000000, 0x10000)):
             u.mem_map(b, s)
@@ -73,12 +84,19 @@ class Floor:
         for a, w, q in blob[1]:                          # Look A's reset copy, the amp list's veneers with it
             u.mem_write(a, bytes(im.b[q:q + 4 * w]))
         if os.environ.get("NAMRAIL_FRESH") == "1":            # (while working on look_panel.c: the parts as just built)
-            for a, path in ((lp.VA, lp.NAM_BIN), (lp.FAR_VA, lp.NAM_FAR_BIN)):
+            self.places, _ = places("nam")
+            for a, path in zip((lp.VA, lp.FAR_VA), lp.variant_paths("nam")[:2]):
                 u.mem_write(a, open(path, "rb").read())
         else:
             far = [q for a, w, q in blob[1] if a == lp.FAR_VA][0]
             w = [w for a, w, q in blob[1] if a == lp.FAR_VA][0]
-            assert hashlib.md5(im.b[far:far + 4 * w]).hexdigest() == far_md5, "not the NAM far part"
+            got = hashlib.md5(im.b[far:far + 4 * w]).hexdigest()
+            # (with NAM_FULL_NOTE the far part's note_locked word holds the lock's address: the nam_note part as built
+            # but that word, which full_note.py writes)
+            found = [t for t in ("nam", "nam_note") if os.path.exists(lp.variant_paths(t)[2])
+                     and variant_md5(im.b[far:far + 4 * w], t) == places(t)[1]]
+            assert found, f"not a NAM far part ({got})"
+            self.places, _ = places(found[0])
         u.mem_write(RET, b"\x00\xbf\x00\xbf")
         self.syms = al.load()[1]
         self.base = self.u32(al.AL_VENEER + 4) - self.syms["al_pic_r4"] - 1

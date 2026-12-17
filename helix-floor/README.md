@@ -195,6 +195,18 @@ How it works (`floor/amp_list.py`, `m4/amp_list.s`, `docs/FIRMWARE_MAP.md`):
 - `auto/amp_list_live.py` is a RAM trial for a Floor running the all-in-one build: reads first, a dry run unless
   `--go`, undone by a restart.
 
+**"Used by NAM Full" on path 2 (experimental, `NAM_FULL_NOTE=1`, off by default, not in the builder; builds with NAM
+Full and Look A only).** While the engine lock holds (`floor/fullnam_lock.py`'s "Locked", read only: the Full on DSP 0,
+the engine on DSP 1, Preset Spillover off), path 2 shows as an empty path; with this switch Look A's home view writes
+"Used by NAM Full" centred on path 2's line, in Look A's smaller face and the Amp category's colour (NAM's on the
+Floor), dimmed. Drawing only: the lock, routing, selection, presets and HX Edit are as before, and path 2 is not
+drawn dimmed. Look A's "note" parts (`look_panel.c` with `-DFULL_NOTE`, `python floor/look_panel.py --variants`; with
+`NAM_AMP_LIST=1` too the "nam_note" parts); `floor/full_note.py` writes the lock's LOCKED address into the far part.
+Each of the two screen buffers keeps the box drawn in it: a box that goes or moves is wiped before the stock paint and
+the stock is asked to draw everything again; the note is drawn again only where the stock drew over it (a few probe
+pixels), about 460 instructions a steady home paint, about 105,000 when it is drawn. Nothing is drawn where path 2's
+row is not shown, or in Focus View. Tests: `floor/test_full_note.py`.
+
 ## Install and recovery
 
 Install with Line 6 Updater (Offline Mode, choose the built file). The Updater's last page may show

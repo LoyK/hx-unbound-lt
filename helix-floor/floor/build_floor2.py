@@ -226,7 +226,7 @@ MIX_SPLASH = os.path.join(HERE, "splash", "unbound_boot.png")
 MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell (LOOK_COMPILE starts zig; FN6* leak)
 # what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
 # off by default and not one of the page's; with it on the image is not the page's REFERENCE)
-MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST")
+MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE")    # (NAM_FULL_NOTE: full_note.py, the same kind)
 
 
 def needs_store(mix):
@@ -1096,6 +1096,14 @@ def _main():
     if os.environ.get("NAM_AMP_LIST") == "1":   # the NAM amp list (amp_list.py): the store's captures in Amp > NAM; last,
         bf.run(os.path.join(HERE, "amp_list.py"), "--l6ia", s4, s4 + ".al")   # into the tables' hole's zeros (and
         os.replace(s4 + ".al", s4)                                           # Look A's reset copy, with Look A)
+        v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
+        assert "ALL OK" in v
+        bf.slots(s4)
+    if os.environ.get("NAM_FULL_NOTE") == "1":  # "Used by NAM Full" on path 2 (full_note.py): NAM Full and Look A only
+        locked = (locals().get("linfo") or {}).get("locked")
+        assert locked and "L" in (mix or ""), "NAM_FULL_NOTE=1 needs NAM Full (the engine lock) and Look A (L)"
+        bf.run(os.path.join(HERE, "full_note.py"), "--l6ia", s4, s4 + ".fnote", f"{locked:#x}")
+        os.replace(s4 + ".fnote", s4)
         v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
         assert "ALL OK" in v
         bf.slots(s4)

@@ -3736,6 +3736,72 @@ FAR static int empty_selected(void)
     return (d[0] >> 8 | (u32)((u8 *)d)[4] << 24) == 0xffffffffu;     /* no model in it */
 }
 
+#ifdef FULL_NOTE
+/* NAM_FULL_NOTE (builds with NAM Full and Look A): while the engine lock holds (fullnam_lock.py's LOCKED, read only:
+ * DSP 0 holds the Full, DSP 1 the engine, Spillover off, its UNLOCK word 0), path 2's row, which the lock shows as an
+ * empty path, carries "Used by NAM Full" centred on its line. Per buffer (the render loop paints the two in turn) the
+ * box drawn is kept: a box that goes or moves is wiped in black before the stock paint, which is then asked to draw
+ * everything over it (the DSP meter's and Focus View's way); the note is drawn after it, every home paint. Nothing is
+ * drawn where path 2's row is not shown (no slot picture of it shown), in Focus View, or when the build left
+ * note_locked 0 */
+#define PAINT_FRAME 0x28173654u         /* the render loop's buffer: it paints FB0 + FB_SIZE x this, then swaps */
+#define P2_SLOTS (HOME_VIEW + 0x64 + 0x4c0)     /* path 2's 16 slot pictures (row A 0..7): +0xc x, +0x10 y (centres) */
+#define NOTE_W 168
+#define NOTE_H 22
+#define NOTE_CAT (0x280f87d4u + 0x2c * 12 + 0x1c)       /* Amp's colour, NAM's on the Floor (the stock's categories) */
+__attribute__((section(".far.data"), used)) u32 note_locked = 0;        /* LOCKED's address: full_note.py writes it */
+__attribute__((section(".far.data"), used)) u32 noted[2] = { 0, 0 };    /* each buffer's box, (x << 16 | y) + 1 */
+static const char note_text[17] __attribute__((section(".far.rodata"))) = "Used by NAM Full";
+
+FAR static u32 note_box(void)           /* the note's box now, x << 16 | y; 0: none */
+{
+    if (!note_locked || !((u32 (*)(void))(note_locked | 1))())
+        return 0;
+    int lo = 800, hi = -1, y = 0;
+    for (int k = 0; k < 8; k++) {
+        u32 w = P2_SLOTS + 0x4c * k;
+        if (R8(w + 0x1d) != 1)
+            continue;
+        int x = (int)R32(w + 0xc);
+        if (hi < 0)
+            y = (int)R32(w + 0x10);
+        lo = x < lo ? x : lo;
+        hi = x > hi ? x : hi;
+    }
+    int x = (lo + hi) / 2 - NOTE_W / 2, top = y - NOTE_H / 2;
+    if (hi < 0 || x < 0 || x + NOTE_W > 800 || top < 60 || top + NOTE_H > 340)
+        return 0;
+    return (u32)x << 16 | (u32)top;
+}
+
+/* the box as we left it, by a few pixels the letters never reach (all black): its first and last columns on the line's
+ * row (the stock's line runs through there), and its second and second-last rows at both ends and under path 2's slots
+ * (where the stock's slot pictures reach). Any stock drawing over the box touches one of them */
+FAR static int note_kept(u16 *fb, u32 box)
+{
+    int x = (int)(box >> 16), y = (int)(box & 0xffff);
+    u16 *p = fb + y * 800 + x;
+    if (p[(NOTE_H / 2) * 800] | p[(NOTE_H / 2) * 800 + NOTE_W - 1] | p[800] | p[800 + NOTE_W - 1] |
+        p[(NOTE_H - 2) * 800] | p[(NOTE_H - 2) * 800 + NOTE_W - 1])
+        return 0;
+    for (int k = 0; k < 8; k++) {
+        int c = (int)R32(P2_SLOTS + 0x4c * k + 0xc) - x;
+        if (c > 0 && c < NOTE_W && (p[800 + c] | p[(NOTE_H - 2) * 800 + c]))
+            return 0;
+    }
+    return 1;
+}
+
+FAR static void note_draw(u16 *fb, u32 box)
+{
+    int x = (int)(box >> 16), y = (int)(box & 0xffff);
+    u32 rgb = R32(NOTE_CAT);
+    u16 ink = (u16)C5((rgb >> 19 & 31) * 3 / 4, (rgb >> 11 & 31) * 3 / 4, (rgb >> 3 & 31) * 3 / 4);   /* quiet */
+    plain(fb + y * 800 + x, NOTE_W, NOTE_H, 0);
+    label(fb, (u32)note_text, 16, x + NOTE_W / 2, y + NOTE_H / 2, NOTE_W - 8, ink, 0);
+}
+#endif
+
 /* in place of the home view's paint, which it calls: Focus View (the installed build's, the meter's settings byte 2)
  * has no picture for an empty block and showed black where the paths are, so for such a paint it reads off: the paths
  * are drawn, and the block chosen can be seen */
@@ -3744,11 +3810,28 @@ FAR __attribute__((used)) static u32 lp_home(u32 a, u32 b, u32 c, u32 d)
     u32 settings = R32(VA + 152);
     volatile u8 *focus = (volatile u8 *)(settings + 2);
     int hidden = settings && *focus == 1 && empty_selected();
+#ifdef FULL_NOTE
+    int n = R32(PAINT_FRAME) & 1;
+    u16 *fb = (u16 *)(FB0 + FB_SIZE * (u32)n);
+    u32 box = settings && *focus == 1 && !hidden ? 0 : note_box();
+    if (noted[n] && noted[n] != box + 1) {      /* gone or moved: wiped, and everything drawn again over it */
+        u32 old = noted[n] - 1;
+        plain(fb + (old & 0xffff) * 800 + (old >> 16), NOTE_W, NOTE_H, 0);
+        R8(HOME_VIEW + 0x5f) = 1;
+        noted[n] = 0;
+    }
+#endif
     if (hidden)
         *focus = 0;
     u32 result = ((u32 (*)(u32, u32, u32, u32))R32(VA + 148))(a, b, c, d);
     if (hidden && *focus == 0)                  /* pressed meanwhile: left as pressed */
         *focus = 1;
+#ifdef FULL_NOTE
+    if (box && (noted[n] != box + 1 || !note_kept(fb, box))) {     /* drawn again only where the stock drew */
+        note_draw(fb, box);
+        noted[n] = box + 1;
+    }
+#endif
     return result;
 }
 

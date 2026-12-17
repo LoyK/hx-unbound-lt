@@ -44,6 +44,13 @@ MANIFEST = os.path.join(M4, "look_a.json")
 # grid's category rail); every other part, the boot code included, is look_a.json's (the parts' first words, which the
 # boot code checks, are the same: nam_parts() asserts it)
 NAM_MANIFEST = os.path.join(M4, "look_a_nam.json")
+# the same for NAM_FULL_NOTE=1 (python look_panel.py --note: "Used by NAM Full" on path 2's row), and for both
+
+
+def variant_tag():
+    """Which of Look A's variants this build takes (look_panel.py's VARIANTS), or None for the plain parts."""
+    nam, note = os.environ.get("NAM_AMP_LIST") == "1", os.environ.get("NAM_FULL_NOTE") == "1"
+    return "nam_note" if nam and note else "nam" if nam else "note" if note else None
 # Segments 0 and 1 are the builds' own (NAM Pedal / Lite and the options change their sizes); Look A starts above
 # segment 1's end. Segments 2 and 3 must be these, since Look A's parts follow them at fixed addresses.
 SEG01_BASES = (0x10000000, 0x10088A30)
@@ -150,13 +157,15 @@ def prebuilt(dm_cfg, layout):
             "magic": h(man["magic"]), "m0_at": h(man["m0"]["at"]), "m0_end": h(man["m0"]["end"])}
 
 
-def nam_parts(p):
-    """p (prebuilt()'s) with look_a_nam.json's panel and far parts, for NAM_AMP_LIST=1 builds."""
-    man = json.load(open(NAM_MANIFEST))
+def nam_parts(p, tag="nam"):
+    """p (prebuilt()'s) with look_a_<tag>.json's panel and far parts, for NAM_AMP_LIST=1 / NAM_FULL_NOTE=1 builds."""
+    path = os.path.join(M4, f"look_a_{tag}.json")
+    with open(path) as fh:
+        man = json.load(fh)
     built = dict(p["built"])
     for name, e in man["parts"].items():
         data = open(os.path.join(M4, e["file"]), "rb").read()
-        assert md5(data) == e["md5"], f"m4/{e['file']} is not the one m4/look_a_nam.json lists"
+        assert md5(data) == e["md5"], f"m4/{e['file']} is not the one {os.path.basename(path)} lists"
         at, plain = built[name]
         assert int(e["at"], 16) == at and data[:4] == plain[:4], f"{name}: not where, or not begun as, the boot code checks"
         built[name] = (at, data)
@@ -168,8 +177,8 @@ def add(e0, live, p=None):
     dm_cfg = int(live["dm_cfg"], 16)
     layout = look_layout.find(e0, int(live["meter"], 16), dm_cfg)
     p = p or (compiled(dm_cfg, layout) if os.environ.get("LOOK_COMPILE") == "1" else prebuilt(dm_cfg, layout))
-    if os.environ.get("NAM_AMP_LIST") == "1":
-        p = nam_parts(p)
+    if variant_tag():
+        p = nam_parts(p, variant_tag())
     built = p["built"]
     segs = stage_main.segments(e0)
     layout = tuple((d, n) for _, _, n, d, _ in segs)

@@ -130,14 +130,15 @@ def test_look_a_nam_parts():
     sys.path.insert(0, str(ROOT / "helix-floor/floor"))
     import stage_look
     m4 = ROOT / "helix-floor/floor/m4"
-    nam = json.loads((m4 / "look_a_nam.json").read_text(encoding="utf-8"))
     man = json.loads((m4 / "look_a.json").read_text(encoding="utf-8"))
-    assert nam["sources"] == stage_look.sources_md5(), "Look A's sources changed: run look_panel.py --nam"
-    for name, e in nam["parts"].items():
-        data = (m4 / e["file"]).read_bytes()
-        assert hashlib.md5(data).hexdigest() == e["md5"], e["file"]
-        assert e["at"] == man["parts"][name]["at"]
-        assert data[:4] == (m4 / man["parts"][name]["file"]).read_bytes()[:4], name
+    for tag in ("nam", "note", "nam_note"):         # look_panel.py's VARIANTS (NAM_AMP_LIST, NAM_FULL_NOTE, both)
+        nam = json.loads((m4 / f"look_a_{tag}.json").read_text(encoding="utf-8"))
+        assert nam["sources"] == stage_look.sources_md5(), "Look A's sources changed: run look_panel.py --variants"
+        for name, e in nam["parts"].items():
+            data = (m4 / e["file"]).read_bytes()
+            assert hashlib.md5(data).hexdigest() == e["md5"], e["file"]
+            assert e["at"] == man["parts"][name]["at"]
+            assert data[:4] == (m4 / man["parts"][name]["file"]).read_bytes()[:4], name
 
 
 def page_mixes():
