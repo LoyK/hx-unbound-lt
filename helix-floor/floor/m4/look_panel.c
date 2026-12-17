@@ -1793,6 +1793,19 @@ FAR static int nam_page(int top, int chosen)
     return top > n - 8 ? n - 8 : top;
 }
 
+/* the first model the cards show with the joystick in NAM's bar: the highlighted tab's first page, as down would show
+ * it (nam_page's rule); the cards only, nothing chosen or picked: leaving the bar, the stock's own list shows again */
+FAR static int nam_bar_top(void)
+{
+    int first[TABS_NAM], t = (int)nam_tab;
+    if (!nam_parts(first))
+        return 0;
+    if (t >= TABS_NAM || first[t] < 0)
+        for (t = 0; t < TABS_NAM - 1 && first[t] < 0; t++)
+            ;
+    return first[t] < 0 ? 0 : nam_page(first[t] & ~3, first[t]);
+}
+
 /* The list shown on a NAM block: the stock chose the first entry with the block's preset id (0x280c921c, by
  * 0x2814868c), the first capture of that block type, as every capture of a type shares its id. Ours: the capture whose
  * number is the block's Model (knob 0, read as the block title reads it: 0x2813aab9), of the same block type; none
@@ -1968,7 +1981,11 @@ static u32 inked[2][8] __attribute__((section(".data"))) = { { 0 } };   /* each 
  * pixels it copies back) */
 FAR static void model_grid(u16 *fb, int n)
 {
-    int type, cat = listed(&type), column = R8(KEYS_VIEW + 0x43), preview = column < 2 && cat >= 0;
+    int type, cat = listed(&type), column = R8(KEYS_VIEW + 0x43), preview = column < 2 && cat >= 0, top = 0;
+#ifdef NAM_RAIL
+    if (preview && column == 1 && cat == AMP_CAT && type == NAM_TYPE)
+        top = nam_bar_top();                                /* in NAM's bar: the highlighted tab's page */
+#endif
     if (column >= SPLITS && column <= OUTPUTS) {            /* the pickers' own screens */
         for (int i = 0; i < 8; i++)
             carded[n][i] = 0;
@@ -1984,8 +2001,9 @@ FAR static void model_grid(u16 *fb, int n)
             u32 list = 4 * cat + type, e = R32(MODEL_TABLE + 4 * list), m = 0;
             if (cat == FAVORITES)
                 m = favorite_entry(i);
-            else if ((e - 0x28000000 < 0x1000000 || e - 0x10000000 < 0x100000) && i < (int)R32(MODEL_COUNTS + 4 * list))
-                m = e + 48 * i;
+            else if ((e - 0x28000000 < 0x1000000 || e - 0x10000000 < 0x100000) &&
+                     top + i < (int)R32(MODEL_COUNTS + 4 * list))
+                m = e + 48 * (top + i);
             if (m) {
                 int side = 0;
                 s = entry_name(m);
@@ -2926,6 +2944,12 @@ FAR __attribute__((used)) static u32 lp_models(u32 frame, u32 b, u32 c, u32 d)
 #endif
     wipes_nothing(MODEL_ARROWS + 0x24);         /* the lower scroll arrows, which would lie on the panel's top line */
     wipes_nothing(MODEL_ARROWS + 5 * 0x24);
+#ifdef NAM_RAIL
+    if (GRID) {                                 /* the list's chosen marks (x 222 and 440), hidden in the grid: moved by a */
+        wipes_nothing(MODEL_ARROWS + 2 * 0x24); /* pick, each erased a 12 x 11 place over a card */
+        wipes_nothing(MODEL_ARROWS + 3 * 0x24);
+    }
+#endif
     u32 result = ((u32 (*)(u32, u32, u32, u32))R32(VA + 80))(frame, b, c, d);
     if (frame != FB0 && frame != FB0 + FB_SIZE)
         return result;
@@ -3438,6 +3462,10 @@ FAR static void places(u16 *fb)
     if (column < SPLITS || column > OUTPUTS) {
         position(fb, 195, 57, 260, first, CATEGORY_COUNT, 8);
         int count = 0, from = column < 2 ? 0 : R8(KEYS_VIEW + 0x49);
+#ifdef NAM_RAIL
+        if (column == 1 && cat == AMP_CAT && type == NAM_TYPE)
+            from = nam_bar_top();       /* the cards NAM's bar shows (model_grid) */
+#endif
         if (column == 6)
             count = FAVORITE_COUNT;
         else if (cat >= 0)
