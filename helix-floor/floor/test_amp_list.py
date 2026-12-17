@@ -1,0 +1,707 @@
+"""amp_list: the NAM amp list run in unicorn on a built image, with m4/amp_list.bin and its patches as amp_list.apply_e0
+writes them. Runs the stock boot scan (init and scan), the stock count / item getters, Look A's count call, the
+stock reset pass, the boot stub, al_tick / al_fill over a made-up name cache, the assign stub with the IR filter's
+if_assign behind it, and Look A's far part (picture_of_name, the model grid's picture call) over a made-up icon
+store. Stand-ins: the assignment body, get_param and CORE_ADJUST (recorded), the store's nc_init and AFB's init,
+ui_addListenerNamed (recorded).
+
+Needs two images (not in the repository), skipped without them:
+  HX_FLOOR_HXF    the stock Helix_Floor_v3.80.0_0x7d01f5efb.hxf
+  HX_FLOOR_BUILD  a build_floor2.py --mix SMNLFIV image WITHOUT NAM_AMP_LIST (e.g. the default build's .hxf); the test
+                  applies the amp list to it itself, and runs the same scenarios on it as it is ("without the module")
+
+    HX_FLOOR_HXF=... HX_FLOOR_BUILD=... python test_amp_list.py [--without]
+
+--without runs every machine on the image as built, without the module (its patches, its code): the tests of what
+the module does fail there (the run lists them), the ones of what must stay as it is pass.
+
+Also the assembled bytes against the committed binary when zig is installed, and the name cut against NAME_CASES.
+"""
+import os
+import re
+import struct
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import amp_list as al  # noqa: E402
+import nam_store as NS  # noqa: E402
+import settings  # noqa: E402
+from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
+from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4,  # noqa: E402
+                               UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9,
+                               UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
+
+STOCK_HXF = os.environ.get("HX_FLOOR_HXF")
+WITHOUT = "--without" in sys.argv       # every machine on the image without the module: the module's tests must fail
+BUILD = os.environ.get("HX_FLOOR_BUILD")
+NEED = unittest.skipUnless(STOCK_HXF and BUILD, "HX_FLOOR_HXF (stock) and HX_FLOOR_BUILD (SMNLFIV) not set")
+STACK, BUF, RET = 0x20080000, 0x20090000, 0x20098000
+CTX, BLOCK, KEY = 0x20060000, 0x0A, 0x20061000
+MAP, MAP_N = 0x284E575C, 833
+HOME_VIEW, MODELS_NODE, APP_STARTED = 0x2818C21C, 0x28175358, 0x28185321
+BODY, GET_PARAM, ADJUST, UI_ADD = 0x28148908, 0x2813AAB8, 0x2814B134, 0x2808C1E4
+JOYSTICK_RET = 0x28092649               # the joystick's call of the stub (0x28092644)
+FILTER = settings.value_addr(61)        # IR/NAM Slot Filter
+PICTURE_OF_NAME, GRID_AT, GRID_END = 0x29F933FA, 0x29F91942, 0x29F9194A
+ICONS, SIDE, SECTORS = 0x29A00000, 36, 6
+KEPT = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10,
+        UC_ARM_REG_R11)
+KINDS = {"lite": (2, 0), "l16": (2, 1), "l14": (2, 2), "pedal": (3, 0), "full": (1, 0)}
+PID = {"lite": 380, "l16": 516, "l14": 572, "pedal": 768}
+NAME_CASES = [                          # (the name cache's name, the entry's)
+    ("Plexi", "Plexi"),
+    ("Exactly twenty-five chars", "Exactly twenty-five chars"),
+    ("Mesa Boogie Mark IV Lead Channel", "Mesa Boogie Mark IV Lead"),       # cut at the last space before 25
+    ("Friedman BE-100 Deluxe - Clean", "Friedman BE-100 Deluxe"),           # ... and the dash before it
+    ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", "ABCDEFGHIJKLMNOPQRSTUVWXY"),          # no space: the room
+    ("Short then averyveryverylongword", "Short then averyveryveryl"),      # the space before position 12: the room
+    ("Twenty-five then a space here", "Twenty-five then a space"),          # a space right at the room
+    ("Bad\x01byte", "Bad?byte"),
+]
+
+_IMAGES = {}
+
+
+def images():
+    """(stock Image, base Entry 0, amp Entry 0, info)"""
+    if not _IMAGES:
+        import stage_main as sm
+        data, _ = sm.pa.load_l6ia_from_any(STOCK_HXF)
+        _IMAGES["stock"] = sm.Image(sm.pa.get_entry_swapped(data, 0))
+        data, _ = sm.pa.load_l6ia_from_any(BUILD)
+        base = sm.pa.get_entry_swapped(data, 0)
+        new, info, log = al.apply_e0(base)
+        al.verify_e0(new, base, info)
+        _IMAGES.update(base=base, amp=new, info=info, log=log)
+    return _IMAGES
+
+
+def word(kind, cls=0, state="NAMED", gen=1):
+    k, _ = KINDS[kind]
+    return NS.TITLE_TAG << 24 | gen << 8 | NS.TITLE_STATE[state] | (k - 1) << 2 | cls << 4
+
+
+def cut(name):
+    """The rule al_fill follows (the reference)."""
+    s = "".join(c if 0x20 <= ord(c) < 0x7F else "?" for c in name[:59])
+    if len(s) <= al.ROOM:
+        return s
+    n = al.ROOM
+    if s[al.ROOM] != " ":
+        sp = [j for j in range(12, al.ROOM) if s[j] == " "]
+        n = sp[-1] if sp else al.ROOM
+    while n > 1 and s[n - 1] in " -_,/(":
+        n -= 1
+    return s[:n]
+
+
+class Floor:
+    def __init__(self, amp=True):
+        import stage_main as sm
+        I = images()
+        e0 = I["amp"] if amp and not WITHOUT else I["base"]
+        self.amp, self.info = amp, I["info"]
+        self.base = I["info"]["base"]
+        self.syms = I["info"]["syms"]
+        im = sm.Image(e0)
+        u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+        for b, s in ((0x10000000, 0x100000), (0x20000000, 0x100000), (0x28000000, 0x2000000), (0x50000000, 0x10000)):
+            u.mem_map(b, s)
+        for _, p, l, d, _ in im.segs:
+            u.mem_write(d, bytes(im.b[p:p + l]))
+        blob = al.look_blob(im)
+        for a, w, q in blob[1]:                             # Look A's reset copy
+            u.mem_write(a, bytes(im.b[q:q + 4 * w]))
+        self.parts = {a for a, _, _ in blob[1]}
+        u.mem_write(RET, b"\x00\xbf\x00\xbf")
+        lit = self.u32(0x28137B00)
+        u.mem_write(lit + 8, b"\x02")                       # the app's ready byte (0x28137af0)
+        self.w32(al.FOLDER_CNT, self.info["ntypes"])        # the boot stub's hide_engine
+        self.calls, self.stubs, self.writes = [], {}, []
+        self.cur = 1                                         # get_param's value
+        self.body_ret = 0
+        for a, f in ((BODY, self._body), (GET_PARAM, self._get), (ADJUST, self._adjust), (UI_ADD, self._uiadd),
+                     (0x28109CE8, self._zero), (0x28109A84, self._zero)):
+            self.stubs[a] = f
+        u.hook_add(UC_HOOK_CODE, self._hook)
+        u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, _: self.writes.append((a, n, v)))
+
+    # memory
+    def u32(self, a):
+        return struct.unpack("<I", self.u.mem_read(a, 4))[0]
+
+    def w32(self, a, v):
+        self.u.mem_write(a, struct.pack("<I", v & 0xFFFFFFFF))
+
+    def rd(self, a, n):
+        return bytes(self.u.mem_read(a, n))
+
+    # stand-ins
+    def _hook(self, uc, addr, size, _):
+        f = self.stubs.get(addr)
+        if f:
+            f()
+            uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    def _regs(self, *rs):
+        return tuple(self.u.reg_read(r) for r in rs)
+
+    def _zero(self):
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def _body(self):
+        self.calls.append(("body",) + self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3))
+        self.u.reg_write(UC_ARM_REG_R0, self.body_ret & 0xFFFFFFFF)
+
+    def _get(self):
+        r0, r1, r2, r3 = self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
+        self.calls.append(("get", r0, r1, struct.unpack("<iIB", self.rd(r2, 9))))
+        self.u.mem_write(r3, bytes([2]) + struct.pack("<I", self.cur))
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def _adjust(self):
+        r0, r1, r2, r3, sp = self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP)
+        d = r3 - (1 << 32) if r3 >> 31 else r3
+        self.calls.append(("adjust", r0, r1, struct.unpack("<iIB", self.rd(r2, 9)), d, self.rd(sp, 1)[0], sp % 8))
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def _uiadd(self):
+        r0, r1 = self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1)
+        self.calls.append(("ui_add", r0, self.rd(r1, 16).split(b"\0")[0], self.u32(r0 + 8), self.rd(r0 + 0x10, 1)[0]))
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def call(self, fn, *args, stack=(), lr=RET | 1, count=5_000_000, regs=None):
+        u = self.u
+        for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), args):
+            u.reg_write(r, v & 0xFFFFFFFF)
+        for r, v in (regs or {}).items():
+            u.reg_write(r, v)
+        sp = STACK - 4 * len(stack)
+        for i, v in enumerate(stack):
+            u.mem_write(sp + 4 * i, struct.pack("<I", v & 0xFFFFFFFF))
+        kept = {r: 0x1000 + r for r in KEPT}
+        for r, v in kept.items():
+            if not regs or r not in regs:
+                u.reg_write(r, v)
+        u.reg_write(UC_ARM_REG_SP, sp)
+        u.reg_write(UC_ARM_REG_LR, lr)
+        u.emu_start(fn | 1, lr & ~1, count=count)
+        assert u.reg_read(UC_ARM_REG_PC) == lr & ~1, hex(u.reg_read(UC_ARM_REG_PC))
+        assert u.reg_read(UC_ARM_REG_SP) == sp, "the stack is as it came"
+        for r, v in kept.items():
+            if not regs or r not in regs:
+                assert u.reg_read(r) == v, f"register {r} not kept"
+        r = u.reg_read(UC_ARM_REG_R0)
+        return r - (1 << 32) if r >> 31 else r
+
+    # the module
+    def sym(self, name):
+        return self.base + self.syms[name]
+
+    def data(self, k):
+        return self.u32(self.sym("al_data") + al.D[k])
+
+    def ready(self, home=1, models=0, magic=NS.FN6C_MAGIC, tready=1, started=1):
+        self.w32(NS.SB, magic)
+        self.w32(NS.SB + NS.SB_OFF["TREADY"], tready)
+        self.w32(HOME_VIEW, home)
+        self.w32(MODELS_NODE, models)
+        self.u.mem_write(APP_STARTED, bytes([started]))
+
+    def store(self, entries, empty_rest=True):
+        """entries {n: (kind, cls, state, name)}; every other number EMPTY (or untouched)."""
+        if empty_rest:
+            for n in range(1, NS.NCAP + 1):
+                self.entry(n, NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["EMPTY"], "")
+        for n, (kind, cls, state, name) in entries.items():
+            self.entry(n, word(kind, cls, state), name)
+
+    def entry(self, n, w, name):
+        a = NS.TITLE + NS.TITLE_ENTRY * (n - 1)
+        self.u.mem_write(a, struct.pack("<I", w) + name.encode("latin-1")[:59].ljust(60, b"\0"))
+
+    def fill(self):
+        return self.call(self.sym("al_fill"))
+
+    def folder(self):
+        return self.u32(al.FOLDER_PTR), self.u32(al.FOLDER_CNT)
+
+    def items(self):
+        p, n = self.folder()
+        return [self.rd(p + al.ISIZE * k, al.ISIZE) for k in range(n)]
+
+    def getter_items(self):
+        n = self.call(0x28126DC4, 12, 2)
+        out = []
+        for k in range(n):
+            assert self.call(0x28126C70, 12, 2, k, BUF) >= 0
+            out.append(self.rd(self.u32(BUF), al.ISIZE))
+        return out
+
+
+def name_of(it):
+    return it[0xE:0xE + 26].split(b"\0")[0].decode("latin-1")
+
+
+def pid_of(it):
+    return struct.unpack_from("<H", it, 0xC)[0]
+
+
+@NEED
+class TestImage(unittest.TestCase):
+    def test_stock_bytes(self):
+        al.check_stock(images()["stock"])
+
+    def test_constants_match_the_store_and_look_a(self):
+        with open(al.SRC, encoding="ascii") as fh:
+            text = fh.read()
+        eq = {m.group(1): int(m.group(2), 0) for m in re.finditer(r"^\.equ (\w+), (0x[0-9A-Fa-f]+|\d+)", text, re.M)}
+        self.assertEqual(eq["SB"], NS.SB)
+        self.assertEqual(eq["TITLE"], NS.TITLE)
+        self.assertEqual(eq["TREADY"], NS.SB_OFF["TREADY"])
+        self.assertEqual(eq["MAGIC"], NS.FN6C_MAGIC)
+        self.assertEqual(eq["T_TAG"], NS.TITLE_TAG)
+        self.assertEqual((eq["FOLDER_PTR"], eq["FOLDER_PTR"] + eq["CNT_OFF"]), (al.FOLDER_PTR, al.FOLDER_CNT))
+        self.assertEqual((eq["TAG0"], eq["TAG1"], eq["MAXN"], eq["ISIZE"], eq["ROOM"]), al.TAG + (al.MAXN, al.ISIZE, al.ROOM))
+        self.assertEqual([eq["AL_RET1"], eq["AL_RET2"], eq["AL_RET3"]], list(al.RETS))
+        self.assertEqual(NS.TITLE_KIND_SHIFT, 2)
+        self.assertEqual(NS.TITLE_CLASS_SHIFT, 4)
+        import look_panel  # noqa: F401  (the far part the patches go into is the one the build pins)
+        import json
+        with open(os.path.join(al.HERE, "m4", "look_a.json"), encoding="utf-8") as fh:
+            man = json.load(fh)
+        self.assertEqual([p["md5"] for p in man["parts"].values() if int(p["at"], 16) == al.FAR_AT], [al.FAR_MD5])
+
+    def test_layout(self):
+        info = images()["info"]
+        self.assertTrue(info["far"])
+        self.assertTrue(0x10000000 <= info["items"] and info["items"] + al.MAXN * al.ISIZE <= info["base"])
+        self.assertLess(info["base"] + info["size"], 0x10100000)
+        self.assertEqual(info["ntypes"], 5)
+
+    def test_without_switch_nothing(self):
+        """The build step runs only with NAM_AMP_LIST=1 (build_floor2's hook), and the image applied is verify_e0's."""
+        with open(os.path.join(al.HERE, "build_floor2.py"), encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn('if os.environ.get("NAM_AMP_LIST") == "1":', src)
+        self.assertIn('"NAM_AMP_LIST"', src[src.index("MIX_KEEP ="):src.index("MIX_KEEP =") + 200])
+
+
+@NEED
+class TestBootScan(unittest.TestCase):
+    def scan(self, amp):
+        f = Floor(amp)
+        self.assertEqual(f.call(0x28134D84), 0)
+        for k in range(MAP_N):
+            f.w32(MAP + 4 * k, 0)
+        r = f.call(0x2813E6F4)
+        return r, [f.u32(MAP + 4 * k) for k in range(MAP_N)], f
+
+    def test_same_map_with_and_without(self):
+        r0, m0, _ = self.scan(False)
+        r1, m1, f = self.scan(True)
+        self.assertEqual((r0, r1), (0, 0))
+        self.assertEqual(m0, m1, "the boot scan fills the same map, every model")
+        anchors = {p: a for p, a in zip(al.ANCHOR_PIDS, f.info["anchors"])}
+        folder = f.info["folder"]
+        for pid in (380, 383, 516, 572, 768):
+            self.assertTrue(folder <= m1[pid] < folder + 6 * al.ISIZE, pid)
+        for pid, a in anchors.items():
+            self.assertEqual(f.rd(m1[pid] + 4, 4), f.rd(a + 4, 4))
+        self.assertGreater(sum(1 for v in m1 if v), 800)
+
+    def test_anchor_never_written(self):
+        f = Floor()
+        f.ready()
+        f.store({n: ("lite", 0, "NAMED", f"Cap {n}") for n in range(1, 129)})
+        before = f.rd(f.info["folder"], 6 * al.ISIZE)
+        f.writes.clear()
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(f.rd(f.info["folder"], 6 * al.ISIZE), before)
+        lo, hi = f.info["folder"], f.info["folder"] + 6 * al.ISIZE
+        self.assertFalse([a for a, n, _ in f.writes if lo <= a < hi])
+
+
+@NEED
+class TestFill(unittest.TestCase):
+    def setUp(self):
+        self.f = Floor()
+        self.f.ready()
+
+    def test_empty_store_folder_as_today(self):
+        f = self.f
+        f.store({})
+        before = (f.folder(), [bytes(i) for i in f.items()])
+        f.writes.clear()
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual((f.folder(), [bytes(i) for i in f.items()]), before)
+        self.assertEqual([pid_of(i) for i in f.getter_items()], list(al.VISIBLE))
+        self.assertFalse([a for a, n, _ in f.writes if a < 0x20000000 or a >= 0x20100000]
+                         and [a for a, n, _ in f.writes if a in (al.FOLDER_PTR, al.FOLDER_CNT)])
+
+    def check(self, entries, want):
+        """want: [(number, pid, name)] -> the folder holds them, then the block types."""
+        f = self.f
+        f.store(entries)
+        self.assertEqual(f.fill(), 1)
+        its = f.getter_items()
+        self.assertEqual(its, f.items())
+        self.assertEqual(f.call(0x2814781C, 12, 2), len(want) + 5)
+        got = [(it[0x29], pid_of(it), name_of(it)) for it in its[:len(want)]]
+        self.assertEqual(got, want)
+        for it in its[:len(want)]:
+            self.assertEqual(tuple(it[0x2A:0x2C]), al.TAG)
+            sym = struct.unpack_from("<I", it, 4)[0]
+            self.assertEqual(al.SYMBOL_PID[sym], pid_of(it))
+            self.assertEqual(struct.unpack_from("<i", it, 8)[0], -1)
+        self.assertEqual([pid_of(i) for i in its[len(want):]], list(al.VISIBLE))
+        self.assertTrue(all(i[0x29:0x2C] == b"\0\0\0" for i in its[len(want):]))
+        self.assertLessEqual(len(its), al.MAXN)
+        return its
+
+    def test_one(self):
+        self.check({7: ("lite", 0, "NAMED", "Plexi Lead")}, [(7, 380, "Plexi Lead")])
+
+    def test_thirty(self):
+        e = {n: ("lite", 0, "NAMED", f"Capture name {n:03d}") for n in range(1, 61, 2)}
+        self.check(e, [(n, 380, f"Capture name {n:03d}") for n in range(1, 61, 2)])
+
+    def test_128_capped_to_keep_the_types(self):
+        e = {n: ("pedal", 0, "NAMED", f"P{n}") for n in range(1, 129)}
+        its = self.check(e, [(n, 768, f"P{n}") for n in range(1, 124)])
+        self.assertEqual(len(its), 128)
+
+    def test_mixed_kinds_damaged_and_empty(self):
+        e = {1: ("lite", 0, "NAMED", "A2"), 2: ("l16", 1, "NAMED", "Sixteen"), 3: ("l14", 2, "NAMED", "Fourteen"),
+             4: ("pedal", 0, "NAMED", "Pedal"), 5: ("full", 0, "NAMED", "Full one"), 6: ("lite", 3, "NAMED", "Class 3"),
+             7: ("pedal", 1, "NAMED", "Pedal 16"), 8: ("lite", 0, "EMPTY", "damaged"), 9: ("lite", 1, "NONAME", ""),
+             128: ("l14", 2, "NAMED", "Last")}
+        self.check(e, [(1, 380, "A2"), (2, 516, "Sixteen"), (3, 572, "Fourteen"), (4, 768, "Pedal"),
+                       (9, 516, "Capture 9"), (128, 572, "Last")])
+
+    def test_names_cut_and_equal(self):
+        e = {10 + k: ("lite", 0, "NAMED", n) for k, (n, _) in enumerate(NAME_CASES)}
+        e[30] = e[31] = ("lite", 0, "NAMED", "Same name")
+        e.update({100: ("lite", 0, "NONAME", ""), 5: ("lite", 0, "NONAME", "")})
+        want = [(5, 380, "Capture 5")] + [(10 + k, 380, w) for k, (_, w) in enumerate(NAME_CASES)] + \
+            [(30, 380, "Same name"), (31, 380, "Same name"), (100, 380, "Capture 100")]
+        self.check(e, want)
+        for n, w in NAME_CASES:
+            self.assertEqual(cut(n), w, n)
+
+    def test_not_now(self):
+        f = self.f
+        f.store({3: ("lite", 0, "NAMED", "X")})
+        before = f.folder()
+        for kw in (dict(magic=0), dict(tready=0), dict(home=0), dict(models=1)):
+            f.ready(**kw)
+            self.assertEqual(f.fill(), 0, kw)
+            self.assertEqual(f.folder(), before)
+        f.ready()
+        f.entry(50, 0x00000100, "")                          # not read yet (a refresh): not now
+        self.assertEqual(f.fill(), 0)
+        self.assertEqual(f.folder(), before)
+
+    def test_word_changes_while_read(self):
+        f = self.f
+        f.store({3: ("lite", 0, "NAMED", "Changing")})
+        a = NS.TITLE + NS.TITLE_ENTRY * 2
+        hit = []
+
+        def changer(uc, acc, addr, n, v, _):
+            if not hit:
+                hit.append(addr)
+                uc.mem_write(a, struct.pack("<I", word("lite", 0, gen=2)))
+        from unicorn import UC_HOOK_MEM_READ
+        h = f.u.hook_add(UC_HOOK_MEM_READ, changer, begin=a + 4, end=a + 5)
+        before = f.folder()
+        self.assertEqual(f.fill(), 0)
+        self.assertEqual(f.folder(), before)
+        f.u.hook_del(h)
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(f.items()[0][0x29], 3)
+
+    def test_folder_not_the_builds(self):
+        f = self.f
+        f.store({3: ("lite", 0, "NAMED", "X")})
+        f.w32(al.FOLDER_CNT, 6)
+        self.assertEqual(f.fill(), 2)
+        self.assertEqual(f.folder()[1], 6)
+
+    def test_write_order(self):
+        f = self.f
+        f.store({n: ("lite", n % 3, "NAMED", f"N{n}") for n in range(1, 40)})
+        f.writes.clear()
+        self.assertEqual(f.fill(), 1)
+        items, data = f.info["items"], f.sym("al_data")
+        seq = [(a, n) for a, n, _ in f.writes if not 0x20000000 <= a < 0x20100000]
+        kinds = []
+        for a, n in seq:
+            if items <= a < items + al.MAXN * al.ISIZE:
+                kinds.append("item")
+            elif a == al.FOLDER_PTR:
+                kinds.append("ptr")
+            elif a == al.FOLDER_CNT:
+                kinds.append("count")
+            elif data <= a < data + al.D["LSN"]:
+                kinds.append("data")
+            else:
+                self.fail(f"a write at {a:#x}")
+        self.assertEqual(kinds[-3:], ["ptr", "count", "data"])
+        self.assertNotIn("ptr", kinds[:-3])
+        self.assertNotIn("count", kinds[:-3])
+
+    def test_tick_once(self):
+        f = self.f
+        f.store({2: ("lite", 0, "NAMED", "Tick")})
+        f.u.mem_write(APP_STARTED, b"\0")
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual(f.data("STATE"), 0)
+        f.ready(models=1)
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual((f.data("STATE"), f.folder()[1]), (0, 5))
+        f.ready()
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual((f.data("STATE"), f.folder()[1], f.data("COUNT")), (1, 6, 6))
+        f.store({2: ("lite", 0, "NAMED", "Tick"), 3: ("lite", 0, "NAMED", "Later")})
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual(f.folder()[1], 6, "written once: a store change waits for a restart")
+
+    def test_number_kept_by_the_reset_pass(self):
+        """The stock reset pass (0x2814bb30) writes +0x28 and the cost word +0x2c of every item: our +0x29..+0x2b
+        stay."""
+        f = self.f
+        f.store({n: ("lite", 0, "NAMED", f"R{n}") for n in (4, 9, 77)})
+        self.assertEqual(f.fill(), 1)
+        p = f.folder()[0]
+        for k in range(3):
+            f.u.mem_write(p + al.ISIZE * k + 0x28, b"\0")
+            f.w32(p + al.ISIZE * k + 0x2C, 0x12345678)
+        f.writes.clear()
+        f.call(0x2814BB30)
+        its = f.items()
+        self.assertEqual([it[0x29] for it in its[:3]], [4, 9, 77])
+        self.assertTrue(all(tuple(it[0x2A:0x2C]) == al.TAG for it in its[:3]))
+        self.assertTrue(all(it[0x28] == 1 for it in its[:3]), "the pass reached our entries")
+        mine = [(a, n) for a, n, _ in f.writes if p <= a < p + 3 * al.ISIZE]
+        self.assertTrue(mine)
+        for a, n in mine:
+            o = (a - p) % al.ISIZE
+            self.assertTrue(o == 0x28 or (o == 0x2C and n == 4), (hex(o), n))
+
+    def test_pass_writes_by_reading(self):
+        """The availability pass (0x2814b604) and the reset pass store only byte +0x28 and the word +0x2c: no store
+        with offset 0x29..0x2b in them (capstone), and 0x28134fb4 stores one word at its second argument."""
+        try:
+            import capstone
+        except ImportError:
+            self.skipTest("capstone")
+        im = images()["stock"]
+        md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
+        md.detail = True
+        offs = []
+        for lo, hi in ((0x2814B604, 0x2814BB30), (0x2814BB30, 0x2814BC10)):
+            for i in md.disasm(im.rd(lo, hi - lo), lo):
+                if i.mnemonic.startswith("str"):
+                    for op in i.operands:
+                        if op.type == capstone.arm.ARM_OP_MEM:
+                            offs.append(op.mem.disp)
+        self.assertIn(0x28, offs)
+        self.assertFalse([o for o in offs if o in (0x29, 0x2A, 0x2B)])
+
+
+@NEED
+class TestBoot(unittest.TestCase):
+    def run_stub(self, amp):
+        import stage_full
+        f = Floor(amp)
+        stub, inits, hide, pool = al.boot_stub(__import__("stage_main").Image(images()["amp" if amp else "base"]))
+        for name, w in inits:                                # the store's nc_init, AFB's init: recorded
+            if (w & ~1) != f.sym("al_init"):
+                f.stubs[w & ~1] = (lambda name=name: (f.calls.append((name,)), f._zero()))
+        for _, w in [("old", f.info["oldinit"])]:
+            f.stubs[w & ~1] = (lambda: (f.calls.append(("oldinit",)), f._zero()))
+        f.w32(al.FOLDER_CNT, 6)
+        frame = [0] * (0x208 // 4) + [0x44, RET | 1]
+        sp0 = STACK - 4 * len(frame)
+        for i, v in enumerate(frame):
+            f.w32(sp0 + i * 4, v)
+        u = f.u
+        u.reg_write(UC_ARM_REG_R4, 0)
+        u.reg_write(UC_ARM_REG_SP, sp0)
+        u.emu_start(stage_full.BOOT_SITE | 1, RET, count=100000)
+        self.assertEqual(u.reg_read(UC_ARM_REG_PC), RET)
+        return f
+
+    def test_boot_registers_and_chains(self):
+        f = self.run_stub(True)
+        names = [c[0] for c in f.calls]
+        self.assertEqual(names[-2:], ["ui_add", "oldinit"])
+        ui = [c for c in f.calls if c[0] == "ui_add"][0]
+        self.assertEqual(ui[1:], (f.sym("al_data") + al.D["LSN"], b"nam_alist", f.sym("al_tick") | 1, 3))
+        self.assertEqual(f.folder()[1], 5, "hide_engine as before")
+        self.assertEqual(f.data("STATE"), 0)
+
+    def test_boot_without_module(self):
+        f = self.run_stub(False)
+        self.assertNotIn("ui_add", [c[0] for c in f.calls])
+        self.assertEqual(f.folder()[1], 5)
+
+
+@NEED
+class TestAssign(unittest.TestCase):
+    def run_assign(self, f, ret, cat=12, sub=2, idx=0, cur=1, filt=1):
+        f.w32(FILTER, filt)
+        f.u.mem_write(KEY, bytes(0x20))
+        f.u.mem_write(KEY + 0xC, bytes([cat, sub]))
+        f.w32(KEY + 0x10, idx)
+        f.calls.clear()
+        f.cur = cur
+        r = f.call(al.ASSIGN_STUB, CTX, BLOCK, KEY, 0x33, lr=ret)
+        return r, list(f.calls)
+
+    def filled(self, amp=True):
+        f = Floor(amp)
+        f.ready()
+        f.store({5: ("lite", 0, "NAMED", "Five"), 9: ("l16", 1, "NAMED", "Nine"), 12: ("pedal", 0, "NAMED", "Twelve")})
+        if amp:
+            self.assertEqual(f.fill(), 1)
+        return f
+
+    def test_entry_sets_the_number_insert_and_replace(self):
+        for filt in (1, 0):
+            for ret in al.RETS:
+                for idx, n in ((0, 5), (1, 9), (2, 12)):
+                    f = self.filled()
+                    r, calls = self.run_assign(f, ret, idx=idx, cur=1, filt=filt)
+                    self.assertEqual(r, 0)
+                    self.assertEqual(calls, [("body", CTX, BLOCK, KEY, 0), ("get", CTX, BLOCK, (-2, 0, 0)),
+                                             ("adjust", CTX, BLOCK, (-2, 0, 0), n - 1, 0, 0)], (filt, hex(ret), idx))
+
+    def test_already_on_the_number_and_failed_assign(self):
+        f = self.filled()
+        r, calls = self.run_assign(f, al.RETS[0], idx=1, cur=9)
+        self.assertEqual([c[0] for c in calls], ["body", "get"])
+        f.body_ret = -5
+        r, calls = self.run_assign(f, al.RETS[0], idx=1)
+        self.assertEqual((r, [c[0] for c in calls]), (-5, ["body"]))
+
+    def stock_like(self, amp, **kw):
+        f = self.filled(amp)
+        return self.run_assign(f, **kw)
+
+    def test_other_ways_unchanged(self):
+        """The block types (after the entries), other folders, the joystick, a list that is not ours: the stub's old
+        target (the IR filter's if_assign: body, then its settle) exactly as without the module."""
+        cases = [dict(ret=al.RETS[0], idx=3), dict(ret=al.RETS[1], idx=7), dict(ret=al.RETS[0], cat=12, sub=0, idx=0),
+                 dict(ret=al.RETS[2], cat=11, sub=2, idx=1), dict(ret=JOYSTICK_RET, idx=0), dict(ret=al.RETS[0], idx=50)]
+        for kw in cases:
+            for filt in (1, 0):
+                with_m = self.stock_like(True, filt=filt, **kw)
+                without = self.stock_like(False, filt=filt, **kw)
+                self.assertEqual(with_m, without, kw)
+                self.assertNotIn("get", [c[0] for c in with_m[1]])
+        f = Floor()
+        g = Floor(False)
+        for a, n in ((0x28148A8C, 8), (0x28147DC8, 8), (0x28147E94, 8), (0x281272C0, 16), (0x28149174, 16)):
+            self.assertEqual(f.rd(a, n), g.rd(a, n), hex(a))
+
+    def test_without_module_no_number(self):
+        f = self.filled(False)
+        r, calls = self.run_assign(f, al.RETS[0], idx=0)
+        self.assertNotIn(("adjust", CTX, BLOCK, (-2, 0, 0), 4, 0, 0), calls)
+        self.assertEqual([pid_of(i) for i in f.items()], list(al.VISIBLE))
+
+    def test_filter_on_lands_on_the_number(self):
+        """With the slot filter on, the turn al_assign makes (delta number - current, accel 0) goes through the
+        filter's step: the lite store's scan starts at the new value and keeps it when the number holds a capture
+        the block takes (test_ir_filter's machine, the NAM_STORE_LITE variant)."""
+        import test_ir_filter as tif
+        for pid, kind, cls in ((380, 2, 0), (516, 2, 1), (572, 2, 2), (768, 3, 0)):
+            for cur, n in ((1, 40), (100, 7), (2, 128)):
+                m = tif.FullMachine(lite=True)
+                m.store([])
+                m.kword(n, kind, cls)
+                m.kword(cur, kind, cls)
+                self.assertEqual(m.step(12, 0, old=cur, new=n, delta=n - cur, pid=pid), n, (pid, cur, n))
+
+
+@NEED
+class TestPictures(unittest.TestCase):
+    def icons(self, f, table):
+        h = bytearray(5120)
+        struct.pack_into("<IHH", h, 0, 0x49505848, SIDE, 1024)
+        struct.pack_into("<HH", h, 12, 20, SECTORS)
+        for k in range(700):
+            struct.pack_into("<H", h, 144 + 2 * k, 0xFFFF)
+        struct.pack_into("<H", h, 1912, 380)
+        for k in range(128):
+            struct.pack_into("<H", h, 1920 + 2 * k, table.get(k + 1, 0xFFFF))
+        f.u.mem_write(ICONS, bytes(h))
+
+    def setup(self, amp):
+        f = Floor(amp)
+        f.ready()
+        f.store({3: ("lite", 0, "NAMED", "Pic Three"), 5: ("lite", 0, "NAMED", "Pic Five"),
+                 8: ("pedal", 0, "NAMED", "Same"), 11: ("pedal", 0, "NAMED", "Same")})
+        if amp:
+            self.assertEqual(f.fill(), 1)
+        self.icons(f, {3: 7, 8: 2, 11: 4})
+        return f
+
+    def by_name(self, f, name):
+        f.u.mem_write(BUF, name.encode() + b"\0")
+        return f.call(PICTURE_OF_NAME, BUF) & 0xFFFFFFFF
+
+    def grid(self, f, item):
+        u = f.u
+        sp = STACK - 0x100
+        u.mem_write(sp, bytes(0x100))
+        u.reg_write(UC_ARM_REG_R4, item)
+        u.reg_write(UC_ARM_REG_SP, sp)
+        u.emu_start(GRID_AT | 1, GRID_END, count=2000)
+        self.assertEqual(u.reg_read(UC_ARM_REG_PC), GRID_END)
+        self.assertEqual(u.reg_read(UC_ARM_REG_R4), item)
+        return u.reg_read(UC_ARM_REG_R0), struct.unpack("<i", u.mem_read(sp + 0x4C, 4))[0]
+
+    def at(self, p):
+        return ICONS + 5120 + p * SECTORS * 512
+
+    def test_by_number(self):
+        f = self.setup(True)
+        self.assertEqual(self.by_name(f, "Pic Three"), self.at(7))
+        self.assertEqual(self.by_name(f, "Pic Five"), 0, "no picture for the number: as today (none for NAM)")
+        self.assertEqual(self.by_name(f, "Same"), self.at(2), "equal names: the first one's (a known limit)")
+        p = f.folder()[0]
+        self.assertEqual(self.grid(f, p), (self.at(7), SIDE))
+        self.assertEqual(self.grid(f, p + al.ISIZE)[0], 0)
+        self.assertEqual(self.grid(f, p + 3 * al.ISIZE), (self.at(4), SIDE), "the grid: by the item, exact")
+        self.assertEqual(self.grid(f, p + 4 * al.ISIZE)[0], 0, "a block type: as today")
+
+    def test_stock_look_without_pictures(self):
+        f = self.setup(True)
+        f.u.mem_write(ICONS, bytes(16))
+        self.assertEqual(self.by_name(f, "Pic Three"), 0)
+        self.assertEqual(self.grid(f, f.folder()[0])[0], 0)
+
+    def test_without_module(self):
+        f = self.setup(False)
+        self.assertEqual(self.by_name(f, "Pic Three"), 0)
+        self.assertEqual(self.grid(f, f.folder()[0])[0], 0)
+
+
+class TestAssembled(unittest.TestCase):
+    def test_binary(self):
+        try:
+            import ziglang  # noqa: F401
+        except ImportError:
+            self.skipTest("zig not installed")
+        al.assemble(check=True)
+
+    def test_layout(self):
+        al.check_layout(*al.load())
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[a for a in sys.argv if a != "--without"])

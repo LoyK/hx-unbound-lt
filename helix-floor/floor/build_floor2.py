@@ -92,7 +92,7 @@ letter per option, in the order SPMNLCFIV (S boot screen, P NAM Pedal and Lite b
 real-gear names, L the new screens / Look A, C the NAM capture store (a preview), F NAM Full, I IR/NAM filter, V live
 look: the second editor port and per-block looks; `none` = no option). The build's environment
 is the worker's
-(MIX_*: every NAM_*, LOOK_* and FN6* variable from the shell is removed but NAM_STAGE_DIR): BASE_ENV, each option's
+(MIX_*: every NAM_*, LOOK_* and FN6* variable from the shell is removed but MIX_KEEP's): BASE_ENV, each option's
 variables, the faster DSP code (NAM_DSP_OPT=1), the boot screen (NAM_SPLASH) with S. F builds the --full image in that
 environment (NAM Full replaces four base settings, MIX_FULL_DROPS; the faster DSP code runs on its final image); L adds
 Look A (stage_look.py, before packing, in the worker's environment). F builds NAM Full with every NAM block
@@ -219,6 +219,9 @@ MIX_TOGGLE_ENV = {"P": {"NAM_PEDAL": "1", "NAM_LAYERS": "1"},
 MIX_FULL_DROPS = ("NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_DSP_COST")   # NAM Full's kernel and models replace them
 MIX_SPLASH = os.path.join(HERE, "splash", "unbound_boot.png")
 MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell (LOOK_COMPILE starts zig; FN6* leak)
+# what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
+# off by default and not one of the page's; with it on the image is not the page's REFERENCE)
+MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST")
 
 
 def needs_store(mix):
@@ -828,7 +831,7 @@ def _main():
         if twin and "-o" in argv and "_DEBUG" not in os.path.basename(argv[argv.index("-o") + 1]):
             sys.exit(f"build_floor2: --mix {mix or 'none'} with {fn_overlay.ENV} set is the store's debug twin, not "
                      f"the release: name its output *_DEBUG.hxf, or unset {fn_overlay.ENV} for the release")
-        shell = sorted(k for k in os.environ if k.startswith(MIX_SHELL) and k != "NAM_STAGE_DIR"
+        shell = sorted(k for k in os.environ if k.startswith(MIX_SHELL) and k not in MIX_KEEP
                        and not (twin and k == fn_overlay.ENV))
         for k in shell:
             del os.environ[k]
@@ -1052,6 +1055,12 @@ def _main():
         os.environ.clear()
         os.environ.update(env_now)
         os.replace(s4 + ".look", s4)
+    if os.environ.get("NAM_AMP_LIST") == "1":   # the NAM amp list (amp_list.py): the store's captures in Amp > NAM; last,
+        bf.run(os.path.join(HERE, "amp_list.py"), "--l6ia", s4, s4 + ".al")   # into the tables' hole's zeros (and
+        os.replace(s4 + ".al", s4)                                           # Look A's reset copy, with Look A)
+        v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
+        assert "ALL OK" in v
+        bf.slots(s4)
     # (the partition guard runs inside floor_hxf.pack below and prints its table into this log)
     rep = bf.report(s0, s4)
     print(rep)
