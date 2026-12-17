@@ -326,7 +326,8 @@ On the availability pass and C1 only (C2: preset load, move, paste commit, never
   F on DSP 1: refused (Full belongs on path 1; path 2's NAM is the route's engine).
   F on DSP 0: refused when DSP 0 would hold more than LITES_WITH_FULL Lites (FN6a: 0; FN6b: 1), or DSP 1 holds any block
       that is not E (rule G, an engine exemption: our engine never greys Full; a Lite on path 2 does), or DSP 0 holds
-      an X (records in use, also when F replaces that X: delete it first).
+      an X (records in use; the one F replaces is left out: C1's replaced record, the availability pass's
+      replaced descriptor when it is an X, so a Pedal -> Full in place passes and any other X still refuses).
   E: refused, except C1 on DSP 1 while the OWN word is not 0 (the route block's insert and fullnam_lock's H1 set it
       around their setBlockModel call). The availability pass never offers it (its item is not listed: stage_full.hide_engine).
   L on DSP 0: refused when DSP 0 would hold an F and more than LITES_WITH_FULL Lites (FN6b: one Lite beside Full on
@@ -586,10 +587,11 @@ def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_f
     t("uxtb r0, r0")
     t(f"cmp r0, #{lites_with_full}")
     a.b("hi", "n2")
-    if xs:                                             # no Full while DSP 0 holds an X
-        a.bt("xscan")
-        t("cmp r1, #0")
-        a.b("ne", "n2")
+    if xs:                                             # no Full while DSP 0 holds an X, the one it replaces left out
+        a.bt("xscan")                                  # r1 = DSP 0's records in use holding an X
+        a.bt("xrep")                                   # r3 = 1 when the block the Full replaces is one of them
+        t("cmp r1, r3")
+        a.b("hi", "n2")                                # an X beside the Full after the change
     if s1s2:                                           # S2-F: no Full while DSP 0 holds a Lite in an amp + cab record
         a.bt("scan")
         t("lsrs r0, r1, #8")
@@ -826,6 +828,31 @@ def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_f
         t("subs r4, #1")
         a.b("ne", "xs_lp")
         t("pop {pc}")
+        # ---- XREP (row F): r4 = the caller (1 availability, 2 C1) -> r3 = 1 when the block replaced is an X, else 0;
+        # r0, r2 clobbered. C1: the replaced record or 0 (in DSP 0's struct, as m_out found); the availability pass:
+        # the replaced block's descriptor (type 0: an empty position). PRE's frame is 4 bytes further here (lr)
+        a.label("xrep")
+        t("push {lr}")
+        t("cmp r4, #2")
+        a.b("eq", "xr_c1")
+        t(f"add r3, sp, {G.hx(FRAME + AV_REPL + 4)}")
+        t("ldrb r0, [r3]")
+        t("cmp r0, #0")
+        a.b("eq", "xr_0")
+        t("ldr r3, [r3, #4]")
+        a.b("al", "xr_sym")
+        a.label("xr_c1")
+        t(f"ldr r3, [sp, {G.hx(FRAME + MV_C1_REC + 4)}]")
+        t("cmp r3, #0")
+        a.b("eq", "xr_ret")                            # (r3 = 0: nothing replaced)
+        t(f"ldr r3, [r3, {G.hx(REC_SYM_OFF)}]")
+        a.label("xr_sym")
+        a.bt("xsym")
+        t("pop {pc}")
+        a.label("xr_0")
+        t("movs r3, #0")
+        a.label("xr_ret")
+        t("pop {pc}")
         # ---- XSYM: r3 = a symbol -> r3 = 1 if an X's, else 0; r2 clobbered (row L keeps the descriptor in r0)
         a.label("xsym")
         for name in xs:
@@ -909,13 +936,17 @@ def check_fn6a(a, code, lites_with_full=LITES_WITH_FULL, s1s2=PRE_S1S2,
     lk = ["k_lite"] + [n for n, _ in more]
     assert lits("kind", "k_f") == ["k_full", "k_eng"] + lk, ("KIND", lits("kind", "k_f"))
     lab = a.labels
-    xsubs = ("xscan", "xs_run", "xsym")
+    xsubs = ("xscan", "xs_run", "xsym", "xrep")
     if xs:
         assert lits("xsym", "xs_1") == xs, ("XSYM: the X set", lits("xsym", "xs_1"), xs)
         calls = {x: [i for i, (_, tx) in enumerate(ls) if tx == f"bl #{lab[x]:#x}"] for x in xsubs}
-        assert [len(calls[x]) for x in xsubs] == [1, 2, 2], ("the X calls", calls)
+        assert [len(calls[x]) for x in xsubs] == [1, 2, 3, 1], ("the X calls", calls)
         k = calls["xscan"][0]
-        assert ls[k + 1][1] == "cmp r1, #0" and ls[k + 2][1].startswith("bne "), ("row F's X test", ls[k:k + 3])
+        assert calls["xrep"] == [k + 1] and ls[k + 2][1] == "cmp r1, r3" and ls[k + 3][1].startswith("bhi "), \
+            ("row F's X test: the replaced X left out", ls[k:k + 4])
+        xr = [tx for pc, tx in ls if lab["xrep"] <= pc < lab["xsym"]]
+        assert f"add r3, sp, #{FRAME + AV_REPL + 4:#x}" in xr and f"ldr r3, [sp, #{FRAME + MV_C1_REC + 4:#x}]" in xr \
+            and f"ldr r3, [r3, #{REC_SYM_OFF:#x}]" in xr, ("XREP's frame words", xr)
     else:
         assert not set(xsubs) & set(lab), ("X code in a PRE built without an X", set(xsubs) & set(lab))
     if s1s2:

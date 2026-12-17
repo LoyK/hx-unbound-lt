@@ -64,7 +64,7 @@ import unbound_info  # noqa: E402
 
 PY = sys.executable
 SIX = [(380, 3250), (383, 100), (517, 7500), (768, 750), (516, 2800), (572, 2575)]
-PRE_THREE, PRE_SIX = 784, 916                    # PRE with rules S1 / S2: the three models; with the Lite kind's others
+PRE_THREE, PRE_SIX = 784, 956                    # PRE with rules S1 / S2: the three models; with the Lite kind's others
 _CACHE = {}
 # a stage with the switch set before its own imports
 WRAP = ("import sys, runpy; sys.path.insert(0, {here!r}); import fn1_arm_facts as f; f.FN_ALL_BLOCKS = {on}; "

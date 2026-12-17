@@ -129,10 +129,10 @@ and every builder mix with the store (C, or F) reuses the hole with the captures
 every step replays. From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and
 the route block), then the engine lock (1,680 bytes) and the FN6c ARM tail. In the release (and the debug twin: both
 profiles take the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_ALL_BLOCKS`) the seg0 block
-is 2,280 bytes at `0x100119a4..0x1001228c` (PRE is 916 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 /
-14 blocks), the lock is at `0x1001228c..0x1001291c`, and the tail holds the 0x13 command module and the store core in
+is 2,320 bytes at `0x100119a4..0x100122b4` (PRE is 956 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 /
+14 blocks, and a Full may replace a Pedal in place), the lock is at `0x100122b4..0x10012944`, and the tail holds the 0x13 command module and the store core in
 their lite variants, AFB with the Lite feed, the boot stub (which also hides the engine's item: `stage_full.hide_engine`), the FN6c 0x4f table in its 256-byte slot
-(`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 16,748 bytes at `0x1001291c..0x10016a88`
+(`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 16,748 bytes at `0x10012944..0x10016ab0`
 [emulator]. From the end down, two rooms are reserved in every FN mix, or three with the settings module: the IR
 filter's last 752 bytes (`0x1001eff4..0x1001f2e4`: the lite filter's size) and, below them, the editor info module's
 428 bytes (`0x1001ee48..0x1001eff4`: the largest base module beside NAM Full with its six blocks,
@@ -197,7 +197,7 @@ fallback) [emulator]. FN's modules
 are placed from the hole's start up, below it, and the allocator refuses a module that would reach it. Segment 1 ends
 with the screen mirror, and the 4 KB reserve above Look A's place stays free [emulator]. Without NAM Full,
 `stage_main.py`'s rule still holds: the cave, else behind segment 1 below Look A's header, else the reserve at
-`0x10091000`. Room left in the release: 31,792 bytes of the hole between FN's tail (it ends `0x10016a88`) and the
+`0x10091000`. Room left in the release: 31,752 bytes of the hole between FN's tail (it ends `0x10016ab0`) and the
 settings module, 108 bytes of headroom in the info module, 952 bytes of the seg0 cave, 408 bytes of segment 1 before
 Look A's header, and after Look A 244 bytes up to the reserve plus the reserve's 4,096; the FN6c 0x4f table, with its
 six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`). The lite IR title names no preset id and is 12
@@ -210,16 +210,16 @@ bytes shorter, so the meter's pad after it is 344 bytes and the meter keeps its 
 |---|---|---|
 | guard hook | `0x10011870..0x100119a4` | 308 |
 | FN guard | `0x100119a4..0x10011ae8` | 324 |
-| FN PRE | `0x10011ae8..0x10011e7c` | 916 |
-| FN route block | `0x10011e7c..0x1001228c` | 1,040 |
-| engine lock | `0x1001228c..0x1001291c` | 1,680 |
-| 0x13 command module | `0x1001291c..0x100140c0` | 6,052 |
-| store core | `0x100140c0..0x10014ddc` | 3,356 |
-| AFB | `0x10014ddc..0x100167f0` | 6,676 |
-| boot stub | `0x100167f0..0x1001681c` | 44 |
-| FN6c 0x4f table | `0x1001681c..0x1001691c` | 256 |
-| store title module | `0x1001691c..0x10016a88` | 364 |
-| free (tables' hole) | `0x10016a88..0x1001e6b8` | 31,792 |
+| FN PRE | `0x10011ae8..0x10011ea4` | 956 |
+| FN route block | `0x10011ea4..0x100122b4` | 1,040 |
+| engine lock | `0x100122b4..0x10012944` | 1,680 |
+| 0x13 command module | `0x10012944..0x100140e8` | 6,052 |
+| store core | `0x100140e8..0x10014e04` | 3,356 |
+| AFB | `0x10014e04..0x10016818` | 6,676 |
+| boot stub | `0x10016818..0x10016844` | 44 |
+| FN6c 0x4f table | `0x10016844..0x10016944` | 256 |
+| store title module | `0x10016944..0x10016ab0` | 364 |
+| free (tables' hole) | `0x10016ab0..0x1001e6b8` | 31,752 |
 | settings module | `0x1001e6b8..0x1001ee48` | 1,936 |
 | editor info module | `0x1001ee48..0x1001eff4` | 428 |
 | IR filter | `0x1001eff4..0x1001f2e4` | 752 |

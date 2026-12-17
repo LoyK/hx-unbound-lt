@@ -234,7 +234,19 @@ LCASES = [
     ("Pedal on DSP 0, add Full (avail)", [P], [], Fu, dict(caller="avail"), "pass", "no", "no"),
     ("Pedal on DSP 0, add Full (C1)", [P], [], Fu, dict(), "pass", "no", "no"),
     ("Pedal + Gain on DSP 0, Gain -> Full (C1)", [P, G], [], Fu, dict(replace=1), "pass", "no", "no"),
-    ("Pedal -> Full (C1, strict: delete it first)", [P], [], Fu, dict(replace=0), "pass", "no", "no"),
+    ("Pedal -> Full (C1: the Pedal goes)", [P], [], Fu, dict(replace=0), "pass", "pass", "pass"),
+    ("Pedal -> Full (avail: the Pedal goes)", [P], [], Fu, dict(caller="avail", replace=0), "pass", "pass", "pass"),
+    ("Pedal -> Full (avail, C1's slot stale on another Pedal)", [P, G, P], [], Fu,
+     dict(caller="avail", replace=0, stale=2), "pass", "no", "no"),
+    ("Pedal + Pedal, one -> Full (C1: the other stays)", [P, P], [], Fu, dict(replace=1), "pass", "no", "no"),
+    ("Pedal + Pedal, one -> Full (avail: the other stays)", [P, P], [], Fu, dict(caller="avail", replace=0),
+     "pass", "no", "no"),
+    ("Pedal + Gain, Pedal -> Full (C1)", [P, G], [], Fu, dict(replace=0), "pass", "pass", "pass"),
+    ("Pedal on DSP 0 and DSP 1, DSP 0's -> Full (C1: rule G)", [P], [P], Fu, dict(replace=0), "no", "no", "no"),
+    ("Pedal -> Full (avail), Pedal on DSP 1 (rule G)", [P], [P], Fu, dict(caller="avail", replace=0),
+     "no", "no", "no"),
+    ("Pedal + Lite 16 0x21, Pedal -> Full (C1: S2-F)", [P, L6_21], [], Fu, dict(replace=0), "pass", "no", "no"),
+    ("Pedal + A2 Lite, Pedal -> Full (C1: one Lite beside)", [P, L], [], Fu, dict(replace=0), "pass", "pass", "pass"),
     ("Lite 16 on DSP 0, add Full (avail)", [L6], [], Fu, dict(caller="avail"), "pass", "no", "pass"),
     ("Lite 14 on DSP 0, add Full (C1)", [L4], [], Fu, dict(), "pass", "no", "pass"),
     ("S2-F: Lite 16 0x21 on DSP 0, add Full (avail)", [L6_21], [], Fu, dict(caller="avail"), "pass", "no", "no"),
@@ -286,7 +298,7 @@ def test_layers_beside_full_is_on():
     kind = C.pre_kind(six)
     assert kind["layers_beside_full"] is True
     code = C.build_fn6a(BASE, HOOK, *SYMS, 1, **kind).assemble()
-    assert code == CODE["l", True] != CODE["l", False] and len(code) == 916
+    assert code == CODE["l", True] != CODE["l", False] and len(code) == 956
     assert C.build_fn6a(BASE, HOOK, *SYMS, 1, layer_symbols=(LY16, LY14), pedal_symbol=PED).assemble() == code
     CODE["tree"] = code
     for caller in ("avail", "c1"):
@@ -372,7 +384,7 @@ def test_pre_kind_names_the_lite_kind(monkeypatch):
     six = dict(F.FN6A_SYMBOLS, pedal=PED, l16=LY16, l14=LY14)
     assert set(six) == set(F.FN_ALL_PIDS)
     assert C.pre_kind(six) == dict(layer_symbols=(LY16, LY14), pedal_symbol=PED, layers_beside_full=True)
-    for sw, size in ((False, 928), (True, 916)):       # (144 B / 132 B more than the three-model PRE's 784)
+    for sw, size in ((False, 968), (True, 956)):       # (184 B / 172 B more than the three-model PRE's 784)
         monkeypatch.setattr(C, "PRE_LAYERS_BESIDE_FULL", sw)
         kind = C.pre_kind(six)
         assert kind["layers_beside_full"] is sw

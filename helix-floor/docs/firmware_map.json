@@ -16899,7 +16899,7 @@
   {
    "name": "FN_ALL_BLOCKS",
    "default": "True: a module constant (fn1_arm_facts.FN_ALL_BLOCKS), not an environment variable",
-   "what": "NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the engine, six models (their Table 1 rows, the 0x4f table's six blocks, PRE with the Lite kind, 916 B, the info module's room 428 B, the lite filter's blocks [380, 383, 768, 516, 572]). In force only through fn1_arm_facts.fn_all_blocks(): in a NAM Full build (NAM_FULL=1) of a lite profile (NAM_LITE_POOL), never in the Full-only fallback (NAM_FN_FULL_ONLY=1) nor without NAM Full. False: NAM Full's build is the three-model one, byte for byte",
+   "what": "NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the engine, six models (their Table 1 rows, the 0x4f table's six blocks, PRE with the Lite kind, 956 B, the info module's room 428 B, the lite filter's blocks [380, 383, 768, 516, 572]). In force only through fn1_arm_facts.fn_all_blocks(): in a NAM Full build (NAM_FULL=1) of a lite profile (NAM_LITE_POOL), never in the Full-only fallback (NAM_FN_FULL_ONLY=1) nor without NAM Full. False: NAM Full's build is the three-model one, byte for byte",
    "needs": [
     "NAM_FULL",
     "NAM_LITE_POOL"
