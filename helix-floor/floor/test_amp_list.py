@@ -3,7 +3,8 @@ writes them. Runs the stock boot scan (init and scan), the stock count / item ge
 stock reset pass, the boot stub, al_tick / al_fill over a made-up name cache, the assign stub with the IR filter's
 if_assign behind it, and Look A's far part (picture_of_name, the model grid's picture call) over a made-up icon
 store. Stand-ins: the assignment body, get_param and CORE_ADJUST (recorded), the store's nc_init and AFB's init,
-ui_addListenerNamed (recorded).
+ui_addListenerNamed (recorded), the card's sector read and its mutex's try and unlock (a made-up card: the icon store
+header's kind table, TestKinds).
 
 Needs two images (not in the repository), skipped without them:
   HX_FLOOR_HXF    the stock Helix_Floor_v3.80.0_0x7d01f5efb.hxf
@@ -45,6 +46,7 @@ JOYSTICK_RET = 0x28092649               # the joystick's call of the stub (0x280
 FILTER = settings.value_addr(61)        # IR/NAM Slot Filter
 PICTURE_OF_NAME, GRID_AT, GRID_END = 0x29F933FA, 0x29F91942, 0x29F9194A
 ICONS, SIDE, SECTORS = 0x29A00000, 36, 6
+EMMC_READ, TRYLOCK, MUNLOCK, CARD_MUTEX = 0x1000504C, 0x28156C90, 0x281569F8, 0x10080000
 KEPT = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10,
         UC_ARM_REG_R11)
 KINDS = {"lite": (2, 0), "l16": (2, 1), "l14": (2, 2), "pedal": (3, 0), "full": (1, 0)}
@@ -114,8 +116,10 @@ class Floor:
         self.calls, self.stubs, self.writes = [], {}, []
         self.cur = 1                                         # get_param's value
         self.body_ret = 0
+        self.card, self.busy, self.read_fails = {}, 0, False  # the card: {sector: 512 B} (else zeros); busy tries
         for a, f in ((BODY, self._body), (GET_PARAM, self._get), (ADJUST, self._adjust), (UI_ADD, self._uiadd),
-                     (0x28109CE8, self._zero), (0x28109A84, self._zero)):
+                     (0x28109CE8, self._zero), (0x28109A84, self._zero), (EMMC_READ, self._read),
+                     (TRYLOCK, self._trylock), (MUNLOCK, self._munlock)):
             self.stubs[a] = f
         u.hook_add(UC_HOOK_CODE, self._hook)
         u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, _: self.writes.append((a, n, v)))
@@ -158,6 +162,39 @@ class Floor:
         d = r3 - (1 << 32) if r3 >> 31 else r3
         self.calls.append(("adjust", r0, r1, struct.unpack("<iIB", self.rd(r2, 9)), d, self.rd(sp, 1)[0], sp % 8))
         self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def _read(self):
+        r0, r1, r2 = self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2)
+        self.calls.append(("read", r0, r1, r2))
+        if self.read_fails:
+            self.u.reg_write(UC_ARM_REG_R0, 0xFFFFFFFB)
+            return
+        self.u.mem_write(r0, b"".join(self.card.get(r1 + k, bytes(512)) for k in range(r2)))
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def _trylock(self):
+        self.calls.append(("trylock", self._regs(UC_ARM_REG_R0)[0]))
+        busy = self.busy > 0
+        self.busy -= busy
+        self.u.reg_write(UC_ARM_REG_R0, 0xFFFFFFFF if busy else 0)
+
+    def _munlock(self):
+        self.calls.append(("unlock", self._regs(UC_ARM_REG_R0)[0]))
+        self.u.reg_write(UC_ARM_REG_R0, 0)
+
+    def kinds(self, kinds=None, magic=b"HXPI", marker=380, raw=None):
+        """The card's icon store header (sectors 0..4): {number: kind byte} at 2176 (raw: the 128 bytes as given)."""
+        h = bytearray(al.KSECS * 512)
+        h[0:4] = magic
+        struct.pack_into("<HH", h, 4, SIDE, 1024)
+        struct.pack_into("<H", h, al.NAM_MARK, marker)
+        for k in range(128):
+            struct.pack_into("<H", h, 1920 + 2 * k, 0xFFFF)
+        tab = raw if raw is not None else bytes((kinds or {}).get(n, 0) for n in range(1, 129))
+        h[al.KIND_TAB:al.KIND_TAB + 128] = tab
+        for k in range(al.KSECS):
+            self.card[al.ICON_STORE + k] = bytes(h[512 * k:512 * (k + 1)])
+        return bytes(h)
 
     def _uiadd(self):
         r0, r1 = self._regs(UC_ARM_REG_R0, UC_ARM_REG_R1)
@@ -451,8 +488,11 @@ class TestFill(unittest.TestCase):
                 kinds.append("name")
             elif data <= a < data + al.D["LSN"]:
                 kinds.append("data")
+            elif data + al.D["KSTATE"] <= a < data + al.D["KINDS"] + al.MAXN:
+                kinds.append("kinds")                           # (al_kinds, before any entry)
             else:
                 self.fail(f"a write at {a:#x}")
+        self.assertNotIn("kinds", kinds[kinds.index("item"):])
         self.assertEqual(kinds[-3:], ["ptr", "count", "data"])
         self.assertNotIn("ptr", kinds[:-3])
         self.assertNotIn("count", kinds[:-3])
@@ -819,6 +859,146 @@ class TestRows(unittest.TestCase):
             self.assertEqual([u.reg_read(r) for r in (UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)],
                              [0x1111, 0x2222, 0x3333])
             self.assertEqual(u.reg_read(UC_ARM_REG_SP), STACK - 0x100)
+
+
+# kinds: 1 amp, 2 amp + cab, 3 pedal, 4 other, 0 not known; >4 junk (as 0)
+KIND_CAPS = {1: ("lite", 0, "NAMED", "Plexi", 1), 2: ("lite", 0, "NAMED", "Deluxe with cab", 2),
+             3: ("l16", 1, "NAMED", "Klon as A2 Lite", 3), 4: ("pedal", 0, "NAMED", "TS808 pedal file", 0),
+             5: ("lite", 0, "NAMED", "Leslie", 4), 6: ("lite", 0, "NAMED", "Unknown", 0), 7: ("l14", 2, "NAMED", "Junk", 9),
+             8: ("pedal", 0, "NAMED", "Pedal file, amp", 1), 9: ("lite", 0, "NONAME", "", 1),
+             10: ("full", 0, "NAMED", "A Full", 1), 11: ("pedal", 0, "NAMED", "Fuzz", 3)}
+KIND_ORDER = [1, 8, 9, 2, 3, 4, 11, 5, 6, 7]            # by group, then number (the Full: never an entry)
+KIND_GROUP = {1: 1, 8: 1, 9: 1, 2: 2, 3: 3, 4: 3, 11: 3, 5: 4, 6: 4, 7: 4}
+
+
+@NEED
+class TestKinds(unittest.TestCase):
+    """The icon store header's kind table (2176..2303, read from the card once by al_kinds): the captures by group,
+    then by number, each entry's group at +0x27; no table: the Lite captures, then the Pedal ones, +0x27 0."""
+
+    def floor(self, caps=None, **card):
+        f = Floor()
+        f.ready()
+        caps = KIND_CAPS if caps is None else caps
+        f.store({n: c[:4] for n, c in caps.items()})
+        if card.get("none") is None:
+            f.kinds({n: c[4] for n, c in caps.items()}, **{k: v for k, v in card.items() if k != "none"})
+        return f
+
+    def listed(self, f):
+        return [(it[0x29], it[al.KIND_AT]) for it in f.getter_items() if tuple(it[0x2A:0x2C]) == al.TAG]
+
+    def test_four_groups(self):
+        f = self.floor()
+        f.calls.clear()
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(self.listed(f), [(n, KIND_GROUP[n]) for n in KIND_ORDER])
+        its = f.getter_items()
+        self.assertEqual([pid_of(i) for i in its[len(KIND_ORDER):]], list(al.VISIBLE), "then the block types")
+        self.assertTrue(all(i[al.KIND_AT] == 0 for i in its[len(KIND_ORDER):]))
+        pid = {n: pid_of(i) for n, i in ((i[0x29], i) for i in its[:len(KIND_ORDER)])}
+        self.assertEqual((pid[3], pid[4], pid[8], pid[7]), (516, 768, 768, 572), "each by its file's block")
+        self.assertEqual([self.f_name(i) for i in its[:3]], ["Plexi", "Pedal file, amp", "Capture 9"])
+        self.assertEqual([f.long_name(k) for k in range(3)], ["Plexi", "Pedal file, amp", "Capture 9"])
+        self.assertEqual([c for c in f.calls if c[0] in ("trylock", "read", "unlock")],
+                         [("trylock", CARD_MUTEX), ("read", al.KBUF, al.ICON_STORE, al.KSECS), ("unlock", CARD_MUTEX)])
+        self.assertEqual((f.data("KSTATE"), f.data("KMODE")), (1, 1))
+        kinds = al.kind_table(f.kinds({n: c[4] for n, c in KIND_CAPS.items()}))
+        model = sorted(KIND_GROUP, key=lambda n: (al.group(kinds, n, KIND_CAPS[n][0] == "pedal"), n))
+        self.assertEqual(model, KIND_ORDER, "amp_list.group: the same rule")
+
+    @staticmethod
+    def f_name(it):
+        return name_of(it)
+
+    def test_empty_groups_and_only_one(self):
+        caps = {3: ("lite", 0, "NAMED", "A", 1), 9: ("lite", 0, "NAMED", "B", 4), 2: ("pedal", 0, "NAMED", "C", 0)}
+        f = self.floor(caps)
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(self.listed(f), [(3, 1), (2, 3), (9, 4)])
+        f = self.floor({5: ("pedal", 0, "NAMED", "Only a pedal", 0)})
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(self.listed(f), [(5, 0)], "every kind 0: no table, as before")
+        self.assertEqual(f.data("KMODE"), 0)
+
+    def test_no_table_as_before(self):
+        """No store, a wrong magic, the NAM marker 0, every byte 0 or junk, a failed read: the order of before"""
+        before = [1, 2, 3, 5, 6, 7, 9, 4, 8, 11]                    # the Lite captures by number, then the Pedals
+        cases = [dict(none=True), dict(magic=b"HXPC"), dict(marker=0), dict(raw=bytes(128)),
+                 dict(raw=bytes([5, 9, 0xFF, 200] * 32)), dict(read_fails=True)]
+        for kw in cases:
+            fails = kw.pop("read_fails", False)
+            f = self.floor(**kw)
+            f.read_fails = fails
+            self.assertEqual(f.fill(), 1, kw)
+            got = [(i[0x29], i[al.KIND_AT]) for i in f.getter_items()[:len(before)]]
+            self.assertEqual(got, [(n, 0) for n in before], kw)
+            self.assertEqual((f.data("KSTATE"), f.data("KMODE")), (1, 0), kw)
+
+    def test_read_once(self):
+        f = self.floor()
+        self.assertEqual(f.fill(), 1)
+        f.calls.clear()
+        f.w32(f.sym("al_data") + al.D["STATE"], 0)
+        f.kinds(raw=bytes(128))                                  # (a later change: read at the next boot)
+        f.w32(al.FOLDER_PTR, f.info["folder"])
+        f.w32(al.FOLDER_CNT, 5)
+        self.assertEqual(f.fill(), 1)
+        self.assertNotIn("read", [c[0] for c in f.calls])
+        self.assertEqual(self.listed(f), [(n, KIND_GROUP[n]) for n in KIND_ORDER])
+
+    def test_busy_card_waits_then_reads(self):
+        f = self.floor()
+        before = f.folder()
+        f.busy = 3
+        for _ in range(3):
+            self.assertEqual(f.fill(), 0, "the card busy: not now")
+            self.assertEqual(f.folder(), before)
+        self.assertNotIn("read", [c[0] for c in f.calls])
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(self.listed(f), [(n, KIND_GROUP[n]) for n in KIND_ORDER])
+
+    def test_busy_card_bounded(self):
+        """Busy for KBOUND tries: the list goes without the kinds (never unwritten)"""
+        f = self.floor()
+        f.busy = 10 ** 6
+        f.w32(f.sym("al_data") + al.D["KBUSY"], al.KBOUND - 2)
+        self.assertEqual(f.fill(), 0)
+        self.assertEqual(f.fill(), 1)
+        self.assertEqual(f.data("KMODE"), 0)
+        self.assertNotIn("read", [c[0] for c in f.calls])
+        self.assertEqual([i[al.KIND_AT] for i in f.getter_items()], [0] * len(f.getter_items()))
+
+    def test_tick_writes_the_list(self):
+        """Through al_tick (the UI tick), as at boot: busy once, then written"""
+        f = self.floor()
+        f.busy = 1
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual(f.data("STATE"), 0)
+        f.call(f.sym("al_tick"), 0, 0)
+        self.assertEqual(f.data("STATE"), 1)
+        self.assertEqual(self.listed(f), [(n, KIND_GROUP[n]) for n in KIND_ORDER])
+
+    def test_pick_from_each_group(self):
+        """The assign of each entry sets the Model to its own number, in the new order"""
+        f = self.floor()
+        self.assertEqual(f.fill(), 1)
+        for idx, n in enumerate(KIND_ORDER):
+            r, calls = TestAssign.run_assign(None, f, al.RETS[0], idx=idx, cur=200)
+            self.assertEqual(r, 0)
+            self.assertEqual(calls[-1][:5], ("adjust", CTX, BLOCK, (-2, 0, 0), n - 200), (idx, n))
+
+    def test_pictures_by_number_in_the_new_order(self):
+        """A capture with no picture (0xffff) and one with: each entry's own, whatever its place"""
+        f = self.floor()
+        self.assertEqual(f.fill(), 1)
+        TestPictures.icons(None, f, {4: 7, 2: 3})
+        p = f.folder()[0]
+        at = {n: k for k, n in enumerate(KIND_ORDER)}
+        grid = TestPictures.grid
+        self.assertEqual(grid(self, f, p + al.ISIZE * at[4]), (ICONS + 5120 + 7 * SECTORS * 512, SIDE))
+        self.assertEqual(grid(self, f, p + al.ISIZE * at[2]), (ICONS + 5120 + 3 * SECTORS * 512, SIDE))
+        self.assertEqual(grid(self, f, p + al.ISIZE * at[1])[0], 0, "no picture: as today")
 
 
 class TestAssembled(unittest.TestCase):

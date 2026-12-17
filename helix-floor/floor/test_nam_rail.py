@@ -2,8 +2,8 @@
 NAM_AMP_LIST builds, m4/look_a_nam.json), on a built image, with the stock's own code running: its view build
 (0x280cc1bc), its key routine (0x280cb231) and its turn routine (0x280cb749) behind Look A's, its rail, type and model
 fills, the amp list module's fill. Stubbed: the screen locks, the paint request, the selected block (DSP 0, a block
-of path 1), the favorites' store (three), the path query of the list view's scroll arrows, and the event post the
-types' column makes.
+of path 1), the favorites' store (three), the path query of the list view's scroll arrows, the event post the
+types' column makes, and the card's sector read and its mutex (the icon store header's kind table: TestKindTabs).
 
   HX_FLOOR_HXF=<stock 3.80 .hxf> HX_FLOOR_NAMRAIL=<NAM_AMP_LIST=1 --mix SMNLFIV build> python test_nam_rail.py
 
@@ -36,6 +36,9 @@ MODEL_TABLE, MODEL_COUNTS = 0x28134220, 0x28134350
 SEL, REPAINT = 0x281043E8, 0x2808A060
 LOCKS = (0x2808EE38, 0x2808EE44, 0x2808EE28, 0x2808EE50, 0x28156C78)
 BODY, GET_PARAM, ADJUST, UI_ADD = 0x28148908, 0x2813AAB8, 0x2814B134, 0x2808C1E4
+EMMC_READ, TRYLOCK, MUNLOCK = 0x1000504C, 0x28156C90, 0x281569F8
+TAB_NAMES = ("Amps", "Amp+Cab", "Pedals", "Other", "Blocks")    # nam_tab's values (look_panel.c nam_tab_names)
+AMPS, AMPCAB, PEDALS_TAB, OTHER, BLOCKS = range(5)
 UP, DOWN, LEFT, RIGHT = 8, 9, 10, 11
 RAIL = ["None", "Favorites", "Distortion", "Dynamics", "EQ", "Modulation", "Delay", "Reverb", "Pitch/Synth", "Filter",
         "Wah", "Amp+Cab", "Amp", "NAM", "Preamp", "Cab", "IR", "Volume/Pan", "Send/Return", "Looper"]
@@ -71,8 +74,19 @@ def entry0():
     return _E0[BUILD]
 
 
+def kind_header(kinds, marker=380):
+    """the icon store header's first five sectors: "HXPI", the NAM marker, kinds {number: kind} at 2176"""
+    h = bytearray(al.KSECS * 512)
+    h[0:4] = b"HXPI"
+    struct.pack_into("<HH", h, 4, 36, 1024)
+    struct.pack_into("<H", h, al.NAM_MARK, marker)
+    for n, k in kinds.items():
+        h[al.KIND_TAB + n - 1] = k
+    return bytes(h)
+
+
 class Floor:
-    def __init__(self, caps, bits=0xF, nam_bits=0x7):
+    def __init__(self, caps, bits=0xF, nam_bits=0x7, kinds=None):
         import hashlib
         im = entry0()
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -120,6 +134,11 @@ class Floor:
         self.stubs[GET_PARAM] = self.get
         self.stubs[ADJUST] = self.adjust
         self.stubs[UI_ADD] = self.zero
+        self.card = (kinds if isinstance(kinds, bytes) else kind_header(kinds) if kinds is not None   # the icon store
+                     else bytes(al.KSECS * 512))                                                      # header (or none)
+        self.stubs[EMMC_READ] = self.read
+        self.stubs[TRYLOCK] = self.zero
+        self.stubs[MUNLOCK] = self.zero
         self.writes = None
         u.hook_add(UC_HOOK_CODE, self.hook)
         u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, _: self.writes is not None and self.writes.append((a, n)))
@@ -163,6 +182,36 @@ class Floor:
         d = self.regs(4)[3]
         self.picks.append(("number", (d - (1 << 32) if d >> 31 else d) + self.cur))
         self.r0(0)
+
+    def read(self):
+        r0, r1, r2 = self.regs(3)
+        assert (r1, r2) == (al.ICON_STORE, al.KSECS)
+        self.u.mem_write(r0, self.card)
+        self.r0(0)
+
+    def tabs(self):
+        """the tabs the bar shows (nam_parts' way: those with entries), from the list as written"""
+        lst = self.nam_list()
+        kind = bool(lst) and lst[0][0x2A:0x2C] == bytes(al.TAG) and 1 <= lst[0][al.KIND_AT] <= 4
+        parts = []
+        for it in lst:
+            if it[0x2A:0x2C] != bytes(al.TAG):
+                t = OTHER if kind else BLOCKS
+            elif kind:
+                t = it[al.KIND_AT] - 1
+            else:
+                t = PEDALS_TAB if struct.unpack_from("<H", it, 12)[0] == 768 else AMPS
+            parts.append(t)
+        return [TAB_NAMES[t] for t in sorted(set(parts))], parts
+
+    def frame(self, path):
+        """FB0 (the screen frame the paint draws into) as a png"""
+        from PIL import Image
+        px = self.rd(FRAME, 800 * 480 * 2)
+        im = Image.new("RGB", (800, 480))
+        im.putdata([((v >> 10 & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v & 31) * 255 // 31)
+                    for v in struct.unpack("<%dH" % (800 * 480), px)])
+        im.save(path)
 
     def repaint(self):
         self.repaints += 1
@@ -297,10 +346,12 @@ LITES, PEDALS = [1, 3, 5, 8, 9, 11, 12, 13, 14, 15], [2, 7, 20, 21]
 @NEED
 class TestRail(unittest.TestCase):
     def test_list_order(self):
-        """The amp list writes the Lite captures, then the Pedal ones, then the block types: the tabs' parts"""
+        """The amp list writes the Lite captures, then the Pedal ones, then the block types: the tabs' parts (no kind
+        table on the card: Amps, Pedals, Blocks)"""
         f = Floor(CAPS)
         got = [it[0x29] if it[0x2A:0x2C] == bytes(al.TAG) else struct.unpack_from("<H", it, 12)[0] for it in f.nam_list()]
         self.assertEqual(got, LITES + PEDALS + [380, 383, 768, 516, 572])
+        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Blocks"])
 
     def test_rows_on_amp_and_on_nam(self):
         f = Floor(CAPS)
@@ -396,7 +447,7 @@ class TestRail(unittest.TestCase):
         self.assertEqual(s["col"], 1)
         self.assertEqual(f.u32(f.places["nam_tab"]), 0, "on Amps")
         f.key(RIGHT)
-        self.assertEqual(f.u32(f.places["nam_tab"]), 1)
+        self.assertEqual(f.u32(f.places["nam_tab"]), PEDALS_TAB)
         s = f.key(DOWN)
         self.assertEqual((s["col"], s["chosen"]), (2, len(LITES)), "Pedals: the first Pedal capture")
         item = f.nam_list()[s["chosen"]]
@@ -415,7 +466,7 @@ class TestRail(unittest.TestCase):
         f.key(RIGHT)
         f.key(RIGHT)
         f.key(RIGHT)                                                # no tab right of Blocks: stays
-        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+        self.assertEqual(f.u32(f.places["nam_tab"]), BLOCKS)
         s = f.key(DOWN)
         self.assertEqual(s["chosen"], len(LITES) + len(PEDALS), "Blocks: NAM A2 Lite")
         while f.state()["chosen"] >= 4:
@@ -534,10 +585,11 @@ class TestRail(unittest.TestCase):
         f.open(2, 12, 2, top=7)
         s = f.key(UP)
         self.assertEqual(s["col"], 1)
-        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+        self.assertEqual(f.u32(f.places["nam_tab"]), BLOCKS)
+        self.assertEqual(f.tabs()[0], ["Blocks"])
         f.key(RIGHT)
         f.key(LEFT)
-        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+        self.assertEqual(f.u32(f.places["nam_tab"]), BLOCKS)
 
     def test_rail_writes_only_its_widgets(self):
         """nam_rail (each paint) writes the rail's widgets (and their surfaces' marks) and its own words, nothing the
@@ -600,9 +652,10 @@ class TestRail(unittest.TestCase):
         f.key(RIGHT)
         f.key(UP)
         self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, 0))
-        for move, want_tab, want_paints in (((f.key, RIGHT), 1, 1), ((f.key, RIGHT), 2, 1), ((f.key, RIGHT), 2, 0),
-                                            ((f.turn, -1), 1, 1), ((f.turn, 1), 2, 1), ((f.turn, 1), 2, 0),
-                                            ((f.key, LEFT), 1, 1)):
+        P, B = PEDALS_TAB, BLOCKS                                   # (Amps, Pedals, Blocks: 0, 2, 4)
+        for move, want_tab, want_paints in (((f.key, RIGHT), P, 1), ((f.key, RIGHT), B, 1), ((f.key, RIGHT), B, 0),
+                                            ((f.turn, -1), P, 1), ((f.turn, 1), B, 1), ((f.turn, 1), B, 0),
+                                            ((f.key, LEFT), P, 1)):
             f.repaints = 0
             move[0](move[1])
             self.assertEqual(f.u32(f.places["nam_tab"]), want_tab, move)
@@ -695,6 +748,146 @@ class TestRail(unittest.TestCase):
         self.assertNotIn("NAM", [t for t, _, _ in f.rail()])
         f.key(DOWN)
         self.assertEqual((f.state()["cat"], f.state()["type"]), (13, 0))
+
+
+# the same captures with kinds (1 amp, 2 amp + cab, 3 pedal, 4 other, 0 not known; 9 junk): 2 is a Pedal file of kind
+# 0 (a pedal), 3 a pedal stored as Lite 16, 8 no picture (none in any test here), 13 junk
+KINDS = {1: 1, 2: 0, 3: 3, 5: 2, 7: 3, 8: 4, 9: 1, 11: 2, 12: 1, 13: 9, 14: 0, 15: 1, 20: 3, 21: 3}
+K_AMPS, K_CAB, K_PEDALS, K_OTHER = [1, 9, 12, 15], [5, 11], [2, 3, 7, 20, 21], [8, 13, 14]
+
+
+@NEED
+class TestKindTabs(unittest.TestCase):
+    """The kind table on the card: Amps, Amp+Cab, Pedals, Other (the captures of other / unknown kind, then the block
+    types); a tab with nothing in it hidden"""
+
+    def test_order_and_tabs(self):
+        f = Floor(CAPS, kinds=KINDS)
+        lst = f.nam_list()
+        got = [it[0x29] if it[0x2A:0x2C] == bytes(al.TAG) else struct.unpack_from("<H", it, 12)[0] for it in lst]
+        self.assertEqual(got, K_AMPS + K_CAB + K_PEDALS + K_OTHER + [380, 383, 768, 516, 572])
+        self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"])
+        pid = {it[0x29]: struct.unpack_from("<H", it, 12)[0] for it in lst if it[0x2A:0x2C] == bytes(al.TAG)}
+        self.assertEqual((pid[3], pid[2]), (516, 768), "a pedal stored as Lite 16 and a Pedal file of kind 0: Pedals")
+
+    @staticmethod
+    def to_tab(f, k):
+        """from the models up into the bar (on the card's tab), to the first tab by the turn (which stays in the bar),
+        then k tabs right"""
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
+        f.key(UP)
+        for _ in range(4):
+            f.turn(-1)
+        for _ in range(k):
+            f.key(RIGHT)
+        return f.u32(f.places["nam_tab"])
+
+    def walk(self, f):
+        """into NAM's models, then for each tab: up into the bar, along to it, down: [(tab, chosen entry)]"""
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        out, prev = [], None
+        for k in range(6):
+            t = self.to_tab(f, k)
+            if t == prev:                                           # no tab further right
+                break
+            prev = t
+            out.append((t, f.key(DOWN)["chosen"]))
+        return out
+
+    def test_tabs_jump_to_their_first(self):
+        f = Floor(CAPS, kinds=KINDS)
+        firsts = [0, len(K_AMPS), len(K_AMPS + K_CAB), len(K_AMPS + K_CAB + K_PEDALS)]
+        self.assertEqual(self.walk(f), list(zip((AMPS, AMPCAB, PEDALS_TAB, OTHER), firsts)))
+        self.to_tab(f, 3)
+        f.key(LEFT)
+        f.key(LEFT)
+        f.key(LEFT)
+        self.assertEqual(f.u32(f.places["nam_tab"]), AMPS)
+        s = f.key(LEFT)
+        self.assertEqual((s["col"], s["cat"], s["type"]), (0, 12, 2), "left of the first tab: the NAM row")
+
+    def test_hidden_empty_tabs(self):
+        """No Amp+Cab capture: right from Amps goes to Pedals; only amps: Amps and Other (the block types)"""
+        kinds = {n: (1 if k == 2 else k) for n, k in KINDS.items()}
+        f = Floor(CAPS, kinds=kinds)
+        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"])
+        self.assertEqual([t for t, _ in self.walk(f)], [AMPS, PEDALS_TAB, OTHER])
+        caps = {1: ("lite", "A"), 4: ("lite", "B")}
+        f = Floor(caps, kinds={1: 1, 4: 1})
+        self.assertEqual(f.tabs()[0], ["Amps", "Other"])
+        self.assertEqual(self.walk(f), [(AMPS, 0), (OTHER, 2)])
+
+    def test_up_from_a_card_lands_on_its_tab(self):
+        """Up from the list's first line: the bar on the card's own tab (one capture of each kind on that line)"""
+        caps, kinds = {1: ("lite", "Amp"), 3: ("l16", "Cab"), 5: ("lite", "Pedal"), 8: ("l14", "Other")}, {1: 1, 3: 2, 5: 3, 8: 4}
+        for i, want in enumerate((AMPS, AMPCAB, PEDALS_TAB, OTHER)):
+            f = Floor(caps, kinds=kinds)
+            f.open(2, 12, 2, top=7, chosen=i, mtop=0)
+            f.key(UP)
+            self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, want))
+
+    def test_picks_from_each_tab(self):
+        """The first card of each tab gives its block and its own number; Other's block types their block alone"""
+        f = Floor(CAPS, kinds=KINDS)
+        pid = {1: 380, 5: 380, 2: 768, 8: 572, 9: 380, 11: 380, 12: 380, 13: 380, 14: 380, 15: 380, 3: 516, 7: 768,
+               20: 768, 21: 768}
+        f.open(0, 12, 2, top=7)
+        f.cur = 99
+        f.key(RIGHT)
+        for k, first in ((1, K_CAB[0]), (2, K_PEDALS[0]), (3, K_OTHER[0]), (0, K_AMPS[0])):
+            self.to_tab(f, k)
+            f.picks.clear()
+            f.key(DOWN)
+            self.assertEqual(f.picks, [("block", pid[first]), ("number", first)], first)
+        # every capture card, in list order: its own number
+        for i, n in enumerate(K_AMPS + K_CAB + K_PEDALS + K_OTHER):
+            f.open(2, 12, 2, top=7, chosen=i, mtop=min(i - i % 4, len(f.nam_list()) - 8))
+            f.picks.clear()
+            f.cur = 99
+            s = f.key(LEFT if i % 4 else RIGHT)
+            j = s["chosen"]
+            it = f.nam_list()[j]
+            if it[0x2A:0x2C] == bytes(al.TAG):
+                self.assertEqual(f.picks[-1], ("number", it[0x29]), (i, j))
+
+    def test_full_pick_on_the_last_page(self):
+        """N = 31 by kind (24 amps, 2 pedals, then the five block types in Other): the jump to Other is the stock's last
+        page (N - 8), and the Full's pick keeps it there"""
+        caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
+        caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
+        f = Floor(caps, kinds={n: 1 for n in range(1, 25)})
+        n = len(f.nam_list())
+        self.assertEqual(n, 31)
+        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"])
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        f.key(UP)
+        f.key(RIGHT)
+        f.key(RIGHT)
+        self.assertEqual(f.u32(f.places["nam_tab"]), OTHER)
+        s = f.key(DOWN)
+        self.assertEqual((s["chosen"], s["mtop"]), (26, n - 8), "Other: NAM A2 Lite, the stock's last page")
+        f.picks.clear()
+        for key in (DOWN, LEFT, LEFT, LEFT):
+            s = f.key(key)
+        self.assertEqual((s["chosen"], s["mtop"]), (n - 4, n - 8), "on the Full")
+        self.assertEqual(f.picks[-1], ("block", 383))
+        self.assertEqual(TestRail.notice(f, n - 4)["mtop"], n - 8, "the stock's own placing leaves the page")
+
+    def test_junk_and_zero_tables(self):
+        """Junk bytes (above 4) count as 0; every byte 0 or junk, or no "HXPI", or the marker 0: the tabs of before"""
+        for card in (kind_header({n: 7 for n in CAPS}), kind_header({}), kind_header(KINDS, marker=0),
+                     b"HXPC" + kind_header(KINDS)[4:]):
+            f = Floor(CAPS, kinds=card)
+            self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Blocks"])
+            got = [it[0x29] for it in f.nam_list() if it[0x2A:0x2C] == bytes(al.TAG)]
+            self.assertEqual(got, LITES + PEDALS)
+        f = Floor(CAPS, kinds={1: 7, 9: 1})
+        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"],
+                         "one real kind: by kind; the Pedal files (0) in Pedals, the rest (junk, 0) in Other")
+        self.assertEqual(f.tabs()[1][:2], [AMPS, PEDALS_TAB])
 
 
 if __name__ == "__main__":
