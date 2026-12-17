@@ -114,6 +114,18 @@ class TestTrial(unittest.TestCase):
             ok, lines = live.reads(self.plan, u.read)
             self.assertFalse(ok, (kw, lines))
 
+    def test_off_writes_only_where_the_trial_is(self):
+        """Not on the unit (a restart undid it), or other bytes there (another image): `off` writes nothing."""
+        for poke in (None, lambda f: f.u.mem_write(al.ASSIGN_WORD, b"\x12\x34\x56\x78")):
+            f, u = self.unit()
+            if poke:
+                live.on(self.plan, u.read, u)
+                poke(f)
+                u.log.clear()
+            out = live.off(self.plan, u.read, u)
+            self.assertIn("nothing written", out[-1])
+            self.assertTrue(all(k == "read" for k, *_ in u.log))
+
     def test_fill_refused_writes_no_hook(self):
         f, u = self.unit()
         f.w32(T.MODELS_NODE, 1)                           # the browser opened between the reads and the call

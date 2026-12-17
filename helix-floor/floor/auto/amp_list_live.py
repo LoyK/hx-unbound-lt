@@ -24,8 +24,8 @@ answer: nothing is written.
 Writes (floor_poke; HX Edit closed, or through the link bridge): the module (bulk), read back; the veneers, read back;
 a call of al_fillnow in the editor's task (it checks the store, the home view and the folder again and writes the
 list once: the items, the pointer, the count last), read back; the assign stub's word (patch_atomic), read back;
-Look A's two calls (patch_atomic, interrupts masked for the few stores), read back. `off` writes the count first,
-then the pointer, the stub's word and the two calls, as the image has them.
+Look A's two calls (patch_atomic, interrupts masked for the few stores), read back. `off` first checks that the
+trial's module is on the unit (else nothing is written), then writes the count, the pointer, the stub's word and the two calls, as the image has them.
 
 The fill runs in the editor's task, not the UI tick the build uses: the UI task may be painting the browser then. A
 reader that took the old count (5) and the new pointer reads five whole entries; the items are written before the
@@ -193,7 +193,15 @@ def on(plan, rd, poke):
     return out
 
 
+def ours(plan, rd):
+    """Is this trial on the unit? `off` writes only then: the module's code at TBASE and the stub's word its hook."""
+    code = plan.syms["al_data"]
+    return rd(TBASE, code) == plan.module[:code] and rd(al.ASSIGN_WORD, 4) in (plan.stub_new, plan.stub_old)
+
+
 def off(plan, rd, poke):
+    if not ours(plan, rd):
+        return ["this trial is not on the unit (a restart has undone it, or another image runs): nothing written"]
     out = []
     for what, a, b in (("count", al.FOLDER_CNT, struct.pack("<I", plan.info["ntypes"])),
                        ("pointer", al.FOLDER_PTR, struct.pack("<I", plan.info["folder"])),
