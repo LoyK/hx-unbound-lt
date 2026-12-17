@@ -155,6 +155,27 @@ Known behaviour of the store (by design of this version, from the code):
   (`test_store_cmd.py` `test_two_ports`). The PC's bridge allowlist (`auto/hx/hx_ctl.py` `BRIDGE_COMMANDS`) does not
   send 0x13.
 
+**NAM amp list (experimental, `NAM_AMP_LIST=1`, off by default, not in the builder, not yet run on a Floor).** With it,
+Amp > NAM lists the store's captures by name: one entry per store number that holds a healthy Lite or Pedal capture,
+in number order, then the block types as before (NAM A2 Lite, NAM A2 Full, NAM Pedal, NAM Lite 16, NAM Lite 14), so a
+block can still be added with an empty store. Picking an entry inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal,
+by the capture's kind and layer count) and sets its Model to the entry's number, with the IR/NAM filter on or off and
+also over an existing block. Empty, damaged and NAM Full numbers get no entry; a name longer than 25 characters is
+cut at a word; a capture without a name shows as "Capture <n>". With Look A each entry shows its number's picture.
+How it works (`floor/amp_list.py`, `m4/amp_list.s`, `docs/FIRMWARE_MAP.md`):
+
+- The list is written once, after the store's name cache is complete, from a UI tick listener (the UI task, which also
+  runs the browser and its greying pass, so neither is halfway through), and only while the home view is shown and the
+  model list is hidden. The entries are copies of the folder's own items with the name and the store number added;
+  the folder's pointer word is written after them and its count word last. The items the boot scan saw are never
+  written, so every preset, HX Edit and the joystick find their blocks as before.
+- A store change after boot shows after a restart. Up to 123 captures are listed (128 entries with the block types).
+- Known limits of this step: the browser opened on a capture block highlights the first entry of its kind; the
+  joystick steps through entries as block types; in the list view two captures with the same name show the first
+  one's picture (the grid shows each its own).
+- `auto/amp_list_live.py` is a RAM trial for a Floor running the all-in-one build: reads first, a dry run unless
+  `--go`, undone by a restart.
+
 ## Install and recovery
 
 Install with Line 6 Updater (Offline Mode, choose the built file). The Updater's last page may show

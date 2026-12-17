@@ -3791,6 +3791,60 @@
    ],
    "evidence": "EMU",
    "evidence_note": "tests/test_bridge_port_firmware.py runs the built image's own init, port and session code with it (2026-12-06); bridge_port.apply checks the 10 KB still hold the stock copy (REGION_MD5); on a Floor 2026-12-07 the state word read 1 (port up), 21 free task slots; the reply lock (2026-12-07): tests/test_bridge_port_firmware.py runs Line 6's reply code from the built image as two tasks interleaved as the live mix (reproduced byte for byte with the flag off), not yet run on a Floor"
+  },
+  {
+   "id": "amp-list-module",
+   "space": "arm",
+   "owner": "amp-list",
+   "kind": "floating",
+   "what": "NAM amp list: 1,172 B (code, al_data: the list's address, the build's folder array and its anchors, the init it chains to, the assign stub's old target, stored_picture, the run-time state and the UI tick listener); added after Look A in the tables' hole, 1,024 B below the lowest module at the hole's top (room kept for the parked knob lock): 0x1001de20..0x1001e2b4 in SMNLFIV",
+   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "persist": "image",
+   "source": "helix-floor/floor/amp_list.py:239",
+   "evidence": "EMU",
+   "evidence_note": "placed and read back by amp_list.apply_l6ia in a build (2026-12-16); run in the emulator (test_amp_list.py), not yet on a Floor"
+  },
+  {
+   "id": "amp-list-items",
+   "space": "arm",
+   "owner": "amp-list",
+   "kind": "floating",
+   "what": "NAM amp list: the folder's entries, 128 x 48 B (6,144 B, zeros in the image), right below the module: 0x1001c620..0x1001de20 in SMNLFIV. al_fill writes them once (+0x29 the store number, +0x2a/+0x2b the tag 0xa1 0x5e), then the NAM folder's pointer word 0x281342e8 and its count word 0x28134418 last; the build's own folder array (the boot scan's anchors) is never written. In local SRAM below 0x10100000, which Look A's grid takes as a list address",
+   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "persist": "image",
+   "source": "helix-floor/floor/amp_list.py:239",
+   "evidence": "EMU",
+   "evidence_note": "placed and read back by amp_list.apply_l6ia in a build (2026-12-16); run in the emulator (test_amp_list.py), not yet on a Floor"
+  },
+  {
+   "id": "amp-list-veneers",
+   "space": "arm",
+   "start": "0x29fa1800",
+   "end": "0x29fa1810",
+   "owner": "amp-list",
+   "kind": "fixed",
+   "within": "sdram-top",
+   "what": "NAM amp list with Look A: two `ldr.w pc` veneers (to al_pic_r4 / al_pic_r3), a fifth part of Look A's reset copy; the far part's calls of stored_picture at 0x29f91946 (the model grid) and 0x29f9347c (picture_of_name) are rewritten in the image's copy of the far part to reach them. In the free SDRAM after Look A's graphic-EQ state, below the store's fallback range 0x29fa8000",
+   "when": "NAM_AMP_LIST=1 with Look A (L)",
+   "persist": "image",
+   "source": "helix-floor/floor/amp_list.py:61",
+   "evidence": "EMU",
+   "evidence_note": "placed and read back by amp_list.apply_l6ia in a build (2026-12-16); run in the emulator (test_amp_list.py), not yet on a Floor"
+  },
+  {
+   "id": "amp-list-trial",
+   "space": "arm",
+   "start": "0x28060000",
+   "end": "0x28062800",
+   "owner": "live-tools",
+   "kind": "fixed",
+   "within": "tables-sdram-zone",
+   "what": "auto/amp_list_live.py's RAM trial: the amp list module at 0x28060000 and its list at 0x28061000 (6,144 B), in the unused DSP-program copy, where floor_peek can read them back; checked to hold the image's bytes before it writes",
+   "when": "auto/amp_list_live.py on --go",
+   "persist": "runtime",
+   "source": "helix-floor/floor/auto/amp_list_live.py:45",
+   "evidence": "EMU",
+   "evidence_note": "test_amp_list_live.py against the emulator only; not run on a Floor"
   }
  ],
  "known_overlaps": [
@@ -5388,7 +5442,10 @@
    "source": "helix-floor/floor/ir_filter.py:77",
    "evidence": "STOCK",
    "evidence_note": "stock bytes asserted (STOCK); a first version (boot classification, HX Edit import, knob filtering) ran on a Floor (commit 99a3439, 2026-12-01), which hooks it had is not stated",
-   "stock_sha": "11b810841872a3e8"
+   "stock_sha": "11b810841872a3e8",
+   "shares_site_with": [
+    "amp-list-assign"
+   ]
   },
   {
    "id": "ir-filter-assign1",
@@ -6888,6 +6945,25 @@
    "evidence": "EMU",
    "evidence_note": "stock bytes and the whole stock reply code (0x280ed460..0x280ee19c, 0x280f3a98, 0x280f42f0: SHA-256) asserted by check_stock; EMU tests/test_bridge_port_firmware.py (two tasks replying at once, Line 6's code) and helix-floor/floor/test_bridge_port.py; not run on a Floor",
    "stock_sha": "7b9078f937bf2651"
+  },
+  {
+   "id": "amp-list-assign",
+   "space": "arm",
+   "addr": "0x28148a84",
+   "len": 8,
+   "stock": "movs r3,#0; b.w 0x28148908; nop (model assignment stub)",
+   "becomes": "its jump's word -> al_assign|1 (with the IR filter: the word after if_assign's ldr.w pc; without: ldr.w pc,[pc]; .word al_assign|1). From the browser's three calls (0x280ca494, 0x280caaae, 0x280cab8a) on an entry of ours: the body, then the Model set to the entry's number; every other call goes to the old target as it came",
+   "owner": "amp-list",
+   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/amp_list.py:47",
+   "evidence": "EMU",
+   "evidence_note": "stock bytes asserted (STOCK, or the IR filter's tramp); run in the emulator (test_amp_list.py), not yet on a Floor",
+   "shares_site_with": [
+    "ir-filter-assign"
+   ],
+   "stock_sha": "11b810841872a3e8"
   }
  ],
  "stock_symbols": [
@@ -15854,7 +15930,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1033",
+   "read_at": "helix-floor/floor/build_floor2.py:1036",
    "offline_evidence": "test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults)",
    "floor_evidence": "24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08"
   },
@@ -15876,7 +15952,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1044",
+   "read_at": "helix-floor/floor/build_floor2.py:1047",
    "offline_evidence": "test_stage_splash.py",
    "floor_evidence": "boot screen on the test Floor 2026-11-27 (git 09c84fe)"
   },
@@ -15895,7 +15971,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:181)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:202)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -16031,7 +16107,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1028",
+   "read_at": "helix-floor/floor/build_floor2.py:1031",
    "offline_evidence": "",
    "floor_evidence": "FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27"
   },
@@ -16044,7 +16120,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1030",
+   "read_at": "helix-floor/floor/build_floor2.py:1033",
    "offline_evidence": "",
    "floor_evidence": "44 in FOCUS26/27"
   },
@@ -16260,10 +16336,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1035-1037",
+   "read_at": "helix-floor/floor/build_floor2.py:1038-1040",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1035-1037"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1038-1040"
   },
   {
    "name": "NAM_DSP_OPT_WITHOUT",
@@ -16274,10 +16350,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1035-1037",
+   "read_at": "helix-floor/floor/build_floor2.py:1038-1040",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1035-1037"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1038-1040"
   },
   {
    "name": "NAM_MAX_STEADY",
@@ -16355,7 +16431,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:922",
+   "read_at": "helix-floor/floor/build_floor2.py:925",
    "offline_evidence": "",
    "floor_evidence": "meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16367,7 +16443,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:921",
+   "read_at": "helix-floor/floor/build_floor2.py:924",
    "offline_evidence": "",
    "floor_evidence": "diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16379,7 +16455,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:923",
+   "read_at": "helix-floor/floor/build_floor2.py:926",
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16391,7 +16467,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:924",
+   "read_at": "helix-floor/floor/build_floor2.py:927",
    "offline_evidence": "",
    "floor_evidence": "PROFILE PAIR 2026-11-11 (FINDINGS.md:826)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16403,7 +16479,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:925",
+   "read_at": "helix-floor/floor/build_floor2.py:928",
    "offline_evidence": "",
    "floor_evidence": "PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16415,7 +16491,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:926",
+   "read_at": "helix-floor/floor/build_floor2.py:929",
    "offline_evidence": "",
    "floor_evidence": "2026-11-10 (FINDINGS.md:801)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16427,7 +16503,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:927",
+   "read_at": "helix-floor/floor/build_floor2.py:930",
    "offline_evidence": "",
    "floor_evidence": "CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16439,7 +16515,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:907",
+   "read_at": "helix-floor/floor/build_floor2.py:910",
    "offline_evidence": "",
    "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:119-120)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16453,7 +16529,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1040",
+   "read_at": "helix-floor/floor/build_floor2.py:1043",
    "offline_evidence": "test_fn_release.py (test_store_dsp_opt)",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -17131,8 +17207,41 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:916",
+   "read_at": "helix-floor/floor/build_floor2.py:919",
    "offline_evidence": "test_fn_release.py",
+   "floor_evidence": ""
+  },
+  {
+   "name": "NAM_AMP_LIST",
+   "default": "off",
+   "what": "NAM amp list: Amp > NAM lists one entry per store number holding a healthy Lite or Pedal capture (number order, the capture's name), then the block types; picking one inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal by the capture's kind and layer class) and sets the Model to that number. Written once after the name cache is ready, from a UI tick listener while the model list is hidden; Look A shows each entry's picture by its number. Needs the store (C or F). Kept through --mix",
+   "needs": [],
+   "excludes": [],
+   "group": "experimental",
+   "read_at": "helix-floor/floor/build_floor2.py:1058",
+   "offline_evidence": "test_amp_list.py, test_amp_list_live.py",
+   "floor_evidence": "none yet"
+  },
+  {
+   "name": "HX_FLOOR_BUILD",
+   "default": "unset",
+   "what": "A built SMNLFIV image without NAM_AMP_LIST, for test_amp_list.py (which applies the amp list to it itself)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_amp_list.py:37",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
+   "name": "HX_FLOOR_TRIAL",
+   "default": "unset (HX_FLOOR_BUILD)",
+   "what": "The image a RAM trial of the amp list is for, for test_amp_list_live.py",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_amp_list_live.py:23",
+   "offline_evidence": "",
    "floor_evidence": ""
   }
  ],
@@ -17149,7 +17258,7 @@
    "order": 1,
    "script": "build_floor2.py flag gates",
    "entry_changed": [],
-   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:839-844)",
+   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:842-847)",
    "self_checks": "sys.exit",
    "in_builder": false
   },
@@ -17375,7 +17484,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:181"
+   "source": "helix-floor/README.md:202"
   },
   {
    "name": "savedadodo's 2026-11-20 image",

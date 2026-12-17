@@ -34,7 +34,6 @@ sys.path.insert(0, HERE)
 SRC = os.path.join(HERE, "m4", "amp_list.s")
 BIN = os.path.join(HERE, "m4", "amp_list.bin")
 SYMS = os.path.join(HERE, "m4", "amp_list.json")
-ENABLED = os.environ.get("NAM_AMP_LIST") == "1"
 SYMBOLS = ("al_init", "al_tick", "al_fill", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
            "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
 D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48)
