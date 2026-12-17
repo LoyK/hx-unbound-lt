@@ -1,0 +1,587 @@
+"""Emulator test of NAM as a row of Look A's category rail (look_panel.c built with -DNAM_RAIL: the far part of the
+NAM_AMP_LIST builds, m4/look_a_nam.json), on a built image, with the stock's own code running: its view build
+(0x280cc1bc), its key routine (0x280cb231) and its turn routine (0x280cb749) behind Look A's, its rail, type and model
+fills, the amp list module's fill. Stubbed: the screen locks, the paint request, the selected block (DSP 0, a block
+of path 1), the favorites' store (three), the path query of the list view's scroll arrows, and the event post the
+types' column makes.
+
+  HX_FLOOR_HXF=<stock 3.80 .hxf> HX_FLOOR_NAMRAIL=<NAM_AMP_LIST=1 --mix SMNLFIV build> python test_nam_rail.py
+
+Needs your own images (nothing of them is shipped).
+"""
+import json
+import os
+import struct
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import amp_list as al  # noqa: E402
+import look_panel as lp  # noqa: E402
+import nam_store as NS  # noqa: E402
+
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC  # noqa: E402
+
+STOCK_HXF = os.environ.get("HX_FLOOR_HXF")
+BUILD = os.environ.get("HX_FLOOR_NAMRAIL")
+NEED = unittest.skipUnless(STOCK_HXF and BUILD, "HX_FLOOR_HXF (stock) and HX_FLOOR_NAMRAIL (the build) not set")
+STACK, RET, EV, FRAME, OLD = 0x20080000, 0x20098000, 0x28700000, 0x285A3F50, 0x20098010
+VIEW, CATS, TYPES, MODELS = 0x28188EB8, 0x281897CC, 0x28189C14, 0x28189FF4
+CTOR, FILL_RAIL, FILL_TYPES, FILL_MODELS = 0x280CC1BC, 0x280C9490, 0x280C9658, 0x280C9798
+KEYS_STOCK, TURN_STOCK, TURN_SLOT, KEYS_SLOT = 0x280CB231, 0x280CB749, 0x28188EC0, 0x28188EDC
+TYPE_BITS, CAT_INFO = 0x284E6660, 0x280F87D4
+MODEL_TABLE, MODEL_COUNTS = 0x28134220, 0x28134350
+SEL, REPAINT = 0x281043E8, 0x2808A060
+LOCKS = (0x2808EE38, 0x2808EE44, 0x2808EE28, 0x2808EE50, 0x28156C78)
+BODY, GET_PARAM, ADJUST, UI_ADD = 0x28148908, 0x2813AAB8, 0x2814B134, 0x2808C1E4
+UP, DOWN, LEFT, RIGHT = 8, 9, 10, 11
+RAIL = ["None", "Favorites", "Distortion", "Dynamics", "EQ", "Modulation", "Delay", "Reverb", "Pitch/Synth", "Filter",
+        "Wah", "Amp+Cab", "Amp", "NAM", "Preamp", "Cab", "IR", "Volume/Pan", "Send/Return", "Looper"]
+NAM_ROW = 13
+
+
+def places():
+    with open(os.path.join(HERE, "m4", "look_a_nam.json"), encoding="utf-8") as fh:
+        man = json.load(fh)
+    return {k: int(v, 16) for k, v in man["places"].items()}, man["parts"]["far"]["md5"]
+
+
+_E0 = {}
+
+
+def entry0():
+    if BUILD not in _E0:
+        import stage_main as sm
+        data, _ = sm.pa.load_l6ia_from_any(BUILD)
+        _E0[BUILD] = sm.Image(sm.pa.get_entry_swapped(data, 0))
+    return _E0[BUILD]
+
+
+class Floor:
+    def __init__(self, caps, bits=0xF, nam_bits=0x7):
+        import hashlib
+        im = entry0()
+        self.places, far_md5 = places()
+        u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+        for b, s in ((0x10000000, 0x100000), (0x20000000, 0x100000), (0x28000000, 0x2000000), (0x50000000, 0x10000)):
+            u.mem_map(b, s)
+        for _, p, l, d, _ in im.segs:
+            u.mem_write(d, bytes(im.b[p:p + l]))
+        blob = al.look_blob(im)
+        for a, w, q in blob[1]:                          # Look A's reset copy, the amp list's veneers with it
+            u.mem_write(a, bytes(im.b[q:q + 4 * w]))
+        if os.environ.get("NAMRAIL_FRESH") == "1":            # (while working on look_panel.c: the parts as just built)
+            for a, path in ((lp.VA, lp.NAM_BIN), (lp.FAR_VA, lp.NAM_FAR_BIN)):
+                u.mem_write(a, open(path, "rb").read())
+        else:
+            far = [q for a, w, q in blob[1] if a == lp.FAR_VA][0]
+            w = [w for a, w, q in blob[1] if a == lp.FAR_VA][0]
+            assert hashlib.md5(im.b[far:far + 4 * w]).hexdigest() == far_md5, "not the NAM far part"
+        u.mem_write(RET, b"\x00\xbf\x00\xbf")
+        self.syms = al.load()[1]
+        self.base = self.u32(al.AL_VENEER + 4) - self.syms["al_pic_r4"] - 1
+        if os.environ.get("NAMRAIL_FRESH") == "1":            # the module's places in Look A: the fresh part's
+            d, pl = self.base + self.syms["al_data"], self.places
+            self.w32(d + al.D["SPIC"], pl["stored_picture"] | 1)
+            u.mem_write(d + al.D["NAMED"], struct.pack("<3I", pl["named"], pl["pictured"], pl["picture_of_name"] | 1))
+        u.mem_write(OLD, b"\x77\x20\x70\x47")                    # the stock's paint of the list: movs r0, #0x77; bx lr
+        u.mem_write(self.u32(0x28137B00) + 8, b"\x02")           # the app's ready byte
+        self.w32(al.FOLDER_CNT, 5)                               # the boot stub's hide_engine
+        self.stubs = {a: self.zero for a in LOCKS + (REPAINT, 0x280B2DD8, 0x280929F8, 0x28125F98, 0x28109CE8,
+                                                    0x28109A84)}
+        self.stubs[SEL] = self.sel
+        self.stubs[0x280B2114] = lambda: self.r0(0)              # favorites: none (their store is not run here)
+        self.stubs[0x280B20F0] = lambda: self.r0(0)
+        self.stubs[0x28124CC8] = lambda: self.r0(0xFFFFFFFF)     # the scroll arrows' path query: none
+        self.repaints = 0
+        self.stubs[REPAINT] = self.repaint
+        self.picks, self.cur = [], 1                             # the block's assign body / its number's get and adjust
+        self.stubs[BODY] = self.body
+        self.stubs[GET_PARAM] = self.get
+        self.stubs[ADJUST] = self.adjust
+        self.stubs[UI_ADD] = self.zero
+        self.writes = None
+        u.hook_add(UC_HOOK_CODE, self.hook)
+        u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, _: self.writes is not None and self.writes.append((a, n)))
+        for dsp in (0, 1):
+            for cat in range(19):
+                self.w32(TYPE_BITS + 4 * (19 * dsp + cat), nam_bits if cat == 12 else bits)
+        self.w32(lp.GRID_VALUE, 1)
+        self.store(caps)
+        self.w32(VIEW + 0x40, 0)
+        self.call(CTOR, VIEW, count=50_000_000)
+        self.w32(lp.VA + lp.OLD_MODELS_AT, OLD | 1)              # the stock's own paint of the list: not drawn here
+
+    # machinery
+    def hook(self, uc, addr, size, _):
+        f = self.stubs.get(addr)
+        if f:
+            f()
+            uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    def r0(self, v):
+        self.u.reg_write(UC_ARM_REG_R0, v & 0xFFFFFFFF)
+
+    def zero(self):
+        self.r0(0)
+
+    def regs(self, n):
+        return [self.u.reg_read(r) for r in (UC_ARM_REG_R0, 67, 68, 69)[:n]]
+
+    def body(self):
+        """the stock's assign of a model to the block (its model id from the key) as the cursor moves onto a card"""
+        r2 = self.regs(3)[2]
+        self.picks.append(("block", struct.unpack("<H", self.rd(r2 + 1, 2))[0]))
+        self.r0(0)
+
+    def get(self):
+        r3 = self.regs(4)[3]
+        self.u.mem_write(r3, bytes([2]) + struct.pack("<I", self.cur))
+        self.r0(0)
+
+    def adjust(self):
+        d = self.regs(4)[3]
+        self.picks.append(("number", (d - (1 << 32) if d >> 31 else d) + self.cur))
+        self.r0(0)
+
+    def repaint(self):
+        self.repaints += 1
+        self.r0(0)
+
+    def sel(self):
+        self.u.mem_write(self.u.reg_read(UC_ARM_REG_R0), b"\0")
+        self.r0(0)
+
+    def u32(self, a):
+        return struct.unpack("<I", self.u.mem_read(a, 4))[0]
+
+    def w32(self, a, v):
+        self.u.mem_write(a, struct.pack("<I", v & 0xFFFFFFFF))
+
+    def rd(self, a, n):
+        return bytes(self.u.mem_read(a, n))
+
+    def b(self, a):
+        return self.rd(a, 1)[0]
+
+    def call(self, fn, *args, count=80_000_000):
+        u = self.u
+        for r, v in zip((UC_ARM_REG_R0, 67, 68, 69), args):     # r0..r3
+            u.reg_write(r, v & 0xFFFFFFFF)
+        u.reg_write(UC_ARM_REG_SP, STACK)
+        u.reg_write(UC_ARM_REG_LR, RET | 1)
+        u.ctl_flush_tb()
+        u.emu_start(fn | 1, RET, count=count)
+        assert u.reg_read(UC_ARM_REG_PC) == RET, hex(u.reg_read(UC_ARM_REG_PC))
+        assert u.reg_read(UC_ARM_REG_SP) == STACK
+        return u.reg_read(UC_ARM_REG_R0)
+
+    # the store and the list
+    def store(self, caps):
+        for n in range(1, NS.NCAP + 1):
+            self.entry(n, NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["EMPTY"], "")
+        kinds = {"lite": (2, 0), "l16": (2, 1), "l14": (2, 2), "pedal": (3, 0)}
+        for n, (kind, name) in caps.items():
+            k, cls = kinds[kind]
+            self.entry(n, NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["NAMED"] | (k - 1) << 2 | cls << 4, name)
+        self.w32(NS.SB, NS.FN6C_MAGIC)
+        self.w32(NS.SB + NS.SB_OFF["TREADY"], 1)
+        self.w32(0x2818C21C, 1)
+        self.w32(0x28175358, 0)
+        self.u.mem_write(0x28185321, b"\x01")                   # the app started
+        if True:
+            assert self.call(self.base + self.syms["al_fill"]) == 1
+        self.w32(0x2818C21C, 0)
+        self.w32(0x28175358, 1)                                  # the model list shown
+
+    def entry(self, n, w, name):
+        self.u.mem_write(NS.TITLE + NS.TITLE_ENTRY * (n - 1), struct.pack("<I", w) + name.encode()[:59].ljust(60, b"\0"))
+
+    def nam_list(self):
+        e, n = self.u32(MODEL_TABLE + 4 * (4 * 12 + 2)), self.u32(MODEL_COUNTS + 4 * (4 * 12 + 2))
+        return [self.rd(e + 48 * i, 48) for i in range(n)]
+
+    # the list as the stock and Look A leave it
+    def open(self, col=0, cat=12, type_=0, top=None, chosen=0, mtop=0):
+        """the view as the stock's show leaves it: a column, a category and type, its pages; then its fills and a paint"""
+        v = VIEW
+        self.u.mem_write(v + 0x43, bytes([col]))
+        self.u.mem_write(v + 0x4F, bytes([cat, cat]))
+        self.u.mem_write(v + 0x51, bytes([type_, type_]))
+        top = max(0, min(cat - 4, 11)) if top is None else top
+        self.u.mem_write(v + 0x47, bytes([top]))
+        self.u.mem_write(v + 0x44, bytes([cat - top]))
+        self.u.mem_write(v + 0x49, bytes([mtop]))
+        self.w32(v + 0x54, chosen)
+        self.call(FILL_RAIL, v)
+        self.call(FILL_TYPES, v)
+        self.call(FILL_MODELS, v)
+        self.paint()
+
+    def paint(self):
+        """Look A's paint of the list (lp_models: its rail rows first), the frame not a screen one: nothing drawn"""
+        assert self.call(lp.VA + lp.MODELS_AT, FRAME, 0, 0, 0, count=400_000_000) == 0x77
+
+    def key(self, k, value=1):
+        self.u.mem_write(EV, struct.pack("<4BI", 1, k, 0, 0, value))
+        self.call(lp.VA + lp.KEYS_AT, EV, VIEW)
+        self.paint()
+        return self.state()
+
+    def turn(self, d):
+        self.u.mem_write(EV, struct.pack("<4Bi", 1, 7, 0, 0, d))
+        self.call(self.places["lp_turn"], EV, VIEW)
+        self.paint()
+        return self.state()
+
+    def state(self):
+        return dict(col=self.b(VIEW + 0x43), cat=self.b(VIEW + 0x4F), type=self.b(VIEW + 0x51),
+                    chosen=self.u32(VIEW + 0x54), mtop=self.b(VIEW + 0x49))
+
+    def rail(self):
+        """the eight rows: (text, bold, colour)"""
+        out = []
+        for i in range(8):
+            w = CATS + 0x30 * i
+            p = self.u32(w)
+            out.append((self.rd(p, 26).split(b"\0")[0].decode(), self.b(w + 0x18) == 1, self.u32(w + 0x1C) & 0xFFFFFF))
+        return out
+
+    def chosen_row(self):
+        rows = [t for t, bold, _ in self.rail() if bold]
+        assert len(rows) == 1, self.rail()
+        return rows[0]
+
+    def bar(self):
+        """the bar's texts as Look A's type buttons would draw them: via its own decision (see type_buttons)"""
+        out = []
+        for i in range(4):
+            w = TYPES + 0x30 * i
+            p = self.u32(w)
+            out.append(self.rd(p, 20).split(b"\0")[0].decode() if self.b(w + 0x2A) == 1 and 0x28000000 <= p < 0x2A000000
+                       else "")
+        return out
+
+    def colour(self, cat, fits=True):
+        return self.u32(CAT_INFO + 0x2C * cat + (0x1C if fits else 0x20)) & 0xFFFFFF
+
+
+CAPS = {1: ("lite", "Plexi Bright"), 2: ("pedal", "Klon"), 3: ("l16", "Deluxe"), 5: ("lite", "JCM800"),
+        7: ("pedal", "TS808"), 8: ("l14", "AC30"), 9: ("lite", "Bassman"), 11: ("lite", "5150"),
+        12: ("lite", "Dumble"), 13: ("lite", "Mark IV"), 14: ("lite", "Two Rock"), 15: ("lite", "Matchless"),
+        20: ("pedal", "Fuzz Face"), 21: ("pedal", "Rat")}
+# the list: Lite captures by number (10), then Pedal (4), then the five block types
+LITES, PEDALS = [1, 3, 5, 8, 9, 11, 12, 13, 14, 15], [2, 7, 20, 21]
+
+
+@NEED
+class TestRail(unittest.TestCase):
+    def test_list_order(self):
+        """The amp list writes the Lite captures, then the Pedal ones, then the block types: the tabs' parts"""
+        f = Floor(CAPS)
+        got = [it[0x29] if it[0x2A:0x2C] == bytes(al.TAG) else struct.unpack_from("<H", it, 12)[0] for it in f.nam_list()]
+        self.assertEqual(got, LITES + PEDALS + [380, 383, 768, 516, 572])
+
+    def test_rows_on_amp_and_on_nam(self):
+        f = Floor(CAPS)
+        f.open(0, 12, 0, top=5)
+        self.assertEqual([t for t, _, _ in f.rail()], RAIL[5:13])
+        self.assertEqual(f.chosen_row(), "Amp")
+        f.open(0, 12, 2, top=7)
+        self.assertEqual([t for t, _, _ in f.rail()], RAIL[7:15])
+        self.assertEqual(f.chosen_row(), "NAM")
+        nam = f.rail()[NAM_ROW - 7]
+        self.assertEqual(nam, ("NAM", True, f.colour(12)), "NAM: Amp's colour")
+        f.open(0, 13, 0, top=7)                                     # Preamp: one row lower than the stock has it
+        self.assertEqual([t for t, _, _ in f.rail()], RAIL[7:15])
+        self.assertEqual(f.chosen_row(), "Preamp")
+
+    def test_joystick_through_the_whole_rail(self):
+        """Down from None to Looper and back up, one row a press, over the page turns: every row once, NAM after Amp"""
+        f = Floor(CAPS)
+        f.open(0, 0, 0, top=0)
+        seen = [f.chosen_row()]
+        for _ in range(25):
+            f.key(DOWN)
+            if f.chosen_row() != seen[-1]:
+                seen.append(f.chosen_row())
+            rows = [t for t, _, _ in f.rail()]
+            k = RAIL.index(rows[0])
+            self.assertEqual(rows, RAIL[k:k + 8], "the rail: eight rows in order")
+            self.assertIn(f.chosen_row(), rows)
+        self.assertEqual(seen, [r for r in RAIL if r != "Favorites"], "(no favorites here: the stock steps over it)")
+        self.assertEqual(f.state()["col"], 0)
+        back = [f.chosen_row()]
+        for _ in range(25):
+            f.key(UP)
+            if f.chosen_row() != back[-1]:
+                back.append(f.chosen_row())
+            rows = [t for t, _, _ in f.rail()]
+            k = RAIL.index(rows[0])
+            self.assertEqual(rows, RAIL[k:k + 8])
+        self.assertEqual(back, [r for r in RAIL if r != "Favorites"][::-1])
+
+    def test_stock_state_on_each_row(self):
+        """What the stock sees: Amp is (12, 0), NAM (12, 2), Preamp 13; nothing else of the view is ours"""
+        f = Floor(CAPS)
+        f.open(0, 11, 0, top=4)
+        f.key(DOWN)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (12, 0))
+        f.key(DOWN)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (12, 2))
+        self.assertEqual(f.state()["col"], 0)
+        f.key(DOWN)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (13, 0))
+        f.key(UP)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (12, 2), "up from Preamp: NAM")
+        f.key(UP)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (12, 0), "up from NAM: Amp")
+
+    def test_turn_both_ways_fast(self):
+        """The joystick's turn steps the rail like up and down, a step an event, fast turns (big steps) too"""
+        f = Floor(CAPS)
+        f.open(0, 10, 0, top=3)
+        seen = [f.chosen_row()]
+        for d in (1, 3, 2, 5, 1):
+            f.turn(d)
+            seen.append(f.chosen_row())
+        self.assertEqual(seen, ["Wah", "Amp+Cab", "Amp", "NAM", "Preamp", "Cab"])
+        for d in (-4, -1, -2, -9):
+            f.turn(d)
+            seen.append(f.chosen_row())
+        self.assertEqual(seen[6:], ["Preamp", "NAM", "Amp", "Amp+Cab"])
+
+    def test_right_into_the_models_and_back(self):
+        """Right from NAM: NAM's models (the first card chosen); left from the first column: the NAM row, not Amp"""
+        f = Floor(CAPS)
+        f.open(0, 12, 2, top=7)
+        s = f.key(RIGHT)
+        self.assertEqual((s["col"], s["cat"], s["type"]), (2, 12, 2))
+        s = f.key(LEFT)
+        self.assertEqual((s["col"], s["cat"], s["type"]), (0, 12, 2))
+        self.assertEqual(f.chosen_row(), "NAM")
+        f.open(0, 12, 0, top=7)
+        s = f.key(RIGHT)
+        self.assertEqual((s["col"], s["type"]), (2, 0), "from Amp: the Guitar amps")
+        s = f.key(LEFT)
+        self.assertEqual(f.chosen_row(), "Amp")
+
+    def test_tabs(self):
+        """Up from the first line: the bar, on the choice's tab; left / right along the tabs; down: the tab's first
+        entry chosen by the stock's own step; left of the first tab: the NAM row"""
+        f = Floor(CAPS)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        s = f.key(UP)
+        self.assertEqual(s["col"], 1)
+        self.assertEqual(f.u32(f.places["nam_tab"]), 0, "on Amps")
+        f.key(RIGHT)
+        self.assertEqual(f.u32(f.places["nam_tab"]), 1)
+        s = f.key(DOWN)
+        self.assertEqual((s["col"], s["chosen"]), (2, len(LITES)), "Pedals: the first Pedal capture")
+        item = f.nam_list()[s["chosen"]]
+        self.assertEqual((item[0x29], struct.unpack_from("<H", item, 12)[0]), (PEDALS[0], 768))
+        self.assertEqual(s["mtop"] % 4, 0)
+        self.assertLessEqual(s["mtop"], s["chosen"])
+        self.assertLess(s["chosen"], s["mtop"] + 8)
+        # up from a line that is not the first: the stock's step up
+        s = f.key(UP)
+        self.assertEqual((s["col"], s["chosen"]), (2, len(LITES) - 4))
+        # to Blocks from the bar: first back to the first line
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
+        f.key(UP)
+        self.assertEqual(f.state()["col"], 1)
+        f.key(RIGHT)
+        f.key(RIGHT)
+        f.key(RIGHT)                                                # no tab right of Blocks: stays
+        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+        s = f.key(DOWN)
+        self.assertEqual(s["chosen"], len(LITES) + len(PEDALS), "Blocks: NAM A2 Lite")
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
+        f.key(UP)
+        f.key(LEFT)
+        f.key(LEFT)
+        self.assertEqual(f.u32(f.places["nam_tab"]), 0)
+        s = f.key(LEFT)
+        self.assertEqual((s["col"], s["cat"], s["type"]), (0, 12, 2), "left of the first tab: the NAM row")
+        self.assertEqual(f.chosen_row(), "NAM")
+
+    def test_picks_from_each_tab(self):
+        """The cursor on a card gives the block the stock's own assign: a Lite capture the A2 Lite / Lite 16 / 14
+        block and its number, a Pedal capture the Pedal block and its number, a block type that block alone"""
+        f = Floor(CAPS)
+        f.open(0, 12, 2, top=7)
+        f.cur = 99                                                  # the block's number before: not one of these
+        f.picks.clear()
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("block", 380), ("number", 1)], "into NAM: its first card, capture 1")
+        lite_pid = {1: 380, 3: 516, 5: 380, 8: 572, 9: 380, 11: 380, 12: 380, 13: 380, 14: 380, 15: 380}
+        for i in range(1, 4):
+            f.picks.clear()
+            f.key(RIGHT)
+            self.assertEqual(f.state()["chosen"], i)
+            self.assertEqual(f.picks, [("block", lite_pid[LITES[i]]), ("number", LITES[i])])
+        f.key(UP)                                                   # the bar, then Pedals, down
+        f.key(RIGHT)
+        f.picks.clear()
+        f.key(DOWN)
+        self.assertEqual(f.picks, [("block", 768), ("number", PEDALS[0])])
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
+        f.key(UP)                                                   # the bar: on Amps (the card's tab), then Blocks
+        self.assertEqual(f.u32(f.places["nam_tab"]), 0)
+        f.key(RIGHT)
+        f.key(RIGHT)
+        f.picks.clear()
+        f.key(DOWN)
+        self.assertEqual(f.state()["chosen"], len(LITES) + len(PEDALS))
+        self.assertEqual(f.picks, [("block", 380)], "Blocks: the A2 Lite block, no number set")
+        # the grid's rows of four start at a multiple of four (14 is a row's third card): right, down (to the last),
+        # then left along the next row
+        for key, pid in ((RIGHT, 383), (DOWN, 572), (LEFT, 516), (LEFT, 768)):
+            f.picks.clear()
+            f.key(key)
+            self.assertEqual(f.picks, [("block", pid)], (key, f.state()))
+
+    def test_cancel_leaves_nothing(self):
+        """Up and down the rail across NAM and into the bar picks nothing; leaving (the view hidden) writes nothing
+        of ours in the view and nothing else"""
+        f = Floor(CAPS)
+        f.open(0, 11, 0, top=6)
+        f.picks.clear()
+        for k in (DOWN, DOWN, DOWN, UP, UP, UP):
+            f.key(k)
+        f.turn(2)
+        f.turn(-2)
+        self.assertEqual(f.picks, [])
+
+    def test_amp_bar_has_no_nam(self):
+        """On Amp the types are Guitar and Bass: right of Bass is nothing, the turn does not go there either"""
+        f = Floor(CAPS)
+        f.open(1, 12, 0, top=7)
+        s = f.key(RIGHT)
+        self.assertEqual(s["type"], 1)
+        s = f.key(RIGHT)
+        self.assertEqual((s["col"], s["type"]), (1, 1), "nothing right of Bass")
+        s = f.turn(1)
+        self.assertEqual((s["col"], s["type"]), (1, 1))
+        s = f.turn(-1)
+        self.assertEqual(s["type"], 0)
+        self.assertEqual(f.chosen_row(), "Amp")
+
+    def test_more_than_eight_in_a_tab_and_pages(self):
+        """Ten Lite captures: down past the second line pages the models; up again; the rail does not move"""
+        f = Floor(CAPS)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        rail = f.rail()
+        for want in (4, 8, 12):
+            s = f.key(DOWN)
+            self.assertEqual(s["chosen"], want)
+            self.assertLessEqual(s["mtop"], s["chosen"])
+            self.assertLess(s["chosen"], s["mtop"] + 8)
+        self.assertEqual(f.rail(), rail)
+
+    def test_no_room_for_nam(self):
+        """No room for a NAM block on the DSP: the NAM row grey and stepped over; no room for Guitar / Bass amps
+        but for NAM: Amp grey, down onto NAM"""
+        f = Floor(CAPS, nam_bits=0x3)
+        f.open(0, 11, 0, top=7)
+        f.key(DOWN)
+        self.assertEqual(f.chosen_row(), "Amp")
+        nam = [r for r in f.rail() if r[0] == "NAM"][0]
+        self.assertEqual(nam[2], f.colour(12, False), "NAM grey")
+        f.key(DOWN)
+        self.assertEqual(f.chosen_row(), "Preamp")
+        f.key(UP)
+        self.assertEqual(f.chosen_row(), "Amp")
+        f = Floor(CAPS, nam_bits=0x4)
+        f.open(0, 11, 0, top=7)
+        amp = [r for r in f.rail() if r[0] == "Amp"][0]
+        self.assertEqual(amp[2], f.colour(12, False), "Amp grey")
+        f.key(DOWN)
+        self.assertEqual((f.chosen_row(), f.state()["type"]), ("NAM", 2))
+        f.key(UP)
+        self.assertEqual(f.chosen_row(), "Amp+Cab", "Amp has no room: up from NAM steps over it")
+
+    def test_empty_store(self):
+        """No captures: NAM lists the five block types, one tab (Blocks)"""
+        f = Floor({})
+        self.assertEqual([struct.unpack_from("<H", it, 12)[0] for it in f.nam_list()], [380, 383, 768, 516, 572])
+        f.open(2, 12, 2, top=7)
+        s = f.key(UP)
+        self.assertEqual(s["col"], 1)
+        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+        f.key(RIGHT)
+        f.key(LEFT)
+        self.assertEqual(f.u32(f.places["nam_tab"]), 2)
+
+    def test_rail_writes_only_its_widgets(self):
+        """nam_rail (each paint) writes the rail's widgets (and their surfaces' marks) and its own words, nothing the
+        stock keeps in the view, nothing of a preset; a second paint writes nothing"""
+        f = Floor(CAPS)
+        f.open(0, 13, 0, top=7)
+        f.u.mem_write(VIEW + 0x47, bytes([6]))                      # the stock's page turned
+        f.writes = []
+        f.call(f.places["nam_rail"])
+        view_words = [a for a, n in f.writes if VIEW <= a < VIEW + 0x5C]
+        self.assertEqual(view_words, [], [hex(a) for a in view_words])
+        assert f.writes, "the rows were rewritten"
+        f.writes = []
+        f.call(f.places["nam_rail"])
+        ours = range(f.places["nam_tab"] - 0x40, f.places["nam_top"] + 0x40)       # its own words (the same values)
+        self.assertEqual([a for a, n in f.writes if not STACK - 0x1000 <= a < STACK and a not in ours], [],
+                         "a second paint: nothing")
+        f.writes = None
+
+    def test_page_turn_marks_every_changed_row(self):
+        """Paging the rail both ways (from Looper up to None and back): each row that shows another category, colour
+        or mark is set anew (its picture, text and colour setters), so the stock draws it again; no row keeps an old
+        one"""
+        f = Floor(CAPS)
+        f.open(0, 18, 0, top=11)
+        calls = []
+        for at, kind in ((0x2808E390, "text"), (0x2808E3C4, "colour"), (0x2808E8AC, "picture")):
+            f.u.hook_add(UC_HOOK_CODE, lambda uc, a, n, k: calls.append((k, uc.reg_read(67))), kind, at, at)
+        turned = 0
+        for key in [UP] * 19 + [DOWN] * 19:
+            before = f.rail()
+            calls.clear()
+            f.key(key)
+            after = f.rail()
+            k = RAIL.index(after[0][0])
+            self.assertEqual([t for t, _, _ in after], RAIL[k:k + 8])
+            for i in range(8):
+                if before[i] != after[i]:
+                    for kind in ("text", "colour", "picture"):
+                        self.assertIn((kind, i), calls, (key, i, before[i], after[i]))
+            turned += before[0][0] != after[0][0]
+        self.assertGreaterEqual(turned, 20, "the rail paged")
+
+    def test_open_on_a_nam_block_and_a_guitar_amp(self):
+        """The stock opens the list on the block's category and type: on a NAM block the NAM row is the marked one, on
+        a Guitar amp Amp"""
+        f = Floor(CAPS)
+        f.open(2, 12, 2, top=8, chosen=len(LITES))
+        self.assertEqual(f.chosen_row(), "NAM")
+        f.open(2, 12, 0, top=8)
+        self.assertEqual(f.chosen_row(), "Amp")
+        f.open(2, 12, 1, top=8)
+        self.assertEqual(f.chosen_row(), "Amp")
+
+    def test_list_view_is_the_stocks(self):
+        """With the grid off (the list view) the rail is the stock's: no NAM row, Amp > NAM as before"""
+        f = Floor(CAPS)
+        f.w32(lp.GRID_VALUE, 0)
+        f.open(0, 12, 2, top=7)
+        self.assertNotIn("NAM", [t for t, _, _ in f.rail()])
+        f.key(DOWN)
+        self.assertEqual((f.state()["cat"], f.state()["type"]), (13, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -65,9 +65,6 @@
 .equ MODELS, 0x28189FF4             @ its eight model rows' text widgets, 0x30 apart: +0 the string
 .equ MODEL_TABLE, 0x28134220        @ the lists' pointers (19 x 4), their counts 0x130 on
 .equ SEL_BLOCK, 0x281043E9          @ (&which): the selected block, its DSP in the low byte (as Look A and the stock)
-.equ NAMED, 0x10090EE4              @ Look A's named[8] and pictured[8] (its pinned far part's row_name uses them)
-.equ PICTURED, 0x10090E44
-.equ PON, 0x29F933FB                @ Look A's picture_of_name(name)
 .equ D_ITEMS, 0                     @ al_data's words
 .equ D_ANCHOR, 4
 .equ D_NTYPES, 8
@@ -79,6 +76,9 @@
 .equ D_COUNT, 44
 .equ D_LSN, 48                      @ the listener (0x1c bytes)
 .equ D_NAMES, 76                    @ NAMES (MAXN x 26 B), the build's
+.equ D_NAMED, 80                    @ Look A's named[8] and pictured[8] (its row_name keeps them) and its
+.equ D_PICTURED, 84                 @ picture_of_name(name): the build's, as its far part has them
+.equ D_PON, 88
 
     .text
     .align 2
@@ -122,7 +122,7 @@ al_tick:                            @ (event, ctx)
 @ al_fill() -> r0: 0 not now, 1 written (or no capture: nothing written), 2 the folder is not the build's
 al_fill:
     push {r4-r11, lr}
-    sub sp, #68                     @ the name (64 B)
+    sub sp, #76                     @ the name (64 B); sp+68 the pass: 0 the Lite captures, 1 the Pedal captures
     adr.w r8, al_data
     ldr r0, =SB
     ldr r1, [r0]
@@ -151,6 +151,8 @@ al_fill:
     bne f_off
     ldr r7, [r8, #D_ITEMS]
     movs r6, #0                     @ entries written
+    str r6, [sp, #68]
+f_pass:
     movs r4, #1                     @ the store number
     ldr r5, =TITLE
 f_loop:
@@ -166,6 +168,10 @@ f_loop:
 f_ok:
     ubfx r0, r9, #2, #2             @ kind - 1: 0 Full, 1 Lite, 2 Pedal
     ubfx r1, r9, #4, #2             @ the layer class: 0, 1 (16), 2 (14)
+    ldr r2, [sp, #68]
+    adds r2, #1
+    cmp r0, r2
+    bne f_next                      @ not this pass's kind
     cmp r0, #1
     bne 1f
     cmp r1, #3
@@ -277,6 +283,11 @@ f_next:
     adds r5, #64
     cmp r4, #(MAXN + 1)
     blo f_loop
+    ldr r0, [sp, #68]
+    cbnz r0, f_full
+    movs r0, #1
+    str r0, [sp, #68]
+    b f_pass
 f_full:
     movs r0, #1
     cbz r6, f_ret                   @ no capture: the folder as it is
@@ -303,7 +314,7 @@ f_full:
     str r6, [r8, #D_COUNT]
     movs r0, #1
 f_ret:
-    add sp, #68
+    add sp, #76
     pop {r4-r11, pc}
 f_not:
     movs r0, #0
@@ -610,7 +621,8 @@ al_row:                             @ (row i, &hash) -> its name, 0 none: Look A
     add r7, r7, r7, lsl #5
     add r7, r0
     add r7, r7, #0x5E00
-4:  ldr r0, =NAMED
+4:  adr.w r3, al_data
+    ldr r0, [r3, #D_NAMED]
     ldr r1, [r0, r5, lsl #2]
     cmp r1, r7
     beq 6f
@@ -618,7 +630,8 @@ al_row:                             @ (row i, &hash) -> its name, 0 none: Look A
     cmp r8, #0
     bne 5f
     mov r0, r4
-    ldr r3, =PON
+    adr.w r3, al_data
+    ldr r3, [r3, #D_PON]
     blx r3
     b 7f
 5:  ldrh r0, [r8, #0xc]             @ ours: the picture of its number
@@ -631,7 +644,8 @@ al_row:                             @ (row i, &hash) -> its name, 0 none: Look A
     cmp r1, #36
     it ne
     movne r0, #0
-7:  ldr r1, =PICTURED
+7:  adr.w r1, al_data
+    ldr r1, [r1, #D_PICTURED]
     str r0, [r1, r5, lsl #2]
 6:  str r7, [r6]
     mov r0, r4
@@ -680,6 +694,6 @@ al_cap:
 al_trim:
     .asciz " -_,/("
     .align 2
-al_data:                            @ the build writes D_ITEMS .. D_ANC + 12 and D_NAMES; the rest run time
-    .space 48 + 0x1c + 4
+al_data:                            @ the build writes D_ITEMS .. D_ANC + 12 and D_NAMES .. D_PON; the rest run time
+    .space 48 + 0x1c + 16
 al_end:

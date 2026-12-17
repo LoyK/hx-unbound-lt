@@ -179,9 +179,19 @@ How it works (`floor/amp_list.py`, `m4/amp_list.s`, `docs/FIRMWARE_MAP.md`):
 - With Look A, its row_name and the preview's name go through the module: a row whose text is one of the list's
   entries (checked against the entry the browser holds) takes that entry's long name and its number's picture; every
   other row is as before. The stock models' names are 16 characters or fewer and look as before.
-- Known limits of this step: the browser opened on a capture block highlights the first entry of its kind; the
-  joystick steps through entries as block types; the captures share Amp > NAM with the block types (a category of
-  their own is a later step).
+- The list is ordered Lite captures, Pedal captures, then the block types.
+- NAM as its own row (with Look A's grid): the builds with `NAM_AMP_LIST=1` take Look A's two parts from
+  `m4/look_a_nam.json` (`look_panel.c` built with `-DNAM_RAIL`, `python floor/look_panel.py --nam`; the default parts
+  and every build without the switch are unchanged). The rail reads "... Amp+Cab, Amp, NAM, Preamp ...": "NAM" is
+  Amp > NAM (category 12, type 2) shown as a row of its own, in Amp's colour and picture. On Amp the bar shows Guitar
+  and Bass; on NAM it shows the tabs Amps (Lite captures), Pedals and Blocks, each only when it has something. The
+  tabs jump to their part of one list (not a filter), so the stock's chosen index, scrolling and assign stay as they
+  are. Every move is made by the stock's own key routine (nothing new is stored in the view or a preset); the
+  joystick's turn steps the rail and the tabs as up/down and left/right do (the knobs do not scroll this list).
+  The list view and Look A off keep Amp > NAM. Tests: `floor/test_nam_rail.py` (the stock's key and turn routines,
+  rail fill and assign in the emulator, on a built image).
+- Known limits: the browser opened on a capture block highlights the first entry of its kind; a store change after
+  boot shows after a restart.
 - `auto/amp_list_live.py` is a RAM trial for a Floor running the all-in-one build: reads first, a dry run unless
   `--go`, undone by a restart.
 

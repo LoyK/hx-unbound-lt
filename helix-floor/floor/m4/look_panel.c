@@ -442,6 +442,9 @@ FAR static void move(u32 old, u32 event, u32 view, int key, u32 at, int from, in
  * to the neighbouring card; left of the first column are the categories, over the first line of the list the types.
  * The favorites move the same way, with no types over them */
 static u32 slid __attribute__((section(".data"))) = 0;    /* the strips' row changed with no stock page to turn */
+#ifdef NAM_RAIL
+FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn);
+#endif
 
 FAR __attribute__((used)) static void lp_keys(u32 event, u32 view)
 {
@@ -464,6 +467,10 @@ FAR __attribute__((used)) static void lp_keys(u32 event, u32 view)
     u32 which = 0;
     SEL_BLOCK(&which);
     int dsp = which & 0xff, cat = R8(view + 0x4f + dsp), type = R8(view + 0x51 + dsp);
+#ifdef NAM_RAIL
+    if (nam_keys(view, key, col, cat, type, 0))
+        return;
+#endif
     if (col == 0) {                                     /* right goes past the types, which are not beside it here */
         send(old, event, view, key, key == RIGHT && cat > 1 ? 2 : 1);
     } else if (col == 1) {
@@ -567,11 +574,21 @@ __attribute__((naked, used)) void lp_window(void)
 #define EDIT_KEYS_SLOT (EDIT_VIEW + 0x28)       /* and its key routine, set as it opens */
 #define EDIT_KEYS_STOCK 0x280cf791u
 
+#ifdef NAM_RAIL
+#define TURN_SLOT 0x28188ec0u           /* the model list view's routine for the joystick's turn (event 7, the steps) */
+#define TURN_STOCK 0x280cb749u
+FAR static void lp_turn(u32 event, u32 view);
+#endif
+
 /* a list shown: its keys come to ours, if the stock's routine is there */
 FAR static void take_keys(void)
 {
     if ((R32(MODELS_NODE) & 1) && R32(KEYS_SLOT) == KEYS_STOCK)
         R32(KEYS_SLOT) = (VA + 128) | 1;
+#ifdef NAM_RAIL
+    if ((R32(MODELS_NODE) & 1) && R32(TURN_SLOT) == TURN_STOCK)
+        R32(TURN_SLOT) = (u32)lp_turn;
+#endif
     if (R32(HOME_VIEW) == 1 && R32(HOME_KEYS_SLOT) == HOME_KEYS_STOCK)
         R32(HOME_KEYS_SLOT) = (VA + 164) | 1;
     if ((R32(PRESETS_NODE) & 1) && R32(PKEYS_SLOT) == PKEYS_STOCK)
@@ -1292,6 +1309,34 @@ FAR static u32 stored_picture(u32 id, int *side)
 static u32 named[8] __attribute__((section(".data"))) = { 0 };          /* each row's name, hashed, and its picture */
 static u32 pictured[8] __attribute__((section(".data"))) = { 0 };
 
+#ifdef NAM_RAIL
+/* the NAM amp list's module (amp_list.py), through its veneers when the build has it: a capture's picture by its store
+ * number, a row's whole name, an entry's name */
+#define AL_VENEER 0x29fa1800u
+#define AL_ON (R32(AL_VENEER) == 0xf000f8dfu)  /* ldr.w pc, [pc] */
+#define AL_PIC(id, side, item) (((u32 (*)(u32, int *, u32, u32))(AL_VENEER + 8 + 1))((id), (side), 0, (item)))
+#define AL_ROW(i, hash) (((u32 (*)(int, u32 *))(AL_VENEER + 16 + 1))((i), (hash)))
+#define AL_PNAME (AL_VENEER + 24 + 1)
+FAR static u32 entry_picture(u32 e, int *side)
+{
+    u32 id = *(volatile u16 *)(e + 12);
+    return AL_ON ? AL_PIC(id, side, e) : stored_picture(id, side);
+}
+
+FAR static u32 entry_name(u32 e)
+{
+    if (!AL_ON)
+        return e + 14;
+    register u32 r0 __asm__("r0");
+    register u32 r4 __asm__("r4") = e;
+    __asm__ volatile("blx %2" : "=r"(r0), "+r"(r4) : "r"(AL_PNAME) : "lr", "memory", "cc");
+    return r0;
+}
+#else
+#define entry_picture(e, side) stored_picture(*(volatile u16 *)((e) + 12), (side))
+#define entry_name(e) ((e) + 14)
+#endif
+
 /* the picture of the first model called name (0: none) */
 FAR static u32 picture_of_name(u32 name)
 {
@@ -1306,7 +1351,7 @@ FAR static u32 picture_of_name(u32 name)
             if (R8(name + j) || R8(e + 14 + j))
                 continue;
             int side = 0;
-            u32 at = stored_picture(*(volatile u16 *)(e + 12), &side);
+            u32 at = entry_picture(e, &side);
             return side == 36 ? at : 0;
         }
     }
@@ -1449,6 +1494,10 @@ FAR static void card_name(u16 *fb, u32 s, int x, int y, u16 ground)
 /* row i's name, hashed, and its picture, looked up when the name changes; 0: no name */
 FAR static u32 row_name(int i, u32 *hash)
 {
+#ifdef NAM_RAIL
+    if (AL_ON)
+        return AL_ROW(i, hash);
+#endif
     u32 s = R32(MODELS + 0x30 * i), h = 5381;
     if (s - 0x28000000 >= 0x2000000)
         return 0;
@@ -1519,6 +1568,252 @@ FAR static u32 favorite_entry(int row)
     return R32(MODEL_TABLE + 4 * (4 * cat + type)) + 48 * at;
 }
 
+#ifdef NAM_RAIL
+/* ---- NAM as a row of its own in the grid's category rail (the NAM_AMP_LIST builds' far part) ------------------------
+ * The stock keeps seeing category 12 (Amp), type 2 (NAM): the row "NAM" is that state, the row "Amp" category 12 with
+ * type 0 or 1. The rail has 20 rows, NAM right after Amp; they are written into the stock's eight category widgets
+ * before each of the list's paints, from a first row of our own (nam_top), with the stock's own setters. Nothing is
+ * stored in the view's words the stock reads, nothing in a preset. The joystick (keys and turn) moves between Amp and
+ * NAM by the stock's own keys (into the types, a type up or down, back). On NAM the bar shows tabs where the one list's
+ * parts start (the amp list writes the Lite captures, then the Pedal captures, then the block types): a tab moves the
+ * choice there with the stock's own step; the list is never filtered. Only with the grid: the list view is the stock's */
+#define AMP_CAT 12
+#define NAM_TYPE 2
+#define NAM_ROW 13                      /* the rail's row of NAM; the categories after Amp one row lower */
+#define RAIL_ROWS 20
+#define TAG0 0xa1                       /* an amp list entry's mark (+0x2a, +0x2b) */
+#define TAG1 0x5e
+#define PEDAL_PID 768                    /* the NAM Pedal's preset id: its captures' entries carry it */
+#define TABS_NAM 3
+#define CAT_INFO 0x280f87d4u            /* the stock's categories, 0x2c each: the name, +0x1c / +0x20 the colour with and
+                                         * without room, +0x24 / +0x28 the picture */
+#define NAM_SLOW __attribute__((section(".far.data")))
+
+static u32 nam_top NAM_SLOW = 0;            /* the rail's first row shown */
+static u32 nam_stock_top NAM_SLOW = 0xff;   /* the stock's first category shown, as last seen */
+static u32 nam_tab NAM_SLOW = 0;            /* the tab the joystick is on, in the bar */
+static const char nam_label[4] __attribute__((section(".far.rodata"))) = "NAM";
+static const char nam_tab_names[TABS_NAM][8] __attribute__((section(".far.rodata"))) = { "Amps", "Pedals", "Blocks" };
+
+FAR static int rail_row(int cat, int type)
+{
+    return cat < AMP_CAT ? cat : cat == AMP_CAT ? (type == NAM_TYPE ? NAM_ROW : AMP_CAT) : cat + 1;
+}
+
+FAR static int rail_cat(int row)
+{
+    return row <= AMP_CAT ? row : row == NAM_ROW ? AMP_CAT : row - 1;
+}
+
+/* a category's room bits on the selected block's DSP, as the stock reads them (a bit a type) */
+FAR static u32 room_bits(int cat)
+{
+    u32 which = 0, dsp = (SEL_BLOCK(&which) & 0xff) / 20;
+    return R32(TYPE_BITS + 4 * (19 * (dsp & 1) + cat));
+}
+
+FAR static int row_fits(int row)
+{
+    int cat = rail_cat(row);
+    if (cat == 0)
+        return 1;                       /* None: the stock draws it bright either way */
+    if (cat == FAVORITES)
+        return ((u32 (*)(u32))0x280b2115)(((u32 (*)(void))0x280b2dd9)()) != 0;
+    u32 bits = room_bits(cat);
+    return cat != AMP_CAT ? bits != 0 : row == NAM_ROW ? (int)(bits >> NAM_TYPE & 1) : (bits & 3) != 0;
+}
+
+FAR static int same_text(u32 a, u32 b)
+{
+    for (int j = 0; j < 26; j++) {
+        if (R8(a + j) != R8(b + j))
+            return 0;
+        if (!R8(a + j))
+            return 1;
+    }
+    return 1;
+}
+
+/* the rail's eight widgets as the 20 rows from nam_top have them (before a paint; the stock fills them its own way) */
+FAR static void nam_rail(void)
+{
+    int column = R8(KEYS_VIEW + 0x43), type, cat = listed(&type);
+    if (!GRID || (column > 2 && column != 6) || cat < 0)
+        return;
+    int now = rail_row(cat, type), stock_top = R8(KEYS_VIEW + 0x47), top = (int)nam_top;
+    if ((u32)stock_top != nam_stock_top) {      /* the stock turned its page: ours from the same category */
+        nam_stock_top = (u32)stock_top;
+        top = stock_top <= AMP_CAT ? stock_top : stock_top + 1;
+    }
+    if (now < top)
+        top = now;
+    if (now > top + 7)
+        top = now - 7;
+    top = top > RAIL_ROWS - 8 ? RAIL_ROWS - 8 : top < 0 ? 0 : top;
+    nam_top = (u32)top;
+    u32 names = KEYS_VIEW + 0xbd4, pictures = KEYS_VIEW + 0x50c;
+    ((void (*)(void))0x2808ee39)();
+    for (int k = 0; k < 8; k++) {
+        int row = top + k, c = rail_cat(row), fits = row_fits(row), chosen = row == now;
+        u32 info = CAT_INFO + 0x2c * c, text = row == NAM_ROW ? (u32)nam_label : info, w = CATEGORIES + 0x30 * k;
+        u32 colour = R32(info + (fits ? 0x1c : 0x20)), s = R32(w);
+        if (s - 0x28000000 < 0x2000000 && same_text(s, text) && ((R32(w + 0x1c) ^ colour) & 0xffffff) == 0 &&
+            (R8(w + 0x18) == BOLD) == chosen)
+            continue;
+        ((void (*)(u32, int, u32))0x2808e8ad)(pictures, k, R32(info + (fits ? 0x24 : 0x28)));
+        ((void (*)(u32, int, u32))0x2808e391)(names, k, text);
+        ((void (*)(u32, int, u32))0x2808e3c5)(names, k, colour);
+        if (chosen)
+            ((void (*)(u32, int))0x2808e3f5)(names, k);
+    }
+    ((void (*)(void))0x2808ee45)();
+}
+
+/* a joystick press as the stock's key routine gets one */
+FAR static void nam_press(u32 view, int key)
+{
+    volatile u32 e[2];
+    e[0] = 1u | (u32)key << 8;
+    e[1] = 1;
+    ((void (*)(u32, u32))KEYS_STOCK)((u32)e, view);
+}
+
+/* between Amp and NAM in the categories' column, by the stock's keys: into the types (where the stock starts on the
+ * first), a type down (or up), then back (LEFT) or on into that type's models (RIGHT) */
+FAR static void nam_switch(u32 view, int to_nam, int then)
+{
+    int type;
+    nam_press(view, RIGHT);
+    if (R8(view + 0x43) != 1)
+        return;
+    for (int k = 0; k < 2; k++) {
+        listed(&type);
+        if (to_nam ? type == NAM_TYPE : type == 0)
+            break;
+        nam_press(view, to_nam ? DOWN : UP);
+    }
+    nam_press(view, then);
+}
+
+FAR static int nam_part(u32 m)          /* an entry's tab: 0 a Lite capture, 1 a Pedal capture, 2 a block type */
+{
+    if (R8(m + 0x2a) != TAG0 || R8(m + 0x2b) != TAG1)
+        return 2;
+    return *(volatile u16 *)(m + 12) == PEDAL_PID ? 1 : 0;
+}
+
+/* where each tab's entries start in Amp > NAM's list (-1: none), and its length */
+FAR static int nam_parts(int *first)
+{
+    u32 list = 4 * AMP_CAT + NAM_TYPE, e = R32(MODEL_TABLE + 4 * list);
+    int n = (int)R32(MODEL_COUNTS + 4 * list);
+    for (int t = 0; t < TABS_NAM; t++)
+        first[t] = -1;
+    if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n < 0 || n > 200)
+        return 0;
+    for (int i = n - 1; i >= 0; i--)
+        first[nam_part(e + 48 * i)] = i;
+    return n;
+}
+
+FAR static int nam_chosen_part(u32 view)
+{
+    u32 which = 0;
+    SEL_BLOCK(&which);
+    u32 list = 4 * AMP_CAT + NAM_TYPE, e = R32(MODEL_TABLE + 4 * list), at = R32(view + 0x54 + 4 * (which & 0xff));
+    if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || at >= R32(MODEL_COUNTS + 4 * list))
+        return -1;
+    return nam_part(e + 48 * at);
+}
+
+/* the joystick on the rail and the bar around Amp and NAM; 1: done here. turn: the joystick's turn (stays in the bar) */
+FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn)
+{
+    if (!GRID || key < UP || key > RIGHT)
+        return 0;
+    int nam = cat == AMP_CAT && type == NAM_TYPE;
+    u32 bits = room_bits(AMP_CAT);
+    if (col == 0 && (key == UP || key == DOWN)) {
+        if (cat == AMP_CAT && !nam && key == DOWN && (bits >> NAM_TYPE & 1)) {
+            nam_switch(view, 1, LEFT);
+            return 1;
+        }
+        if (nam && key == UP && (bits & 3)) {
+            nam_switch(view, 0, LEFT);
+            return 1;
+        }
+        nam_press(view, key);
+        int now, at = listed(&now);
+        if (at == AMP_CAT && cat != AMP_CAT && (bits >> NAM_TYPE & 1) && (key == UP || !(bits & 3)))
+            nam_switch(view, 1, LEFT);  /* up from below lands on NAM; down onto Amp with no room for its types too */
+        return 1;
+    }
+    if (col == 0 && nam && key == RIGHT) {  /* into NAM's models (the stock's way in starts on the first type) */
+        nam_switch(view, 1, RIGHT);
+        return 1;
+    }
+    if (col == 1 && cat == AMP_CAT && !nam)
+        return key == RIGHT && (type >= 1 || !(bits >> 1 & 1));     /* nothing right of Bass here */
+    if (col == 1 && nam) {
+        int first[TABS_NAM], t = (int)nam_tab;
+        nam_parts(first);
+        if (t >= TABS_NAM || first[t] < 0)
+            for (t = 0; t < TABS_NAM - 1 && first[t] < 0; t++)
+                ;
+        if (key == LEFT || key == RIGHT) {
+            int step = key == LEFT ? -1 : 1, to = t + step;
+            while (to >= 0 && to < TABS_NAM && first[to] < 0)
+                to += step;
+            if (to >= 0 && to < TABS_NAM)
+                t = to;
+            else if (key == LEFT && !turn)
+                nam_press(view, LEFT);  /* left of the first tab: the rail, on NAM */
+        } else if (key == DOWN && first[t] >= 0) {
+            u32 which = 0;
+            SEL_BLOCK(&which);
+            u32 at = view + 0x54 + 4 * (which & 0xff);
+            nam_press(view, RIGHT);     /* into the models, then to the tab's first by the stock's own step */
+            int to = first[t];
+            if (R8(view + 0x43) == 2 && (int)R32(at) != to) {
+                volatile u32 e[2];
+                e[0] = 1u | (u32)DOWN << 8;
+                e[1] = 1;
+                if (to > 0)
+                    move(KEYS_STOCK, (u32)e, view, DOWN, at, to - 1, to & ~3);
+                else
+                    move(KEYS_STOCK, (u32)e, view, UP, at, 1, 0);
+            }
+        }
+        nam_tab = (u32)t;
+        return 1;
+    }
+    if (col == 2 && nam && key == UP) {
+        u32 which = 0;
+        SEL_BLOCK(&which);
+        if (R32(view + 0x54 + 4 * (which & 0xff)) < 4) {      /* over the first line: the bar, on the choice's tab */
+            int part = nam_chosen_part(view);
+            nam_press(view, LEFT);
+            nam_tab = part < 0 ? 0 : (u32)part;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* the joystick's turn: on the rail as up and down; in the bar on Amp, not onto NAM; on NAM's bar, along the tabs */
+FAR __attribute__((used)) static void lp_turn(u32 event, u32 view)
+{
+    int key = R8(event + 1), col = R8(view + 0x43), d = (int)R32(event + 4), type;
+    if (key == 7 && d && GRID && (col == 0 || col == 1)) {
+        int cat = listed(&type);
+        if (cat >= 0 && (col == 0 || cat == AMP_CAT) &&
+            nam_keys(view, col == 0 ? (d > 0 ? DOWN : UP) : (d > 0 ? RIGHT : LEFT), col, cat, type, 1))
+            return;
+    }
+    ((void (*)(u32, u32))TURN_STOCK)(event, view);
+}
+#endif
+
 static u32 liked[8] __attribute__((section(".data"))) = { 0 };      /* each favorite row's name hash and picture */
 static u32 liked_picture[8] __attribute__((section(".data"))) = { 0 };
 
@@ -1570,8 +1865,8 @@ FAR static void model_grid(u16 *fb, int n)
                 m = e + 48 * i;
             if (m) {
                 int side = 0;
-                s = m + 14;
-                picture = stored_picture(*(volatile u16 *)(m + 12), &side);
+                s = entry_name(m);
+                picture = entry_picture(m, &side);
                 picture = side == 36 ? picture : 0;
                 ground = CARD;
                 if (cat == FAVORITES)                       /* by the name it was saved under */
@@ -1651,6 +1946,31 @@ FAR static void type_buttons(u16 *fb, int n)
         } else {
             sel = R8(widget + 0x18) == BOLD, can = offered(widget);
         }
+#ifdef NAM_RAIL
+        if (cat == AMP_CAT && type == NAM_TYPE && column <= 2) {     /* NAM: its tabs, those with entries */
+            int first[TABS_NAM], t = -1, n = nam_parts(first), k = i, part = column == 1 ? (int)nam_tab
+                                                                                          : nam_chosen_part(KEYS_VIEW);
+            while (k >= 0 && ++t < TABS_NAM)
+                if (first[t] >= 0)
+                    k--;
+            s = 0;
+            if (t < TABS_NAM && n) {
+                u32 m = R32(MODEL_TABLE + 4 * (4 * AMP_CAT + NAM_TYPE)), last = t < TABS_NAM - 1 ? (u32)n : (u32)n;
+                for (int u = t + 1; u < TABS_NAM; u++)
+                    if (first[u] >= 0) {
+                        last = (u32)first[u];
+                        break;
+                    }
+                s = (u32)nam_tab_names[t];
+                sel = t == part;
+                can = 0;
+                for (u32 j = (u32)first[t]; j < last && !can; j++)
+                    can = R8(m + 48 * j + FITS) != 0;
+            }
+        } else if (cat == AMP_CAT && i == NAM_TYPE && column <= 2) {
+            s = 0;                      /* Amp: Guitar and Bass; NAM is a row of the rail */
+        }
+#endif
         while (s && length < 16 && R8(s + length))
             hash = hash * 33 + R8(s + length++);
         u16 ground = TOPBAR, edge = TOPBAR;
@@ -2475,6 +2795,9 @@ FAR __attribute__((used)) static void lp_hkeys(u32 event, u32 view)
 FAR __attribute__((used)) static u32 lp_models(u32 frame, u32 b, u32 c, u32 d)
 {
     place_models();
+#ifdef NAM_RAIL
+    nam_rail();
+#endif
     wipes_nothing(MODEL_ARROWS + 0x24);         /* the lower scroll arrows, which would lie on the panel's top line */
     wipes_nothing(MODEL_ARROWS + 5 * 0x24);
     u32 result = ((u32 (*)(u32, u32, u32, u32))R32(VA + 80))(frame, b, c, d);

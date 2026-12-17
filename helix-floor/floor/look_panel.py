@@ -22,6 +22,10 @@ CODE_LIMIT = 0x10091000 - 0x1008E540    # up to the reserve at the top of the sp
 FAR_VA = 0x29F90000             # the part in SDRAM: watched unchanged through use before it was taken (watch_range.py)
 FAR_LIMIT = 0x10000
 FAR_BIN = os.path.join(HERE, "m4", "look_panel_far.bin")
+# the NAM_AMP_LIST builds' own pair (-DNAM_RAIL: NAM as a row of the grid's category rail, the amp list's names and
+# pictures through its veneers), compiled from the same source; the plain pair above stays as it is
+NAM_BIN = os.path.join(HERE, "m4", "look_panel_nam.bin")
+NAM_FAR_BIN = os.path.join(HERE, "m4", "look_panel_far_nam.bin")
 DIAL = 72
 NAME_PX, NAME_SQUEEZE = 23, 0.76    # the model list's cards' names: small enough that none reaches its picture
 ASPECT = 1.07                   # a screen pixel's width over its height (the dials looked stretched sideways on the unit)
@@ -415,8 +419,46 @@ def parts(elf):
     return bytes(out[VA]), bytes(out[FAR_VA])
 
 
-def build():
-    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin)."""
+AMP_LIST_PLACES = ("named", "pictured", "picture_of_name", "stored_picture")    # what amp_list.py's module calls / keeps
+NAM_PLACES = AMP_LIST_PLACES + ("lp_turn", "nam_rail", "nam_top", "nam_tab")     # and what test_nam_rail.py calls / reads
+LAST_SYMBOLS = {}
+
+
+def map_symbols(text, names):
+    """{name: address} of these symbols in the linker's map (lld: VMA LMA size align, then the symbol's name)."""
+    out = {}
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) == 5 and f[4] in names and f[0].isalnum():
+            assert f[4] not in out, f[4]
+            out[f[4]] = int(f[0], 16) & ~1
+    assert sorted(out) == sorted(names), out
+    return out
+
+
+def elf_symbols(elf, names):
+    """{name: address} of these symbols in the linked file (a function's without its thumb bit)."""
+    shoff, = struct.unpack_from("<I", elf, 32)
+    size, num = struct.unpack_from("<2H", elf, 46)
+    secs = [struct.unpack_from("<10I", elf, shoff + size * k) for k in range(num)]
+    out = {}
+    for sec in secs:
+        if sec[1] != 2:                                 # SHT_SYMTAB
+            continue
+        strings = secs[sec[6]][4]
+        for at in range(sec[4], sec[4] + sec[5], 16):
+            name, value = struct.unpack_from("<2I", elf, at)
+            text = elf[strings + name:elf.index(bytes(1), strings + name)].decode()
+            if text in names:
+                assert text not in out, text
+                out[text] = value & ~1
+    assert sorted(out) == sorted(names), out
+    return out
+
+
+def build(nam=False):
+    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; nam: the NAM_AMP_LIST builds' pair,
+    m4/look_panel_nam.bin and m4/look_panel_far_nam.bin)."""
     with tempfile.TemporaryDirectory() as d:
         ld, elf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf")
         open(ld, "w").write(LD % (VA, FAR_VA))
@@ -425,18 +467,43 @@ def build():
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-Os", "-ffreestanding",
                               "-fno-builtin", "-fno-sanitize=undefined", "-fno-unwind-tables",
-                              "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0", f"-DVA={VA:#x}", "-Wall", "-Werror",
+                              "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0", f"-DVA={VA:#x}", "-Wall", "-Werror"] +
+                             (["-DNAM_RAIL=1", "-g"] if nam else []) + [
                               "-I", d, "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf], check=True, timeout=180, env=env)
-        code, far = parts(open(elf, "rb").read())
+        raw = open(elf, "rb").read()
+        code, far = parts(raw)
+        LAST_SYMBOLS.clear()
+        if nam:
+            LAST_SYMBOLS.update(elf_symbols(raw, NAM_PLACES))
     code += bytes(-len(code) % 4)
     far += bytes(-len(far) % 4)
     assert 0 < len(far) <= FAR_LIMIT, f"the SDRAM part is {len(far)} bytes"
-    open(BIN, "wb").write(code)
-    open(FAR_BIN, "wb").write(far)
+    open(NAM_BIN if nam else BIN, "wb").write(code)
+    open(NAM_FAR_BIN if nam else FAR_BIN, "wb").write(far)
     return code
 
 
+def write_nam_manifest():
+    """m4/look_a_nam.json: the NAM_AMP_LIST builds' panel and far parts (just built), their MD5s, the sources they were
+    made from (stage_look's list) and the places amp_list.py and test_nam_rail.py use."""
+    import hashlib
+    import json
+    import stage_look
+    parts = {}
+    for name, at, path in (("panel", VA, NAM_BIN), ("far", FAR_VA, NAM_FAR_BIN)):
+        data = open(path, "rb").read()
+        parts[name] = {"at": hex(at), "file": os.path.basename(path), "md5": hashlib.md5(data).hexdigest()}
+    man = {"sources": stage_look.sources_md5(), "parts": parts, "places": {k: hex(v) for k, v in LAST_SYMBOLS.items()}}
+    with open(stage_look.NAM_MANIFEST, "w", newline="\n") as fh:
+        json.dump(man, fh, indent=1)
+        fh.write("\n")
+    return stage_look.NAM_MANIFEST
+
+
 if __name__ == "__main__":
-    code = build()
+    nam = "--nam" in sys.argv                   # NAM as a row of the grid's rail (NAM_AMP_LIST builds): own parts
+    code = build(nam)
     print(f"code {len(code)} bytes at {VA:#x} (limit {CODE_LIMIT}), "
-          f"{os.path.getsize(FAR_BIN)} bytes at {FAR_VA:#x}")
+          f"{os.path.getsize(NAM_FAR_BIN if nam else FAR_BIN)} bytes at {FAR_VA:#x}")
+    if nam:
+        print(f"wrote {write_nam_manifest()}")

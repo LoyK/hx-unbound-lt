@@ -42,7 +42,8 @@ SYMBOLS = ("al_init", "al_tick", "al_fill", "al_assign", "al_stock_assign", "al_
            "al_cutlen", "al_putname", "al_rowitem", "al_row", "al_pname",
            "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
 CODE_SYMBOLS = 14                       # the first 14: code (Thumb, even offsets)
-D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76)
+D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76,
+         NAMED=80, PICTURED=84, PON=88)
 TAG = (0xA1, 0x5E)                      # +0x2a, +0x2b of an entry of ours; +0x29 its store number
 MAXN, ISIZE, ROOM = 128, 48, 25         # ROOM: the names Look A draws (NAMES, 26 B each)
 SROOM, SCUTMIN = 16, 8                  # the item's own name (+0xe): what the stock's rows hold (strncpy 17, no NUL)
@@ -70,6 +71,9 @@ PNAME_SITE, PNAME_STOCK = 0x29F91A78, "04f10e00"    # model_grid's preview: add.
 LOOK_A_REFS = {0x29F932D8: "40f6e460c1f20900", 0x29F932F2: "40f64461c1f20901", 0x29F932A6: "49f6f472",
                0x29F932AC: "c2f61802"}
 NAMED, PICTURED, PON, MODELS = 0x10090EE4, 0x10090E44, 0x29F933FA, 0x28189FF4
+LOOK_PLAIN = dict(named=NAMED, pictured=PICTURED, picture_of_name=PON, stored_picture=SPIC)     # the pinned far part's
+# the NAM_AMP_LIST builds' Look A (stage_look.NAM_MANIFEST, m4/look_a_nam.json): its far part calls the module through
+# the veneers itself (no sites to patch); its places come from there
 PIC_SITES = {0x29F91942: ("a08913a9", "r4"),    # ldrh r0, [r4, #0xc]; add r1, sp, #0x4c; bl stored_picture (grid)
              0x29F93478: ("988901a9", "r3")}    # ldrh r0, [r3, #0xc]; add r1, sp, #4; bl stored_picture (by name)
 AL_VENEER = 0x29FA1800                  # 32 B in the free SDRAM after Look A's graphic-EQ state (FIRMWARE_MAP)
@@ -163,7 +167,7 @@ def cut_name(name, room=ROOM, cutmin=12):
 
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["NAMES"] + 4
+    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["PON"] + 4
     assert not any(code[syms["al_data"]:]), "al_data is zeros in the binary"
     assert code[syms["al_lname"]:syms["al_lname"] + 10] == b"nam_alist\0"
     assert code[syms["al_cap"]:syms["al_cap"] + 8] == b"Capture "
@@ -172,14 +176,23 @@ def check_layout(code, syms):
         assert syms[name] % 2 == 0
 
 
-def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names):
-    """The module's bytes with al_data's build words written."""
+def nam_look():
+    """The NAM_AMP_LIST builds' far part: (its MD5, its places), from m4/look_a_nam.json."""
+    with open(os.path.join(HERE, "m4", "look_a_nam.json"), encoding="utf-8") as fh:
+        man = json.load(fh)
+    return man["parts"]["far"]["md5"], {k: int(v, 16) for k, v in man["places"].items()}
+
+
+def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None):
+    """The module's bytes with al_data's build words written. look: Look A's far part's places (LOOK_PLAIN, or a
+    NAM_AMP_LIST far part's, look_a_nam.json)."""
     check_layout(code, syms)
+    look = look or LOOK_PLAIN
     c = bytearray(code)
     o = syms["al_data"]
     struct.pack_into("<6I", c, o, items, anchor, ntypes, oldinit, oldassign, spic)
     struct.pack_into("<4I", c, o + D["ANC"], *anc)
-    struct.pack_into("<I", c, o + D["NAMES"], names)
+    struct.pack_into("<4I", c, o + D["NAMES"], names, look["named"], look["pictured"], look["picture_of_name"] | 1)
     return bytes(c)
 
 
@@ -359,18 +372,22 @@ def apply_e0(e0, code=None, syms=None):
         oldassign = (base + syms["al_stock_assign"]) | 1
         assign_patch = {ASSIGN_STUB: TRAMP + struct.pack("<I", (base + syms["al_assign"]) | 1)}
     blob = look_blob(im)
-    far = None
+    far, look = None, LOOK_PLAIN
     if blob:
         far = [(a, wn, q) for a, wn, q in blob[1] if a == FAR_AT]
         assert len(far) == 1 and all(a != AL_VENEER for a, _, _ in blob[1])
         a, wn, q = far[0]
-        assert hashlib.md5(im.b[q:q + 4 * wn]).hexdigest() == FAR_MD5, "amp list: Look A's far part is not the pinned one"
-        for at, h in LOOK_A_REFS.items():
-            assert im.b[q + at - FAR_AT:q + at - FAR_AT + len(h) // 2].hex() == h, f"Look A at {at:#x}"
-        assert im.b[q + 0x29F932EE - FAR_AT:q + 0x29F932F2 - FAR_AT] == bl(0x29F932EE, PON)
+        got, (nam_md5, nam_places) = hashlib.md5(im.b[q:q + 4 * wn]).hexdigest(), nam_look()
+        assert got in (FAR_MD5, nam_md5), "amp list: Look A's far part is neither the pinned one nor the NAM one"
+        if got == FAR_MD5:
+            for at, h in LOOK_A_REFS.items():
+                assert im.b[q + at - FAR_AT:q + at - FAR_AT + len(h) // 2].hex() == h, f"Look A at {at:#x}"
+            assert im.b[q + 0x29F932EE - FAR_AT:q + 0x29F932F2 - FAR_AT] == bl(0x29F932EE, PON)
+        else:
+            look = nam_places
         far = far[0]
-    spic = (SPIC | 1) if far else 0
-    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names)
+    spic = (look["stored_picture"] | 1) if far else 0
+    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look)
     patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch}
     for va, b in patches.items():
         im.wr(va, b)
@@ -383,10 +400,11 @@ def apply_e0(e0, code=None, syms=None):
     if far:
         a, wn, q = far
         _, p2, _, d2, _ = im.segs[2]
-        for site, (head, _) in PIC_SITES.items():
+        sites = far_patches(base, syms) if look is LOOK_PLAIN else {}      # the NAM far part calls the veneers itself
+        for site, (head, _) in PIC_SITES.items() if sites else ():
             o = q + site - FAR_AT
             assert im.b[o:o + 4].hex() == head, f"Look A at {site:#x}"
-        for site, (was, new) in far_patches(base, syms).items():
+        for site, (was, new) in sites.items():
             o = q + site - FAR_AT
             assert im.b[o:o + 4] == was, f"Look A at {site:#x}"
             segdata[2][o - p2:o + 4 - p2] = new
@@ -396,11 +414,13 @@ def apply_e0(e0, code=None, syms=None):
         segdata[2] += struct.pack("<2I", AL_VENEER, VENEER_SIZE // 4) + veneers(base, syms)
         assert d2 + len(segdata[2]) < 0x285A3210
         log.append(f"NAM amp list: Look A's names and pictures by entry: veneers at {AL_VENEER:#x} (a 5th reset-copy "
-                   f"part, {VENEER_SIZE} B), Look A at {', '.join(hex(s) for s in far_patches(base, syms))} -> them")
+                   f"part, {VENEER_SIZE} B), " + (f"Look A at {', '.join(hex(s) for s in sites)} -> them" if sites else
+                                                   "Look A's NAM far part calls them (NAM in the rail)"))
     else:
         log.append("NAM amp list: no Look A in this image: the entries show no picture of their own")
     out = l6ia.fix_internal_crcs(rebuild(bytes(im.b), segdata))
     info = dict(base=base, items=items, names=names, syms=syms, pool_word=pool_word, assign=assign_patch, far=bool(far),
+                nam_rail=look is not LOOK_PLAIN,
                 anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code))
     return out, info, log
 
@@ -415,7 +435,8 @@ def verify_e0(new, old, info):
         blob = look_blob(b)
         _, p2, _, d2, _ = b.segs[2]
         q = [q for at, _, q in blob[1] if at == FAR_AT][0]
-        allowed += [(d2 + q - p2 + s - FAR_AT, 4) for s in far_patches(info["base"], info["syms"])]  # (its copy in seg 2)
+        if not info.get("nam_rail"):
+            allowed += [(d2 + q - p2 + s - FAR_AT, 4) for s in far_patches(info["base"], info["syms"])]  # (seg 2's copy)
         allowed.append((d2 + blob[0] - p2 + 4, 4))                              # the blob's part count
     assert [s[2] for k, s in enumerate(a.segs) if k != 2] == [s[2] for k, s in enumerate(b.segs) if k != 2]
     assert a.segs[2][2] == b.segs[2][2] + (8 + VENEER_SIZE if info["far"] else 0)

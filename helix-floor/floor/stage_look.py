@@ -40,6 +40,10 @@ import look_layout  # noqa: E402
 
 M4 = os.path.join(HERE, "m4")
 MANIFEST = os.path.join(M4, "look_a.json")
+# NAM_AMP_LIST=1 builds take the screen module's two parts from here instead (python look_panel.py --nam: NAM as a row of the
+# grid's category rail); every other part, the boot code included, is look_a.json's (the parts' first words, which the
+# boot code checks, are the same: nam_parts() asserts it)
+NAM_MANIFEST = os.path.join(M4, "look_a_nam.json")
 # Segments 0 and 1 are the builds' own (NAM Pedal / Lite and the options change their sizes); Look A starts above
 # segment 1's end. Segments 2 and 3 must be these, since Look A's parts follow them at fixed addresses.
 SEG01_BASES = (0x10000000, 0x10088A30)
@@ -146,11 +150,26 @@ def prebuilt(dm_cfg, layout):
             "magic": h(man["magic"]), "m0_at": h(man["m0"]["at"]), "m0_end": h(man["m0"]["end"])}
 
 
+def nam_parts(p):
+    """p (prebuilt()'s) with look_a_nam.json's panel and far parts, for NAM_AMP_LIST=1 builds."""
+    man = json.load(open(NAM_MANIFEST))
+    built = dict(p["built"])
+    for name, e in man["parts"].items():
+        data = open(os.path.join(M4, e["file"]), "rb").read()
+        assert md5(data) == e["md5"], f"m4/{e['file']} is not the one m4/look_a_nam.json lists"
+        at, plain = built[name]
+        assert int(e["at"], 16) == at and data[:4] == plain[:4], f"{name}: not where, or not begun as, the boot code checks"
+        built[name] = (at, data)
+    return dict(p, built=built)
+
+
 def add(e0, live, p=None):
     """Entry 0 with Look A -> (the new bytes, what went where). live: the build's live.json (meter, dm_cfg)."""
     dm_cfg = int(live["dm_cfg"], 16)
     layout = look_layout.find(e0, int(live["meter"], 16), dm_cfg)
     p = p or (compiled(dm_cfg, layout) if os.environ.get("LOOK_COMPILE") == "1" else prebuilt(dm_cfg, layout))
+    if os.environ.get("NAM_AMP_LIST") == "1":
+        p = nam_parts(p)
     built = p["built"]
     segs = stage_main.segments(e0)
     layout = tuple((d, n) for _, _, n, d, _ in segs)

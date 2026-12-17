@@ -376,8 +376,8 @@ class TestFill(unittest.TestCase):
              4: ("pedal", 0, "NAMED", "Pedal"), 5: ("full", 0, "NAMED", "Full one"), 6: ("lite", 3, "NAMED", "Class 3"),
              7: ("pedal", 1, "NAMED", "Pedal 16"), 8: ("lite", 0, "EMPTY", "damaged"), 9: ("lite", 1, "NONAME", ""),
              128: ("l14", 2, "NAMED", "Last")}
-        self.check(e, [(1, 380, "A2"), (2, 516, "Sixteen"), (3, 572, "Fourteen"), (4, 768, "Pedal"),
-                       (9, 516, "Capture 9"), (128, 572, "Last")])
+        self.check(e, [(1, 380, "A2"), (2, 516, "Sixteen"), (3, 572, "Fourteen"), (9, 516, "Capture 9"),
+                       (128, 572, "Last"), (4, 768, "Pedal")])     # the Lite captures, then the Pedal ones (NAM's tabs)
 
     def test_names_cut_and_equal(self):
         e = {10 + k: ("lite", 0, "NAMED", n) for k, (n, _, _) in enumerate(NAME_CASES)}
@@ -746,7 +746,7 @@ class TestRows(unittest.TestCase):
     def test_the_stock_rows_are_whole_names(self):
         """The stock's rows end at the item's name: 16 at most, with its NUL (no stack bytes, no 'Amp' after it)."""
         rows = self.rows(self.floor())
-        want = ["FNDR BFDRI VB", "APP-SD1-Boost-II", "Tube Screamer", "Same Name", "Same Name", "Plexi",
+        want = ["FNDR BFDRI VB", "APP-SD1-Boost-II", "Same Name", "Same Name", "Plexi", "Tube Screamer",
                 "NAM A2 Lite", "NAM A2 Full"]
         self.assertEqual([r.split(b"\0")[0].decode() for r in rows], want)
         for r in rows:
@@ -768,20 +768,20 @@ class TestRows(unittest.TestCase):
         f = self.floor()
         got = [self.row_name(f, i) for i in range(8)]
         names = [g[0] for g in got]
-        self.assertEqual(names[:6], ["FNDR BFDRI VB Clean Amp", "APP-SD1-Boost-III Amp", "Tube Screamer Gain Boost",
-                                     "Same Name Capture", "Same Name Capture", "Plexi"])
+        self.assertEqual(names[:6], ["FNDR BFDRI VB Clean Amp", "APP-SD1-Boost-III Amp", "Same Name Capture",
+                                     "Same Name Capture", "Plexi", "Tube Screamer Gain Boost"])
         self.assertEqual(names[6:], ["NAM A2 Lite", "NAM A2 Full"])
-        self.assertEqual([g[2] for g in got[:6]], [self.at(5), 0, self.at(9), self.at(1), self.at(3), self.at(11)])
+        self.assertEqual([g[2] for g in got[:6]], [self.at(5), 0, self.at(1), self.at(3), self.at(11), self.at(9)])
         self.assertEqual([g[2] for g in got[6:]], [0, 0], "the block types: as today")
-        self.assertNotEqual(got[3][1], got[4][1], "two captures of one name: their own hash and picture")
+        self.assertNotEqual(got[2][1], got[3][1], "two captures of one name: their own hash and picture")
         for i, g in enumerate(got):
             self.assertEqual(f.u32(NAMED + 4 * i), g[1])
 
     def test_scrolled(self):
         f = self.floor(top=3)
         self.assertEqual([self.row_name(f, i)[0] for i in range(3)],
-                         ["Same Name Capture", "Same Name Capture", "Plexi"])
-        self.assertEqual(self.row_name(f, 1)[2], self.at(3))
+                         ["Same Name Capture", "Plexi", "Tube Screamer Gain Boost"])
+        self.assertEqual(self.row_name(f, 0)[2], self.at(3))
 
     def test_row_name_as_before_elsewhere(self):
         """Other categories, the favourites' column, the categories' column, the 128 entry: row_name as built."""
