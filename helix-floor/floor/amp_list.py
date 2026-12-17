@@ -1,8 +1,14 @@
 """NAM amp list on the Floor (env NAM_AMP_LIST=1, off by default; needs the store, C or F, and the NAM folder).
 
 After the store's name cache is ready, the Amp > NAM folder shows one entry per store number that holds a healthy
-Lite or Pedal capture, in number order, with the capture's name, then the block types as they are today (NAM A2
-Lite, NAM A2 Full, NAM Pedal, NAM Lite 16, NAM Lite 14). Picking an entry inserts its block (A2 Lite 380, Lite 16
+Lite or Pedal capture, with the capture's name, then the block types as they are today (NAM A2 Lite, NAM A2 Full, NAM
+Pedal, NAM Lite 16, NAM Lite 14). The captures go by group, then by number. The groups come from the kind table, the
+icon store header's 128 bytes at 2176 (KIND_TAB; one a store number: 0 not known, 1 amp, 2 amp + cab, 3 pedal, 4
+other; above 4 counts as 0), read once from the card before the first fill (al_kinds, KBUF): amps, amps with cab,
+pedals (a NAM Pedal file of kind 0 too), other (4 and 0). Without a table (no icon store, the NAM marker 0, a failed
+read, the card busy for KBOUND ticks) or with every byte 0: the Lite captures, then the Pedal captures, as before.
+Each entry of ours carries its group at +0x27 (KIND_AT, the name field's last byte; 0 without a table), which Look
+A's NAM tabs read (Amps, Amp+Cab, Pedals, Other; without: Amps, Pedals, Blocks). Picking an entry inserts its block (A2 Lite 380, Lite 16
 516, Lite 14 572, Pedal 768, by the file's kind and layer class) and sets the Model to the entry's store number. With
 no capture the folder is as before. Look A shows each entry's picture by its store number.
 
@@ -38,12 +44,16 @@ sys.path.insert(0, HERE)
 SRC = os.path.join(HERE, "m4", "amp_list.s")
 BIN = os.path.join(HERE, "m4", "amp_list.bin")
 SYMS = os.path.join(HERE, "m4", "amp_list.json")
-SYMBOLS = ("al_init", "al_tick", "al_fill", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
+SYMBOLS = ("al_init", "al_tick", "al_fill", "al_kinds", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
            "al_cutlen", "al_putname", "al_rowitem", "al_row", "al_pname",
            "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
-CODE_SYMBOLS = 14                       # the first 14: code (Thumb, even offsets)
+CODE_SYMBOLS = 15                       # the first 15: code (Thumb, even offsets)
 D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76,
-         NAMED=80, PICTURED=84, PON=88)
+         NAMED=80, PICTURED=84, PON=88, KSTATE=92, KBUSY=96, KMODE=100, KINDS=104)
+# the kind table (m4/amp_list.s al_kinds): the icon store header's sectors 0..4 read into KBUF (free SDRAM between the
+# editor info manifest's buffer, 0x29904000..0x29905000, and Focus View's picture cache at 0x29910000)
+ICON_STORE, KSECS, NAM_MARK, KIND_TAB, KBUF, KBOUND, KIND_AT = 0x440000, 5, 1912, 2176, 0x29905000, 500, 0x27
+GROUPS = ("Amps", "Amp+Cab", "Pedals", "Other")       # group 1..4 (Look A's tab names with the kind table)
 TAG = (0xA1, 0x5E)                      # +0x2a, +0x2b of an entry of ours; +0x29 its store number
 MAXN, ISIZE, ROOM = 128, 48, 25         # ROOM: the names Look A draws (NAMES, 26 B each)
 SROOM, SCUTMIN = 16, 8                  # the item's own name (+0xe): what the stock's rows hold (strncpy 17, no NUL)
@@ -100,6 +110,9 @@ HEADS = {                               # the first bytes of the functions the m
     0x2808C1E4: "10b582b004460846",     # ui_addListenerNamed
     0x28126DC4: "024b01eb800053f8",     # the count getter
     0x28126C70: "10b401eb80010b4c",     # the item getter
+    0x1000504C: "2de9f04f4d4c87b0",     # the eMMC sector read
+    0x28156C90: "5ff800f059920810",     # the mutex try (veneer of 0x10089258)
+    0x281569F8: "5ff800f069910810",     # the mutex unlock (veneer of 0x10089168)
 }
 
 
@@ -165,9 +178,25 @@ def cut_name(name, room=ROOM, cutmin=12):
     return s[:n]
 
 
+def kind_table(header):
+    """The kinds al_kinds takes from the icon store header's first KSECS sectors (bytes): [128 x 0..4], or None (no
+    table: a wrong magic, the NAM marker 0, every byte 0 after junk is cleared)."""
+    if len(header) < KSECS * 512 or header[:4] != b"HXPI" or not struct.unpack_from("<H", header, NAM_MARK)[0]:
+        return None
+    kinds = [b if b <= 4 else 0 for b in header[KIND_TAB:KIND_TAB + MAXN]]
+    return kinds if any(kinds) else None
+
+
+def group(kinds, number, pedal):
+    """A capture's group (1 amps, 2 amps with cab, 3 pedals, 4 other) as al_fill finds it; without a table: 1 (a Lite
+    file) or 3 (a Pedal file)."""
+    k = kinds[number - 1] if kinds else 0
+    return k if k else 3 if pedal else 4 if kinds else 1
+
+
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["PON"] + 4
+    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["KINDS"] + MAXN
     assert not any(code[syms["al_data"]:]), "al_data is zeros in the binary"
     assert code[syms["al_lname"]:syms["al_lname"] + 10] == b"nam_alist\0"
     assert code[syms["al_cap"]:syms["al_cap"] + 8] == b"Capture "

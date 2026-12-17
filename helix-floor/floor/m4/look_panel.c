@@ -1582,8 +1582,11 @@ FAR static u32 favorite_entry(int row)
  * before each of the list's paints, from a first row of our own (nam_top), with the stock's own setters. Nothing is
  * stored in the view's words the stock reads, nothing in a preset. The joystick (keys and turn) moves between Amp and
  * NAM by the stock's own keys (into the types, a type up or down, back). On NAM the bar shows tabs where the one list's
- * parts start (the amp list writes the Lite captures, then the Pedal captures, then the block types): a tab moves the
- * choice there with the stock's own step; the list is never filtered. Only with the grid: the list view is the stock's */
+ * parts start: a tab moves the choice there with the stock's own step; the list is never filtered. With the picture
+ * store's kind table the amp list writes the captures by group (each entry's group at +0x27): Amps, Amp+Cab, Pedals,
+ * Other (the captures of other or unknown kind, then the block types); without it the Lite captures, then the Pedal
+ * captures, then the block types: Amps, Pedals, Blocks. A tab with nothing in it is not shown. Only with the grid: the
+ * list view is the stock's */
 #define AMP_CAT 12
 #define NAM_TYPE 2
 #define NAM_ROW 13                      /* the rail's row of NAM; the categories after Amp one row lower */
@@ -1591,7 +1594,8 @@ FAR static u32 favorite_entry(int row)
 #define TAG0 0xa1                       /* an amp list entry's mark (+0x2a, +0x2b) */
 #define TAG1 0x5e
 #define PEDAL_PID 768                    /* the NAM Pedal's preset id: its captures' entries carry it */
-#define TABS_NAM 3
+#define KIND_AT 0x27                    /* an amp list entry's group, 1..4, with the kind table; 0 without */
+#define TABS_NAM 5                      /* the tabs by group (0..3) and, without the kind table, Blocks (4) */
 #define CAT_INFO 0x280f87d4u            /* the stock's categories, 0x2c each: the name, +0x1c / +0x20 the colour with and
                                          * without room, +0x24 / +0x28 the picture */
 #define NAM_SLOW __attribute__((section(".far.data")))
@@ -1600,7 +1604,8 @@ static u32 nam_top NAM_SLOW = 0;            /* the rail's first row shown */
 static u32 nam_stock_top NAM_SLOW = 0xff;   /* the stock's first category shown, as last seen */
 static u32 nam_tab NAM_SLOW = 0;            /* the tab the joystick is on, in the bar */
 static const char nam_label[4] __attribute__((section(".far.rodata"))) = "NAM";
-static const char nam_tab_names[TABS_NAM][8] __attribute__((section(".far.rodata"))) = { "Amps", "Pedals", "Blocks" };
+static const char nam_tab_names[TABS_NAM][8] __attribute__((section(".far.rodata"))) =
+    { "Amps", "Amp+Cab", "Pedals", "Other", "Blocks" };
 
 FAR static int rail_row(int cat, int type)
 {
@@ -1702,11 +1707,25 @@ FAR static void nam_switch(u32 view, int to_nam, int then)
     nam_press(view, then);
 }
 
-FAR static int nam_part(u32 m)          /* an entry's tab: 0 a Lite capture, 1 a Pedal capture, 2 a block type */
+FAR static int nam_ours(u32 m)
 {
-    if (R8(m + 0x2a) != TAG0 || R8(m + 0x2b) != TAG1)
-        return 2;
-    return *(volatile u16 *)(m + 12) == PEDAL_PID ? 1 : 0;
+    return R8(m + 0x2a) == TAG0 && R8(m + 0x2b) == TAG1;
+}
+
+/* the list is by kind: its first entry is a capture with a group (the amp list puts the captures first) */
+FAR static int nam_by_kind(u32 e)
+{
+    return nam_ours(e) && R8(e + KIND_AT) - 1u < 4;
+}
+
+/* an entry's tab: by kind, its group - 1 (a block type: Other); else 0 a Lite capture, 2 a Pedal capture, 4 a block */
+FAR static int nam_part(u32 m, int kind)
+{
+    if (!nam_ours(m))
+        return kind ? 3 : 4;
+    if (kind)
+        return R8(m + KIND_AT) - 1u < 4 ? R8(m + KIND_AT) - 1 : 3;
+    return *(volatile u16 *)(m + 12) == PEDAL_PID ? 2 : 0;
 }
 
 /* where each tab's entries start in Amp > NAM's list (-1: none), and its length */
@@ -1716,10 +1735,11 @@ FAR static int nam_parts(int *first)
     int n = (int)R32(MODEL_COUNTS + 4 * list);
     for (int t = 0; t < TABS_NAM; t++)
         first[t] = -1;
-    if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n < 0 || n > 200)
+    if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n <= 0 || n > 200)
         return 0;
+    int kind = nam_by_kind(e);
     for (int i = n - 1; i >= 0; i--)
-        first[nam_part(e + 48 * i)] = i;
+        first[nam_part(e + 48 * i, kind)] = i;
     return n;
 }
 
@@ -1730,7 +1750,7 @@ FAR static int nam_chosen_part(u32 view)
     u32 list = 4 * AMP_CAT + NAM_TYPE, e = R32(MODEL_TABLE + 4 * list), at = R32(view + 0x54 + 4 * (which & 0xff));
     if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || at >= R32(MODEL_COUNTS + 4 * list))
         return -1;
-    return nam_part(e + 48 * at);
+    return nam_part(e + 48 * at, nam_by_kind(e));
 }
 
 /* the first model shown on NAM's page with `chosen` on it, from `top` as the grid would turn it: never past the stock's

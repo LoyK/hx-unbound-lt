@@ -1,8 +1,14 @@
 @ amp_list.s: the NAM amp list (env NAM_AMP_LIST=1, amp_list.py). Position independent; the build writes al_data.
 @
-@ The Amp > NAM folder (list (12, 2)) gets one entry per store number that holds a healthy Lite or Pedal capture, in
-@ number order, named as the capture, then the block types as they are today. Picking an entry inserts its block and
-@ sets the Model (parameter 0) to the entry's store number.
+@ The Amp > NAM folder (list (12, 2)) gets one entry per store number that holds a healthy Lite or Pedal capture, named
+@ as the capture, then the block types as they are today. Picking an entry inserts its block and sets the Model
+@ (parameter 0) to the entry's store number.
+@ The order: by group, then by store number. With the kind table (the icon store header's 128 bytes at 2176, one a
+@ store number: 1 amp, 2 amp + cab, 3 pedal, 4 other, 0 not known; above 4 counts as 0): amps (1), amps with cab (2),
+@ pedals (3: a NAM Pedal file with 0 too), then the rest (4, and 0). Without it (no store, a wrong magic, the NAM marker
+@ 0, a failed read, or every byte 0): the Lite captures, then the Pedal captures, as before. Each entry of ours holds
+@ its group at +0x27 (the name field's last byte, after the name's NUL: the names are 16 at most) with the table, 0
+@ without: Look A's NAM tabs follow it.
 @
 @ al_init: the boot stub's last init word names it (it was afb_init / nc_init): it registers al_tick as a UI tick
 @   listener (class 3, the UI scan task, about every 10 ms), then calls the init it replaced.
@@ -10,7 +16,7 @@
 @   2 the folder is not the build's (left alone), 0 not now (tries again next tick).
 @ al_fill: only with the store's state block valid (FN6C), its name cache complete (TREADY 1), the home view shown and
 @   the model list hidden, and the folder's words as the build left them (its pointer the build's array, its count
-@   the visible block types). Reads the name cache lock-free (word, name, word again: a change means not now), copies
+@   the visible block types), and the kind table read (al_kinds). Reads the name cache lock-free (word, name, word again: a change means not now), copies
 @   the anchor item of the capture's kind and layer class into ITEMS (A2 Lite, Lite 16, Lite 14, Pedal: Full, empty,
 @   damaged and unread numbers get none), writes the name cut to 16 characters at +0xe (the stock copies a model's
 @   name for its rows with strncpy(17) and no NUL: a longer one runs into its stack; its own names are 16 at most), the
@@ -18,6 +24,11 @@
 @   +0x2b (the firmware writes only +0x28 and the word +0x2c). Then the visible block
 @   types (copies of the build's own items), the pointer word, and the count word last. With no capture: nothing.
 @   The build's own items (the boot scan's anchors) are never written.
+@ al_kinds: once a boot, before the first fill: the icon store header's sectors 0..4 (KSECS) into KBUF with the
+@   firmware's own eMMC read, under the card's mutex taken with a try (nam_afb's way: busy, not now; busy for KBOUND
+@   ticks, about 5 s, no table). The header is read from the card, not from the picture module's RAM copy (0x29a00000),
+@   which is filled at the first chain-icon paint, or never (Focus View on, no picture module): the list does not wait
+@   for it. A kind changed later (a look) shows after the next restart.
 @ al_assign: the assign stub's word (0x28148a88) names it. Called from one of the browser's three model choices
 @   (the return addresses AL_RET1..3) with a key (+0xc category 12, +0xd sub 2, +0x10 index) on one of our tagged
 @   entries: the stock assignment body with r3 = 0, then the Model is set to the entry's number as a knob turn
@@ -53,6 +64,17 @@
 .equ AL_RET3, 0x280CAB8F
 .equ ICONS, 0x29A00000              @ the block picture store ("HXPI")
 .equ HXPI, 0x49505848
+.equ ICON_STORE, 0x440000           @ its header on the card (floor_emmc_art.py icons)
+.equ KSECS, 5                       @ the header's sectors 0..4: the magic, the NAM marker (1912), the kinds (2176..2303)
+.equ NAM_MARK, 1912
+.equ KIND_TAB, 2176
+.equ KBUF, 0x29905000               @ 2560 B of free SDRAM between the manifest's buffer and Focus View's picture cache
+.equ KBOUND, 500                    @ ticks the card may be busy before the list goes without the kinds
+.equ KIND_AT, 0x27                  @ an entry's group (1..4) with the kind table, 0 without
+.equ EMMC_READ, 0x1000504D          @ (buffer, sector, count) -> < 0 on error
+.equ TRYLOCK, 0x28156C91            @ (mutex) -> 0 taken, -1 busy (as nam_afb.s)
+.equ MUNLOCK, 0x281569F9
+.equ CARD_MUTEX, 0x10080000         @ the card driver's mutex
 .equ MAXN, 128                      @ entries in the folder, at most
 .equ ISIZE, 48
 .equ TAG0, 0xA1                     @ an entry of ours: +0x2a, +0x2b
@@ -79,6 +101,10 @@
 .equ D_NAMED, 80                    @ Look A's named[8] and pictured[8] (its row_name keeps them) and its
 .equ D_PICTURED, 84                 @ picture_of_name(name): the build's, as its far part has them
 .equ D_PON, 88
+.equ D_KSTATE, 92                   @ 1: the kind table read (or given up)
+.equ D_KBUSY, 96                    @ ticks the card was busy
+.equ D_KMODE, 100                   @ 1: the table holds a kind (the groups by kind)
+.equ D_KINDS, 104                   @ 128 B: the kinds, 0..4, by store number - 1
 
     .text
     .align 2
@@ -87,6 +113,9 @@ al_init:                            @ () -> 0
     adr.w r4, al_data
     movs r0, #0
     str r0, [r4, #D_STATE]
+    str r0, [r4, #D_KSTATE]
+    str r0, [r4, #D_KBUSY]
+    str r0, [r4, #D_KMODE]
     add r1, r4, #D_LSN
     movs r2, #7
 1:  str r0, [r1], #4
@@ -122,7 +151,7 @@ al_tick:                            @ (event, ctx)
 @ al_fill() -> r0: 0 not now, 1 written (or no capture: nothing written), 2 the folder is not the build's
 al_fill:
     push {r4-r11, lr}
-    sub sp, #76                     @ the name (64 B); sp+68 the pass: 0 the Lite captures, 1 the Pedal captures
+    sub sp, #76                     @ the name (64 B); sp+68 the pass: the group 1..4; sp+72 the entry's group
     adr.w r8, al_data
     ldr r0, =SB
     ldr r1, [r0]
@@ -149,9 +178,13 @@ al_fill:
     ldr r2, [r8, #D_NTYPES]
     cmp r1, r2
     bne f_off
+    bl al_kinds
+    cmp r0, #0
+    beq f_not
     ldr r7, [r8, #D_ITEMS]
     movs r6, #0                     @ entries written
-    str r6, [sp, #68]
+    movs r0, #1
+    str r0, [sp, #68]
 f_pass:
     movs r4, #1                     @ the store number
     ldr r5, =TITLE
@@ -168,24 +201,37 @@ f_loop:
 f_ok:
     ubfx r0, r9, #2, #2             @ kind - 1: 0 Full, 1 Lite, 2 Pedal
     ubfx r1, r9, #4, #2             @ the layer class: 0, 1 (16), 2 (14)
-    ldr r2, [sp, #68]
-    adds r2, #1
-    cmp r0, r2
-    bne f_next                      @ not this pass's kind
     cmp r0, #1
     bne 1f
     cmp r1, #3
     beq f_next
     add r1, r8, r1, lsl #2
     ldr r10, [r1, #D_ANC]           @ the Lite anchor of this class
+    movs r3, #1                     @ its group without a kind: amps
     b 2f
 1:  cmp r0, #2
     bne f_next                      @ a Full, or another kind
     cmp r1, #0
     bne f_next
     ldr r10, [r8, #(D_ANC + 12)]    @ the Pedal's
+    movs r3, #3                     @ pedals
 2:  cmp r10, #0
     beq f_next
+    ldr r0, [r8, #D_KMODE]
+    cbz r0, 3f                      @ no kind table: by the file
+    add r0, r8, #D_KINDS
+    sub r1, r4, #1
+    ldrb r0, [r0, r1]
+    cbz r0, 4f
+    mov r3, r0                      @ the number's kind
+    b 3f
+4:  cmp r3, #3                      @ not known: a NAM Pedal file stays a pedal, the rest other
+    it ne
+    movne r3, #4
+3:  ldr r0, [sp, #68]
+    cmp r3, r0
+    bne f_next                      @ not this pass's group
+    str r3, [sp, #72]
     ldr r0, [r8, #D_NTYPES]
     rsb r0, r0, #MAXN
     cmp r6, r0
@@ -277,6 +323,10 @@ f_cut:                              @ r2 the name's length (on the stack)
     strb r0, [r11, #0x2a]
     movs r0, #TAG1
     strb r0, [r11, #0x2b]
+    ldr r0, [r8, #D_KMODE]
+    cbz r0, 1f
+    ldr r0, [sp, #72]
+1:  strb r0, [r11, #KIND_AT]        @ the group, with the kind table (after al_putname's NULs)
     adds r6, #1
 f_next:
     adds r4, #1
@@ -284,8 +334,9 @@ f_next:
     cmp r4, #(MAXN + 1)
     blo f_loop
     ldr r0, [sp, #68]
-    cbnz r0, f_full
-    movs r0, #1
+    cmp r0, #4
+    bhs f_full
+    adds r0, #1
     str r0, [sp, #68]
     b f_pass
 f_full:
@@ -322,6 +373,66 @@ f_not:
 f_off:
     movs r0, #2
     b f_ret
+
+al_kinds:                           @ () -> 0 not now (the card busy), 1 the kind table read, or none
+    push {r4, r5, r6, lr}
+    adr.w r4, al_data
+    ldr r0, [r4, #D_KSTATE]
+    cbnz r0, k_done
+    ldr r0, =CARD_MUTEX
+    ldr r3, =TRYLOCK
+    blx r3
+    cbz r0, 1f
+    ldr r0, [r4, #D_KBUSY]
+    adds r0, #1
+    str r0, [r4, #D_KBUSY]
+    cmp r0, #KBOUND
+    blo k_not                       @ the card is busy: next tick
+    b k_set                         @ busy too long: no kinds
+1:  ldr r0, =KBUF
+    ldr r1, =ICON_STORE
+    movs r2, #KSECS
+    ldr r3, =EMMC_READ
+    blx r3
+    mov r5, r0
+    ldr r0, =CARD_MUTEX
+    ldr r3, =MUNLOCK
+    blx r3
+    cmp r5, #0
+    blt k_set                       @ a failed read: no kinds
+    ldr r6, =KBUF
+    ldr r0, [r6]
+    ldr r1, =HXPI
+    cmp r0, r1
+    bne k_set                       @ no icon store
+    ldrh r0, [r6, #NAM_MARK]
+    cbz r0, k_set                   @ no capture table
+    add r6, r6, #KIND_TAB
+    add r1, r4, #D_KINDS
+    movs r2, #0
+    movs r5, #0
+2:  ldrb r0, [r6, r2]
+    cmp r0, #4
+    it hi
+    movhi r0, #0                    @ junk: not known
+    strb r0, [r1, r2]
+    orr r5, r5, r0
+    adds r2, #1
+    cmp r2, #MAXN
+    blo 2b
+    cmp r5, #0
+    it ne
+    movne r5, #1
+    str r5, [r4, #D_KMODE]          @ every byte 0: today's groups
+k_set:
+    movs r0, #1
+    str r0, [r4, #D_KSTATE]
+k_done:
+    movs r0, #1
+    pop {r4, r5, r6, pc}
+k_not:
+    movs r0, #0
+    pop {r4, r5, r6, pc}
 
 al_assign:                          @ (ctx, block, key, r3), lr the caller's
     push {r4, r5, r6, r7, r8, lr}
@@ -695,5 +806,5 @@ al_trim:
     .asciz " -_,/("
     .align 2
 al_data:                            @ the build writes D_ITEMS .. D_ANC + 12 and D_NAMES .. D_PON; the rest run time
-    .space 48 + 0x1c + 16
+    .space 48 + 0x1c + 16 + 12 + MAXN
 al_end:
