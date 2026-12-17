@@ -58,7 +58,12 @@ class TestTrial(unittest.TestCase):
 
     def unit(self, **ready):
         f = T.Floor(amp=False, path=TRIAL)
-        f.u.mem_write(al.AL_VENEER, b"\xaa" * 16)             # the boot's free-RAM pattern
+        free = bytearray(b"\x55" * live.FREE_AROUND)          # never-written RAM as on the unit: 0x55, some bits flipped
+        free[::9] = b"\x57" * len(free[::9])
+        f.u.mem_write(al.AL_VENEER, bytes(free))
+        a = self.plan.info["folder"]                          # the firmware's pass has run: +0x28 and the word +0x2c
+        f.u.mem_write(a + al.ISIZE + 0x28, b"\0")
+        f.w32(a + al.ISIZE + 0x2C, 100)
         f.ready(**ready)
         f.store({3: ("lite", 0, "NAMED", "Trial Three"), 4: ("l16", 1, "NAMED", "Trial Four"),
                  6: ("pedal", 0, "NAMED", "Trial Six"), 7: ("full", 0, "NAMED", "Full")})
@@ -107,7 +112,10 @@ class TestTrial(unittest.TestCase):
                          (dict(), lambda f: f.w32(al.FOLDER_CNT, 6)),
                          (dict(), lambda f: f.u.mem_write(live.TBASE + 8, b"\x01")),
                          (dict(), lambda f: f.u.mem_write(0x29F9347C, b"\0\0\0\0")),
-                         (dict(), lambda f: f.u.mem_write(al.AL_VENEER, b"\x12\x34\x56\x78"))):
+                         (dict(), lambda f: f.u.mem_write(al.AL_VENEER, bytes(range(1, 17)))),
+                         (dict(), lambda f: f.u.mem_write(al.AL_VENEER + 64, bytes(range(256)))),
+                         (dict(), lambda f: f.u.mem_write(self.plan.info["folder"] + 0x29, b"\x07")),
+                         (dict(), lambda f: f.u.mem_write(self.plan.info["folder"] + 12, b"\x07"))):
             f, u = self.unit(**kw)
             if poke:
                 poke(f)

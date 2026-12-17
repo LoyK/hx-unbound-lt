@@ -17,7 +17,7 @@ the list, the build's folder and anchors, no init to chain (0), the assign stub'
 
 Reads first (floor_peek, three windows, about 6 s): the bytes the image has at the assign stub, the folder's items,
 Look A's two call sites and the trial's ranges must be on the unit as in the image (the trial ranges unused: the image's
-DSP-copy bytes); the veneer range must hold the boot's free-RAM pattern or zeros; the folder words must be the build's
+DSP-copy bytes); the veneer range and the 1 KB from it on must look never written (power-up pattern, some bits flipped); the folder words must be the build's
 (the array, count 5); the store ready (FN6C, TREADY 1); the home view shown and the model list hidden. Any other
 answer: nothing is written.
 
@@ -43,7 +43,23 @@ sys.path.insert(0, os.path.dirname(HERE))
 import amp_list as al  # noqa: E402
 
 TBASE, TITEMS = 0x28060000, 0x28061000          # the trial's module and list (e2-copy, clear of the tables and bridge)
-FREE_PATTERN = (b"\xaa" * 4, b"\x55" * 4, b"\0" * 4)
+FREE_AROUND = 1024                              # the bytes from AL_VENEER on that must look never written
+
+
+def never_written(b):
+    """RAM nobody wrote since power-up: 0x55 / 0xaa (or zeros) with some bits flipped (a Floor, 2026-12-16: about 3 %
+    of them, all over the free range); anything written differs in about half."""
+    ones = [bin(x).count("1") for x in range(256)]
+    return any(sum(ones[x ^ p] for x in b) * 10 <= len(b) * 8 for p in (0x55, 0xAA, 0))
+
+
+def items_static(b):
+    """The folder's items without what the firmware's own pass writes while it runs (+0x28, the word +0x2c)."""
+    b = bytearray(b)
+    for i in range(0, len(b), al.ISIZE):
+        b[i + 0x28] = 0
+        b[i + 0x2C:i + 0x30] = bytes(4)
+    return bytes(b)
 HOME_VIEW, MODELS_NODE = 0x2818C21C, 0x28175358
 SB, TREADY_OFF, MAGIC = 0x29FC0000, 0x5C, 0x43364E46
 TITLE, NCAP = 0x29FF6000, 128
@@ -97,7 +113,7 @@ class Plan:
         print("READS (floor_peek), each must match the image:")
         for what, a, b in self.same:
             print(f"  {a:#010x} {len(b):5d} B  {what}")
-        print(f"  {al.AL_VENEER:#010x}    16 B  veneer range: the free-RAM pattern or zeros")
+        print(f"  {al.AL_VENEER:#010x}    16 B  veneer range: never written, with the 1 KB from it on")
         print(f"  {al.FOLDER_PTR:#010x}, {al.FOLDER_CNT:#x}: the folder's words = {self.info['folder']:#x}, "
               f"{self.info['ntypes']}")
         print(f"  {SB:#x} FN6C, TREADY 1; {HOME_VIEW:#x} = 1; {MODELS_NODE:#x} bit 0 clear; the name cache "
@@ -132,7 +148,7 @@ def reads(plan, rd):
     data = plan.syms["al_data"]
     for what, a, b in plan.same:
         got = rd(a, len(b))
-        good = got == b
+        good = got == b or a == plan.info["folder"] and items_static(got) == items_static(b)
         if a == TBASE and not good:                 # an earlier `on` left the module (its code; al_data runs)
             good = got[:data] == plan.module[:data]
             what += " (the module from an earlier `on`)" if good else ""
@@ -141,8 +157,9 @@ def reads(plan, rd):
             what += " (an earlier `on`'s list)" if good else ""
         ok &= good
         lines.append(f"{'ok ' if good else 'BAD'} {what} at {a:#x}")
-    v = rd(al.AL_VENEER, 16)
-    good = all(v[i:i + 4] in FREE_PATTERN for i in range(0, 16, 4)) or v == plan.veneers
+    around = rd(al.AL_VENEER, FREE_AROUND)
+    v = around[:16]
+    good = never_written(around[16:]) and (never_written(v) or v == plan.veneers)
     ok &= good
     lines.append(f"{'ok ' if good else 'BAD'} veneer range {v.hex()}")
     ptr, cnt = struct.unpack("<I", rd(al.FOLDER_PTR, 4))[0], struct.unpack("<I", rd(al.FOLDER_CNT, 4))[0]
