@@ -103,6 +103,7 @@ class Floor:
         u.mem_write(LOCK_WORD, struct.pack("<I", lock_word(lock) if word is None else word))
         self.blocks, self.params, self.calls = {}, {}, []
         self.refuse = False
+        self.filter, self.a2only = False, (9,)              # the filter's stand-in: number 9 holds an A2 Lite capture only
         self.select(5, 0, 380)
         for a in STUBS:
             u.hook_add(UC_HOOK_CODE, self._stub, begin=a, end=a)
@@ -167,17 +168,22 @@ class Floor:
             else:
                 self.blocks[r[1]] = PID_OF_SYM[key[1] | key[2] << 8]
                 self.params[r[1]] = list(DEFAULTS)
-        elif kind == "default":                             # (eng, resolved, query, out query; [sp] value record)
-            i = struct.unpack("<I", u.mem_read(r[2] + 4, 4))[0]
-            u.mem_write(r[3], bytes(u.mem_read(r[2], 12)))
-            rec = struct.unpack("<I", u.mem_read(sp, 4))[0]
-            u.mem_write(rec, bytes([DEFAULTS[i][0]]) + struct.pack("<I", DEFAULTS[i][1]))
-        elif kind == "set":                                 # (eng, block, query, value record)
-            i = struct.unpack("<I", u.mem_read(r[2] + 4, 4))[0]
+        elif kind == "default":                             # the reset's default lookup: its record is {1, is-default}
+            rec = struct.unpack("<I", u.mem_read(sp, 4))[0]  # (0x2814a35e), never a value (the v1 keep's fault)
+            u.mem_write(rec, bytes([1, 1, 0, 0, 0]))
+            self.calls.append(("default",))
+        elif kind == "set":                                 # (eng, block, query {-2, i, 0}, value record {type, value})
+            w0, i, w2 = struct.unpack("<iIi", u.mem_read(r[2], 12))
             rec = bytes(u.mem_read(r[3], 5))
             word = r[1]
+            assert (w0, w2) == (-2, 0) and 1 <= rec[0] <= 5, (w0, w2, rec)
+            assert rec[0] == self.params[word][i][0], "a record of another type"
             self.params[word][i] = (rec[0], struct.unpack_from("<I", rec, 1)[0])
             self.calls.append(("set", i, self.params[word][i]))
+        elif kind == "adjust" and self.filter and r[3] == 0:  # the IR/NAM filter's settle (step 0): a number the
+            ps = self.params.get(r[1])                        # block's version cannot play -> the first it can (1)
+            if ps and self.blocks.get(r[1]) in (516, 572) and ps[0][1] in self.a2only:
+                ps[0] = (ps[0][0], 1)
         elif kind == "old":
             self.calls.append(("old",) + tuple(r))
         if kind in ("redraw", "reset", "adjust", "assign", "page", "reselect", "lock", "unlock"):
@@ -466,6 +472,7 @@ class TestVersionStep(unittest.TestCase):
         f.select(5, 0, pid)
         while f.state() != "version":
             f.short_press()
+        f.draw(0, pid)                                      # the press's redraw: knob 1 shown as "Version"
         return f
 
     def test_step_order_and_values_kept_stubbed_body(self):
@@ -482,6 +489,11 @@ class TestVersionStep(unittest.TestCase):
         sets = [c for c in calls if c[0] == "set"]
         self.assertEqual([c[1] for c in sets], [0, 1, 2, 3, 5, 6, 7], "only what came out different (Treble was 0.5)")
         self.assertLess(k.index("change"), k.index("set"))
+        self.assertNotIn("default", k, "a knob turn's set with the saved value, not the reset's default record")
+        adj = [c for c in calls if c[0] == "adjust"]
+        self.assertEqual(len(adj), 1, "the number settled once, as a new block's")
+        self.assertEqual(adj[0][4], 0, "a step of 0")
+        self.assertLess(k.index("set"), k.index("adjust"))
         self.assertEqual(k.count("lock"), k.count("unlock"))
         self.assertIn("reselect", k)
         self.assertEqual(k[-1], "redraw")
@@ -513,8 +525,68 @@ class TestVersionStep(unittest.TestCase):
         f.panel()
         f.short_press()
         f.short_press()
+        f.draw(0, 380)
         f.turn(delta=1)
         self.assertEqual(f.blocks[5], 572, "no Lite 16 in the image: the next is Lite 14")
+
+    def test_number_memory_with_the_filter_stubbed_body(self):
+        f = self.version(380)
+        f.filter = True
+        f.turn(delta=1)
+        self.assertEqual((f.blocks[5], f.params[5][0][1]), (516, 1), "Lite 16 cannot play 9: the filter's first")
+        self.assertEqual(f.params[5][2], (3, 0x3E000000), "Bass kept")
+        f.turn(delta=-1)
+        self.assertEqual((f.blocks[5], f.params[5][0][1]), (380, 9), "back on A2 Lite: 9 again")
+        f.turn(delta=1)
+        f.params[5][0] = (2, 4)                             # the number changed by hand (Amp mode) on Lite 16
+        f.turn(delta=-1)
+        self.assertEqual((f.blocks[5], f.params[5][0][1]), (380, 4), "a number changed by hand starts the memory again")
+
+    def test_number_memory_ends_with_the_selection_stubbed_body(self):
+        f = self.version(380)
+        f.filter = True
+        f.turn(delta=1)
+        f.store(5, 0)                                       # selected again (a preset load, the joystick)
+        while f.state() != "version":
+            f.short_press()
+        f.draw(0, 516)
+        f.turn(delta=-1)
+        self.assertEqual((f.blocks[5], f.params[5][0][1]), (380, 1), "a new selection: the number it has now")
+
+    def test_filter_off_keeps_the_number_stubbed_body(self):
+        f = self.version(380)
+        f.turn(delta=1)
+        self.assertEqual((f.blocks[5], f.params[5][0][1]), (516, 9))
+
+    def test_version_door_stubbed_body(self):
+        """The step needs the panel shown, knob 1 not pressed, no key held, and knob 1 drawn as "Version" for this
+        selection; else a turn (a -32 too) does nothing."""
+        for spoil in ("shown", "armed", "held", "undrawn", "other"):
+            f = self.version(380)
+            if spoil == "shown":
+                f.u.mem_write(PANEL, b"\0")
+            elif spoil == "armed":
+                f.u.mem_write(PANEL + 0x80, b"\1")
+            elif spoil == "held":
+                f.u.mem_write(PANEL + 0x90, b"\1")
+            elif spoil == "undrawn":
+                f.u.mem_write(BASE + f.syms["vk_drawn"], b"\0")
+            else:                                           # drawn for another selection word
+                f.u.mem_write(BASE + f.syms["vk_drawn"] + 4, struct.pack("<I", 6))
+            self.assertNotIn("change", kinds(f.turn(delta=1)), spoil)
+            self.assertNotIn("change", kinds(f.turn(delta=-32)), spoil)
+            self.assertEqual(f.blocks[5], 380, spoil)
+
+    def test_amp_draw_takes_the_mark_away_stubbed_body(self):
+        f = self.version(380)
+        f.short_press()                                     # Locked
+        f.draw(0, 380)
+        f.short_press()                                     # Amp
+        f.short_press()                                     # Version again, not drawn yet
+        self.assertEqual(f.state(), "version")
+        self.assertNotIn("change", kinds(f.turn(delta=1)), "not shown as Version yet")
+        f.draw(0, 380)
+        self.assertIn("change", kinds(f.turn(delta=1)))
 
     def test_full_and_pedal_never_version(self):
         for pid in (383, 768):

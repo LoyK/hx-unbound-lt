@@ -48,8 +48,8 @@
 .equ RESOLVE, 0x2813e18d            @ (engine, block, query word 0, out 8 B) -> < 0 when the block has no such model
 .equ CTX_LOCK, 0x2813e63d           @ (ctx): the stock's lock around a parameter change
 .equ CTX_UNLOCK, 0x2813e655
-.equ DEFAULT, 0x2814a239            @ (engine, resolved, query, out query; [sp] out value record): the reset's lookup
-.equ SET_VALUE, 0x2813ba7d          @ (engine, block, query, value record): the stock reset's set
+.equ SET_VALUE, 0x2813ba7d          @ (engine, block, query, value record {type, value}): the knob turn's set
+.equ CORE_ADJUST, 0x2814b135        @ (ctx, block, query, step; [sp] accel): a knob turn's own path (ir_filter's settle)
 .equ SEL_WORD, 0x281f2030           @ the selection the store writes: the block (word), its path (byte at +4)
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
 .equ FOLDER_PTR, 0x281342e8         @ the NAM folder's list pointer (amp_list.s), its count at +0x130
@@ -170,6 +170,19 @@ vk_turn:                            @ r0 the panel, r1 the knob, r2 the delta, r
     ldr r3, [sp, #12]
     cmp r3, #0
     bne turn_no                     @ Version: no press-and-turn (a snapshot cannot change a block's type)
+    ldr r0, [sp]                    @ the version step's own door: the panel shown, knob 1 not pressed, no key held,
+    ldrb r1, [r0, #P_SHOWN]         @ and knob 1 last drawn as "Version" for this very selection (vk_drawn)
+    cmp r1, #0
+    beq turn_no
+    ldrb r1, [r0, #P_ARM]
+    cmp r1, #0
+    bne turn_no
+    ldrb r1, [r0, #P_HELD]
+    cmp r1, #0
+    bne turn_no
+    bl vk_shown
+    cmp r0, #0
+    beq turn_no
     ldr r0, [sp, #8]
     bl vk_step
 turn_no:
@@ -184,14 +197,21 @@ turn_stock:
     ldr pc, =TURN_REST
 
 @ ---- the selection store ---------------------------------------------------------------------------------------------
-vk_sel:                             @ (r0 the block, r1 its path): the state starts again
-    push {r3, r4, r5, lr}
+vk_sel:                             @ (r0 the block, r1 its path): the state starts again; so do the drawn mark and,
+    push {r3, r4, r5, lr}           @ unless the version step itself reselects (vk_busy), the number memory
     mov r4, r1
     mov r5, r0
     adr r3, vk_bound
     mov r12, #0
     strb r12, [r3]
-    ldr r12, =PRESET_OBJ
+    adr r3, vk_drawn
+    strb r12, [r3]
+    adr r3, vk_busy
+    ldrb r3, [r3]
+    cbnz r3, 1f
+    adr r3, vk_mem
+    strb r12, [r3, #5]
+1:  ldr r12, =PRESET_OBJ
     blx r12
     ldr pc, =SEL_REST
 
@@ -285,15 +305,57 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1
     cmp r0, #S_LOCKED
     beq 1f
     cmp r0, #S_VERSION
-    bne 0f
+    bne 8f
     cmp r4, #2
-    bne 0f
+    bne 8f
+    push {r1}
+    bl vk_markdrawn                 @ knob 1 shows "Version": marked for this selection (the turn's door)
+    pop {r1}
     movs r0, #2
     pop {r4, pc}
-1:  movs r0, #1
+1:  bl vk_undraw
+    movs r0, #1
     pop {r4, pc}
+8:  bl vk_undraw                    @ knob 1 of the first page drawn as anything else: no mark
 0:  movs r0, #0
     pop {r4, pc}
+
+vk_markdrawn:                       @ (r0-r3)
+    adr r2, vk_drawn
+    ldr r3, =SEL_WORD
+    ldr r0, [r3]
+    str r0, [r2, #4]
+    ldrb r0, [r3, #4]
+    strb r0, [r2, #1]
+    movs r0, #1
+    strb r0, [r2]
+    bx lr
+
+vk_undraw:                          @ (r0) keeps r1-r3
+    adr r0, vk_drawn
+    push {r1}
+    movs r1, #0
+    strb r1, [r0]
+    pop {r1}
+    bx lr
+
+vk_shown:                           @ -> r0 1 when knob 1 was last drawn as "Version" for the selection now (r0-r3)
+    adr r2, vk_drawn
+    ldrb r0, [r2]
+    cbz r0, 2f
+    ldr r3, =SEL_WORD
+    ldr r0, [r2, #4]
+    ldr r1, [r3]
+    cmp r0, r1
+    bne 1f
+    ldrb r0, [r2, #1]
+    ldrb r1, [r3, #4]
+    cmp r0, r1
+    bne 1f
+    movs r0, #1
+    bx lr
+1:  movs r0, #0
+2:  bx lr
 
 @ ---- the version step ------------------------------------------------------------------------------------------------
 @ frame: sp+0 the key (20 B), sp+20 get_param's out (12 B), sp+32 the query (12 B), sp+44 the path byte (4 B), sp+48
@@ -376,6 +438,41 @@ vk_step:                            @ r0 the delta (its sign)
     strb r0, [sp, #6]
     strb r0, [sp, #7]
     strb r0, [sp, #8]
+    adr r0, vk_mem                  @ the number memory: this block's number from before its first step, kept while
+    ldrb r1, [r0, #5]               @ the block stays selected and its number is the one the last step left (else
+    cbz r1, 6f                      @ the number now starts it again)
+    ldr r1, [r0]
+    cmp r1, r5
+    bne 6f
+    ldrb r1, [r0, #4]
+    ldrb r2, [sp, #44]
+    cmp r1, r2
+    bne 6f
+    movs r2, #4
+5:  add r1, r0, #16
+    ldrb r1, [r1, r2]
+    add r3, sp, #20
+    ldrb r3, [r3, r2]
+    cmp r1, r3
+    bne 6f
+    subs r2, #1
+    bpl 5b
+    b 7f
+6:  str r5, [r0]
+    ldrb r1, [sp, #44]
+    strb r1, [r0, #4]
+    movs r1, #1
+    strb r1, [r0, #5]
+    movs r2, #4
+8:  add r3, sp, #20
+    ldrb r1, [r3, r2]
+    add r3, r0, #8
+    strb r1, [r3, r2]
+    subs r2, #1
+    bpl 8b
+7:  adr r0, vk_busy                 @ from here vk_keep puts the remembered number back, and the reselect keeps it
+    movs r1, #1
+    strb r1, [r0]
     mov r0, r4
     mov r1, r5
     mov r2, sp
@@ -383,17 +480,39 @@ vk_step:                            @ r0 the delta (its sign)
     ldr r12, =ASSIGN1
     bl vk_keep
     cmp r0, #0
-    blt step_ret                    @ refused (no DSP room): the stock left the block as it was
+    blt step_off                    @ refused (no DSP room): the stock left the block as it was
+    movs r0, #0                     @ the number it was left on, for the next step's check
+    str r0, [sp, #20]
+    str r0, [sp, #24]
+    mov r0, r4
+    mov r1, r5
+    add r2, sp, #32
+    add r3, sp, #20
+    ldr r12, =GET_PARAM
+    blx r12
+    adr r0, vk_mem
+    movs r2, #4
+9:  add r3, sp, #20
+    ldrb r1, [r3, r2]
+    add r3, r0, #16
+    strb r1, [r3, r2]
+    subs r2, #1
+    bpl 9b
     ldrb r1, [sp, #44]              @ selected again, as the joystick does after its change
     mov r0, r5
     ldr r3, =RESELECT
     blx r3
     movs r0, #S_VERSION             @ still in Version on this block
     bl vk_bind
+    bl vk_markdrawn
     ldr r0, =PANEL
     movs r1, #1
     ldr r3, =REDRAW
     blx r3
+step_off:
+    adr r0, vk_busy
+    movs r1, #0
+    strb r1, [r0]
 step_ret:
     add sp, #104
     pop {r4-r8, pc}
@@ -424,7 +543,12 @@ vk_present:                         @ -> r0 the versions with a folder item (vk_
 @ ---- vk_keep: the stock type change with the capture number and the knob values carried over -------------------------
 @ (r0 ctx, r1 block, r2 key, r3 the assignment's r3, r12 the assignment) -> its result. Reads the 8 parameters
 @ (GET_PARAM), runs the assignment (the stock type change: its DSP check and its refusal stay stock), and on success
-@ writes back each parameter that came out different, by the stock reset's own steps with the saved value (vk_set).
+@ writes back each parameter that came out different and is still of its type (vk_set: a knob turn's set). In a version
+@ step (vk_busy) the number is the number memory's (vk_mem: the block's number from before its first step, while it
+@ stays selected and nobody changed the number). A number written back is then settled as a new block's is (a step of
+@ 0 through the knob's own path): with the IR/NAM slot filter On a version that cannot play it takes the first number
+@ it can, and stepping back brings the remembered number again. (Once vk_versions asks the store, a version without a
+@ capture for the number is not offered at all.)
 @ NOT kept yet (the stock change drops them): the block's controller entries (EXP, footswitch, MIDI, snapshot) and its
 @ snapshot values. Their save and restore go at VK_SAVE_ASSIGN / VK_RESTORE_ASSIGN once the edit buffer's own copy is
 @ mapped: the Floor dumps show only the UI's mirror (controller entries at 0x2818089c, 0x48 each; snapshot rows of 7
@@ -464,6 +588,20 @@ vk_keep:
     cmp r9, #NPARAM
     blo 1b
     @ VK_SAVE_ASSIGN: the block's controller entries and snapshot values would be saved here (not built)
+    adr r0, vk_busy                 @ the version step: the number memory's number instead of the number now
+    ldrb r0, [r0]
+    cbz r0, 4f
+    ldrb r0, [sp, #7]
+    cbz r0, 4f
+    adr r0, vk_mem + 8
+    mov r1, sp
+    movs r2, #4
+3:  ldrb r3, [r0, r2]
+    strb r3, [r1, r2]
+    subs r2, #1
+    bpl 3b
+4:  movs r0, #0
+    str r0, [sp, #88]               @ 1: the number was written back
     mov r0, r4
     mov r1, r5
     mov r2, r6
@@ -487,6 +625,10 @@ vk_keep:
     cmp r0, #0
     blt 6f
     add r0, sp, #76
+    ldrb r1, [r0]
+    ldrb r3, [r11]
+    cmp r1, r3
+    bne 6f                          @ another type now: leave it
     movs r2, #4
 7:  ldrb r1, [r0, r2]
     ldrb r3, [r11, r2]
@@ -500,9 +642,30 @@ vk_keep:
     add r2, sp, #64
     mov r3, r11
     bl vk_set
+    cmp r0, #0
+    blt 6f
+    cmp r9, #0
+    bne 6f
+    movs r0, #1
+    str r0, [sp, #88]
 6:  add r9, #1
     cmp r9, #NPARAM
     blo 5b
+    ldr r0, [sp, #88]               @ the number written back: settled as a new block's is (the IR/NAM filter, On,
+    cbz r0, 9f                      @ moves a number the version cannot play to the first it can; Off: no change)
+    movs r9, #0
+    bl keep_query
+    sub sp, #8
+    movs r0, #1
+    str r0, [sp]
+    mov r0, r4
+    mov r1, r5
+    add r2, sp, #72
+    movs r3, #0
+    ldr r12, =CORE_ADJUST
+    blx r12
+    add sp, #8
+9:
     @ VK_RESTORE_ASSIGN: the saved controller entries and snapshot values would be written back here (not built)
 keep_ret:
     mov r0, r10
@@ -520,12 +683,14 @@ keep_query:                         @ the query {-2, r9, 0} at the caller's sp+6
     str r0, [sp, #84]
     bx lr
 
-@ (ctx, block, query, saved record) -> < 0 on failure: the stock reset's steps (0x2814a3dc), the saved value in place
-@ of the default when the record's type byte matches the default's (else nothing is written)
-@ frame: [sp] the lookup's 5th argument, sp+12 the value record (8 B), sp+20 resolved (8 B), sp+28 the query out (24 B)
+@ (ctx, block, query, saved record {type, value}) -> < 0 on failure: a knob turn's set (0x2814b134's steps: engine,
+@ ready, ctx, resolve, lock, set, unlock) with the saved record as the new value. (v1 went through the reset's default
+@ lookup 0x2814a238 instead, whose record is {1, is-default}, not a value: its type byte never matched a float's, so
+@ nothing was written: the Floor's "keep does not keep".)
+@ frame: sp+0 resolved (8 B)
 vk_set:
     push {r4-r9, lr}
-    sub sp, #52
+    sub sp, #12
     mov r4, r0
     mov r5, r1
     mov r6, r2
@@ -545,7 +710,7 @@ vk_set:
     mov r0, r8
     mov r1, r5
     ldr r2, [r6]
-    add r3, sp, #20
+    mov r3, sp
     ldr r12, =RESOLVE
     blx r12
     cmp r0, #0
@@ -553,42 +718,20 @@ vk_set:
     mov r0, r4
     ldr r3, =CTX_LOCK
     blx r3
-    add r0, sp, #12
-    str r0, [sp]
-    mov r0, r8
-    add r1, sp, #20
-    mov r2, r6
-    add r3, sp, #28
-    ldr r12, =DEFAULT
-    blx r12
-    mov r9, r0
-    cmp r0, #0
-    blt 2f
-    ldrb r0, [sp, #12]
-    ldrb r1, [r7]
-    cmp r0, r1
-    bne 2f                          @ another type: leave it
-    movs r2, #1
-3:  ldrb r0, [r7, r2]
-    add r1, sp, #12
-    strb r0, [r1, r2]
-    adds r2, #1
-    cmp r2, #5
-    blo 3b
     mov r0, r8
     mov r1, r5
-    add r2, sp, #28
-    add r3, sp, #12
+    mov r2, r6
+    mov r3, r7
     ldr r12, =SET_VALUE
     blx r12
     mov r9, r0
-2:  mov r0, r4
+    mov r0, r4
     ldr r3, =CTX_UNLOCK
     blx r3
     mov r0, r9
     b 1f
 9:  mvn r0, #0
-1:  add sp, #52
+1:  add sp, #12
     pop {r4-r9, pc}
 
 @ ---- the browser's block-type cards ----------------------------------------------------------------------------------
@@ -791,4 +934,10 @@ vk_vnames:  .asciz "A2 Lite"            @ 8 bytes each
             .asciz "Lite 16"
             .asciz "Lite 14"
     .align 2
+vk_drawn:   .byte 0, 0, 0, 0            @ 1: knob 1 last drawn as "Version"; its path; then the selection word
+            .word 0
+vk_mem:     .word 0                     @ the number memory: the block, its path, 1 = set, pad, the number from before
+            .byte 0, 0, 0, 0            @ the first step (8 B), the number the last step left it on (8 B)
+            .space 16
+vk_busy:    .byte 0, 0, 0, 0            @ 1: inside a version step
 vk_buf:     .space BUF
