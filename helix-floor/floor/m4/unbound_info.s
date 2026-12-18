@@ -27,23 +27,59 @@
 .equ LIMITS_AT, 0x2814ea2c         @ the settings module's trampoline (settings.py): ldr.w pc, [pc], fs_limits | 1
 .equ LDR_PC, 0xf000f85f
 .equ SETS, 0x53544553               @ its descriptor's first word, 12 bytes before fs_limits
+
+.ifndef UI_MF
+.equ UI_MF, 1                      @ 0 (the LT variant): no manifest read, no "mf" sent, table without it
+.endif
 .equ CMD, 0x4f                   @ not 0x53: that is a stock command, registered after ours at boot
 .equ SERVICE, 6
+@ The firmware addresses below are the Floor's; the LT variant's prelude (unbound_info.py LT_PRELUDE) defines its own
+@ (the .ifndef guards), with UI_MF = 0.
+.ifndef REGISTER
 .equ REGISTER, 0x280ee19d           @ (command, {handler, check, 0}): the editor's command table
+.endif
+.ifndef NO_PARAMS
 .equ NO_PARAMS, 0x280f77fd          @ the check of commands without parameters (movs r0, #0; bx lr)
+.endif
+.ifndef REGALL_A
 .equ REGALL_A, 0x280f0529           @ the registrations' first two calls, which the trampoline covers
+.endif
+.ifndef REGALL_B
 .equ REGALL_B, 0x280f01a5
+.endif
+.ifndef REGALL_REST
 .equ REGALL_REST, 0x280ee59f        @ where the registrations go on
+.endif
+.ifndef WRITER
 .equ WRITER, 0x280ed571             @ (service) -> {context, write(context, bytes, n)}
+.endif
+.ifndef PREFIX_LEN
 .equ PREFIX_LEN, 0x280ed595         @ (service) -> the word counting the prefix bytes
+.endif
+.ifndef PREFIX
 .equ PREFIX, 0x280ed5b9             @ (service) -> the prefix bytes
+.endif
+.ifndef PREFIX_RESET
 .equ PREFIX_RESET, 0x280ed5dd       @ (service): empties it
+.endif
+.ifndef REPLY_HEAD
 .equ REPLY_HEAD, 0x280ed621         @ (writer, seq, status): the reply map's head
+.endif
+.ifndef LOCK
 .equ LOCK, 0x10089149               @ (stream - 8)
+.endif
+.ifndef UNLOCK
 .equ UNLOCK, 0x10089169
+.endif
+.ifndef READ
 .equ READ, 0x1000504d               @ (buffer, sector, count) -> < 0 on error: the firmware's eMMC read (as m4/focus_emmc.s)
+.endif
+.ifndef MFBUF
 .equ MFBUF, 0x29904000              @ free SDRAM between Focus View's scene table (0x29902000, 1 KB) and its picture cache
+.endif
+.ifndef MFSEC
 .equ MFSEC, 0x45fff0                @ the manifest: 8 sectors (4096 bytes) just below the scene table (0x45fffe)
+.endif
 .equ MFSIZE, 4096
 
 ui_regall:                          @ the registrations (entered by the trampoline at REGALL), then CMD
@@ -106,11 +142,13 @@ ui_cmd:                             @ r0 the editor's stream, r1 the request -> 
 .ifdef UI_SET
     bl ui_find                      @ r8 / r9 the settings' blob ("set" and its value) and its length (uses r0..r3)
 .endif
+.if UI_MF
     ldr r0, =MFBUF                  @ the manifest's sectors, before the reply begins
     ldr r1, =MFSEC
     movs r2, #(MFSIZE / 512)
     ldr r3, =READ
     blx r3
+.endif
     movs r0, #SERVICE
     ldr r3, =WRITER
     blx r3
@@ -141,7 +179,9 @@ ui_cmd:                             @ r0 the editor's stream, r1 the request -> 
     ldr r0, [r6]
     ldr r1, ui_len
     add r0, r1
+.if UI_MF
     add.w r0, r0, #MFSIZE
+.endif
 .ifdef UI_SET
     add r0, r9
 .endif
@@ -159,9 +199,11 @@ ui_cmd:                             @ r0 the editor's stream, r1 the request -> 
 .endif
     ldr r2, ui_len
     bl ui_write
+.if UI_MF
     ldr r1, =MFBUF
     mov.w r2, #MFSIZE
     bl ui_write
+.endif
 .ifdef UI_SET
     mov r1, r8
     mov r2, r9

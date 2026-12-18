@@ -36,7 +36,8 @@ SRAM bank 0; the code is position independent). It owns the trampoline at the ed
 (0x280ee594): it runs the screen mirror's fm_regall when the mirror is built in, else its own copy of the stock
 registrations, then registers 0x4f. Assembled with zig's clang like the mirror: `python unbound_info.py --assemble`
 writes m4/unbound_info.bin and checks m4/unbound_info.json (symbol offsets); `--check` verifies both without changing
-them. Both also do the FN6c variant below (m4/unbound_info_fn6c.bin / .json).
+them. Both also do the FN6c variant below (m4/unbound_info_fn6c.bin / .json) and the LT variant (m4/unbound_info_lt.bin / .json:
+UI_MF = 0, the LT's addresses, no manifest: the LT's manifest sector is not proven, so the table has no "mf").
 
 FN6c variant (UI_MORE = 1 in m4/unbound_info.s; build_fn6c, stage_full.fn6c_apply_e0): ui_regall calls the word
 ui_more after CMD's registration (the store's nc_register: command 0x13; 0 = none), and ui_cmd reads the table through
@@ -57,6 +58,14 @@ BIN = os.path.join(HERE, "m4", "unbound_info.bin")
 SYMS = os.path.join(HERE, "m4", "unbound_info.json")
 BIN_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.bin")      # UI_MORE = 1
 SYMS_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.json")
+BIN_LT = os.path.join(HERE, "m4", "unbound_info_lt.bin")      # the LT variant: no manifest (UI_MF = 0), LT addresses
+SYMS_LT = os.path.join(HERE, "m4", "unbound_info_lt.json")
+LT_PRELUDE = (".equ UI_MF, 0\n"
+              ".equ REGISTER, 0x280ee745\n.equ NO_PARAMS, 0x280f7df5\n"
+              ".equ REGALL_A, 0x280f0ad1\n.equ REGALL_B, 0x280f074d\n.equ REGALL_REST, 0x280eeb47\n"
+              ".equ WRITER, 0x280edb19\n.equ PREFIX_LEN, 0x280edb3d\n.equ PREFIX, 0x280edb61\n"
+              ".equ PREFIX_RESET, 0x280edb85\n.equ REPLY_HEAD, 0x280edbc9\n"
+              ".equ LOCK, 0x10089129\n.equ UNLOCK, 0x10089149\n")
 VARIANTS = {(False, False): (BIN, SYMS, ""), (True, False): (BIN_FN6C, SYMS_FN6C, ".equ UI_MORE, 1\n"),
             # with_set(): a build with the settings module; its reply ends with the settings' table, "set" (UI_SET)
             (False, True): (os.path.join(HERE, "m4", "unbound_info_set.bin"), os.path.join(HERE, "m4", "unbound_info_set.json"),
@@ -66,7 +75,17 @@ VARIANTS = {(False, False): (BIN, SYMS, ""), (True, False): (BIN_FN6C, SYMS_FN6C
 ENABLED = os.environ.get("NAM_UNBOUND_INFO") != "0"      # on by default; NAM_UNBOUND_INFO=0 leaves it out
 CMD = 0x4f                              # stock uses 0x53; 0x50..0x52 are the mirror's
 FORMAT = 1
-REGALL = 0x280ee594
+LT = os.environ.get("NAM_LT") == "1"        # --lt (build_floor2.py): the LT variant (no "mf": the LT manifest sector is not proven)
+REGALL = 0x280eeb3c if LT else 0x280ee594   # LT: the registrations trampoline site (Floor + 0x5a8, exact stock pattern)
+
+
+def _variant(fn6c=False, set_=False, lt=None):
+    """(bin, syms, prelude) of a variant: the LT one (NAM_LT when lt is None; never with settings or FN6c: those
+    are gated off under --lt), else upstream's (fn6c, set_) variant."""
+    if LT if lt is None else lt:
+        assert not fn6c and not set_, "the LT info variant has no FN6c or settings ('set') form (gated off under --lt)"
+        return (BIN_LT, SYMS_LT, LT_PRELUDE)
+    return VARIANTS[fn6c, set_]
 
 
 def with_set():
@@ -80,9 +99,7 @@ def tail_keys():
     """The keys the module sends after the table, which the map's head counts: "mf" (its head ends the table) and, with
     the settings module, "set" (its blob for the editor, settings.py fs_desc)."""
     return 2 if with_set() else 1
-
-
-MAX_TABLE = 208                         # the reply stays far below an editor message's size (the manifest adds 4 KB);
+<MAX_TABLE = 208                         # the reply stays far below an editor message's size (the manifest adds 4 KB);
                                         # the store map's "versions" key (10 B) puts the debug twin's tables at 201..207 B
 MAX_TABLE_LITE = 256                    # a table whose `store` map has the kinds marker (NAM_STORE_LITE, nam_store.STORE_KINDS:
                                         # 10 B more): its own limit, so the Full store's slot stays 208. Six NAM models on one build
@@ -90,8 +107,8 @@ MAX_TABLE_LITE = 256                    # a table whose `store` map has the kind
                                         # debug twin, 228 B with the "pair" feature too; the editor reads the table whole,
                                         # with no size limit of its own
 VERSION = 1                             # the HX Unbound firmware's release number for HX Edit (1: the identify query)
-MANIFEST = (0x45FFF0, 8)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512)
-MFBUF = 0x29904000                      # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache
+MANIFEST = (0x45FFF0, 8) if not LT else (0, 0)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512); LT: unused
+MFBUF = 0x29904000 if not LT else 0     # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache; LT: unused (UI_MF=0)
 
 # Build flags reported as features (the editor shows them; only "blocks" changes what it offers). "real": built with a
 # names list (NAM_NAMES is a path, not "1")
@@ -105,7 +122,21 @@ FN6C_FEATURES = (("afb", "NAM_AFB"), ("store", "NAM_STORE_CMD"), ("store_emmc", 
                  ("store_debug", "NAM_STORE_DEBUG"))
 
 # The addresses unbound_info.s uses, with their stock first bytes (the same ones the screen mirror checks)
-STOCK = (
+STOCK = ((
+    (0x280eeb3c, "08b501f0c7ff01f003fe", "the editor's command registrations (push {r3, lr}; both replayed bl calls)"),
+    (0x280ee744, "7b280dd8", "the editor's command table setter (cmp r0, #0x7b; bhi)"),
+    (0x280f7df4, "00207047", "the no-parameter check (stock-used trivial leaf; identical semantics)"),
+    (0x280edb18, "022807d0054ba3f1", "the reply writer getter"),
+    (0x280edb3c, "022807d0054ba3f1", "the reply prefix length getter"),
+    (0x280edb60, "022807d0054ba3f1", "the reply prefix getter"),
+    (0x280edb84, "02280c4b4ff0", "the reply prefix reset"),
+    (0x280edbc8, "70b582b08323", "the reply map's head"),
+    (0x10089128, "08b500f04df800b9", "the stream lock"),
+    (0x10089148, "08b500f097f80020", "the stream unlock"),
+    (0x280f0ad0, "034b044a", "the registrations' first call"),
+    (0x280f074c, "10b584b0", "the registrations' second call"),
+    (0x280eeb46, "01f013fe", "where the registrations go on after the trampoline"),
+) if LT else (
     (0x280ee594, "08b501f0c7ff01f003fe", "the editor's command registrations (push {r3, lr}; both replayed bl calls)"),
     (0x280ee19c, "7b280dd8", "the editor's command table setter (cmp r0, #0x7b; bhi)"),
     (0x280f77fc, "00207047", "the no-parameter check"),
@@ -119,7 +150,7 @@ STOCK = (
     (0x280f0528, "034b044a", "the registrations' first call"),
     (0x280f01a4, "10b584b0", "the registrations' second call"),
     (0x280ee59e, "01f013fe", "where the registrations go on after the trampoline (bl 0x280f01c8)"),
-)
+))   # LT: every Floor site +0x5a8 in this cluster (exact stock bytes there), lock/unlock seg1 -0x20
 
 
 def pack(value):
@@ -145,9 +176,10 @@ def pack(value):
     raise TypeError(type(value))
 
 
-def table(blocks, env=None):
+def table(blocks, env=None, mf=None):
     """The reply's map. blocks: [(preset id, DSP cost), ...] of the NAM blocks this image has. It ends with the key "mf"
-    and the head of its value (bin 16, 4096 bytes), which the module sends after it; the map's head counts it."""
+    and the head of its value (bin 16, 4096 bytes), which the module sends after it; the map's head counts it.
+    mf: whether to end with "mf" (default: the Floor yes, the LT no: its manifest sector is not proven)."""
     env = os.environ if env is None else env
     data = {"fmt": FORMAT, "blocks": [[int(pid), int(cost)] for pid, cost in blocks],
             "feat": [name for name, flag in FEATURES if env.get(flag) == "1"
@@ -156,15 +188,19 @@ def table(blocks, env=None):
                     + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
-    raw = bytes([raw[0] + tail_keys()]) + raw[1:] + mf_head()
+    if (not LT) if mf is None else mf:
+        raw = bytes([raw[0] + tail_keys()]) + raw[1:] + mf_head()
+    else:
+        raw = bytes([raw[0] + tail_keys() - 1]) + raw[1:]   # no "mf" head (the LT); "set" still counted if present
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"
     return raw
 
 
-def assemble(*, check=False, update_symbols=False, fn6c=False, set_=False):
+def assemble(*, check=False, update_symbols=False, fn6c=False, set_=False, lt=None):
     """Assemble in temporary files; validate symbol layout before publishing (as screen_mirror.assemble).
-    fn6c: the FN6c variant (UI_MORE = 1) into m4/unbound_info_fn6c.bin / .json; set_: the "set" variants (UI_SET)."""
-    bin_path, syms_path, pre = VARIANTS[fn6c, set_]
+    fn6c: the FN6c variant (UI_MORE = 1) into m4/unbound_info_fn6c.bin / .json; set_: the "set" variants (UI_SET);
+    lt: the LT variant (no manifest)."""
+    bin_path, syms_path, pre = _variant(fn6c, set_, lt)
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
@@ -208,8 +244,8 @@ def assemble(*, check=False, update_symbols=False, fn6c=False, set_=False):
     return code, syms
 
 
-def load(fn6c=False, set_=None):
-    bin_path, syms_path, _ = VARIANTS[fn6c, with_set() if set_ is None else set_]
+def load(fn6c=False, set_=None, lt=None):
+    bin_path, syms_path, _ = _variant(fn6c, with_set() if set_ is None else set_, lt)
     return open(bin_path, "rb").read(), json.load(open(syms_path))
 
 
@@ -351,5 +387,8 @@ if __name__ == "__main__":
                 code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
                                       fn6c=v, set_=w)
                 print(f"{'fn6c' if v else 'base'}{' set' if w else ''}: {len(code)} bytes")
+        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                              fn6c=False, set_=False, lt=True)
+        print(f"lt: {len(code)} bytes; {syms}")
     else:
         print(__doc__)
