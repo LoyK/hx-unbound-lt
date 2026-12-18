@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A builder mix without the captures store plays captures from the User IR slots. The image is the web builder's
-build of mix SPMNL (no C, so no store): `build_floor2.py --mix SPMNL`, Look A included.
+build of mix SPMNLV (no C, so no store): `build_floor2.py --mix SPMNLV`, Look A and live look included.
 
-  - test_reference: the image's MD5 is the worker's REFERENCE["SPMNL"] (floor-web/floor-worker.js), so the image tested
+  - test_reference: the image's MD5 is the worker's REFERENCE["SPMNLV"] (floor-web/floor-worker.js), so the image tested
     here is the one the page builds.
   - test_identify_table: the editor info module (command 0x4f) in Entry 0 is the base one, not the store's variant,
     and its table is exactly fmt / blocks / feat / ver (unbound_info.unpack_table): no `store` key, no "store",
@@ -19,7 +19,7 @@ build of mix SPMNL (no C, so no store): `build_floor2.py --mix SPMNL`, Look A in
     with a different capture (a decoy) in the Lite pool at the same slot: the kernel reads the IR slots and never the
     pool. (The rig's kernel is built with the rig's instance bounds; the layout is the same.)
 
-The image: HX_STORE_OFF_IMAGE (an SPMNL .hxf), else `build_floor2.py --mix SPMNL` builds one from HX_FLOOR_HXF into
+The image: HX_STORE_OFF_IMAGE (an SPMNLV .hxf), else `build_floor2.py --mix SPMNLV` builds one from HX_FLOOR_HXF into
 TEMP (several minutes; the stage folder is removed after). usage: python test_store_off.py [-k name]   (run directly)"""
 import hashlib
 import json
@@ -41,7 +41,7 @@ import hxf_ram  # noqa: E402
 import l6ia  # noqa: E402
 
 PY = sys.executable
-MIX = "SPMNL"
+MIX = "SPMNLV"
 WORKER = os.path.join(HERE, "..", "..", "floor-web", "floor-worker.js")
 # the kernel flags of a P mix (build_floor2.MIX_BASE_ENV and MIX_TOGGLE_ENV["P"]: lite_pool_proof.CASES["layers"])
 KERNEL_FLAGS = dict(NAM_KERNEL="nam_floor5", NAM_MAX_BLOCKS="16", NAM_DIAG="1", NAM_PAIR="1", NAM_NOSENT="1",
@@ -64,7 +64,7 @@ def clean_env(**extra):
 def build_image():
     stock = os.environ.get("HX_FLOOR_HXF")
     if not stock or not os.path.exists(stock):
-        raise Skip("set HX_STORE_OFF_IMAGE (an SPMNL build) or HX_FLOOR_HXF (to build one)")
+        raise Skip("set HX_STORE_OFF_IMAGE (an SPMNLV build) or HX_FLOOR_HXF (to build one)")
     out_dir = tempfile.mkdtemp(prefix="store_off_")
     out, stage = os.path.join(out_dir, f"{MIX}.hxf"), os.path.join(out_dir, "stage")
     r = subprocess.run([PY, os.path.join(HERE, "build_floor2.py"), stock, "--mix", MIX, "-o", out], cwd=HERE,

@@ -312,9 +312,9 @@ def test_look_a_builds_over_the_settings_module(tmp_path):
 
 def test_settings_in_the_hole(tmp_path):
     """The builder's PMC (the store, stage_store): the settings module in its room in the tables' hole, below the info
-    module's room; segment 1 ends with the screen mirror (no reserve in use); Look A builds on it."""
+    module's room; segment 1 ends with the screen mirror (no reserve in use); Look A builds on it. (PMC is not on
+    REFERENCE's short list, builder_references.REFERENCE_MIXES: its layout is checked here, not its file's MD5.)"""
     md5, log, live, out = build(tmp_path, "PMC")
-    assert md5 == reference("PMC")
     import patch_amp as pa  # noqa: E402
     import stage_look  # noqa: E402
     import stage_main  # noqa: E402
