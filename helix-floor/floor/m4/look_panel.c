@@ -1893,15 +1893,22 @@ FAR static int nam_page(int top, int chosen)
     return top > n - 8 ? n - 8 : top;
 }
 
-/* the cards with the joystick in NAM's bar: the highlighted tab's first ones, from the whole list's entry *top on, *n
- * of them (0: an empty tab); the cards only, nothing chosen or picked */
-FAR static void nam_bar_cards(int *top, int *n)
+/* the tab NAM's preview shows: in the bar the highlighted one; on the rail (NAM highlighted) the one going right
+ * opens (nam_keys): the block's own after the list opened on it, else the default */
+FAR static int nam_preview_tab(int column, const int *count, int kind)
+{
+    return column == 0 && !nam_keep ? nam_default(count, kind) : nam_tab_now(count, kind);
+}
+
+/* the cards with the joystick in NAM's bar, or on NAM in the rail: that tab's first ones (nam_preview_tab), from the
+ * whole list's entry *top on, *n of them (0: an empty tab); the cards only, nothing chosen or picked */
+FAR static void nam_bar_cards(int column, int *top, int *n)
 {
     int first[TABS_NAM], count[TABS_NAM], kind;
     *top = *n = 0;
     if (!nam_parts(first, count, &kind))
         return;
-    int t = nam_tab_now(count, kind);
+    int t = nam_preview_tab(column, count, kind);
     if (count[t] > 0)
         *top = first[t], *n = count[t];
 }
@@ -2176,8 +2183,8 @@ FAR static void model_grid(u16 *fb, int n)
     int type, cat = listed(&type), column = R8(KEYS_VIEW + 0x43), preview = column < 2 && cat >= 0, top = 0;
     int shown = 8, empty = 0;
 #ifdef NAM_RAIL
-    if (preview && column == 1 && cat == AMP_CAT && type == NAM_TYPE) {
-        nam_bar_cards(&top, &shown);                        /* in NAM's bar: the highlighted tab's first cards */
+    if (preview && cat == AMP_CAT && type == NAM_TYPE) {
+        nam_bar_cards(column, &top, &shown);                /* NAM's bar or rail row: the previewed tab's first cards */
         empty = !shown;
     }
 #endif
@@ -2291,7 +2298,7 @@ FAR static void type_buttons(u16 *fb, int n)
 #ifdef NAM_RAIL
         if (cat == AMP_CAT && type == NAM_TYPE && column <= 2) {     /* NAM: its tabs, those with entries */
             int first[TABS_NAM], count[TABS_NAM], kind, t = -1, n = nam_parts(first, count, &kind), k = i;
-            int part = column == 1 ? nam_tab_now(count, kind) : nam_chosen_part(KEYS_VIEW);
+            int part = column < 2 ? nam_preview_tab(column, count, kind) : nam_chosen_part(KEYS_VIEW);
             while (k >= 0 && ++t < TABS_NAM)
                 if (nam_shown(t, count, kind))
                     k--;
@@ -3665,8 +3672,8 @@ FAR static void places(u16 *fb)
         else if (cat >= 0)
             count = (int)R32(MODEL_COUNTS + 4 * (4 * cat + type));      /* (on NAM's models: the tab's part) */
 #ifdef NAM_RAIL
-        if (column == 1 && cat == AMP_CAT && type == NAM_TYPE)
-            nam_bar_cards(&bar, &count);        /* the cards NAM's bar shows (model_grid): the tab's, from its first */
+        if (column < 2 && cat == AMP_CAT && type == NAM_TYPE)
+            nam_bar_cards(column, &bar, &count);    /* the cards NAM's preview shows (model_grid): the tab's */
 #else
         (void)bar;
 #endif

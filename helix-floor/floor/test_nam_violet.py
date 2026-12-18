@@ -408,6 +408,37 @@ class TestBarCards(unittest.TestCase):
         s = f.key(TR.RIGHT)                                     # and into the models again
         self.assertEqual(s["col"], 2)
 
+    def test_rail_preview_is_the_tab_right_opens(self):
+        """NAM only highlighted in the rail: the cards and the lit tab are those going right opens (the default tab
+        here, Amp+Cab), not the whole list; also after the bar was left on another tab"""
+        caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 21)}
+        caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
+        kinds = {n: 1 if n <= 10 else 2 for n in range(1, 21)}         # 10 amps first: the whole list starts with them
+        f = List(caps, kinds=kinds)
+        f.open(0, 12, 2, top=7)
+        f.paint()
+        rail, strip = f.cards(), self.strip(f)
+        s = f.key(TR.RIGHT)
+        self.assertEqual((s["col"], s["chosen"], f.u32(f.places["nam_tab"])), (2, 0, TR.AMPCAB))
+        self.assertEqual(f.cards((0,)), [None if i == 0 else c for i, c in enumerate(rail)],
+                         "the rail showed Amp+Cab's cards, as right shows them")
+        self.assertEqual(self.strip(f), strip, "the rail lit Amp+Cab's tab, as right lights it")
+        f.key(TR.UP)                                            # to the bar, Pedals, then left tab by tab to the rail
+        f.key(TR.RIGHT)
+        self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, TR.PEDALS_TAB))
+        for _ in range(3):
+            s = f.key(TR.LEFT)
+        self.assertEqual(s["col"], 0)
+        f.paint()
+        self.assertEqual((f.cards(), self.strip(f)), (rail, strip), "back on the rail: what right opens again")
+        s = f.key(TR.RIGHT)
+        self.assertEqual((s["col"], f.u32(f.places["nam_tab"])), (2, TR.AMPCAB))
+
+    @staticmethod
+    def strip(f):
+        """the tab strip above the cards as drawn"""
+        return b"".join(f.rd(TR.FRAME + (y * 800 + 198) * 2, 2 * 600) for y in range(11, 44))
+
     def test_empty_tab(self):
         """A tab with no capture: no card, the line "No captures of this kind" where they would be"""
         f = List({1: ("lite", "A"), 4: ("lite", "B")}, kinds={1: 1, 4: 1})
