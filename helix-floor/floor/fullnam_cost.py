@@ -326,8 +326,9 @@ On the availability pass and C1 only (C2: preset load, move, paste commit, never
   F on DSP 1: refused (Full belongs on path 1; path 2's NAM is the route's engine).
   F on DSP 0: refused when DSP 0 would hold more than LITES_WITH_FULL Lites (FN6a: 0; FN6b: 1), or DSP 1 holds any block
       that is not E (rule G, an engine exemption: our engine never greys Full; a Lite on path 2 does), or DSP 0 holds
-      an X (records in use; the one F replaces is left out: C1's replaced record, the availability pass's
-      replaced descriptor when it is an X, so a Pedal -> Full in place passes and any other X still refuses).
+      an X (records in use, also when F replaces that X: delete it first). With x_replace (pre_x_replace():
+      NAM_FULL_NOTE=1) the one F replaces is left out: C1's replaced record, the availability pass's replaced
+      descriptor when it is an X, so a Pedal -> Full in place passes and any other X still refuses.
   E: refused, except C1 on DSP 1 while the OWN word is not 0 (the route block's insert and fullnam_lock's H1 set it
       around their setBlockModel call). The availability pass never offers it (its item is not listed: stage_full.hide_engine).
   L on DSP 0: refused when DSP 0 would hold an F and more than LITES_WITH_FULL Lites (FN6b: one Lite beside Full on
@@ -365,6 +366,13 @@ PRE_S1S2 = True
 # NAM Pedal is refused beside a Full either way. It only matters to a PRE built with the layer blocks' symbols (12 B
 # shorter with True: no layer block is an X). The builders pass it through pre_kind(), which reads it when called.
 PRE_LAYERS_BESIDE_FULL = True
+
+
+def pre_x_replace():
+    """Pedal -> Full in place (PRE_DOC_FN6A's row F, x_replace): the X the Full replaces is not counted (XREP: PRE
+    40 B longer with an X, everything placed after it in the tables' hole 40 B on). On with NAM_FULL_NOTE=1 (the
+    NAM_VIOLET builds' switch), read by pre_kind() when called; off, PRE byte for byte as before."""
+    return os.environ.get("NAM_FULL_NOTE") == "1"
 # The Lite kind's other models: preset id -> internal name (stage_model's NAM_MODELS). A builder reads their symbols
 # from the image by name, as fn1_arm_facts.fn6a_symbols reads A2 Lite's. PRE prices none of them (Table 1 does).
 LITE_KIND_LAYERS = {516: "HD2_AmpNAMLite16", 572: "HD2_AmpNAMLite14"}
@@ -389,11 +397,11 @@ def pre_kind(syms):
     of one image (stage_full, fn_arm_checks, fullnam_route, fullnam_lock) passes these, so they agree. The three
     symbols only: the defaults, PRE byte for byte as without the Lite kind's other blocks."""
     return dict(layer_symbols=tuple(syms[k] for k in ("l16", "l14") if k in syms), pedal_symbol=syms.get("pedal"),
-                layers_beside_full=PRE_LAYERS_BESIDE_FULL)
+                layers_beside_full=PRE_LAYERS_BESIDE_FULL, x_replace=pre_x_replace())
 
 
 def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_full=LITES_WITH_FULL, s1s2=PRE_S1S2,
-               *, layer_symbols=(), pedal_symbol=None, layers_beside_full=PRE_LAYERS_BESIDE_FULL):
+               *, layer_symbols=(), pedal_symbol=None, layers_beside_full=PRE_LAYERS_BESIDE_FULL, x_replace=False):
     """FN6a's PRE at `base` (PRE_DOC_FN6A), jumping on to `hook`. Full's, the engine's and A2 Lite's symbols come from
     the image (by name: fn1_arm_facts.fn6a_symbols); every symbol given must differ. s1s2: rules S1 and S2.
     layer_symbols (NAM Lite 16 / Lite 14's) and pedal_symbol (NAM Pedal's), from the image by name (LITE_KIND_LAYERS /
@@ -587,11 +595,15 @@ def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_f
     t("uxtb r0, r0")
     t(f"cmp r0, #{lites_with_full}")
     a.b("hi", "n2")
-    if xs:                                             # no Full while DSP 0 holds an X, the one it replaces left out
+    if xs and x_replace:                               # no Full while DSP 0 holds an X, the one it replaces left out
         a.bt("xscan")                                  # r1 = DSP 0's records in use holding an X
         a.bt("xrep")                                   # r3 = 1 when the block the Full replaces is one of them
         t("cmp r1, r3")
         a.b("hi", "n2")                                # an X beside the Full after the change
+    elif xs:                                           # no Full while DSP 0 holds an X (x_replace off)
+        a.bt("xscan")
+        t("cmp r1, #0")
+        a.b("ne", "n2")
     if s1s2:                                           # S2-F: no Full while DSP 0 holds a Lite in an amp + cab record
         a.bt("scan")
         t("lsrs r0, r1, #8")
@@ -828,31 +840,32 @@ def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_f
         t("subs r4, #1")
         a.b("ne", "xs_lp")
         t("pop {pc}")
-        # ---- XREP (row F): r4 = the caller (1 availability, 2 C1) -> r3 = 1 when the block replaced is an X, else 0;
-        # r0, r2 clobbered. C1: the replaced record or 0 (in DSP 0's struct, as m_out found); the availability pass:
-        # the replaced block's descriptor (type 0: an empty position). PRE's frame is 4 bytes further here (lr)
-        a.label("xrep")
-        t("push {lr}")
-        t("cmp r4, #2")
-        a.b("eq", "xr_c1")
-        t(f"add r3, sp, {G.hx(FRAME + AV_REPL + 4)}")
-        t("ldrb r0, [r3]")
-        t("cmp r0, #0")
-        a.b("eq", "xr_0")
-        t("ldr r3, [r3, #4]")
-        a.b("al", "xr_sym")
-        a.label("xr_c1")
-        t(f"ldr r3, [sp, {G.hx(FRAME + MV_C1_REC + 4)}]")
-        t("cmp r3, #0")
-        a.b("eq", "xr_ret")                            # (r3 = 0: nothing replaced)
-        t(f"ldr r3, [r3, {G.hx(REC_SYM_OFF)}]")
-        a.label("xr_sym")
-        a.bt("xsym")
-        t("pop {pc}")
-        a.label("xr_0")
-        t("movs r3, #0")
-        a.label("xr_ret")
-        t("pop {pc}")
+        if x_replace:
+            # ---- XREP (row F): r4 = the caller (1 availability, 2 C1) -> r3 = 1 when the block replaced is an X, else 0;
+            # r0, r2 clobbered. C1: the replaced record or 0 (in DSP 0's struct, as m_out found); the availability pass:
+            # the replaced block's descriptor (type 0: an empty position). PRE's frame is 4 bytes further here (lr)
+            a.label("xrep")
+            t("push {lr}")
+            t("cmp r4, #2")
+            a.b("eq", "xr_c1")
+            t(f"add r3, sp, {G.hx(FRAME + AV_REPL + 4)}")
+            t("ldrb r0, [r3]")
+            t("cmp r0, #0")
+            a.b("eq", "xr_0")
+            t("ldr r3, [r3, #4]")
+            a.b("al", "xr_sym")
+            a.label("xr_c1")
+            t(f"ldr r3, [sp, {G.hx(FRAME + MV_C1_REC + 4)}]")
+            t("cmp r3, #0")
+            a.b("eq", "xr_ret")                            # (r3 = 0: nothing replaced)
+            t(f"ldr r3, [r3, {G.hx(REC_SYM_OFF)}]")
+            a.label("xr_sym")
+            a.bt("xsym")
+            t("pop {pc}")
+            a.label("xr_0")
+            t("movs r3, #0")
+            a.label("xr_ret")
+            t("pop {pc}")
         # ---- XSYM: r3 = a symbol -> r3 = 1 if an X's, else 0; r2 clobbered (row L keeps the descriptor in r0)
         a.label("xsym")
         for name in xs:
@@ -902,7 +915,7 @@ def build_fn6a(base, hook, full_symbol, engine_symbol, lite_symbol, lites_with_f
 
 
 def check_fn6a(a, code, lites_with_full=LITES_WITH_FULL, s1s2=PRE_S1S2,
-               *, layer_symbols=(), pedal_symbol=None, layers_beside_full=PRE_LAYERS_BESIDE_FULL):
+               *, layer_symbols=(), pedal_symbol=None, layers_beside_full=PRE_LAYERS_BESIDE_FULL, x_replace=False):
     """build_fn6a's capstone self-check (fullnam_lock.check: every instruction, the pool's words), and the two
     Lite-count compares (rows F and L on DSP 0: lsrs r0, r7, #0x10; uxtb r0, r0; cmp r0, #N) carry N =
     lites_with_full in the code (FN6b E1). s1s2: rules S1 / S2 are in the code (S1 called once, on C1 only, its
@@ -937,8 +950,16 @@ def check_fn6a(a, code, lites_with_full=LITES_WITH_FULL, s1s2=PRE_S1S2,
     assert lits("kind", "k_f") == ["k_full", "k_eng"] + lk, ("KIND", lits("kind", "k_f"))
     lab = a.labels
     xsubs = ("xscan", "xs_run", "xsym", "xrep")
-    if xs:
+    if xs and not x_replace:
         assert lits("xsym", "xs_1") == xs, ("XSYM: the X set", lits("xsym", "xs_1"), xs)
+        assert "xrep" not in lab, "XREP in a PRE built without x_replace"
+        calls = {x: [i for i, (_, tx) in enumerate(ls) if tx == f"bl #{lab[x]:#x}"] for x in xsubs[:3]}
+        assert [len(calls[x]) for x in xsubs[:3]] == [1, 2, 2], ("the X calls", calls)
+        k = calls["xscan"][0]
+        assert ls[k + 1][1] == "cmp r1, #0" and ls[k + 2][1].startswith("bne "), ("row F's X test", ls[k:k + 3])
+    elif xs:
+        assert lits("xsym", "xs_1") == xs, ("XSYM: the X set", lits("xsym", "xs_1"), xs)
+        assert "xrep" in lab, "no XREP in a PRE built with x_replace"
         calls = {x: [i for i, (_, tx) in enumerate(ls) if tx == f"bl #{lab[x]:#x}"] for x in xsubs}
         assert [len(calls[x]) for x in xsubs] == [1, 2, 3, 1], ("the X calls", calls)
         k = calls["xscan"][0]
