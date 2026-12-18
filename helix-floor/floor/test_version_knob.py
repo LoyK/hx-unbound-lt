@@ -103,6 +103,7 @@ class Floor:
         u.mem_write(LOCK_WORD, struct.pack("<I", lock_word(lock) if word is None else word))
         self.blocks, self.params, self.calls = {}, {}, []
         self.refuse = False
+        self.later, self.queued = False, None              # later: the type change lands after the call returns
         self.filter, self.a2only = False, (9,)              # the filter's stand-in: number 9 holds an A2 Lite capture only
         self.select(5, 0, 380)
         for a in STUBS:
@@ -165,6 +166,8 @@ class Floor:
             self.calls.append(("change", r[1], key, r[3]))
             if self.refuse:
                 ret = -0x2B
+            elif self.later:                                # queued: the block changes when finish() runs
+                self.queued = (r[1], PID_OF_SYM[key[1] | key[2] << 8])
             else:
                 self.blocks[r[1]] = PID_OF_SYM[key[1] | key[2] << 8]
                 self.params[r[1]] = list(DEFAULTS)
@@ -190,6 +193,14 @@ class Floor:
             self.calls.append((kind,) + tuple(r))
         u.reg_write(UC_ARM_REG_R0, ret & 0xFFFFFFFF)
         u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
+
+    def finish(self):
+        """The queued type change lands (its defaults with it)."""
+        block, pid = self.queued
+        self.blocks[block], self.params[block], self.queued = pid, list(DEFAULTS), None
+
+    def trace(self):
+        return vk.decode_trace(bytes(self.u.mem_read(vk.TRACE, vk.TRACE_SIZE)))
 
     def panel(self, kind=0, page=0, held=0, shown=1):
         u = self.u
@@ -587,6 +598,67 @@ class TestVersionStep(unittest.TestCase):
         self.assertNotIn("change", kinds(f.turn(delta=1)), "not shown as Version yet")
         f.draw(0, 380)
         self.assertIn("change", kinds(f.turn(delta=1)))
+
+    def test_late_restore_after_a_queued_change_stubbed_body(self):
+        f = self.version(380)
+        f.later = True
+        before = list(f.params[5])
+        calls = f.turn(delta=1)
+        self.assertNotIn("set", kinds(calls), "the change has not landed: all still in place")
+        f.draw(0, 380)                                      # a draw before it lands: nothing
+        self.assertNotIn("set", kinds(f.calls))
+        f.finish()
+        self.assertNotEqual(f.params[5], before)
+        f.draw(0, 516)                                      # the first draw of the new type: the late restore
+        self.assertEqual([c[1] for c in f.calls if c[0] == "set"], [0, 1, 2, 3, 5, 6, 7])
+        self.assertEqual((f.blocks[5], f.params[5]), (516, before))
+        f.draw(0, 516)                                      # all in place: done
+        self.assertNotIn("set", kinds(f.calls))
+        self.assertEqual(f.byte(BASE + f.syms["vk_pend"]), 0)
+        t = f.trace()
+        codes = [r[1] for r in t]
+        self.assertEqual(codes[:11], [1] + [2] * 8 + [3] + [0x14])
+        self.assertIn(8, codes)
+        self.assertEqual([r for r in t if r[1] == 0x25][0][2:4], (0, 0), "T 25 0: set returned 0")
+        self.assertEqual(t[-1][1:4], (0x0A, 0, 0), "T 0A 0: done")
+        self.assertEqual([r[0] for r in t], list(range(len(t))), "in order, numbered")
+
+    def test_late_restore_number_memory_stubbed_body(self):
+        f = self.version(380)
+        f.later = True
+        f.turn(delta=1)
+        f.finish()
+        f.draw(0, 516)
+        f.turn(delta=-1)
+        f.finish()
+        f.draw(0, 380)
+        self.assertEqual((f.blocks[5], f.params[5][0][1], f.params[5][2]), (380, 9, (3, 0x3E000000)))
+
+    def test_late_restore_gives_up_stubbed_body(self):
+        f = self.version(380)
+        f.later = True
+        f.turn(delta=1)
+        for _ in range(32):
+            f.draw(0, 380)
+        self.assertEqual(f.byte(BASE + f.syms["vk_pend"]), 0)
+        self.assertEqual(f.trace()[-1][1::2][:2], (0x0A, 1), "T 0A: a = 1, too many looks")
+        g = self.version(380)
+        g.later = True
+        g.turn(delta=1)
+        g.finish()
+        g.select(6, 0, 516)
+        g.draw(0, 516)
+        self.assertNotIn("set", kinds(g.calls), "another block selected")
+        self.assertEqual(g.trace()[-1][1::2][:2], (0x0A, 2), "T 0A: a = 2, another block")
+
+    def test_trace_ring_wraps(self):
+        f = self.version(380)
+        for _ in range(12):
+            f.turn(delta=1)
+            f.turn(delta=-1)
+        t = f.trace()
+        self.assertEqual(len(t), vk.TR_N)
+        self.assertEqual([r[0] for r in t], list(range(t[0][0], t[0][0] + vk.TR_N)))
 
     def test_full_and_pedal_never_version(self):
         for pid in (383, 768):

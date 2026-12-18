@@ -71,6 +71,9 @@
 .equ S_VERSION, 2
 .equ NPARAM, 8                      @ the Lite-family blocks' parameters (version_knob.py checks Entry 4's tables)
 .equ SLIDER, 0xb0                   @ the knob draw's slider value (float 0..1) on its stack
+.equ TRACE, 0x29f04000              @ the trace ring (1 KB to 0x29f04400): sdram-top between trace_send's log and
+.equ TR_MAGIC, 0x52544b56           @ floor_sharc's control block; the v1 dumps show it untouched (the power-on 0x55 noise)
+.equ TR_N, 63
 
     .text
     .align 2
@@ -211,7 +214,13 @@ vk_sel:                             @ (r0 the block, r1 its path): the state sta
     cbnz r3, 1f
     adr r3, vk_mem
     strb r12, [r3, #5]
-1:  ldr r12, =PRESET_OBJ
+1:  movs r0, #0x0b                  @ T 0B: a selection store (block, path, the pending flag)
+    mov r1, r5
+    mov r2, r4
+    adr r3, vk_pend
+    ldrb r3, [r3]
+    bl vk_tr
+    ldr r12, =PRESET_OBJ
     blx r12
     ldr pc, =SEL_REST
 
@@ -291,6 +300,7 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1
     ldrb r0, [r1, #P_PAGE]
     cmp r0, #0
     bne 0f
+    bl vk_late                      @ a pending restore, once the new type shows
     ldr r0, [r5]                    @ the block's preset id: bytes 1..4
     lsrs r0, r0, #8
     ldrb r1, [r5, #4]
@@ -473,6 +483,10 @@ vk_step:                            @ r0 the delta (its sign)
 7:  adr r0, vk_busy                 @ from here vk_keep puts the remembered number back, and the reselect keeps it
     movs r1, #1
     strb r1, [r0]
+    adr r0, vk_pids                 @ the target: this version's preset id
+    ldrh r0, [r0, r6, lsl #1]
+    adr r1, vk_tgt
+    str r0, [r1]
     mov r0, r4
     mov r1, r5
     mov r2, sp
@@ -481,23 +495,12 @@ vk_step:                            @ r0 the delta (its sign)
     bl vk_keep
     cmp r0, #0
     blt step_off                    @ refused (no DSP room): the stock left the block as it was
-    movs r0, #0                     @ the number it was left on, for the next step's check
-    str r0, [sp, #20]
-    str r0, [sp, #24]
-    mov r0, r4
-    mov r1, r5
-    add r2, sp, #32
-    add r3, sp, #20
-    ldr r12, =GET_PARAM
-    blx r12
-    adr r0, vk_mem
-    movs r2, #4
-9:  add r3, sp, #20
-    ldrb r1, [r3, r2]
-    add r3, r0, #16
-    strb r1, [r3, r2]
-    subs r2, #1
-    bpl 9b
+    adr r0, vk_mem                  @ the number it was left on (vk_idx: vk_restore's last read), for the next step's
+    adr r1, vk_idx                  @ check; the late restore updates it once all is in place
+    ldr r2, [r1]
+    str r2, [r0, #16]
+    ldr r2, [r1, #4]
+    str r2, [r0, #20]
     ldrb r1, [sp, #44]              @ selected again, as the joystick does after its change
     mov r0, r5
     ldr r3, =RESELECT
@@ -554,6 +557,11 @@ vk_present:                         @ -> r0 the versions with a folder item (vk_
 @ mapped: the Floor dumps show only the UI's mirror (controller entries at 0x2818089c, 0x48 each; snapshot rows of 7
 @ bytes at 0x2818df0c + 0x2d4 per snapshot), not where the per-snapshot values live.
 @ frame: sp+0 8 x 8 B saved records (bytes 0..4 the record, byte 7 1 = read), sp+64 the query (12 B), sp+76 out (12 B)
+@ v3: the restore runs twice. Right after the assignment (as v2: on the Floor nothing it wrote survived) and again,
+@ late, from knob 1's next draws (vk_late) once the block's descriptor shows the new type: the pending record (vk_pend)
+@ holds the saved values until a read-back finds them all in place (or 32 draws pass, or another block is selected).
+@ Every stage leaves a record in the trace ring (vk_tr, TRACE): see version_knob.py TRACE_DOC.
+@ frame: sp+0 8 x 8 B saved records (bytes 0..4 the record, byte 7 1 = read), sp+64 the query (12 B), sp+76 out (12 B)
 vk_keep:
     push {r4-r11, lr}
     sub sp, #92
@@ -562,6 +570,16 @@ vk_keep:
     mov r6, r2
     mov r7, r3
     mov r8, r12
+    adr r0, vk_lockb                @ no late restore while in here
+    movs r1, #1
+    strb r1, [r0]
+    movs r0, #1                     @ T 01: entered (block, target preset id, the selection word)
+    mov r1, r5
+    adr r2, vk_tgt
+    ldr r2, [r2]
+    ldr r3, =SEL_WORD
+    ldr r3, [r3]
+    bl vk_tr
     movs r9, #0
 1:  bl keep_query                   @ r9 the parameter
     add r11, sp, r9, lsl #3
@@ -574,7 +592,14 @@ vk_keep:
     add r3, sp, #76
     ldr r12, =GET_PARAM
     blx r12
-    cmp r0, #0
+    mov r10, r0
+    add r0, sp, #76                 @ T 02 i: read before (type, value, get's result)
+    bl rec_tv
+    mov r3, r10
+    movs r0, #2
+    orr r0, r0, r9, lsl #8
+    bl vk_tr
+    cmp r10, #0
     blt 2f
     add r0, sp, #76
     movs r2, #4
@@ -600,74 +625,54 @@ vk_keep:
     strb r3, [r1, r2]
     subs r2, #1
     bpl 3b
-4:  movs r0, #0
-    str r0, [sp, #88]               @ 1: the number was written back
-    mov r0, r4
+4:  mov r0, r4
     mov r1, r5
     mov r2, r6
     mov r3, r7
     blx r8
     mov r10, r0
-    cmp r0, #0
-    blt keep_ret
-    movs r9, #0
-5:  add r11, sp, r9, lsl #3
-    ldrb r0, [r11, #7]
-    cmp r0, #0
-    beq 6f
-    bl keep_query
-    mov r0, r4
-    mov r1, r5
-    add r2, sp, #64
-    add r3, sp, #76
-    ldr r12, =GET_PARAM
-    blx r12
-    cmp r0, #0
-    blt 6f
-    add r0, sp, #76
-    ldrb r1, [r0]
-    ldrb r3, [r11]
-    cmp r1, r3
-    bne 6f                          @ another type now: leave it
-    movs r2, #4
-7:  ldrb r1, [r0, r2]
-    ldrb r3, [r11, r2]
-    cmp r1, r3
-    bne 8f
-    subs r2, #1
-    bpl 7b
-    b 6f                            @ as it was: nothing to write
-8:  mov r0, r4
-    mov r1, r5
-    add r2, sp, #64
-    mov r3, r11
-    bl vk_set
-    cmp r0, #0
-    blt 6f
-    cmp r9, #0
-    bne 6f
-    movs r0, #1
-    str r0, [sp, #88]
-6:  add r9, #1
-    cmp r9, #NPARAM
-    blo 5b
-    ldr r0, [sp, #88]               @ the number written back: settled as a new block's is (the IR/NAM filter, On,
-    cbz r0, 9f                      @ moves a number the version cannot play to the first it can; Off: no change)
-    movs r9, #0
-    bl keep_query
-    sub sp, #8
-    movs r0, #1
-    str r0, [sp]
-    mov r0, r4
-    mov r1, r5
-    add r2, sp, #72
+    mov r0, r5                      @ T 03: the assignment's result, the descriptor's preset id now
+    bl vk_pidof
+    mov r2, r0
+    mov r1, r10
     movs r3, #0
-    ldr r12, =CORE_ADJUST
-    blx r12
-    add sp, #8
-9:
+    movs r0, #3
+    bl vk_tr
+    cmp r10, #0
+    blt keep_ret
+    adr r0, vk_pend                 @ pending: block, target, the saved records; byte 2: the late restore may end
+    movs r1, #0                     @ when all is in place (the new type showed at once; else only after it wrote)
+    strb r1, [r0, #1]
+    adr r1, vk_tgt
+    ldr r1, [r1]
+    cmp r1, r2
+    ite eq
+    moveq r1, #1
+    movne r1, #0
+    strb r1, [r0, #2]
+    str r5, [r0, #4]
+    adr r1, vk_tgt
+    ldr r1, [r1]
+    str r1, [r0, #8]
+    add r1, r0, #12
+    movs r2, #60
+    mov r12, sp
+5:  ldr r3, [r12, r2]
+    str r3, [r1, r2]
+    subs r2, #4
+    bpl 5b
+    movs r1, #1
+    strb r1, [r0]
+    mov r0, r4                      @ now (T 14..17)
+    mov r1, r5
+    mov r2, sp
+    movs r3, #0x10
+    bl vk_restore
     @ VK_RESTORE_ASSIGN: the saved controller entries and snapshot values would be written back here (not built)
 keep_ret:
+    adr r0, vk_lockb
+    movs r1, #0
+    strb r1, [r0]
     mov r0, r10
     add sp, #92
     pop {r4-r11, pc}
@@ -683,10 +688,271 @@ keep_query:                         @ the query {-2, r9, 0} at the caller's sp+6
     str r0, [sp, #84]
     bx lr
 
-@ (ctx, block, query, saved record {type, value}) -> < 0 on failure: a knob turn's set (0x2814b134's steps: engine,
-@ ready, ctx, resolve, lock, set, unlock) with the saved record as the new value. (v1 went through the reset's default
-@ lookup 0x2814a238 instead, whose record is {1, is-default}, not a value: its type byte never matched a float's, so
-@ nothing was written: the Floor's "keep does not keep".)
+@ (r0 ctx, r1 block, r2 the saved records, r3 the trace code base: 0x10 now, 0x20 late) -> r0 how many parameters
+@ were not in place (each written). Per parameter read (T b+4), if of its type and different: vk_set (T b+5: its
+@ result, the saved value, the stage reached), read back (T b+6). A number written is settled (T b+7: the adjust's
+@ result, the number after). The number as it is at the end goes to vk_idx.
+@ frame: sp+0 the query (12 B), sp+12 out (12 B), sp+24 the number written, sp+28 the count, sp+32 the base
+vk_restore:
+    push {r4-r11, lr}
+    sub sp, #36
+    mov r4, r0
+    mov r5, r1
+    mov r6, r2
+    str r3, [sp, #32]
+    movs r0, #0
+    str r0, [sp, #24]
+    str r0, [sp, #28]
+    movs r9, #0
+1:  add r11, r6, r9, lsl #3
+    ldrb r0, [r11, #7]
+    cmp r0, #0
+    beq 6f
+    bl rq
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    add r3, sp, #12
+    ldr r12, =GET_PARAM
+    blx r12
+    mov r7, r0
+    add r0, sp, #12
+    bl rec_tv
+    mov r3, r7
+    ldr r0, [sp, #32]
+    adds r0, #4
+    orr r0, r0, r9, lsl #8
+    bl vk_tr
+    cmp r7, #0
+    blt 6f
+    add r0, sp, #12
+    ldrb r1, [r0]
+    ldrb r3, [r11]
+    cmp r1, r3
+    bne 6f                          @ another type now: leave it
+    movs r2, #4
+7:  ldrb r1, [r0, r2]
+    ldrb r3, [r11, r2]
+    cmp r1, r3
+    bne 8f
+    subs r2, #1
+    bpl 7b
+    b 6f                            @ in place
+8:  ldr r0, [sp, #28]
+    adds r0, #1
+    str r0, [sp, #28]
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    mov r3, r11
+    bl vk_set
+    mov r7, r0
+    mov r8, r1
+    mov r0, r11
+    bl rec_tv
+    mov r1, r7
+    mov r3, r8
+    ldr r0, [sp, #32]
+    adds r0, #5
+    orr r0, r0, r9, lsl #8
+    bl vk_tr
+    bl rq
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    add r3, sp, #12
+    ldr r12, =GET_PARAM
+    blx r12
+    mov r8, r0
+    add r0, sp, #12
+    bl rec_tv
+    mov r3, r8
+    ldr r0, [sp, #32]
+    adds r0, #6
+    orr r0, r0, r9, lsl #8
+    bl vk_tr
+    cmp r9, #0
+    bne 6f
+    cmp r7, #0
+    blt 6f
+    movs r0, #1
+    str r0, [sp, #24]
+6:  add r9, #1
+    cmp r9, #NPARAM
+    blo 1b
+    movs r9, #0
+    movs r7, #0
+    ldr r0, [sp, #24]               @ the number written back: settled as a new block's is (the IR/NAM filter, On,
+    cbz r0, 9f                      @ moves a number the version cannot play to the first it can; Off: no change)
+    bl rq
+    sub sp, #8
+    movs r0, #1
+    str r0, [sp]
+    mov r0, r4
+    mov r1, r5
+    add r2, sp, #8
+    movs r3, #0
+    ldr r12, =CORE_ADJUST
+    blx r12
+    add sp, #8
+    mov r7, r0
+9:  bl rq                           @ the number now -> vk_idx
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    add r3, sp, #12
+    ldr r12, =GET_PARAM
+    blx r12
+    adr r0, vk_idx
+    ldr r1, [sp, #12]
+    str r1, [r0]
+    ldr r1, [sp, #16]
+    str r1, [r0, #4]
+    ldr r0, [sp, #24]
+    cbz r0, 2f
+    add r0, sp, #12
+    bl rec_tv
+    mov r1, r7
+    movs r3, #0
+    ldr r0, [sp, #32]
+    adds r0, #7
+    bl vk_tr
+2:  ldr r0, [sp, #28]
+    add sp, #36
+    pop {r4-r11, pc}
+
+rq:                                 @ the query {-2, r9, 0} at the caller's sp+0, its out (sp+12) cleared
+    mvn r0, #1
+    str r0, [sp]
+    str r9, [sp, #4]
+    movs r0, #0
+    str r0, [sp, #8]
+    str r0, [sp, #12]
+    str r0, [sp, #16]
+    str r0, [sp, #20]
+    bx lr
+
+rec_tv:                             @ r0 a record {type, value} -> r1 the type, r2 the value (keeps r0, r3)
+    push {r3}
+    ldrb r1, [r0]
+    ldrb r2, [r0, #4]
+    ldrb r3, [r0, #3]
+    orr r2, r3, r2, lsl #8
+    ldrb r3, [r0, #2]
+    orr r2, r3, r2, lsl #8
+    ldrb r3, [r0, #1]
+    orr r2, r3, r2, lsl #8
+    pop {r3}
+    bx lr
+
+@ ---- the late restore: from knob 1's draw (vk_drawstate), r5 the drawn block's descriptor; keeps r4-r12 -------------
+vk_late:
+    push {r4-r8, lr}
+    adr r6, vk_pend
+    ldrb r0, [r6]
+    cmp r0, #0
+    beq 9f
+    adr r0, vk_lockb
+    ldrb r1, [r0]
+    cmp r1, #0
+    bne 9f
+    movs r1, #1
+    strb r1, [r0]
+    ldr r3, =SEL_WORD
+    ldr r7, [r3]
+    ldr r0, [r6, #4]
+    cmp r0, r7
+    beq 1f
+    movs r1, #2                     @ another block selected: dropped (T 0A 2)
+    b 7f
+1:  ldr r0, [r5]                    @ the drawn block's preset id
+    lsrs r0, r0, #8
+    ldrb r1, [r5, #4]
+    orr r8, r0, r1, lsl #24
+    ldrb r2, [r6, #1]
+    adds r2, #1
+    strb r2, [r6, #1]
+    movs r0, #8                     @ T 08: a late look (preset id drawn, the look's number, the target)
+    mov r1, r8
+    ldr r3, [r6, #8]
+    bl vk_tr
+    ldr r0, [r6, #8]
+    cmp r8, r0
+    bne 5f                          @ not the new type yet
+    ldr r3, =PRESET_OBJ
+    blx r3
+    mov r1, r7
+    add r2, r6, #12
+    movs r3, #0x20                  @ T 24..27
+    bl vk_restore
+    cmp r0, #0
+    beq 3f
+    movs r0, #1                     @ it wrote: it may end once a look finds all in place
+    strb r0, [r6, #2]
+    b 5f
+3:  ldrb r0, [r6, #2]
+    cmp r0, #0
+    beq 5f                          @ in place, but the new type's defaults may not have come yet
+    adr r0, vk_mem                  @ all in place: the memory's "left on" number is the number now
+    ldrb r1, [r0, #5]
+    cbz r1, 2f
+    ldr r1, [r0]
+    cmp r1, r7
+    bne 2f
+    adr r1, vk_idx
+    ldr r2, [r1]
+    str r2, [r0, #16]
+    ldr r2, [r1, #4]
+    str r2, [r0, #20]
+2:  movs r1, #0                     @ done (T 0A 0)
+    b 7f
+5:  ldrb r2, [r6, #1]
+    cmp r2, #32
+    blo 8f
+    movs r1, #1                     @ too many looks (T 0A 1)
+7:  movs r0, #0
+    strb r0, [r6]
+    ldrb r2, [r6, #1]
+    movs r3, #0
+    movs r0, #0x0a
+    bl vk_tr
+8:  adr r0, vk_lockb
+    movs r1, #0
+    strb r1, [r0]
+9:  pop {r4-r8, pc}
+
+@ ---- the trace ring (SDRAM, read with the peek): header {magic 'VKTR', count, 0, 0}, then TR_N records of 16 B ------
+@ {code | parameter << 8 | count << 16, a, b, c}; record k at TRACE + 16 + 16 * (k mod TR_N). Keeps every register.
+vk_tr:
+    push {r0, r4, r5, r6, lr}
+    ldr r4, =TRACE
+    ldr r6, =TR_MAGIC
+    ldr r5, [r4]
+    cmp r5, r6
+    beq 1f
+    str r6, [r4]
+    movs r5, #0
+    str r5, [r4, #4]
+    str r5, [r4, #8]
+    str r5, [r4, #12]
+1:  ldr r5, [r4, #4]
+    adds r6, r5, #1
+    str r6, [r4, #4]
+    orr r0, r0, r5, lsl #16
+    movs r6, #TR_N
+    udiv lr, r5, r6
+    mls r5, lr, r6, r5
+    add r4, r4, #16
+    add r4, r4, r5, lsl #4
+    str r0, [r4]
+    str r1, [r4, #4]
+    str r2, [r4, #8]
+    str r3, [r4, #12]
+    pop {r0, r4, r5, r6, pc}
+
+@ (ctx, block, query, saved record {type, value}) -> r0 < 0 on failure, r1 the stage reached (1 not ready, 2 ctx not
+@ ok, 3 resolve failed, 4 set called): a knob turn's set (0x2814b134's steps: engine, ready, ctx, resolve, lock, set,
+@ unlock) with the saved record as the new value.
 @ frame: sp+0 resolved (8 B)
 vk_set:
     push {r4-r9, lr}
@@ -700,11 +966,13 @@ vk_set:
     mov r8, r0
     ldr r3, =READY
     blx r3
+    movs r1, #1
     cmp r0, #0
     beq 9f
     mov r0, r4
     ldr r3, =CTX_OK
     blx r3
+    movs r1, #2
     cmp r0, #0
     beq 9f
     mov r0, r8
@@ -713,6 +981,7 @@ vk_set:
     mov r3, sp
     ldr r12, =RESOLVE
     blx r12
+    movs r1, #3
     cmp r0, #0
     blt 1f
     mov r0, r4
@@ -729,10 +998,38 @@ vk_set:
     ldr r3, =CTX_UNLOCK
     blx r3
     mov r0, r9
+    movs r1, #4
     b 1f
 9:  mvn r0, #0
 1:  add sp, #12
     pop {r4-r9, pc}
+
+vk_pidof:                           @ r0 a block -> r0 its preset id from its descriptor, 0 none (r0-r3)
+    push {r4, lr}
+    sub sp, #DESC + 4
+    mov r4, r0
+    movs r0, #0
+    movs r1, #0
+5:  str r0, [sp, r1]
+    adds r1, #4
+    cmp r1, #DESC
+    bne 5b
+    ldr r3, =PRESET_OBJ
+    blx r3
+    mov r1, r4
+    mov r2, sp
+    ldr r3, =BLOCK_DESC
+    blx r3
+    cmp r0, #0
+    blt 6f
+    ldr r0, [sp]
+    lsrs r0, r0, #8
+    ldrb r1, [sp, #4]
+    orr r0, r0, r1, lsl #24
+    b 7f
+6:  movs r0, #0
+7:  add sp, #DESC + 4
+    pop {r4, pc}
 
 @ ---- the browser's block-type cards ----------------------------------------------------------------------------------
 vk_assign:                          @ al_assign's call for an entry not of its captures: (ctx, block, key, r3)
@@ -775,7 +1072,11 @@ vk_assign:                          @ al_assign's call for an entry not of its c
     cmp r3, #3
     blo 2b
     b as_old                        @ not a Lite-family block type
-4:  ldr r0, [sp, #4]                @ the block: of the Lite family
+4:  adr r0, vk_pids                 @ the target: the card's preset id
+    ldrh r0, [r0, r3, lsl #1]
+    adr r1, vk_tgt
+    str r0, [r1]
+    ldr r0, [sp, #4]                @ the block: of the Lite family
     bl vk_blockkind
     cmp r0, #2
     bne as_old
@@ -940,4 +1241,10 @@ vk_mem:     .word 0                     @ the number memory: the block, its path
             .byte 0, 0, 0, 0            @ the first step (8 B), the number the last step left it on (8 B)
             .space 16
 vk_busy:    .byte 0, 0, 0, 0            @ 1: inside a version step
+vk_lockb:   .byte 0, 0, 0, 0            @ 1: inside vk_keep or vk_late (no late restore)
+vk_tgt:     .word 0                     @ the type change's target preset id
+vk_idx:     .word 0, 0                  @ the number as vk_restore left it
+vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the late looks, pad; the block; the target;
+            .word 0, 0                  @ the saved records (8 x 8 B)
+            .space 64
 vk_buf:     .space BUF

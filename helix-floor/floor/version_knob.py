@@ -48,7 +48,8 @@ ENABLED = version_knob_settings.ENABLED
 LOCK = version_knob_settings.SETTINGS[0]     # Global Settings > Unbound "Model Knob / Lock" (declared apart)
 SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk_assign", "vk_keep", "vk_step",
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
-           "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown")
+           "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
+           "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb")
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 VNAMES = (b"A2 Lite", b"Lite 16", b"Lite 14")
@@ -63,6 +64,32 @@ TEXT8, TEXT7, TEXT_RET = 0x280AD368, 0x280AD4C4, 0x280AD370
 NAME, NAME_RET = 0x280AD3B4, 0x280AD37C
 SEL_WORD = 0x281F2030
 PANEL = 0x28185254
+
+# The trace ring (version_knob.s vk_tr): sdram-top between trace_send's log (ends 0x29f03610) and floor_sharc's
+# control block (0x29f05000), which every v1 dump shows untouched (power-on noise, the same in each). Read it with the
+# peek tool: 0x29f04000, 0x400 bytes.
+TRACE, TR_N, TR_MAGIC = 0x29F04000, 63, 0x52544B56
+TRACE_SIZE = 16 + 16 * TR_N
+TRACE_DOC = """Header {'VKTR', count, 0, 0}; record k (k = 0, 1, ...) at 0x29f04010 + 16 * (k mod 63): {code | param << 8 |
+k << 16, a, b, c}. Codes: 01 vk_keep entered (block, target preset id, selection word); 02 i read before (type,
+value, get's result); 03 the type change returned (result, the descriptor's preset id right after); then the restore
+now (base 0x10) and late (base 0x20): b+4 i read (type, value, result), b+5 i set (result, the saved value, stage:
+1 not ready, 2 ctx not ok, 3 resolve failed, 4 set called), b+6 i read back (type, value, result), b+7 the number
+settled (the adjust's result, the number after); 08 a late look from knob 1's draw (preset id drawn, looks so far,
+the target); 0A the pending restore ended (0 all in place, 1 32 looks, 2 another block selected); 0B a selection
+store (block, path, pending)."""
+
+
+def decode_trace(b):
+    """The ring's bytes (TRACE_SIZE from TRACE) -> [(k, code, param, a, b, c)] oldest first; [] without the magic."""
+    magic, count = struct.unpack_from("<2I", b, 0)
+    if magic != TR_MAGIC:
+        return []
+    out = []
+    for k in range(max(0, count - TR_N), count):
+        w0, a, b_, c = struct.unpack_from("<4I", b, 16 + 16 * (k % TR_N))
+        out.append((k, w0 & 0xFF, (w0 >> 8) & 0xFF, a, b_, c))
+    return out
 
 STOCK = {
     KEY_WORD: struct.pack("<6I", *([KEY_STOCK] * 6)),
