@@ -19,6 +19,7 @@ import ir_filter  # noqa: E402
 import ir_title  # noqa: E402
 import nam_store  # noqa: E402
 import nam_afb  # noqa: E402
+import settings  # noqa: E402
 import nam_title  # noqa: E402
 import stage_store  # noqa: E402
 import unbound_info  # noqa: E402
@@ -111,7 +112,10 @@ def test_hole_order_and_rooms():
         assert size["cmd"] == len(nam_store.load("cmd", True)[0]) and size["emmc"] == len(nam_store.load("emmc", True)[0])
         assert st["parts"][4][2] == nam_title.load(True)[0]
         assert stage_store.TABLE_SLOT == fn_hole.r4(unbound_info.MAX_TABLE_LITE) >= len(st["table"])
-        assert stage_store.filter_room() == fn_hole.r4(len(ir_filter.load(lite=True)[0])) == 752
+        with settings.assume(True):                     # a build with the filter has the settings module: its size
+            assert stage_store.filter_room() == fn_hole.r4(len(ir_filter.load(lite=True)[0])) == 804
+        with settings.assume(False):                    # one without keeps the room builds always had
+            assert stage_store.filter_room() == ir_filter.ROOM_WITHOUT_SETTINGS[1] == 752
         assert h.at("filter") == end - stage_store.filter_room()
         assert h.at("info") == h.at("filter") - stage_store.info_room(blocks)
         assert stage_store.info_room(blocks) >= unbound_info.load(fn6c=True)[1]["ui_table"]
@@ -154,7 +158,8 @@ def test_filter_ktab(family):
     assert pids == {"": [380], "P": [380, 768, 516, 572]}[family]
     code, syms = stage_store.filter_build(pids)
     assert (code, syms) == ir_filter.build([], 0, sb=nam_store.SB, ktab=pids)
-    assert len(code) <= stage_store.filter_room()
+    with settings.assume(True):                         # (a build with the filter has the settings module)
+        assert len(code) <= stage_store.filter_room()
     rows = [struct.unpack_from("<HBB", code, syms["if_ktab"] + 4 * i) for i in range(ir_filter.MAX_KTAB + 1)]
     assert rows[:len(pids)] == [(p, *ir_filter.KTAB[p]) for p in pids]
     assert all(r == (0, 0, 0) for r in rows[len(pids):])

@@ -217,13 +217,11 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "SMNLFIV": "b34aac01f3bf5e292d08bfe24036be57",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
-  "SPMLI": "4ee1807defb554091d7ebf0e447a5781",
-  "MNLFI": "ffb329061fc4f783b1504ce41b6b471d",
 };
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
-var INPUTS_SHA256 = "be71c63784d838b36343b564f89549c56d11d451156b6f1d332a03da4e304b97";
+var INPUTS_SHA256 = "17ef7e885b5a3fe23ddf749b116406c910124a71d4e05d4666c16a7d31d37e85";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
 // the model tables in SDRAM. The store (C) puts the captures store in the cave hole the tables leave
