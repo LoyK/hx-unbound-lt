@@ -203,7 +203,7 @@ settle. The class table keeps updating either way, so turning the switch back On
   filter; the filter alone) run in unicorn with the stock settings code around the hooks: defaults at boot, the knob
   (step, press, text, label), bad words, repaint, the install matrix (twice, from an older build, a bad word), switching
   builds both ways, the same place in every build, HX Edit's write on a vid and on a word, Restore, and the editor's
-  table. With `HX_FLOOR_OLD` (a checkout of the code before the packs) an older build's image too: installing it over
+  table. With `HX_FLOOR_OLD` (a checkout of the code before the packs: commit a30b12d) an older build's image too: installing it over
   this one, this build's backup restored on it, and its backup restored on this one.
 - `tests/test_floor_settings.py`: the plain build is still its reference MD5; with the DSP meter, the Global Settings
   grid and the Unbound page in unicorn.
