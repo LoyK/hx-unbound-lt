@@ -33,6 +33,8 @@
 @   (the return addresses AL_RET1..3) with a key (+0xc category 12, +0xd sub 2, +0x10 index) on one of our tagged
 @   entries: the stock assignment body with r3 = 0, then the Model is set to the entry's number as a knob turn
 @   (CORE_ADJUST, delta number - current, accel 0). Every other call goes to the stub's old target as it came.
+@   A block that has the entry's block type already (its description's preset id the entry's): no assignment body,
+@   only the Model set, as the Model knob does: its controller entries and snapshot rows are kept (the body drops them).
 @   The folder's pointer may be a part of ITEMS while the list is open (Look A's NAM tabs show one kind's entries:
 @   the pointer and the count that part's): al_assign and al_row take the index in the list as it is.
 @ al_pic_r4 / al_pic_r3: Look A's far part calls stored_picture(id, &side) from its model grid (item in r4) and from
@@ -60,6 +62,7 @@
 .equ UI_ADD, 0x2808C1E5             @ ui_addListenerNamed(listener, name)
 .equ BODY, 0x28148909               @ the assignment body (ctx, block, key, r3)
 .equ GET_PARAM, 0x2813AAB9          @ (ctx, block, query, out): out byte 0 the type, bytes 1..4 the value
+.equ BLOCK_DESC, 0x28148CCD         @ (ctx, block, out 52 B) -> < 0 none: out bytes 1..4 the model's preset id
 .equ CORE_ADJUST, 0x2814B135        @ (ctx, block, query, delta; [sp] accel): a knob turn
 .equ AL_RET1, 0x280CA499            @ the browser's three calls of the stub (their return addresses)
 .equ AL_RET2, 0x280CAAB3
@@ -438,7 +441,8 @@ k_not:
 
 al_assign:                          @ (ctx, block, key, r3), lr the caller's
     push {r4, r5, r6, r7, r8, lr}
-    sub sp, #40                     @ [sp] accel; sp+8 the query (12 B); sp+20 get_param's out (12 B)
+    sub sp, #96                     @ [sp] accel; sp+8 the query (12 B); sp+20 get_param's out (12 B); sp+32 the
+                                    @ entry's preset id; sp+40 the block's description (52 B)
     mov r5, r0
     mov r6, r1
     mov r7, r2
@@ -479,6 +483,30 @@ al_assign:                          @ (ctx, block, key, r3), lr the caller's
     cmp r0, #TAG1
     bne a_go
     ldrb r4, [r2, #0x29]
+    ldrh r0, [r2, #0xc]
+    str r0, [sp, #32]
+    movs r0, #0                     @ the block's description (its model's preset id: bytes 1..4)
+    movs r1, #40
+1:  str r0, [sp, r1]
+    adds r1, #4
+    cmp r1, #92
+    blo 1b
+    mov r0, r5
+    mov r1, r6
+    add r2, sp, #40
+    ldr r12, =BLOCK_DESC
+    blx r12
+    cmp r0, #0
+    blt a_go
+    ldr r0, [sp, #40]
+    lsrs r0, r0, #8
+    ldrb r1, [sp, #44]
+    orr r0, r0, r1, lsl #24
+    ldr r1, [sp, #32]
+    cmp r0, r1
+    bne a_go
+    movs r7, #0                     @ the block is that block type already: the number only, as the Model knob
+    b a_num                         @ (no re-assign: its controllers and snapshot rows stay)
 a_go:
     mov r0, r5
     mov r1, r6
@@ -495,6 +523,7 @@ a_go:
     cmp r0, #0
     blt a_ret
     cbz r4, a_ret
+a_num:
     mvn r0, #1                      @ the query {-2: the block's model, 0: parameter 0, 0}
     str r0, [sp, #8]
     movs r0, #0
@@ -530,7 +559,7 @@ a_go:
     blx r12
 a_ret:
     mov r0, r7
-    add sp, #40
+    add sp, #96
     pop {r4, r5, r6, r7, r8, pc}
 
 al_stock_assign:                    @ the stub's stock bytes, for a build without another hook there

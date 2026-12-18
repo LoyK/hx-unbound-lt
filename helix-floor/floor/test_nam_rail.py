@@ -142,6 +142,8 @@ class Floor:
         self.stubs[TRYLOCK] = self.zero
         self.stubs[MUNLOCK] = self.zero
         self.writes = None
+        self.block_pid = None                                    # the block's model (its preset id) as the amp list
+        u.hook_add(UC_HOOK_CODE, self.desc, begin=0x28148CCC, end=0x28148CCC)     # reads it; None: no description
         u.hook_add(UC_HOOK_CODE, self.hook)
         u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, n, v, _: self.writes is not None and self.writes.append((a, n)))
         for dsp in (0, 1):
@@ -172,8 +174,25 @@ class Floor:
     def body(self):
         """the stock's assign of a model to the block (its model id from the key) as the cursor moves onto a card"""
         r2 = self.regs(3)[2]
-        self.picks.append(("block", struct.unpack("<H", self.rd(r2 + 1, 2))[0]))
+        pid = struct.unpack("<H", self.rd(r2 + 1, 2))[0]
+        self.picks.append(("block", pid))
+        if self.block_pid is not None:
+            self.block_pid = pid
         self.r0(0)
+
+    def desc(self, uc, addr, size, _):
+        """the block's description (0x28148ccc) as the amp list's assign asks it: its model's preset id at bytes 1..4;
+        any other caller: the stock's own"""
+        lr = uc.reg_read(UC_ARM_REG_LR) & ~1
+        start = self.base + self.syms["al_assign"]
+        if not start <= lr < self.base + self.syms["al_stock_assign"]:
+            return
+        if self.block_pid is None:
+            self.r0(0xFFFFFFFF)
+        else:
+            self.u.mem_write(self.regs(3)[2], bytes([1]) + struct.pack("<I", self.block_pid))
+            self.r0(0)
+        uc.reg_write(UC_ARM_REG_PC, lr | 1)
 
     def get(self):
         r3 = self.regs(4)[3]
@@ -192,8 +211,9 @@ class Floor:
         self.r0(0)
 
     def tabs(self):
-        """the tabs the bar shows (nam_parts' way: those with entries), from the list as written"""
-        lst = self.nam_list()
+        """the tabs the bar shows (nam_parts' way: by kind all four, else those with entries), from the list as
+        written"""
+        lst = self.full_list()
         kind = bool(lst) and lst[0][0x2A:0x2C] == bytes(al.TAG) and 1 <= lst[0][al.KIND_AT] <= 4
         parts = []
         for it in lst:
@@ -204,7 +224,7 @@ class Floor:
             else:
                 t = PEDALS_TAB if struct.unpack_from("<H", it, 12)[0] == 768 else AMPS
             parts.append(t)
-        return [TAB_NAMES[t] for t in sorted(set(parts))], parts
+        return [TAB_NAMES[t] for t in (range(4) if kind else sorted(set(parts)))], parts
 
     def frame(self, path):
         """FB0 (the screen frame the paint draws into) as a png"""
@@ -269,8 +289,32 @@ class Floor:
         self.u.mem_write(NS.TITLE + NS.TITLE_ENTRY * (n - 1), struct.pack("<I", w) + name.encode()[:59].ljust(60, b"\0"))
 
     def nam_list(self):
+        """Amp > NAM's list as the stock sees it (on NAM's models: the tab's part)"""
         e, n = self.u32(MODEL_TABLE + 4 * (4 * 12 + 2)), self.u32(MODEL_COUNTS + 4 * (4 * 12 + 2))
         return [self.rd(e + 48 * i, 48) for i in range(n)]
+
+    def window(self):
+        """(the tab's part's first entry in the whole list, its count), or None: the whole list"""
+        if not self.u32(self.places["nam_win_e"]):
+            return None
+        return self.u32(self.places["nam_win_first"]), self.u32(MODEL_COUNTS + 4 * (4 * 12 + 2))
+
+    def full_list(self):
+        """the whole list (the amp list's items), whatever the folder's words show"""
+        e = self.u32(self.places["nam_win_e"])
+        if not e:
+            return self.nam_list()
+        return [self.rd(e + 48 * i, 48) for i in range(self.u32(self.places["nam_win_n"]))]
+
+    def full_chosen(self):
+        """the choice as an index of the whole list"""
+        w = self.window()
+        return self.u32(VIEW + 0x54) + (w[0] if w else 0)
+
+    def numbers(self):
+        """the store numbers (or the block types' preset ids, negative) the stock's list holds now"""
+        return [it[0x29] if it[0x2A:0x2C] == bytes(al.TAG) else -struct.unpack_from("<H", it, 12)[0]
+                for it in self.nam_list()]
 
     # the list as the stock and Look A leave it
     def open(self, col=0, cat=12, type_=0, top=None, chosen=0, mtop=0):
@@ -444,39 +488,31 @@ class TestRail(unittest.TestCase):
         self.assertEqual(f.chosen_row(), "Amp")
 
     def test_tabs(self):
-        """Up from the first line: the bar, on the choice's tab; left / right along the tabs; down: the tab's first
-        entry chosen by the stock's own step; left of the first tab: the NAM row"""
+        """Up from the first line: the bar, on the tab shown; left / right along the tabs; down: the tab's own part of
+        the list, its first entry chosen (and picked); left of the first tab: the NAM row"""
         f = Floor(CAPS)
         f.open(0, 12, 2, top=7)
         f.key(RIGHT)
+        self.assertEqual(f.numbers(), LITES, "into NAM's models: Amps (the Lite captures) alone")
         s = f.key(UP)
         self.assertEqual(s["col"], 1)
+        self.assertEqual(f.window(), None, "the bar: the whole list")
         self.assertEqual(f.u32(f.places["nam_tab"]), 0, "on Amps")
         f.key(RIGHT)
         self.assertEqual(f.u32(f.places["nam_tab"]), PEDALS_TAB)
+        f.picks.clear()
         s = f.key(DOWN)
-        self.assertEqual((s["col"], s["chosen"]), (2, len(LITES)), "Pedals: the first Pedal capture")
-        item = f.nam_list()[s["chosen"]]
-        self.assertEqual((item[0x29], struct.unpack_from("<H", item, 12)[0]), (PEDALS[0], 768))
-        self.assertEqual(s["mtop"] % 4, 0)
-        self.assertLessEqual(s["mtop"], s["chosen"])
-        self.assertLess(s["chosen"], s["mtop"] + 8)
-        # up from a line that is not the first: the stock's step up
-        s = f.key(UP)
-        self.assertEqual((s["col"], s["chosen"]), (2, len(LITES) - 4))
-        # to Blocks from the bar: first back to the first line
-        while f.state()["chosen"] >= 4:
-            f.key(UP)
-        f.key(UP)
-        self.assertEqual(f.state()["col"], 1)
-        f.key(RIGHT)
+        self.assertEqual((s["col"], s["chosen"], s["mtop"]), (2, 0, 0), "Pedals: the first Pedal capture")
+        self.assertEqual(f.numbers(), PEDALS)
+        self.assertEqual(f.window(), (len(LITES), len(PEDALS)))
+        self.assertEqual(f.picks, [("block", 768), ("number", PEDALS[0])])
+        s = f.key(UP)                                               # one line: up is the bar
+        self.assertEqual((s["col"], f.u32(f.places["nam_tab"])), (1, PEDALS_TAB))
         f.key(RIGHT)
         f.key(RIGHT)                                                # no tab right of Blocks: stays
         self.assertEqual(f.u32(f.places["nam_tab"]), BLOCKS)
         s = f.key(DOWN)
-        self.assertEqual(s["chosen"], len(LITES) + len(PEDALS), "Blocks: NAM A2 Lite")
-        while f.state()["chosen"] >= 4:
-            f.key(UP)
+        self.assertEqual((s["chosen"], f.numbers()), (0, [-380, -383, -768, -516, -572]), "Blocks: the block types")
         f.key(UP)
         f.key(LEFT)
         f.key(LEFT)
@@ -484,6 +520,7 @@ class TestRail(unittest.TestCase):
         s = f.key(LEFT)
         self.assertEqual((s["col"], s["cat"], s["type"]), (0, 12, 2), "left of the first tab: the NAM row")
         self.assertEqual(f.chosen_row(), "NAM")
+        self.assertEqual(f.window(), None)
 
     def test_picks_from_each_tab(self):
         """The cursor on a card gives the block the stock's own assign: a Lite capture the A2 Lite / Lite 16 / 14
@@ -505,23 +542,18 @@ class TestRail(unittest.TestCase):
         f.picks.clear()
         f.key(DOWN)
         self.assertEqual(f.picks, [("block", 768), ("number", PEDALS[0])])
-        while f.state()["chosen"] >= 4:
-            f.key(UP)
-        f.key(UP)                                                   # the bar: on Amps (the card's tab), then Blocks
-        self.assertEqual(f.u32(f.places["nam_tab"]), 0)
-        f.key(RIGHT)
+        f.key(UP)
         f.key(RIGHT)
         f.picks.clear()
         f.key(DOWN)
-        self.assertEqual(f.state()["chosen"], len(LITES) + len(PEDALS))
         self.assertEqual(f.picks, [("block", 380)], "Blocks: the A2 Lite block, no number set")
-        # Blocks is on the stock's last page (N - 8 = 11: lines 11..14, 15..18), so 14 ends its line: right moves
-        # nothing; down to the last, then left along that line
-        self.assertEqual(f.state()["mtop"], 11)
-        for key, pid in ((RIGHT, None), (DOWN, 572), (LEFT, 516), (LEFT, 768), (LEFT, 383)):
+        for key, pid in ((RIGHT, 383), (RIGHT, 768), (RIGHT, 516), (RIGHT, None), (DOWN, 572), (DOWN, None),
+                         (LEFT, None)):
             f.picks.clear()
             f.key(key)
             self.assertEqual(f.picks, [("block", pid)] if pid else [], (key, f.state()))
+        self.assertEqual(f.state()["col"], 0, "left of the second line's first card: the rail, as from any first card")
+        self.assertEqual(f.window(), None)
 
     def test_cancel_leaves_nothing(self):
         """Up and down the rail across NAM and into the bar picks nothing; leaving (the view hidden) writes nothing
@@ -550,16 +582,16 @@ class TestRail(unittest.TestCase):
         self.assertEqual(f.chosen_row(), "Amp")
 
     def test_more_than_eight_in_a_tab_and_pages(self):
-        """Ten Lite captures: down past the second line pages the models; up again; the rail does not move"""
+        """Ten Lite captures (Amps): down past the second line pages the models (the stock's last page of the ten:
+        first shown 2); down from the last line stays in the tab; the rail does not move"""
         f = Floor(CAPS)
         f.open(0, 12, 2, top=7)
         f.key(RIGHT)
         rail = f.rail()
-        for want in (4, 8, 12):
+        for want, top in ((4, 0), (8, 2), (8, 2)):
             s = f.key(DOWN)
-            self.assertEqual(s["chosen"], want)
-            self.assertLessEqual(s["mtop"], s["chosen"])
-            self.assertLess(s["chosen"], s["mtop"] + 8)
+            self.assertEqual((s["chosen"], s["mtop"]), (want, top))
+        self.assertEqual(f.numbers(), LITES)
         self.assertEqual(f.rail(), rail)
 
     def test_no_room_for_nam(self):
@@ -587,7 +619,7 @@ class TestRail(unittest.TestCase):
     def test_empty_store(self):
         """No captures: NAM lists the five block types, one tab (Blocks)"""
         f = Floor({})
-        self.assertEqual([struct.unpack_from("<H", it, 12)[0] for it in f.nam_list()], [380, 383, 768, 516, 572])
+        self.assertEqual([struct.unpack_from("<H", it, 12)[0] for it in f.full_list()], [380, 383, 768, 516, 572])
         f.open(2, 12, 2, top=7)
         s = f.key(UP)
         self.assertEqual(s["col"], 1)
@@ -668,45 +700,40 @@ class TestRail(unittest.TestCase):
             self.assertEqual(f.repaints, want_paints, (move, want_tab))
 
     def test_last_page_never_past_the_stocks_limit(self):
-        """N = 31 entries (24 Lite, 2 Pedal captures, the five block types). The stock's own last page starts at N - 8
-        (0x280c921c). The tab jump to Blocks and paging down never leave the first shown past it, and a page that would
-        show the last four is the stock's last page; a block-model notice the list did not cause (the engine the Full's
-        pick adds) makes the stock place its page again by its own rule: on the Full that is N - 8, so nothing moves"""
+        """N = 31 entries (24 Lite, 2 Pedal captures, the five block types). In Amps (24) paging down never leaves the
+        first shown past the tab's last page (24 - 8); Blocks (5) is one page, the Full on it, and a block-model notice
+        the list did not cause (the engine the Full's pick adds) leaves it"""
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps)
-        n = len(f.nam_list())
-        self.assertEqual(n, 31)
-        f.open(0, 12, 2, top=7)
-        f.key(RIGHT)
+        self.assertEqual(len(f.full_list()), 31)
+        f.open(2, 12, 2, top=7, chosen=1, mtop=0)
+        self.assertEqual(f.window(), (0, 24))
+        for _ in range(9):
+            s = f.key(DOWN)
+            self.assertLessEqual(s["mtop"], 16, s)
+            self.assertLessEqual(s["mtop"], s["chosen"])
+            self.assertLess(s["chosen"], s["mtop"] + 8)
+        self.assertEqual((s["chosen"], s["mtop"]), (21, 16), "the last line: down stays")
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
         f.key(UP)
         f.key(RIGHT)
         f.key(RIGHT)
         s = f.key(DOWN)
-        self.assertEqual(s["chosen"], 26, "Blocks: NAM A2 Lite")
-        self.assertEqual(s["mtop"], n - 8, "the jump: the stock's last page")
-        for key in (DOWN, LEFT, LEFT, LEFT):                       # (the grid's lines from N - 8: 23..26, 27..30)
-            s = f.key(key)
-        self.assertEqual((s["chosen"], s["mtop"]), (n - 4, n - 8), "on the Full")
-        self.assertEqual(self.notice(f, n - 4)["mtop"], n - 8, "the stock's own placing leaves the page")
-        # paging down from the top: never past N - 8; the page showing the Full is the stock's last
-        f.open(2, 12, 2, top=7, chosen=1, mtop=0)
-        for _ in range(9):
-            s = f.key(DOWN)
-            self.assertLessEqual(s["mtop"], n - 8, s)
-            self.assertLessEqual(s["mtop"], s["chosen"])
-            self.assertLess(s["chosen"], s["mtop"] + 8)
-            if s["mtop"] + 7 >= n - 4:
-                self.assertEqual(s["mtop"], n - 8, ("the Full shown: the stock's last page", s))
-        self.assertEqual(s["chosen"], n - 2)
+        self.assertEqual((s["chosen"], s["mtop"], f.window()), (0, 0, (26, 5)), "Blocks: NAM A2 Lite")
+        s = f.key(RIGHT)
+        self.assertEqual((s["chosen"], f.picks[-1]), (1, ("block", 383)), "on the Full")
+        self.assertEqual(self.notice(f, 1)["mtop"], 0, "the stock's own placing leaves the page")
 
     def test_stock_places_its_page_on_a_notice(self):
-        """What the stock does at the Full's pick: the list's own pick marks its notice (+0x4a), the engine's add is a
+        """(The whole list, as the list view has it.) What the stock does at the Full's pick: the list's own pick marks its notice (+0x4a), the engine's add is a
         second one it did not cause, and for that the stock places its page again (first shown: chosen - 4, or N - 8
         past N - 4) and fills the rows from there"""
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps)
+        f.w32(lp.GRID_VALUE, 0)                                     # (the whole list: the list view, no tabs)
         for mtop, chosen, want in ((24, 27, 23), (20, 27, 23), (23, 27, 23), (24, 26, 22)):
             f.open(2, 12, 2, top=7, chosen=chosen, mtop=mtop)
             self.assertEqual(self.notice(f, chosen)["mtop"], want, (mtop, chosen))
@@ -765,11 +792,11 @@ K_AMPS, K_CAB, K_PEDALS, K_OTHER = [1, 9, 12, 15], [5, 11], [2, 3, 7, 20, 21], [
 @NEED
 class TestKindTabs(unittest.TestCase):
     """The kind table on the card: Amps, Amp+Cab, Pedals, Other (the captures of other / unknown kind, then the block
-    types); a tab with nothing in it hidden"""
+    types), the four always shown; each tab's models its own part of the list"""
 
     def test_order_and_tabs(self):
         f = Floor(CAPS, kinds=KINDS)
-        lst = f.nam_list()
+        lst = f.full_list()
         got = [it[0x29] if it[0x2A:0x2C] == bytes(al.TAG) else struct.unpack_from("<H", it, 12)[0] for it in lst]
         self.assertEqual(got, K_AMPS + K_CAB + K_PEDALS + K_OTHER + [380, 383, 768, 516, 572])
         self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"])
@@ -790,7 +817,7 @@ class TestKindTabs(unittest.TestCase):
         return f.u32(f.places["nam_tab"])
 
     def walk(self, f):
-        """into NAM's models, then for each tab: up into the bar, along to it, down: [(tab, chosen entry)]"""
+        """into NAM's models, then for each tab: up into the bar, along to it, down: [(tab, chosen, the list shown)]"""
         f.open(0, 12, 2, top=7)
         f.key(RIGHT)
         out, prev = [], None
@@ -799,13 +826,15 @@ class TestKindTabs(unittest.TestCase):
             if t == prev:                                           # no tab further right
                 break
             prev = t
-            out.append((t, f.key(DOWN)["chosen"]))
+            s = f.key(DOWN)
+            out.append((t, s["chosen"] if s["col"] == 2 else None, f.numbers() if s["col"] == 2 else None))
         return out
 
-    def test_tabs_jump_to_their_first(self):
+    def test_tabs_show_their_own(self):
         f = Floor(CAPS, kinds=KINDS)
-        firsts = [0, len(K_AMPS), len(K_AMPS + K_CAB), len(K_AMPS + K_CAB + K_PEDALS)]
-        self.assertEqual(self.walk(f), list(zip((AMPS, AMPCAB, PEDALS_TAB, OTHER), firsts)))
+        blocks = [-380, -383, -768, -516, -572]
+        self.assertEqual(self.walk(f), [(AMPS, 0, K_AMPS), (AMPCAB, 0, K_CAB), (PEDALS_TAB, 0, K_PEDALS),
+                                        (OTHER, 0, K_OTHER + blocks)])
         self.to_tab(f, 3)
         f.key(LEFT)
         f.key(LEFT)
@@ -814,16 +843,25 @@ class TestKindTabs(unittest.TestCase):
         s = f.key(LEFT)
         self.assertEqual((s["col"], s["cat"], s["type"]), (0, 12, 2), "left of the first tab: the NAM row")
 
-    def test_hidden_empty_tabs(self):
-        """No Amp+Cab capture: right from Amps goes to Pedals; only amps: Amps and Other (the block types)"""
+    def test_empty_tab(self):
+        """No Amp+Cab capture: the tab is there, shows no cards, and down from it does nothing (no key, no pick); only
+        amps: Amp+Cab and Pedals empty, Other the block types"""
         kinds = {n: (1 if k == 2 else k) for n, k in KINDS.items()}
         f = Floor(CAPS, kinds=kinds)
-        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"])
-        self.assertEqual([t for t, _ in self.walk(f)], [AMPS, PEDALS_TAB, OTHER])
+        self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"])
+        walk = self.walk(f)
+        self.assertEqual([(t, c) for t, c, _ in walk], [(AMPS, 0), (AMPCAB, None), (PEDALS_TAB, 0), (OTHER, 0)])
+        self.to_tab(f, 1)
+        f.picks.clear()
+        before = f.state()
+        s = f.key(DOWN)
+        self.assertEqual((s, f.picks, f.window()), (before, [], None), "down from an empty tab: nothing")
         caps = {1: ("lite", "A"), 4: ("lite", "B")}
         f = Floor(caps, kinds={1: 1, 4: 1})
-        self.assertEqual(f.tabs()[0], ["Amps", "Other"])
-        self.assertEqual(self.walk(f), [(AMPS, 0), (OTHER, 2)])
+        walk = self.walk(f)
+        self.assertEqual([(t, c, l) for t, c, l in walk],
+                         [(AMPS, 0, [1, 4]), (AMPCAB, None, None), (PEDALS_TAB, None, None),
+                          (OTHER, 0, [-380, -383, -768, -516, -572])])
 
     def test_up_from_a_card_lands_on_its_tab(self):
         """Up from the list's first line: the bar on the card's own tab (one capture of each kind on that line)"""
@@ -835,52 +873,50 @@ class TestKindTabs(unittest.TestCase):
             self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, want))
 
     def test_picks_from_each_tab(self):
-        """The first card of each tab gives its block and its own number; Other's block types their block alone"""
+        """The first card of each tab gives its block and its own number; every card of a tab, stepped through by the
+        joystick, its own number, and none of another tab's"""
         f = Floor(CAPS, kinds=KINDS)
         pid = {1: 380, 5: 380, 2: 768, 8: 572, 9: 380, 11: 380, 12: 380, 13: 380, 14: 380, 15: 380, 3: 516, 7: 768,
                20: 768, 21: 768}
         f.open(0, 12, 2, top=7)
         f.cur = 99
         f.key(RIGHT)
-        for k, first in ((1, K_CAB[0]), (2, K_PEDALS[0]), (3, K_OTHER[0]), (0, K_AMPS[0])):
+        for k, members in ((1, K_CAB), (2, K_PEDALS), (3, K_OTHER), (0, K_AMPS)):
             self.to_tab(f, k)
             f.picks.clear()
             f.key(DOWN)
-            self.assertEqual(f.picks, [("block", pid[first]), ("number", first)], first)
-        # every capture card, in list order: its own number
-        for i, n in enumerate(K_AMPS + K_CAB + K_PEDALS + K_OTHER):
-            f.open(2, 12, 2, top=7, chosen=i, mtop=min(i - i % 4, len(f.nam_list()) - 8))
-            f.picks.clear()
-            f.cur = 99
-            s = f.key(LEFT if i % 4 else RIGHT)
-            j = s["chosen"]
-            it = f.nam_list()[j]
-            if it[0x2A:0x2C] == bytes(al.TAG):
-                self.assertEqual(f.picks[-1], ("number", it[0x29]), (i, j))
+            self.assertEqual(f.picks, [("block", pid[members[0]]), ("number", members[0])], members[0])
+            seen, cnt = [members[0]], f.window()[1]
+            for _ in range(cnt + 2):                                # the joystick's turn along the tab, past its end
+                f.picks.clear()
+                f.turn(1)
+                seen += [v for k_, v in f.picks if k_ == "number"]
+                self.assertEqual(f.state()["col"], 2)
+            self.assertEqual(f.state()["chosen"], cnt - 1, "at its end: no further")
+            self.assertEqual(sorted(set(seen)), sorted(members), k)
 
     def test_full_pick_on_the_last_page(self):
-        """N = 31 by kind (24 amps, 2 pedals, then the five block types in Other): the jump to Other is the stock's last
-        page (N - 8), and the Full's pick keeps it there"""
+        """N = 31 by kind (24 amps, 2 pedals, then the five block types in Other): Other is the block types alone, one
+        page, and the Full's pick keeps it"""
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps, kinds={n: 1 for n in range(1, 25)})
-        n = len(f.nam_list())
+        n = len(f.full_list())
         self.assertEqual(n, 31)
-        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"])
+        self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"])
         f.open(0, 12, 2, top=7)
         f.key(RIGHT)
         f.key(UP)
         f.key(RIGHT)
         f.key(RIGHT)
+        f.key(RIGHT)
         self.assertEqual(f.u32(f.places["nam_tab"]), OTHER)
         s = f.key(DOWN)
-        self.assertEqual((s["chosen"], s["mtop"]), (26, n - 8), "Other: NAM A2 Lite, the stock's last page")
+        self.assertEqual((s["chosen"], s["mtop"], f.window()), (0, 0, (26, 5)), "Other: NAM A2 Lite")
         f.picks.clear()
-        for key in (DOWN, LEFT, LEFT, LEFT):
-            s = f.key(key)
-        self.assertEqual((s["chosen"], s["mtop"]), (n - 4, n - 8), "on the Full")
-        self.assertEqual(f.picks[-1], ("block", 383))
-        self.assertEqual(TestRail.notice(f, n - 4)["mtop"], n - 8, "the stock's own placing leaves the page")
+        s = f.key(RIGHT)
+        self.assertEqual((s["chosen"], f.picks[-1]), (1, ("block", 383)), "on the Full")
+        self.assertEqual(TestRail.notice(f, 1)["mtop"], 0, "the stock's own placing leaves the page")
 
     def test_open_on_the_blocks_own_capture(self):
         """The list shown on a NAM block (lp_ml -> nam_open): the stock chose the first entry with the block's preset id;
@@ -888,7 +924,7 @@ class TestKindTabs(unittest.TestCase):
         Model with no capture stored: the plain block's entry. Not a capture chosen, or the grid off: as the stock left"""
         for kinds in (KINDS, None):
             f = Floor(CAPS, kinds=kinds)
-            lst = f.nam_list()
+            lst = f.full_list()
             n = len(lst)
             pid = [struct.unpack_from("<H", it, 12)[0] for it in lst]
             ours = [it[0x2A:0x2C] == bytes(al.TAG) for it in lst]
@@ -905,17 +941,19 @@ class TestKindTabs(unittest.TestCase):
                     f.call(f.places["nam_open"])
                     s = f.state()
                     to = want if want is not None else next(i for i in range(n) if pid[i] == pid[stock] and not ours[i])
-                    self.assertEqual(s["chosen"], to, (kinds is None, model, stock))
+                    self.assertEqual(f.full_chosen(), to, (kinds is None, model, stock))
                     self.assertEqual(lst[to][0x29] if ours[to] else None, model if want is not None else None)
-                    top = to & ~3
-                    page = 0 if n <= 8 else (n - 8 if to >= n - 8 and top > n - 12 else min(top, n - 8))
-                    self.assertEqual(s["mtop"], page if to != stock else 0, (model, to, n))
+                    first, cnt = f.window()
+                    self.assertEqual(f.u32(f.places["nam_tab"]), f.tabs()[1][to], "the tab of the block's entry")
+                    i = to - first
+                    page = 0 if cnt <= 8 else (cnt - 8 if i >= cnt - 8 and (i & ~3) > cnt - 12 else min(i & ~3, cnt - 8))
+                    self.assertEqual(s["mtop"], page, (model, to, n))
                     self.assertEqual(f.picks, [], "nothing picked: the block keeps its model")
-                    self.assertEqual(len(refresh), int(to != stock))
+                    self.assertEqual(len(refresh), 1)
             f.open(2, 12, 2, top=7, chosen=n - 1, mtop=0)           # a plain block chosen: the stock's own
             f.cur = lst[0][0x29]
             f.call(f.places["nam_open"])
-            self.assertEqual(f.state()["chosen"], n - 1)
+            self.assertEqual(f.full_chosen(), n - 1)
         f.open(2, 12, 2, top=7, chosen=0, mtop=0)                   # the grid off
         f.w32(lp.GRID_VALUE, 0)
         f.cur = lst[1][0x29]
@@ -928,12 +966,141 @@ class TestKindTabs(unittest.TestCase):
                      b"HXPC" + kind_header(KINDS)[4:]):
             f = Floor(CAPS, kinds=card)
             self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Blocks"])
-            got = [it[0x29] for it in f.nam_list() if it[0x2A:0x2C] == bytes(al.TAG)]
+            got = [it[0x29] for it in f.full_list() if it[0x2A:0x2C] == bytes(al.TAG)]
             self.assertEqual(got, LITES + PEDALS)
         f = Floor(CAPS, kinds={1: 7, 9: 1})
-        self.assertEqual(f.tabs()[0], ["Amps", "Pedals", "Other"],
+        self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"],
                          "one real kind: by kind; the Pedal files (0) in Pedals, the rest (junk, 0) in Other")
         self.assertEqual(f.tabs()[1][:2], [AMPS, PEDALS_TAB])
+
+
+# a Floor's own store (numbers 9..30, their kinds as its header has them): 2 amps, 11 amp + cab (two pages), 7 pedals,
+# one of other and one of unknown kind (Other, with the five block types)
+UNIT_KINDS = dict(zip(range(9, 31), (2, 2, 3, 3, 3, 3, 2, 2, 3, 2, 2, 2, 2, 2, 1, 4, 3, 3, 2, 0, 2, 1)))
+UNIT_CAPS = {n: ("pedal" if k == 3 else "lite", f"Cap {n:02d}") for n, k in UNIT_KINDS.items()}
+U_AMPS = [n for n, k in UNIT_KINDS.items() if k == 1]
+U_CAB = [n for n, k in UNIT_KINDS.items() if k == 2]
+U_PEDALS = [n for n, k in UNIT_KINDS.items() if k == 3]
+U_OTHER = [n for n, k in UNIT_KINDS.items() if k in (0, 4)]
+U_BLOCKS = [-380, -383, -768, -516, -572]
+
+
+@NEED
+class TestUnitKinds(unittest.TestCase):
+    """The tabs filter, on a unit's own kinds: each tab its own cards, its own pages, its own edges"""
+
+    def test_cards_per_tab(self):
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        self.assertEqual((len(U_AMPS), len(U_CAB), len(U_PEDALS), len(U_OTHER)), (2, 11, 7, 2))
+        self.assertEqual(TestKindTabs().walk(f), [(AMPS, 0, U_AMPS), (AMPCAB, 0, U_CAB), (PEDALS_TAB, 0, U_PEDALS),
+                                                  (OTHER, 0, U_OTHER + U_BLOCKS)])
+
+    def test_default_tab_on_a_new_place(self):
+        """Into NAM's models from the rail with no NAM block's list opened (a new place, another block): Amp+Cab, its
+        first card (picked)"""
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        f.open(0, 12, 2, top=7)
+        f.picks.clear()
+        s = f.key(RIGHT)
+        self.assertEqual((s["col"], s["chosen"], s["mtop"], f.u32(f.places["nam_tab"])), (2, 0, 0, AMPCAB))
+        self.assertEqual(f.numbers(), U_CAB)
+        self.assertEqual(f.picks[-1], ("number", U_CAB[0]))
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)                     # the list shown on a Guitar amp: the same
+        f.open(2, 12, 0, top=7)
+        f.call(f.places["nam_open"])
+        self.assertEqual(f.u32(f.places["nam_tab"]), AMPCAB)
+        f.open(0, 12, 2, top=7)
+        s = f.key(RIGHT)
+        self.assertEqual((s["chosen"], f.numbers()), (0, U_CAB))
+
+    def test_open_on_the_blocks_capture(self):
+        """The list shown on a NAM block: the tab of its capture, the capture chosen on its page (Amp+Cab's tenth: the
+        second page); a capture of unknown kind: Other"""
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        f.stubs[0x28114A1C] = lambda: f.r0(0x28700000)
+        f.stubs[0x280C9ACC] = f.zero
+        for number, tab in ((U_CAB[9], AMPCAB), (U_AMPS[1], AMPS), (28, OTHER), (U_PEDALS[3], PEDALS_TAB)):
+            lst = f.full_list()
+            pid = [struct.unpack_from("<H", it, 12)[0] for it in lst]
+            at = next(i for i, it in enumerate(lst) if it[0x29] == number and it[0x2A:0x2C] == bytes(al.TAG))
+            f.call(f.places["nam_closed"])                      # (the list closed before it shows again)
+            f.open(2, 12, 2, top=7, chosen=pid.index(pid[at]), mtop=0)     # (the stock's choice: the first of the pid)
+            f.cur = number
+            f.call(f.places["nam_open"])
+            s = f.state()
+            self.assertEqual((f.u32(f.places["nam_tab"]), f.full_chosen()), (tab, at), number)
+            self.assertEqual(f.numbers()[s["chosen"]], number)
+            self.assertLessEqual(s["mtop"], s["chosen"])
+            self.assertLess(s["chosen"], s["mtop"] + 8)
+            f.call(f.places["nam_closed"])
+        self.assertEqual(f.window(), None, "closed: the whole list")
+
+    def test_pages_and_edges(self):
+        """Amp+Cab (11): down pages to the tab's last page (first shown 3: nam_page's rule), never past it, the turn reaches its last
+        card and no further; Amps (2): right of the second and down stay, nothing picked"""
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
+        self.assertEqual(f.window(), (len(U_AMPS), 11), "the folder's count: the tab's")
+        for want in ((4, 3), (8, 3), (8, 3)):              # (the page showing the last four: the tab's last)
+            s = f.key(DOWN)
+            self.assertEqual((s["chosen"], s["mtop"]), want)
+        for _ in range(5):
+            s = f.turn(1)
+        self.assertEqual((s["col"], s["chosen"], s["mtop"]), (2, 10, 3), "the turn: to the last, no further")
+        self.assertEqual(f.numbers()[s["chosen"]], U_CAB[-1])
+        while f.state()["chosen"] >= 4:
+            f.key(UP)
+        f.key(UP)
+        f.key(LEFT)
+        s = f.key(DOWN)
+        self.assertEqual((s["col"], s["chosen"], f.numbers()), (2, 0, U_AMPS))
+        f.key(RIGHT)
+        for key in (RIGHT, DOWN):
+            f.picks.clear()
+            s = f.key(key)
+            self.assertEqual((s["col"], s["chosen"], f.picks), (2, 1, []), key)
+        f.picks.clear()
+        s = f.turn(1)
+        self.assertEqual((s["chosen"], f.picks), (1, []))
+
+    def test_same_type_card_keeps_the_block(self):
+        """Walking from card to card of captures of the block's own type: only the Model changes (as the Model knob):
+        no assignment body, which drops the block's controller entries and snapshot rows; onto another block type
+        (a Pedal capture on an A2 Lite block) the body as before, then along that type the number only again"""
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        f.block_pid = 380                                           # an A2 Lite block (its Model another capture)
+        f.cur = 99
+        f.open(0, 12, 2, top=7)
+        f.picks.clear()
+        f.key(RIGHT)                                                # Amp+Cab's first: an A2 Lite capture
+        f.key(RIGHT)
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("number", U_CAB[0]), ("number", U_CAB[1]), ("number", U_CAB[2])],
+                         "same type: the number only, no re-assign")
+        f.key(UP)
+        f.key(RIGHT)                                                # Pedals: the NAM Pedal type
+        f.picks.clear()
+        f.key(DOWN)
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("block", 768), ("number", U_PEDALS[0]), ("number", U_PEDALS[1])])
+        f.key(UP)
+        f.key(RIGHT)                                                # Other: two captures, then the block types
+        f.picks.clear()
+        f.key(DOWN)
+        f.key(RIGHT)
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("block", 380), ("number", U_OTHER[0]), ("number", U_OTHER[1]), ("block", 380)],
+                         "a capture of another type: the body; a block type card: the stock's own assign")
+
+    def test_list_view_whole_list(self):
+        """The list view (grid off): the stock's whole list, no part"""
+        f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
+        f.w32(lp.GRID_VALUE, 0)
+        f.open(2, 12, 2, top=7, chosen=3)
+        self.assertEqual((f.window(), len(f.nam_list())), (None, 27))
+        s = f.key(DOWN)
+        self.assertEqual((f.window(), s["col"]), (None, 2))
 
 
 if __name__ == "__main__":
