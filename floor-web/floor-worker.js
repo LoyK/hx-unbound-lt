@@ -221,7 +221,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py.
-var INPUTS_SHA256 = "c4d374af562954fa226f1519d55c263d237fe8974ba425ccce634f81a03a034e";
+var INPUTS_SHA256 = "fd993ebd088801e54990ac66da0905664f553705b7cc4f14889766a0ef63c028";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
 // the model tables in SDRAM. The store (C) puts the captures store in the cave hole the tables leave

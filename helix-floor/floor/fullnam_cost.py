@@ -368,11 +368,17 @@ PRE_S1S2 = True
 PRE_LAYERS_BESIDE_FULL = True
 
 
+# build_floor2 sets this from NAM_FULL_NOTE=1 (and removes it otherwise) before any stage: the stages' cleaned
+# environments drop NAM_* but keep it, so every PRE rebuild and check of one build agrees
+X_REPLACE_ENV = "FULLNAM_PRE_XREP"
+
+
 def pre_x_replace():
     """Pedal -> Full in place (PRE_DOC_FN6A's row F, x_replace): the X the Full replaces is not counted (XREP: PRE
     40 B longer with an X, everything placed after it in the tables' hole 40 B on). On with NAM_FULL_NOTE=1 (the
-    NAM_VIOLET builds' switch), read by pre_kind() when called; off, PRE byte for byte as before."""
-    return os.environ.get("NAM_FULL_NOTE") == "1"
+    NAM_VIOLET builds' switch; X_REPLACE_ENV in a build's stages), read by pre_kind() when called; off, PRE byte for
+    byte as before."""
+    return os.environ.get(X_REPLACE_ENV) == "1" or os.environ.get("NAM_FULL_NOTE") == "1"
 # The Lite kind's other models: preset id -> internal name (stage_model's NAM_MODELS). A builder reads their symbols
 # from the image by name, as fn1_arm_facts.fn6a_symbols reads A2 Lite's. PRE prices none of them (Table 1 does).
 LITE_KIND_LAYERS = {516: "HD2_AmpNAMLite16", 572: "HD2_AmpNAMLite14"}

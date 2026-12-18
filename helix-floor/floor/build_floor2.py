@@ -867,6 +867,13 @@ def _main():
         os.environ.update(mix_env(mix))
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
+    # NAM_FULL_NOTE=1: PRE lets a NAM A2 Full replace a NAM Pedal in place (fullnam_cost.pre_x_replace), told to every
+    # stage through FULLNAM_PRE_XREP (fullnam_cost.X_REPLACE_ENV: the stages' cleaned environments drop NAM_*); never
+    # from the shell otherwise, so no page mix has it
+    if os.environ.get("NAM_FULL_NOTE") == "1":
+        os.environ["FULLNAM_PRE_XREP"] = "1"
+    else:
+        os.environ.pop("FULLNAM_PRE_XREP", None)
     # before the long stages: a cost below what the block measures (issue #21); a NAM Full build (--full, a mix with F)
     # is checked as the stages will see it (full_build_env: the Lite pool, so nam_cost's "full" layout)
     nam_cost.check(dict(os.environ, **full_build_env()) if FULL_FLAG in argv or "F" in (mix or "") else None)

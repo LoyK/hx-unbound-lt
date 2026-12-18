@@ -284,11 +284,14 @@ def test_x_replace_is_the_full_note_switch(monkeypatch):
     """pre_kind reads NAM_FULL_NOTE when called: unset (every page mix), PRE as before the X replace (916 B with
     every NAM block); NAM_FULL_NOTE=1, XREP's 40 B more (956 B), and check_fn6a refuses either as the other."""
     six = dict(F.FN6A_SYMBOLS, pedal=PED, l16=LY16, l14=LY14)
-    for env, xr, size in ((None, False, 916), ("0", False, 916), ("1", True, 956)):
-        if env is None:
-            monkeypatch.delenv("NAM_FULL_NOTE", raising=False)
-        else:
-            monkeypatch.setenv("NAM_FULL_NOTE", env)
+    assert f'os.environ["{C.X_REPLACE_ENV}"] = "1"' in (ROOT / "helix-floor/floor/build_floor2.py").read_text("utf-8")
+    for env, stage, xr, size in ((None, None, False, 916), ("0", None, False, 916), ("1", None, True, 956),
+                                 (None, "1", True, 956)):     # (a stage's cleaned environment: X_REPLACE_ENV alone)
+        for name, val in (("NAM_FULL_NOTE", env), (C.X_REPLACE_ENV, stage)):
+            if val is None:
+                monkeypatch.delenv(name, raising=False)
+            else:
+                monkeypatch.setenv(name, val)
         kind = C.pre_kind(six)
         assert kind["x_replace"] is xr
         a = C.build_fn6a(BASE, HOOK, *SYMS, 1, **kind)
@@ -322,6 +325,7 @@ def test_layers_beside_full_is_on(monkeypatch):
     Full, and still refuses NAM Pedal (768), a second Lite-kind block and an Amp+Cab Lite n."""
     assert C.PRE_LAYERS_BESIDE_FULL is True
     monkeypatch.delenv("NAM_FULL_NOTE", raising=False)            # (a default build: no X replace)
+    monkeypatch.delenv(C.X_REPLACE_ENV, raising=False)
     six = dict(F.FN6A_SYMBOLS, pedal=PED, l16=LY16, l14=LY14)
     kind = C.pre_kind(six)
     assert kind["layers_beside_full"] is True
@@ -409,6 +413,7 @@ def test_pre_kind_names_the_lite_kind(monkeypatch):
     """pre_kind: an image's symbols by name -> the keyword arguments every PRE rebuild and check passes. The three
     symbols give the defaults; six give the layer blocks' and the Pedal's, with the switch as it is when called."""
     monkeypatch.delenv("NAM_FULL_NOTE", raising=False)
+    monkeypatch.delenv(C.X_REPLACE_ENV, raising=False)
     assert C.pre_kind(dict(F.FN6A_SYMBOLS)) == dict(layer_symbols=(), pedal_symbol=None, layers_beside_full=True,
                                                     x_replace=False)
     six = dict(F.FN6A_SYMBOLS, pedal=PED, l16=LY16, l14=LY14)
