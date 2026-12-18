@@ -2353,7 +2353,7 @@ STEP_FN = 0x28122A48
 def knob(fl, old, new, delta=None, switch=1, pid=None, lite=False):
     """One turn of the Full's Model knob from old to new (the stock step stubbed: it gives new; delta its sign, or 0
     for the settle) through ir_filter's if_step, from the knob window to its return -> the value the knob lands on.
-    switch: Global Settings > Unbound "IR/NAM / Slot Filter" (ID 61; 1 On, its default; 0 Off).
+    switch: Global Settings > Unbound "IR/NAM / Slot Filter" (pack word 58, bit 3; 1 On, its default; 0 Off).
     lite: the NAM_STORE_LITE filter (every store block in if_ktab); pid: the block's preset id (the Full's).
     Asserts: no store or card code runs, no card read or write, nothing written in FN's SDRAM block."""
     import ir_filter as IFL
@@ -2369,12 +2369,14 @@ def knob(fl, old, new, delta=None, switch=1, pid=None, lite=False):
     else:
         code, syms = IFL.build([F.FN6A_PIDS["lite"]], 0, full_pid=F.FN6A_PIDS["full"], sb=NS.SB)
     uc.mem_write(FILTER_VA, code)
-    sw = IFL.settings.value_addr(IFL.SETTINGS[0].id)            # the switch's value word (if_on names it)
+    sw = struct.unpack_from("<I", code, syms["if_on"])[0]       # the switch's pack word (if_on names it) ...
+    assert sw == 0x284E89C8, hex(sw)                            # ... the main store's value of ID 58
+    word = struct.pack("<I", IFL.settings.PACK_WORD | (switch ^ 1) << 3)    # its bit holds value ^ default
     try:
-        uc.mem_write(sw, struct.pack("<i", switch))
+        uc.mem_write(sw, word)
     except Exception:                                           # (not mapped in this rig: map its page)
         uc.mem_map(sw & ~0xFFF, 0x1000)
-        uc.mem_write(sw, struct.pack("<i", switch))
+        uc.mem_write(sw, word)
     f = KNOB_FRAME
     uc.mem_write(f, bytes(0x150))
     uc.mem_write(f, struct.pack("<3I", f + 0x38, 1, 0))
