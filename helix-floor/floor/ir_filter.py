@@ -52,7 +52,7 @@ SYMS = os.path.join(HERE, "m4", "ir_filter.json")
 BIN_LITE, SYMS_LITE = BIN[:-4] + "_lite.bin", SYMS[:-5] + "_lite.json"       # the NAM_STORE_LITE variant (LITE 1; build(ktab=...))
 ENABLED = os.environ.get("NAM_IR_FILTER") == "1"
 # Global Settings > Unbound: the filter can be switched Off on the unit (settings.py wires it in)
-SETTINGS = (settings.Setting(61, "ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"), default=1),)
+SETTINGS = (settings.Setting("ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"), default=1),)
 SETTINGS_TITLE = "IR/NAM Filter"     # its page in Global Settings > Unbound
 
 VENEER, VENEER_WORD = 0x281567B0, 0x281567B4
@@ -188,7 +188,7 @@ def build(nam_pids, pedal_pid=0, full_pid=0, sb=0, *, ktab=None):
     assert syms["if_full"] == syms["if_pedal"] + 2 and syms["if_sb"] % 4 == 0
     c = bytearray(code)
     struct.pack_into("<H", c, syms["if_pedal"], pedal_pid)
-    struct.pack_into("<I", c, syms["if_on"], settings.value_addr(SETTINGS[0].id))
+    struct.pack_into("<I", c, syms["if_on"], settings.vid(SETTINGS[0].key))
     struct.pack_into("<%dH" % (MAX_PIDS + 1), c, syms["if_pids"], *(list(nam_pids) + [0] * (MAX_PIDS + 1 - len(nam_pids))))
     if sb:
         check_store_constants()
@@ -211,7 +211,7 @@ def _build_lite(ktab, sb):
     assert "if_pedal" not in syms and "if_full" not in syms and "if_pids" not in syms
     check_store_constants()
     c = bytearray(code)
-    struct.pack_into("<I", c, syms["if_on"], settings.value_addr(SETTINGS[0].id))
+    struct.pack_into("<I", c, syms["if_on"], settings.vid(SETTINGS[0].key))
     for i, (p, (kind, mask)) in enumerate(kt.items()):
         struct.pack_into("<HBB", c, syms["if_ktab"] + 4 * i, p, kind, mask)
     struct.pack_into("<I", c, syms["if_sb"], sb)

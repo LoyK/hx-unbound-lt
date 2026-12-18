@@ -530,20 +530,18 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     fx = sf.cave_items(cave, put, new_ni, extras, pids, hole) if sf else None   # NAM Full: the guard, PRE
     sett = None
     feats = settings.loaded_features()                 # every imported feature module that declares SETTINGS
-    decl = settings.collect(feats)                     # the enabled ones' on-unit settings (settings.py)
+    decl = settings.collect(feats)                     # the build's table entries (settings.py; () without settings)
     if decl:                                           # (after NAM Full's block: FN's modules are placed first; NAM Full:
                                                        # in the tables' hole, else #38's rule: cave, segment 1, reserve)
-        view = im                                      # (the other features' patches touch no label, slot or page table the placement reads)
+        view = im                                      # (the other features' patches touch no slot or page table the placement reads)
         placement = settings.place(view, decl)
-        pages = settings.page_tables({c: settings.table(view, c) for c in placement.new_pages}, placement)
-        counts = [len(pages[c]) // settings.PER_PAGE if c in pages else len(settings.table(view, c)) // settings.PER_PAGE
-                  for c in settings.CATEGORIES]
-        ub = settings.unbound_pages(feats)             # the Unbound category: a page per feature
+        counts = [len(settings.table(view, c)) // settings.PER_PAGE for c in settings.CATEGORIES]
+        ub = settings.unbound_pages(feats, decl)       # the Unbound category: a page per feature, in GROUPS order
         text_next = 0                                  # (no feature keeps its own value text)
-        size = len(settings.build(decl, text_next, pages, ub, 0, counts)[0])   # (the module holds pointers to itself)
+        size = len(settings.build(decl, text_next, ub, 0, counts, placement)[0])   # (the module holds pointers to itself)
         sbase = sf.settings_place(fx, size) if sf else ss.settings_room(sh, size) if sh else None
         if sbase is not None:                          # NAM Full / the store: its room in the tables' hole, below the info
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)   # module's
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)   # module's
             assert len(scode) == size
             if sf:
                 sput = sf.put_settings(cave, fx, sbase, scode)   # (the write is outside the assert: it runs under -O)
@@ -552,12 +550,12 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
                 ss.into(cave, sbase, scode)
         elif CAVE + len(cave) + size <= CAVE_END:
             sbase = CAVE + len(cave)
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)
             sput = put(scode)                              # (the write is outside the assert: it runs under python -O)
             assert sput == sbase
         else:                                          # the cave is full: after segment 1, behind the others,
             sbase = tail_next if tail_next + size <= LOOK_A else max(tail_next, RESERVE)   # or above Look A's place
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)
             assert sbase + len(scode) <= focus_emmc.END, "the settings module does not fit after segment 1"
             tail_next = sbase + ((len(scode) + 3) & ~3)
         sett = (sbase, scode, ssyms, decl, placement)

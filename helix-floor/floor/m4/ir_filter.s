@@ -54,6 +54,7 @@
 
 .equ KERNEL_SEND, 0x1000dfa1        @ the veneer's stock target
 .equ STEP_FN, 0x28122a49            @ the stock parameter step (its stack arguments stay in the caller's frame)
+.equ GET_VALUE, 0x28150829          @ (ID, out): a Global Setting (a vid: settings.py's hook), value at out + 4
 .equ STEP_RET, 0x2814ae39           @ after the window
 .equ NAM_W0, 0x3f000000             @ 0.5
 .equ NAM_W1, 0xbf000000             @ -0.5
@@ -143,8 +144,7 @@ if_step:                            @ jumped to from 0x2814ae30; sp is the calle
     blx r12                         @ the stock step
     cmp r0, #0
     blt if_back
-    ldr r12, if_on                  @ the switch Off: the step stays stock
-    ldr r12, [r12]
+    bl if_value                     @ the switch Off: the step stays stock
     cmp r12, #0
     beq if_back
     push {r0, r4-r7}
@@ -354,8 +354,7 @@ if_settle:                          @ r0 the assignment's result; the stack: ctx
     mov r4, r0
     cmp r0, #0
     blt if_assigned
-    ldr r12, if_on                  @ the switch Off: no settle, the assignment stays stock
-    ldr r12, [r12]
+    bl if_value                     @ the switch Off: no settle, the assignment stays stock
     cmp r12, #0
     beq if_assigned
     sub sp, #24                     @ [sp] accel; sp+8: the query {-2: the block's model, 0: knob 1, 0}
@@ -401,10 +400,23 @@ if_core7:                           @ 0x28147e94 (ctx, block, model): the same f
     movs r7, #0
     ldr pc, =CORE7_REST
 
+if_value:                           @ -> r12 the switch's value (GET_VALUE on its vid): 0 Off; every other register kept
+    push {r0, r1, r2, r3, r4, lr}
+    sub sp, #8
+    ldr r0, if_on
+    mov r1, sp
+    movs r2, #1
+    str r2, [sp, #4]                @ (On, should the read fail)
+    ldr r12, =GET_VALUE
+    blx r12
+    ldr r12, [sp, #4]
+    add sp, #8
+    pop {r0, r1, r2, r3, r4, pc}
+
     .ltorg
     .align 2
 if_on:
-    .word 0                         @ the address of the switch's value (the build writes it): 0 Off, else On
+    .word 0                         @ the switch's vid (the build writes it: settings.vid("ir_filter.enabled"))
 .if LITE
 if_ktab:
     .space 32                       @ the store's NAM blocks: 8 x {pid u16, kind u8, class mask u8} (the build writes it)

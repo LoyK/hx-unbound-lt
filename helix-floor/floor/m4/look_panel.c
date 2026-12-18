@@ -100,6 +100,14 @@ typedef unsigned int u32;
 #define NEAR __attribute__((noinline))  /* a pixel loop FAR code calls: kept in the fast memory */
 #define R8(a) (*(volatile u8 *)(a))
 #define R32(a) (*(volatile u32 *)(a))
+#define GET_VALUE ((int (*)(u32, volatile u32 *))0x28150829u)   /* (ID, out): out[1] the value; a vid via settings.py */
+
+static inline __attribute__((always_inline)) u32 setting(u32 id)  /* a setting's value (1 should the read fail) */
+{
+    volatile u32 v[2] = { 0, 1 };
+    GET_VALUE(id, v);
+    return v[1];
+}
 
 #define HOME_VIEW 0x2818c21cu
 #define HOME_SIZE 0x16c0u               /* the title widgets start here */
@@ -124,10 +132,9 @@ typedef unsigned int u32;
 #define PL_ON R32(VA + 104)
 #define ML_ON R32(VA + 124)             /* 1 while the model list is shown: its knobs are dials, under a line at ML_TOP */
 #define ML_TOP 336
-#define GRID_ID 118                     /* a spare Global Setting, a number 0..1 (default 1), shown on Preferences by the
-                                         * loader as "Model List / View": Grid (1, the default) or List (0). The settings' store: 40
-                                         * bytes an id, +0xc its value */
-#define GRID (R32(0x284e80acu + 40 * GRID_ID + 0xc) != 0)       /* the model list as a grid of pictures */
+#define GRID_ID 0xcf                    /* the vid of "Model List / View" (settings.py: look_a.model_list_view), shown on
+                                         * Preferences by the boot code: Grid (1, the default) or List (0) */
+#define GRID (setting(GRID_ID) != 0)    /* the model list as a grid of pictures */
 #define PL_TITLE_LIFT 354               /* the title row from y 359 into the preset list's header */
 #define SETTINGS_NODE 0x281753b8u       /* Global Settings' layer node: +0 bit 0 shown */
 #define C5(r, g, b) ((r) << 10 | (g) << 5 | (b))
@@ -560,8 +567,9 @@ __attribute__((naked, used)) void lp_window(void)
 
 #define MODELS_NODE 0x28175358u         /* the model list's layer node */
 #define PRESETS_NODE 0x28175370u        /* the preset list's layer node: +0 bit 0 shown */
-#define KB_ID 119                       /* a spare Global Setting, 0..1, default 1: 1 the keyboard, 0 the stock's wheel */
-#define KB_ON (R32(0x284e80acu + 40 * KB_ID + 0xc) != 0)
+#define KB_ID 0xd0                      /* the vid of "Name Entry / Keyboard" (look_a.name_entry), default 1: 1 the keyboard,
+                                         * 0 the stock's wheel */
+#define KB_ON (setting(KB_ID) != 0)
 #define EDIT_NODE 0x28175328u           /* the name editor's layer node (Rename and Save): +0 bit 0 shown */
 #define EDIT_VIEW 0x2818a380u           /* its view: +1 the cursor, +0x3c the name's longest, +0x48 the name, */
 #define EDIT_KEYS_SLOT (EDIT_VIEW + 0x28)       /* and its key routine, set as it opens */
