@@ -197,13 +197,13 @@ FULL_ONLY_PLAIN_S4_MD5 = "9eeab4614a25d76d0c9e30fe2b0117be"   # the same with FU
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "39342ecd2493a36832b2ea766a628efb"
+LITE_RELEASE_S4_MD5 = "665e0873c4654ae6334cb479eb77da2d"
 LITE_RELEASE_MD5 = "decd6b4a5da3d0e5d8d657480bb81925"
-FULL_ONLY_RELEASE_S4_MD5 = "8806989d4cd97617ca97ef14cb8cd05d"
-FULL_ONLY_RELEASE_MD5 = "f288f708f5bb236e19eaa496b298942a"
+FULL_ONLY_RELEASE_S4_MD5 = "028b1cf79c8b0fe5c9505c2229a65b8f"
+FULL_ONLY_RELEASE_MD5 = "dd812cb83ed8c1c4262aaca90ce72ce6"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "55496147cb49a9f9d433eea507bdceb6"
-FULL_ONLY_NOFILTER_S4_MD5 = "4ce19edcd6a3764cd6824c654ec3a332"
+LITE_NOFILTER_S4_MD5 = "b4ef07bb3ef1b1d77ca3c99c1a97bbb2"
+FULL_ONLY_NOFILTER_S4_MD5 = "0b87e03544887ffa11a764ba074e73d0"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
 # Prebuild (FN_RELEASE_JOBS, see prebuild() at the end): the results it computed wait in _CACHE like any build's, the lines
@@ -3656,7 +3656,7 @@ def test_filter_off_mix():
         assert r.returncode == 0 and "FILTEROFF " in r.stdout, f"{r.stdout[-2000:]}" + chr(10) + r.stderr[-3000:]
         d = json.loads(r.stdout.split("FILTEROFF ", 1)[1])
         assert d["room_zero"] and d["room"] == room and d["filter_place"] == place and not d["ir_cls"], (prof, d)
-        assert d["info"] == info and d["size"] == 2780 and d["m_meter"], (prof, d)
+        assert d["info"] == info and d["size"] == 2924 and d["m_meter"], (prof, d)
         print(f"    {prof}: the Full-only mix without the filter: s4 {md5(s4)}; the filter's room {d['filter_place']}+{d['room']} is "
               f"zeros, the settings module {d['size']} B (the meter's page alone), the info module at {d['info']}")
 
