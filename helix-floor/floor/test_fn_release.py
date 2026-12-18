@@ -115,7 +115,7 @@ same-length fills without NAM_FN_OVERLAY, and come from the overlay folder with 
   holds none of Look A's look_layout patterns nor the meter's two words.
 - test_store_look_a_fits: stage_look.py accepts the release in the Full-only mix (LOOK_A_MIX; and with NAM_FN_OVERLAY the twin) with segment 1 ending
   at SEG1_END["Look A"], no reserve in use.
-- test_non_full_mix_unchanged: the MC and MLC mixes (no NAM Full: the store's placement, stage_store) are the worker's
+- test_non_full_mix_unchanged: the SPMC and PMNLCIV mixes (no NAM Full: the store's placement, stage_store) are the worker's
   REFERENCE; the store mix with no other option's (C) REFERENCE is the Lite build test_two_builds_one_process makes.
 - test_hole_take_never_overlaps_reserves: fn_hole.Hole refuses a take into the rooms reserved from the top and a reserve
   into what is taken, naming the free bytes between them.
@@ -3461,11 +3461,12 @@ def test_store_look_a_fits():
         print(f"SKIP test_store_look_a_fits (debug twin half): {OVERLAY_ENV} (the local overlay) is not set")
 
 
-NON_FULL_MIXES = ("MC", "MLC")                             # the meter's settings without NAM Full: in the store's hole
+NON_FULL_MIXES = ("SPMC", "PMNLCIV")                       # the meter's settings without NAM Full: in the store's hole
+                                                           # (short-list mixes: builder_references.REFERENCE_MIXES)
 
 
 def non_full_run():
-    """build_floor2.py --mix MC,MLC in a temporary folder (removed after: the firmware images are not kept) -> the
+    """build_floor2.py --mix SPMC,PMNLCIV in a temporary folder (removed after: the firmware images are not kept) -> the
     CompletedProcess; run once (the prebuild's, or the test's own)."""
     key = ("nonfull",)
     if key not in _CACHE:
@@ -3488,7 +3489,7 @@ def _non_full_run():
 
 def test_non_full_mix_unchanged():
     """The web builder's store mixes without F (C) place the store and the settings module in the tables' hole
-    (stage_store), as NAM Full's do. build_floor2.py --mix MC,MLC gives the worker's REFERENCE for both, and the store
+    (stage_store), as NAM Full's do. build_floor2.py --mix SPMC,PMNLCIV gives the worker's REFERENCE for both, and the store
     mix with no other option's (C) REFERENCE is the Lite build (MAIN_LITE_MD5; test_two_builds_one_process builds it)."""
     if not os.environ.get("HX_FLOOR_HXF"):
         print("SKIP test_non_full_mix_unchanged: HX_FLOOR_HXF (the stock .hxf) is not set")
