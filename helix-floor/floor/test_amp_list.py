@@ -43,8 +43,9 @@ MAP, MAP_N = 0x284E575C, 833
 HOME_VIEW, MODELS_NODE, APP_STARTED = 0x2818C21C, 0x28175358, 0x28185321
 BODY, GET_PARAM, ADJUST, UI_ADD = 0x28148908, 0x2813AAB8, 0x2814B134, 0x2808C1E4
 JOYSTICK_RET = 0x28092649               # the joystick's call of the stub (0x28092644)
-FILTER = settings.value_addr(61)        # IR/NAM Slot Filter
-PICTURE_OF_NAME, GRID_AT, GRID_END = 0x29F933FA, 0x29F91942, 0x29F9194A
+_FP = settings.registry("ir_filter.enabled")   # IR/NAM Slot Filter: pack word 58's bit (stored inverted: 0 = On)
+FILTER = settings.RECORDS + settings.RECORD * _FP.word + settings.VALUE
+PICTURE_OF_NAME, GRID_AT, GRID_END = 0x29F93456, 0x29F9198E, 0x29F91996
 ICONS, SIDE, SECTORS = 0x29A00000, 36, 6
 EMMC_READ, TRYLOCK, MUNLOCK, CARD_MUTEX = 0x1000504C, 0x28156C90, 0x281569F8, 0x10080000
 KEPT = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10,
@@ -597,7 +598,7 @@ class TestBoot(unittest.TestCase):
 @NEED
 class TestAssign(unittest.TestCase):
     def run_assign(self, f, ret, cat=12, sub=2, idx=0, cur=1, filt=1):
-        f.w32(FILTER, filt)
+        f.w32(FILTER, settings.PACK_WORD | (filt ^ 1) << _FP.lsb)     # (the other fields, the grid view's too: defaults)
         f.u.mem_write(KEY, bytes(0x20))
         f.u.mem_write(KEY + 0xC, bytes([cat, sub]))
         f.w32(KEY + 0x10, idx)
@@ -738,7 +739,7 @@ class TestPictures(unittest.TestCase):
 
 VIEW, ROWS, ROW_TEXT = 0x28188EB8, 0x28189FF4, 0x28189F04        # the model list's view, its rows' widgets and texts
 CTOR, FILL_ROWS, SEL = 0x280CC1BC, 0x280C9798, 0x281043E8        # the stock's view build, model rows' fill, SEL_BLOCK
-ROW_NAME, NAMED, PICTURED = 0x29F9329C, 0x10090EE4, 0x10090E44   # Look A's row_name and its named[] / pictured[]
+ROW_NAME, NAMED, PICTURED = 0x29F932F8, 0x10090F28, 0x10090E88   # Look A's row_name and its named[] / pictured[]
 LOCKS = (0x2808EE38, 0x2808EE44, 0x2808EE28, 0x2808EE50, 0x28156C78)     # the screen lock, unlock, ... (stubbed)
 
 

@@ -3836,7 +3836,7 @@
    "owner": "amp-list",
    "kind": "fixed",
    "within": "sdram-top",
-   "what": "NAM amp list with Look A: four `ldr.w pc` veneers (al_pic_r4, al_pic_r3, al_row, al_pname), a fifth part of Look A's reset copy. With NAM_AMP_LIST=1 the build's Look A far part is the NAM_RAIL one (m4/look_panel_far_nam.bin, 55,212 B; NAM as a row of the grid's rail), which calls the veneers itself (AL_ON: the first veneer word); with the pinned far part (the RAM trial): the two calls of stored_picture (0x29f91946 the model grid, 0x29f9347c picture_of_name), row_name's first word (0x29f9329c, a b.w) and the preview's add.w r0, r4, #0xe (0x29f91a78, a bl) reach them. In the free SDRAM after Look A's graphic-EQ state, below the store's fallback range 0x29fa8000",
+   "what": "NAM amp list with Look A: four `ldr.w pc` veneers (al_pic_r4, al_pic_r3, al_row, al_pname), a fifth part of Look A's reset copy. With NAM_AMP_LIST=1 the build's Look A far part is the NAM_RAIL one (m4/look_panel_far_nam.bin, 55,212 B; NAM as a row of the grid's rail), which calls the veneers itself (AL_ON: the first veneer word); with the pinned far part (the RAM trial): the two calls of stored_picture (0x29f91992 the model grid, 0x29f934d8 picture_of_name), row_name's first word (0x29f932f8, a b.w) and the preview's add.w r0, r4, #0xe (0x29f91ac4, a bl) reach them. In the free SDRAM after Look A's graphic-EQ state, below the store's fallback range 0x29fa8000",
    "when": "NAM_AMP_LIST=1 with Look A (L)",
    "persist": "image",
    "source": "helix-floor/floor/amp_list.py:89",

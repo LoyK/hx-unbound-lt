@@ -97,7 +97,7 @@ class TestTrial(unittest.TestCase):
         self.assertEqual(live.state(self.plan, u.read)[0], "this")
         self.assertEqual(f.rd(live.TNAMES, 26).split(b"\0")[0], b"Trial Three")
         # the assign path and the pictures, as in the build
-        f.w32(T.FILTER, 1)
+        f.w32(T.FILTER, T.settings.PACK_WORD)                   # (the filter On: every pack field at its default)
         r, calls = T.TestAssign.run_assign(None, f, al.RETS[1], idx=1, cur=1)
         self.assertEqual(calls[-1], ("adjust", T.CTX, T.BLOCK, (-2, 0, 0), 3, 0, 0))
         self.assertEqual(T.TestPictures.by_name(None, f, "Trial Three"), T.ICONS + 5120 + 5 * T.SECTORS * 512)

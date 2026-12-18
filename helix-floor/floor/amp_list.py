@@ -72,20 +72,20 @@ ANCHOR_PIDS = (380, 516, 572, 768)      # D_ANC: Lite class 0, 1 (16), 2 (14), P
 VISIBLE = (380, 383, 768, 516, 572)     # the folder's block types as built (the engine hidden behind them)
 
 # Look A's far part (m4/look_panel_far.bin at 0x29f90000, as stage_look adds it): its two calls of stored_picture
-FAR_AT, FAR_MD5 = 0x29F90000, "3abb9dab33e41fa026f40dd29981d310"
-SPIC = 0x29F93234                       # stored_picture(id, &side)
-ROW_SITE, ROW_STOCK = 0x29F9329C, "f0b581b0"    # row_name: push {r4-r7, lr}; sub sp, #4 -> b.w the al_row veneer
-PNAME_SITE, PNAME_STOCK = 0x29F91A78, "04f10e00"    # model_grid's preview: add.w r0, r4, #0xe -> bl the al_pname veneer
-# what m4/amp_list.s takes from the pinned far part's row_name: named (movw/movt r0, 0x10090ee4), pictured (r1,
-# 0x10090e44), its call of picture_of_name (0x29f933fa) and the model rows (r2, 0x28189ff4)
-LOOK_A_REFS = {0x29F932D8: "40f6e460c1f20900", 0x29F932F2: "40f64461c1f20901", 0x29F932A6: "49f6f472",
-               0x29F932AC: "c2f61802"}
-NAMED, PICTURED, PON, MODELS = 0x10090EE4, 0x10090E44, 0x29F933FA, 0x28189FF4
+FAR_AT, FAR_MD5 = 0x29F90000, "8db6ed8f8b913fd55fe044f1604695e4"
+SPIC = 0x29F93290                       # stored_picture(id, &side)
+ROW_SITE, ROW_STOCK = 0x29F932F8, "f0b581b0"    # row_name: push {r4-r7, lr}; sub sp, #4 -> b.w the al_row veneer
+PNAME_SITE, PNAME_STOCK = 0x29F91AC4, "04f10e00"    # model_grid's preview: add.w r0, r4, #0xe -> bl the al_pname veneer
+# what m4/amp_list.s takes from the pinned far part's row_name: named (movw/movt r0, 0x10090f28), pictured (r1,
+# 0x10090e88), its call of picture_of_name (0x29f93456) and the model rows (r2, 0x28189ff4)
+LOOK_A_REFS = {0x29F93334: "40f62870c1f20900", 0x29F9334E: "40f68861c1f20901", 0x29F93302: "49f6f472",
+               0x29F93308: "c2f61802"}
+NAMED, PICTURED, PON, MODELS = 0x10090F28, 0x10090E88, 0x29F93456, 0x28189FF4
 LOOK_PLAIN = dict(named=NAMED, pictured=PICTURED, picture_of_name=PON, stored_picture=SPIC)     # the pinned far part's
 # the NAM_AMP_LIST builds' Look A (stage_look.NAM_MANIFEST, m4/look_a_nam.json): its far part calls the module through
 # the veneers itself (no sites to patch); its places come from there
-PIC_SITES = {0x29F91942: ("a08913a9", "r4"),    # ldrh r0, [r4, #0xc]; add r1, sp, #0x4c; bl stored_picture (grid)
-             0x29F93478: ("988901a9", "r3")}    # ldrh r0, [r3, #0xc]; add r1, sp, #4; bl stored_picture (by name)
+PIC_SITES = {0x29F9198E: ("a08913a9", "r4"),    # ldrh r0, [r4, #0xc]; add r1, sp, #0x4c; bl stored_picture (grid)
+             0x29F934D4: ("988901a9", "r3")}    # ldrh r0, [r3, #0xc]; add r1, sp, #4; bl stored_picture (by name)
 AL_VENEER = 0x29FA1800                  # 32 B in the free SDRAM after Look A's graphic-EQ state (FIRMWARE_MAP)
 VENEER_TARGETS = ("al_pic_r4", "al_pic_r3", "al_row", "al_pname")    # 8 B each, in this order
 VENEER_SIZE = 8 * len(VENEER_TARGETS)
@@ -417,7 +417,7 @@ def apply_e0(e0, code=None, syms=None):
         if got == FAR_MD5:
             for at, h in LOOK_A_REFS.items():
                 assert im.b[q + at - FAR_AT:q + at - FAR_AT + len(h) // 2].hex() == h, f"Look A at {at:#x}"
-            assert im.b[q + 0x29F932EE - FAR_AT:q + 0x29F932F2 - FAR_AT] == bl(0x29F932EE, PON)
+            assert im.b[q + 0x29F9334A - FAR_AT:q + 0x29F9334E - FAR_AT] == bl(0x29F9334A, PON)
         else:
             look = nam[got]
         far = far[0]
