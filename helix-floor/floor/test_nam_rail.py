@@ -559,6 +559,34 @@ class TestRail(unittest.TestCase):
         self.assertEqual(f.state()["col"], 0, "left of the second line's first card: the rail, as from any first card")
         self.assertEqual(f.window(), None)
 
+    def test_filter_on_settles_only_block_type_picks(self):
+        """The IR/NAM slot filter On (its default): a capture card is the block and its number as with it Off (al_assign
+        runs the body itself: no settle); a block-type card goes on to the filter's if_assign, whose settle is a knob
+        step of 0 after the body (recorded here as the number unchanged, 99: the rig stubs the knob path, so if_step's
+        keep-or-first-of-the-kind is test_ir_filter's), never a move of the number by the list"""
+        f = Floor(CAPS)
+        f.w32(lp.PACK_AT, lp.word(grid=1))                          # the filter On
+        f.open(0, 12, 2, top=7)
+        f.cur = 99
+        f.picks.clear()
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("block", 380), ("number", 1)], "a capture card: no settle")
+        for _ in range(3):
+            f.key(RIGHT)
+        f.key(UP)
+        f.key(RIGHT)
+        f.picks.clear()
+        f.key(DOWN)
+        self.assertEqual(f.picks, [("block", 768), ("number", PEDALS[0])], "a Pedal capture card: no settle")
+        f.key(UP)
+        f.key(RIGHT)
+        f.picks.clear()
+        f.key(DOWN)
+        self.assertEqual(f.picks, [("block", 380), ("number", 99)], "Blocks: the A2 Lite block, then the settle's step 0")
+        f.picks.clear()
+        f.key(RIGHT)
+        self.assertEqual(f.picks, [("block", 383), ("number", 99)], "the Full block, then the settle's step 0")
+
     def test_cancel_leaves_nothing(self):
         """Up and down the rail across NAM and into the bar picks nothing; leaving (the view hidden) writes nothing
         of ours in the view and nothing else"""
