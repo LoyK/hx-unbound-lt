@@ -21,6 +21,7 @@ sys.path.insert(0, TOOLS)
 import hxf  # noqa: E402
 
 FLOOR_MD5 = "805caa03e8a30fd6ff7892f32ed5a9f4"
+LT_MD5 = "7505704bd858864e38147e776b3cb7b2"
 
 
 def pack(payload, donor_raw, guard=True):
@@ -40,17 +41,18 @@ def pack(payload, donor_raw, guard=True):
     struct.pack_into('>I', head, 16, len(payload))
     head[20:36] = hashlib.md5(payload).digest()
     struct.pack_into('>I', dinfs[0], 12, len(payload))
+    lt = hashlib.md5(donor_raw).hexdigest() == LT_MD5   # the LT's data chunk is odd and Line 6 does not pad it
     body = bytearray(b'L6FF')
     for cid, data in [(b'HEAD', bytes(head)), (b'dinf', bytes(dinfs[0])), (b'data', zlib.compress(payload, 9))]:
         body += cid + struct.pack('>I', len(data)) + data
-        if len(data) & 1:
+        if len(data) & 1 and not (lt and cid == b'data'):
             body += b'\x00'
     return b'FORM' + struct.pack('>I', len(body)) + bytes(body)
 
 
 def selftest(stock, scratch):
     raw = open(stock, 'rb').read()
-    assert hashlib.md5(raw).hexdigest() == FLOOR_MD5, "not the stock Floor 3.80.0 .hxf"
+    assert hashlib.md5(raw).hexdigest() in (FLOOR_MD5, LT_MD5), "not a stock 3.80.0 .hxf"
     data = [b for c, p, s, b in hxf._chunks(raw) if c == b'data'][0]
     payload = zlib.decompress(data)
     same = pack(payload, raw, guard=False)
@@ -70,7 +72,7 @@ def main():
     if a[:1] == ["pack"] and "--donor" in a:
         payload = open(a[1], 'rb').read()
         raw = open(a[a.index("--donor") + 1], 'rb').read()
-        assert hashlib.md5(raw).hexdigest() == FLOOR_MD5, "the donor must be the stock Floor 3.80.0 .hxf"
+        assert hashlib.md5(raw).hexdigest() in (FLOOR_MD5, LT_MD5), "the donor must be a stock 3.80.0 .hxf"
         out = pack(payload, raw)
         open(a[2], 'wb').write(out)
         print(f"[+] wrote {a[2]}: {len(out)} bytes, payload md5 {hashlib.md5(payload).hexdigest()}")

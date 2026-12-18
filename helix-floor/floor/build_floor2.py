@@ -35,6 +35,14 @@ compares, test_arm_guards.py, test_ir_title.py) are skipped; the bytes do not de
 --full's simulator check (image L's KernelCheck in the fn6a images step, about two minutes): skipped with --no-check or
 with NAM_DIAG set in the caller's environment (as the web builder sets it, as for the Lite kernel's KernelCheck in
 stage_kernel); the bytes do not depend on it (test_fn_release.py's test_diag_does_not_change_bytes).
+--lt (the Helix LT target, Phase 1 plain build): the same plain NAM A2 Lite build (2 NAM per DSP, editor command 0x4f
+included, no manifest: the LT's manifest sector is not proven) from the stock LT 3.80.0 file, with NAM_LT=1 for the
+stages (the LT's relinked addresses in stage_slots / nam_floor* / stage_kernel / stage_main / arm_guards / ir_title /
+focus_emmc / unbound_info, the LT .hxf pack without the final pad). Refuses --mix/--full/test images and the
+Floor-addressed feature variables (mirror, meter, Focus View, clock-stop, IR filter, block look, tables in SDRAM,
+store, NAM Full, bridge port, names, splash, art); NAM_PEDAL / NAM_LAYERS / NAM_PAIR / NAM_NOSENT / NAM_DSP_COST
+(the Phase 2 kernel variants) stay allowed. Default output build/Helix_LT_v3.80.0_NAM2_PERSONAL.hxf.
+
 --meter (a TEST image, never in the builder's REFERENCE; off, every build is unchanged): the cycles meter, each NAM
 block plays meter frames instead of audio (no KernelCheck). Alone it is the meter kernel (nam_floor5m) in the personal
 build; with --mix it is that mix's build with the meter kernel, or, in a mix with F or with --full, the cycles meter
@@ -885,6 +893,16 @@ def _main():
     if "--fn6c" in argv:
         sys.exit("build_floor2.py: unknown flag --fn6c")
     stock = os.path.abspath(argv[0])
+    lt = "--lt" in argv                      # the Helix LT target: the plain build with the LT's addresses (the docstring)
+    if lt:
+        assert not set(argv) & {FULL_FLAG, "--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
+                                "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
+        bad = [k for k in ("NAM_SCREEN_MIRROR", "NAM_DSP_METER", "NAM_EMMC_ART", "NAM_CLK_STOP", "NAM_IR_FILTER",
+                           "NAM_BLOCK_LOOK", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_FULL", "NAM_BRIDGE_PORT",
+                           "NAM_NAMES", "NAM_SPLASH", "NAM_ART") if os.environ.get(k) not in (None, "", "0")]
+        assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
+        os.environ["NAM_LT"] = "1"
+        print("build_floor2: --lt (Helix LT target: NAM_LT=1; plain NAM A2 Lite + editor command 0x4f, no manifest)")
     mix = None                               # --mix: the web builder's mix (the docstring)
     if "--mix" in argv:
         val = argv[argv.index("--mix") + 1]
@@ -951,7 +969,8 @@ def _main():
         sys.exit("NAM_LAYERS=1 needs NAM_PEDAL=1 too: the layer code is laid out for the pedal kernel (its saves and spare words); "
                  "a layers build without the pedal is not written or tested yet (only F0L's, in the FN6c images "
                  "stage: FN_F0L_FLAGS)")
-    assert hashlib.md5(open(stock, "rb").read()).hexdigest() == bf.STOCK_MD5, "not the stock Floor 3.80.0 file"
+    assert hashlib.md5(open(stock, "rb").read()).hexdigest() == (bf.LT_MD5 if lt else bf.STOCK_MD5), \
+        "not the stock LT 3.80.0 file" if lt else "not the stock Floor 3.80.0 file"
     fn6c = FULL_FLAG in argv or "F" in (mix or "")   # the FN6c image: NAM A2 Full beside Lite, tone knobs, captures store
     assert not (fn6c and any(a in argv for a in ("--diag", "--probe", "--profile", "--profile2", "--cal",
                                                   "--ch1", "--e555"))), "--full is its own image"
@@ -1003,6 +1022,8 @@ def _main():
         os.path.join(ROOT, "build", (mix_file(mix) if fn6c or not fn_profile.debug() else
                                      mix_file(mix)[:-4] + "_DEBUG.hxf") if mix is not None else FN6C_OUT if fn6c else
                      "Helix_Floor_v3.80.0_NAM2_PERSONAL.hxf")
+    if lt and "-o" not in argv:
+        out = os.path.join(ROOT, "build", "Helix_LT_v3.80.0_NAM2_PERSONAL.hxf")
     if "--meter" in argv and "-o" not in argv and (mix is not None or fn6c):
         out = out[:-4] + "_METER.hxf"          # (the personal build's NAM2_PERSONAL is renamed below)
     if mix is not None and os.environ.get("METRONOME") == "0" and "-o" not in argv:

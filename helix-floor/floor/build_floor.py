@@ -19,7 +19,9 @@ sys.path.insert(0, HERE)
 from upstream import TOOLS  # noqa: E402
 import fn_run  # noqa: E402
 ROOT = os.path.dirname(HERE)
-STOCK_MD5 = "805caa03e8a30fd6ff7892f32ed5a9f4"
+FLOOR_MD5 = "805caa03e8a30fd6ff7892f32ed5a9f4"
+LT_MD5 = "7505704bd858864e38147e776b3cb7b2"
+STOCK_MD5 = LT_MD5 if os.environ.get("NAM_LT") == "1" else FLOOR_MD5   # --lt: the LT target (build_floor2.py)
 
 
 def run(*args):
