@@ -864,6 +864,10 @@ def _main():
         os.environ.update(mix_env(mix))
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
+    if os.environ.get("METRONOME") == "1":   # the metronome (stage_metro.py) needs --mix (any page mix); the stages
+        import stage_metro                   # read the mix's letters from METRO_MIX (the shared base without Look A)
+        stage_metro.check_mix(mix)
+        os.environ["METRO_MIX"] = mix
     # before the long stages: a cost below what the block measures (issue #21); a NAM Full build (--full, a mix with F)
     # is checked as the stages will see it (full_build_env: the Lite pool, so nam_cost's "full" layout)
     nam_cost.check(dict(os.environ, **full_build_env()) if FULL_FLAG in argv or "F" in (mix or "") else None)
@@ -927,6 +931,8 @@ def _main():
                      "Helix_Floor_v3.80.0_NAM2_PERSONAL.hxf")
     if "--meter" in argv and "-o" not in argv and (mix is not None or fn6c):
         out = out[:-4] + "_METER.hxf"          # (the personal build's NAM2_PERSONAL is renamed below)
+    if os.environ.get("METRONOME") == "1" and "-o" not in argv:
+        out = out[:-4] + "_METRO.hxf"
     b = os.path.join(ROOT, "build", FN6C_BUILDS[FULL_FLAG][2]) if fn6c else os.path.join(ROOT, "build")
     if fn6c:
         sys.stdout = _Tee(sys.stdout, open(out + ".log", "w", encoding="utf-8"))
@@ -1091,6 +1097,9 @@ def _main():
         os.environ.clear()
         os.environ.update(env_now)
         os.replace(s4 + ".look", s4)
+    if os.environ.get("METRONOME") == "1":   # the metronome after Look A (stage_metro.py): NAM Full placed its module;
+        import stage_metro                   # without it, the room stage_main reserved (s4's live.json)
+        print(stage_metro.apply_l6ia(s4, s4, finfo if fn6c else None))
     # (the partition guard runs inside floor_hxf.pack below and prints its table into this log)
     rep = bf.report(s0, s4)
     print(rep)

@@ -43,7 +43,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "febd3871cef698358f8c96d751e9a5aabc15e53b8ce3cb7e271e92478e0bc63b";
+var INPUTS_SHA256 = "38703c0bc9a9b59821fbc3780ca02db249bb9e2352ebe39cc000356692841cac";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
 // the model tables in SDRAM. The store (C) puts the captures store in the cave hole the tables leave
@@ -85,6 +85,7 @@ var SOURCES = [
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/settings.py",
   "helix-floor/floor/look_settings.py",
+  "helix-floor/floor/metro_settings.py",
   "helix-floor/floor/partition_guard.py",
   "helix-floor/floor/spec555.py",
   "helix-floor/floor/unbound_info.py",

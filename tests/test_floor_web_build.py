@@ -17,9 +17,12 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = (ROOT / "floor-web/floor-worker.js").read_text(encoding="utf-8")
 DIRS = ("helix-floor/floor", "tools", "tools/sharc")
-NOT_IN_BROWSER = {"capstone", "bench2", "look_boot", "zig_env"}  # capstone: stubbed (listing only); bench2: the kernels' --bench only;
+NOT_IN_BROWSER = {"capstone", "bench2", "look_boot", "zig_env", "stage_metro", "metronome", "metro_bank", "m0_click",
+                  "metro_m4", "metro_mode"}          # capstone: stubbed (listing only); bench2: the kernels' --bench only;
                                                      # look_boot: compiles Look A's parts (zig), the browser uses them prebuilt;
-                                                     # zig_env: the environment of a zig call (only code that starts zig imports it)
+                                                     # zig_env: the environment of a zig call (only code that starts zig imports it);
+                                                     # stage_metro, metronome, metro_bank, m0_click, metro_m4, metro_mode: the
+                                                     # metronome, a PC-only build flag (METRONOME, zig)
 
 
 def listed(name="SOURCES"):

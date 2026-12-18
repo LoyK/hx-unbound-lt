@@ -3355,7 +3355,7 @@ def test_addrs_by_name():
     scripts/firmware_map.py indexes `addrs` by position or unpacks it as a tuple. On the Full-only release (LOOK_A_MIX, the
     meter declares settings) live.json's "settings" is Addrs.sett's base and "fs_tab" its table, as live_addresses gives
     them, and the module's value text goes on to the stock code (fs_next 0). (sh / st: the store's hole and placement
-    without NAM Full, stage_store; None here.)"""
+    without NAM Full, stage_store; None here; metro: the metronome's place, METRONOME=1.)"""
     pos = re.compile(r"addrs\[|^\s*\w+(\s*,\s*\w+)+\s*=\s*addrs\s*(#.*)?$")
     hits = [f"{f}:{i}: {x.strip()}" for f in ADDRS_FILES
             for i, x in enumerate(open(os.path.join(HERE, f), encoding="utf-8").read().splitlines(), 1) if pos.search(x)]
@@ -3366,7 +3366,7 @@ def test_addrs_by_name():
         return
     d = addrs_facts()
     assert d["kind"] == "Addrs" and d["fields"][:12] == ["a1", "a2", "la", "ca", "cb", "tcode", "mirror", "meter", "fe",
-                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st", "blk"], d
+                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st", "blk", "metro"], d
     assert d["live"]["settings"] == d["sett"][0] == d["own_live"]["settings"], d
     assert d["live"]["fs_tab"] == d["own_live"]["fs_tab"] and d["fs_next"] == 0, d
     print(f"    Addrs {d['fields']}; live.json settings {d['live']['settings']}, fs_tab {d['live']['fs_tab']}")
