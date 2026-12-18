@@ -1,0 +1,247 @@
+"""RAM trial of the version knob module (version_knob.s, as committed) on a Floor that runs a version knob image
+(the v2 test image: SMNLFIV + NAM_VIOLET + NAM_VERSION_KNOB, its module in the tables' hole). Nothing is installed:
+A RESTART UNDOES ALL OF IT (the six hook words come back from the image, the SDRAM copy is never run again). Dry run
+by default: without --go it opens no connection and prints the reads it would make and the writes it would do.
+
+  version_knob_live.py plan  IMAGE.hxf          (default) the plan for this image, no connection
+  version_knob_live.py state IMAGE.hxf --go     the reads only: the six hook words, the trial's range, the trace ring
+  version_knob_live.py on    IMAGE.hxf --go     the reads, then the module (bulk) and the six hook words, one at a time
+  version_knob_live.py off   IMAGE.hxf --go     the six hook words as the image has them (the module's bytes stay)
+  version_knob_live.py trace IMAGE.hxf --go     read the trace ring (0x29f04000, 1 KB) and decode it
+
+IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). Its module is found from its own hook
+words (the release table word is its vk_key | 1) and checked against V2_SYMS (the symbol map that image was built
+with, commit e844ff8): every hook word, the module's size, its words.
+
+Where it goes: the module at TBASE (0x28064000, 4 KB reserved to 0x28065000), in the unused copy of the DSP program in
+SDRAM (FIRMWARE_MAP e2-copy): above amp_list_live's range (0x28060000..0x28063800), below the bridge port
+(0x28078000), clear of the NAM tables (0x28001000..0x28010a68). Every Floor dump of 2026-12-18 (v1 G1, v2 P1..P3)
+holds the image's own bytes there: nothing writes it at run time. floor_peek can read it back (the build's place,
+local SRAM 0x1001...., it cannot). The trace ring stays where the module writes it (version_knob.TRACE, 0x29f04000,
+1 KB; never written before the first trial: power-on noise; after one, its magic 'VKTR').
+
+The trial module carries its own state (Locked / Amp / Version, the drawn mark, the number memory, the pending
+restore); it is built with the image module's words (vk_on: the lock setting's pack word in the settings table,
+vk_fld, vk_anc: the folder's three items, vk_old: the amp list's old assign target), each read from the image and
+checked against what version_knob.build makes for this registry.
+
+What it changes: the six hook words, each an aligned word (patch_atomic): the release table word for code 12
+(0x280b0170) and the second word of each of the five `ldr.w pc, [pc]` jumps the image put at 0x280ab060 (turn),
+0x28105694 (selection store), 0x280ad368 / 0x280ad4c4 (value text) and 0x280ad3b4 (name). Order on: the selection
+store, the three draw windows, the press, the turn last (until it moves, the image's own turn runs, and its door
+needs its own draw's mark, which no longer comes: a turn steps nothing); off: the other way round.
+
+NOT trialled (stays the image's): the amp list's al_data old-assign word (0x1001dcf0, local SRAM, which floor_poke
+cannot reach), so a block-type card from the browser still goes through the image's module (its v2 keep). Nothing else
+differs between the v2 and the v3 images (Entry 0: the module, that word and these six words; the single bytes at
+0x280e9990 / 0x280ebc74 that differ between dumps are run-time data: every image has 0x3c / 0x3c there).
+
+Untestable this way: a block-type card from the browser with the new keep (above); the module at the build's place
+(local SRAM) and the build's own checks there (the image's read-back covers them); a version step during the boot or
+across a restart (the trial is gone then); the settings row (unchanged since v2: the trial reads the same lock word).
+
+Reads first (floor_peek): the six words as the image has them (clean) or as this trial writes them (on); anything else
+(another module, half of each): `on` refuses, `off` puts back only those that are the image's or this trial's. The
+trial range as the image has it, or this trial's module left there (from an earlier `on`); the trace ring never
+written or the ring's magic; the home view shown (0x2818c21c = 1), no knob pressed (the panel's armed bytes
+0x281852d4..db) and no key held (0x281852e4).
+
+A failed read-back stops at once: after the module's, no hook has moved (the bytes there are unused); after a hook
+word's, the hooks before it point at the trial, the rest at the image (`off` puts all six back, or a restart).
+"""
+import hashlib
+import json
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+import version_knob as vk  # noqa: E402
+
+TBASE, TEND = 0x28064000, 0x28065000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800)
+HOME_VIEW = 0x2818C21C
+V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text7": 340, "vk_name": 460,
+           "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
+V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
+# The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
+HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
+         ("value text (r7)", vk.TEXT7 + 4, "vk_text7"), ("name", vk.NAME + 4, "vk_name"),
+         ("press (release table, code 12)", vk.KEY_WORD, "vk_key"), ("turn", vk.TURN + 4, "vk_turn"))
+
+
+def never_written(b):
+    """RAM nobody wrote since power-up: 0x55 / 0xaa (or zeros) with some bits flipped (amp_list_live's rule)."""
+    ones = [bin(x).count("1") for x in range(256)]
+    return any(sum(ones[x ^ p] for x in b) * 10 <= len(b) * 8 for p in (0x55, 0xAA, 0))
+
+
+class Plan:
+    """What the trial reads and writes for an image, worked out offline."""
+    def __init__(self, hxf):
+        import stage_main as sm
+        data, _ = sm.pa.load_l6ia_from_any(hxf)
+        self.hxf_md5 = hashlib.md5(open(hxf, "rb").read()).hexdigest()
+        self.im = im = sm.Image(sm.pa.get_entry_swapped(data, 0))
+        w = lambda a: struct.unpack("<I", im.rd(a, 4))[0]
+        self.base = base = w(vk.KEY_WORD) - 1 - V2_SYMS["vk_key"]
+        assert base % 4 == 0 and 0x10000000 <= base < 0x10020000, f"no version knob module in this image ({base:#x})"
+        for what, a, sym in HOOKS:
+            assert w(a) == (base + V2_SYMS[sym]) | 1, f"{what} at {a:#x}: {w(a):#x}, not the v2 module's {sym}"
+            if a != vk.KEY_WORD:
+                assert im.rd(a - 4, 4) == bytes.fromhex("dff800f0"), f"{what}: no ldr.w pc, [pc] at {a - 4:#x}"
+        old = im.rd(base, V2_SIZE)
+        on_w, old_w = struct.unpack_from("<2I", old, V2_SYMS["vk_on"])
+        anc = list(struct.unpack_from("<3I", old, V2_SYMS["vk_anc"]))
+        code, syms = vk.build(anc, old_w)
+        assert struct.unpack_from("<I", code, syms["vk_on"])[0] == on_w and \
+            code[syms["vk_fld"]:syms["vk_fld"] + 6] == old[V2_SYMS["vk_fld"]:V2_SYMS["vk_fld"] + 6], \
+            "the lock setting's words differ from the image's (another registry)"
+        assert TBASE + len(code) <= TEND
+        self.module, self.syms, self.anc, self.old = code, syms, anc, old_w
+        self.fixed = syms["vk_bound"]                   # code and the build's words; from vk_bound on: its run-time state
+        self.v2 = [(what, a, struct.pack("<I", w(a))) for what, a, _ in HOOKS]
+        self.v3 = [(what, a, struct.pack("<I", (TBASE + syms[sym]) | 1)) for what, a, sym in HOOKS]
+        self.range = im.rd(TBASE, TEND - TBASE)
+
+    def print(self):
+        print(f"image md5 {self.hxf_md5}; its module at {self.base:#x} ({V2_SIZE} B); the trial's {len(self.module)} B "
+              f"at {TBASE:#x}; anchors {[hex(a) for a in self.anc]}, old assign {self.old:#x}")
+        print("READS (floor_peek):")
+        for (what, a, b), (_, _, n) in zip(self.v2, self.v3):
+            print(f"  {a:#010x}  {what}: {b.hex()} (image) or {n.hex()} (trial)")
+        print(f"  {TBASE:#010x} {TEND - TBASE} B  the trial's range: the image's bytes, or this trial's module left")
+        print(f"  {vk.TRACE:#010x} {vk.TRACE_SIZE} B  the trace ring: never written, or its magic")
+        print(f"  {HOME_VIEW:#x} = 1 (home view), {vk.PANEL + 0x80:#x}..+8 = 0 (no knob pressed), "
+              f"{vk.PANEL + 0x90:#x} = 0 (no key held)")
+        print("WRITES (floor_poke), each read back:")
+        print(f"  {TBASE:#010x} module: {len(self.module)} B (bulk)")
+        for what, a, b in self.v3:
+            print(f"  {a:#010x} {what}: {b.hex()} (patch_atomic)")
+        print("OFF: the six words back, the other way round:")
+        for what, a, b in reversed(self.v2):
+            print(f"  {a:#010x} {what}: {b.hex()}")
+
+
+def state(plan, rd):
+    """-> (what is on the unit, lines): "clean" (the image's six words), "this" (the trial's six), "partial" (each one
+    of the two), "other" (a word that is neither)."""
+    got = [rd(a, 4) for _, a, _ in plan.v2]
+    kind = ["image" if g == b2 else "trial" if g == b3 else "other"
+            for g, (_, _, b2), (_, _, b3) in zip(got, plan.v2, plan.v3)]
+    module = rd(TBASE, plan.fixed) == plan.module[:plan.fixed]
+    st = "other" if "other" in kind else "clean" if set(kind) == {"image"} else "this" if set(kind) == {"trial"} \
+        else "partial"
+    lines = [f"hook words {kind}; this trial's module at {TBASE:#x}: {'yes' if module else 'no'}", f"state: {st}"]
+    return st, lines
+
+
+def reads(plan, rd):
+    """The checks before any write; rd(addr, n) -> bytes. -> (ok, lines)."""
+    st, lines = state(plan, rd)
+    ok = st == "clean"
+    if st in ("this", "partial"):
+        lines.append("the trial is on (or half): `off` first (or a restart)")
+    got = rd(TBASE, TEND - TBASE)
+    left = got[:plan.fixed] == plan.module[:plan.fixed] and got[len(plan.module):] == plan.range[len(plan.module):]
+    good = got == plan.range or left
+    ok &= good
+    lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (" (this trial's module, left)"
+                                                                                   if left else ""))
+    ring = rd(vk.TRACE, vk.TRACE_SIZE)
+    good = never_written(ring) or ring[:4] == struct.pack("<I", vk.TR_MAGIC)
+    ok &= good
+    lines.append(f"{'ok ' if good else 'BAD'} trace ring {vk.TRACE:#x}: " +
+                 ("a ring" if ring[:4] == struct.pack("<I", vk.TR_MAGIC) else "never written" if good else "other bytes"))
+    home = struct.unpack("<I", rd(HOME_VIEW, 4))[0]
+    armed, held = rd(vk.PANEL + 0x80, 8), rd(vk.PANEL + 0x90, 1)[0]
+    good = home == 1 and not any(armed) and not held
+    ok &= good
+    lines.append(f"{'ok ' if good else 'BAD'} home view {home}, knobs pressed {armed.hex()}, key held {held}")
+    return ok, lines
+
+
+def on(plan, rd, poke):
+    """The writes, each read back; stops at the first that does not read back. -> lines."""
+    out = []
+    poke.write_bulk(TBASE, plan.module)                         # (a module left: its state written fresh)
+    got = rd(TBASE, len(plan.module))
+    if got != plan.module:
+        return out + [f"STOP: the module at {TBASE:#x} does not read back; no hook moved"]
+    out.append(f"module at {TBASE:#x} ({len(plan.module)} B), read back")
+    for what, a, b in plan.v3:
+        poke.patch_atomic(a, b)
+        if rd(a, 4) != b:
+            return out + [f"STOP: {what} at {a:#x} reads {rd(a, 4).hex()}; the hooks above point at the trial: `off`"]
+        out.append(f"hook {what} at {a:#x} -> {b.hex()}, read back")
+    return out
+
+
+def off(plan, rd, poke):
+    """The six words back as the image has them (only those that are the image's or this trial's). -> lines."""
+    st, lines = state(plan, rd)
+    if st == "clean":
+        return lines + ["the image's words already: nothing written"]
+    out = lines
+    for (what, a, b2), (_, _, b3) in reversed(list(zip(plan.v2, plan.v3))):
+        g = rd(a, 4)
+        if g == b3:
+            poke.patch_atomic(a, b2)
+            if rd(a, 4) != b2:
+                return out + [f"STOP: {what} at {a:#x} reads {rd(a, 4).hex()}: restart the unit"]
+            out.append(f"back: {what} at {a:#x}")
+        elif g != b2:
+            out.append(f"left: {what} at {a:#x} holds {g.hex()} (neither the image's nor the trial's)")
+    return out
+
+
+def trace(rd):
+    lines = [vk.TRACE_DOC]
+    for k, code, i, a, b, c in vk.decode_trace(rd(vk.TRACE, vk.TRACE_SIZE)):
+        lines.append(f"{k:5d} T{code:02x} p{i}  {a:#010x} {b:#010x} {c:#010x}")
+    return lines
+
+
+def main():
+    a = sys.argv[1:]
+    go = "--go" in a
+    a = [x for x in a if x != "--go"]
+    if len(a) == 1:
+        a = ["plan"] + a
+    if len(a) != 2 or a[0] not in ("plan", "state", "on", "off", "trace"):
+        sys.exit(__doc__)
+    cmd, hxf = a
+    plan = Plan(hxf)
+    plan.print()
+    if cmd == "plan" or not go:
+        print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")
+        return
+    os.environ.setdefault("HX_LIVE_JSON", hxf + ".live.json")      # floor_poke reads it when it is imported
+    import floor_poke
+    import floor_peek
+    live = json.load(open(os.environ.get("HX_LIVE_JSON") or hxf + ".live.json"))
+    assert live.get("hxf_md5") == plan.hxf_md5, "the live.json is not this image's"
+    with floor_poke.Poke() as poke:
+        pk = floor_peek.Peek(poke.ctl)
+        try:
+            if cmd == "trace":
+                print("\n".join(trace(pk.read)))
+                return
+            ok, lines = reads(plan, pk.read)
+            print("\n".join(lines))
+            if cmd == "state":
+                return
+            if cmd == "on":
+                if not ok:
+                    sys.exit("the unit is not as the image: nothing written")
+                poke.enable_bulk()
+                print("\n".join(on(plan, pk.read, poke)))
+            else:
+                print("\n".join(off(plan, pk.read, poke)))
+        finally:
+            pk.close()
+
+
+if __name__ == "__main__":
+    main()

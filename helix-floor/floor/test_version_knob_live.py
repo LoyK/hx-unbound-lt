@@ -1,0 +1,176 @@
+"""auto/version_knob_live.py against the emulator only: its plan, its reads (and refusals), `on` and `off`, on a unicorn
+machine holding the image the trial is for (test_version_knob.Floor's stubs, the image's Entry 0 over the stock's: the
+unit as it runs that image), floor_peek / floor_poke replaced by the machine's memory (reads only in floor_peek's
+SDRAM range; writes only in RAM; patch_atomic word aligned, at most 16 bytes). With the trial on, a version step runs
+the trial's module (its trace ring fills); after `off`, the image's module again. Nothing touches USB.
+
+Needs HX_FLOOR_HXF (stock) and HX_VK_TRIAL (the image on the unit; default: the v2 test image under
+firmware-tests\\version-knob-20261218\\v2); skipped without them.
+"""
+import contextlib
+import io
+import os
+import struct
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "auto"))
+import version_knob as vk  # noqa: E402
+import test_version_knob as T  # noqa: E402
+import version_knob_live as live  # noqa: E402
+
+V2 = r"E:\Dev\HelixNam\firmware-tests\version-knob-20261218\v2\Helix_Floor_v3.80.0_UNBOUND_SMNLFIV_NAMVIOLET_VERSIONKNOB.hxf"
+TRIAL = os.environ.get("HX_VK_TRIAL") or (V2 if os.path.isfile(V2) else "")
+NEED = unittest.skipUnless(T.HAVE and TRIAL, "HX_FLOOR_HXF and HX_VK_TRIAL (the version knob image) not set")
+RAM = ((0x10000000, 0x10100000), (0x20000000, 0x20010000), (0x28000000, 0x2A000000))
+
+
+class Unit:
+    """floor_peek's read and floor_poke's writes over a machine."""
+    def __init__(self, f):
+        self.f, self.log = f, []
+
+    def read(self, a, n):
+        assert 0x28000000 <= a and a + n <= 0x29FFB800, hex(a)
+        self.log.append(("read", a, n))
+        return bytes(self.f.u.mem_read(a, n))
+
+    def write_bulk(self, a, b):
+        assert any(lo <= a and a + len(b) <= hi for lo, hi in RAM)
+        self.log.append(("write", a, len(b)))
+        self.f.u.mem_write(a, bytes(b))
+        self.f.u.ctl_remove_cache(a, a + len(b))
+
+    def patch_atomic(self, a, b):
+        assert a % 4 == 0 and len(b) % 4 == 0 and 0 < len(b) <= 16
+        self.log.append(("patch", a, bytes(b)))
+        self.f.u.mem_write(a, bytes(b))
+        self.f.u.ctl_remove_cache(a, a + len(b))
+
+
+@NEED
+class TestTrial(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = live.Plan(TRIAL)
+
+    def unit(self):
+        f = T.Floor(hooked=False)
+        for _, p, n, d, _ in self.plan.im.segs:                 # the image the unit runs, over the stock's
+            f.u.mem_write(d, bytes(self.plan.im.b[p:p + n]))
+        f.u.mem_write(T.LOCK_WORD, struct.pack("<I", T.lock_word(1)))
+        for i, pid in enumerate((380, 516, 572)):               # its folder's three items, as the rig's stubs read them
+            it = bytearray(48)
+            struct.pack_into("<IIi", it, 0, 0, T.SYM[pid], -1)
+            struct.pack_into("<H", it, 0xC, pid)
+            f.u.mem_write(self.plan.anc[i], bytes(it))
+        free = bytearray(b"\x55" * vk.TRACE_SIZE)                # never-written RAM: 0x55, some bits flipped
+        free[::9] = b"\x57" * len(free[::9])
+        f.u.mem_write(vk.TRACE, bytes(free))
+        f.u.mem_write(live.HOME_VIEW, struct.pack("<I", 1))
+        f.panel()
+        return f, Unit(f)
+
+    def version(self, f, base, syms):
+        """Presses until the module at `base` holds Version for the selection, then knob 1 drawn."""
+        for _ in range(4):
+            b = base + syms["vk_bound"]
+            if f.byte(b) and f.byte(b + 1) == 2:
+                break
+            f.short_press()
+        self.assertEqual(f.byte(base + syms["vk_bound"] + 1), 2)
+        f.draw(0, f.blocks[5])
+
+    def test_dry_run_connects_nothing(self):
+        out = io.StringIO()
+        sys.modules.pop("floor_poke", None)
+        sys.argv = ["version_knob_live.py", TRIAL]
+        with contextlib.redirect_stdout(out):
+            live.main()
+        self.assertIn("dry run: nothing connected", out.getvalue())
+        self.assertNotIn("floor_poke", sys.modules)
+        self.assertIn("0x280ab064  turn: a9a70110 (image)", out.getvalue())
+
+    def test_the_image_found(self):
+        self.assertEqual(self.plan.base, 0x1001A700)
+        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["1da8", "51a8", "55a8", "cda8", "01a7", "a9a7"])
+
+    def test_reads_on_step_off(self):
+        f, u = self.unit()
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        self.assertTrue(all(k == "read" for k, *_ in u.log))
+        out = live.on(self.plan, u.read, u)
+        self.assertEqual([k for k, *_ in u.log if k != "read"], ["write"] + ["patch"] * 6, out)
+        self.assertEqual([a for k, a, *_ in u.log if k == "patch"], [a for _, a, _ in self.plan.v3],
+                         "selection store, draws, press, turn last")
+        self.assertEqual(live.state(self.plan, u.read)[0], "this")
+        # a version step runs the trial's module: its trace ring fills, its state is the trial's
+        self.version(f, live.TBASE, self.plan.syms)
+        f.turn(delta=1)
+        self.assertEqual(f.blocks[5], 516)
+        t = vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))
+        self.assertEqual([r[1] for r in t[:10]], [1] + [2] * 8 + [3])
+        self.assertTrue(any("T01" in x for x in live.trace(u.read)))
+        # off: the image's words again, the other way round; the module's bytes stay
+        u.log.clear()
+        live.off(self.plan, u.read, u)
+        self.assertEqual([a for k, a, *_ in u.log if k == "patch"], [a for _, a, _ in reversed(self.plan.v2)])
+        self.assertEqual(live.state(self.plan, u.read)[0], "clean")
+        for _, a, b in self.plan.v2:
+            self.assertEqual(u.read(a, 4), b)
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)                               # the module left, the ring's magic: on again is fine
+        n = len(vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE)))
+        f.select(5, 0, 516)
+        self.version(f, self.plan.base, {"vk_bound": 2016})       # the image's own module (v2's vk_bound)
+        f.turn(delta=1)
+        self.assertEqual(f.blocks[5], 572, "the image's module steps")
+        self.assertEqual(len(vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))), n, "the trial's no longer runs")
+
+    def test_refuses(self):
+        spoil = (lambda f: f.u.mem_write(vk.TURN + 4, b"\x01\x02\x03\x04"),
+                 lambda f: f.u.mem_write(live.TBASE + 100, b"\x01"),
+                 lambda f: f.u.mem_write(vk.TRACE + 64, bytes(range(256))),
+                 lambda f: f.u.mem_write(live.HOME_VIEW, b"\0"),
+                 lambda f: f.u.mem_write(vk.PANEL + 0x80, b"\x01"),
+                 lambda f: f.u.mem_write(vk.PANEL + 0x90, b"\x01"))
+        for k, s in enumerate(spoil):
+            f, u = self.unit()
+            s(f)
+            ok, lines = live.reads(self.plan, u.read)
+            self.assertFalse(ok, (k, lines))
+
+    def test_half_on_then_off(self):
+        """A read-back that failed half way: `on` refuses, `off` puts back the trial's words only."""
+        f, u = self.unit()
+        for _, a, b in self.plan.v3[:3]:
+            u.patch_atomic(a, b)
+        u.write_bulk(live.TBASE, self.plan.module)
+        self.assertEqual(live.state(self.plan, u.read)[0], "partial")
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertFalse(ok)
+        self.assertIn("`off` first", "\n".join(lines))
+        u.log.clear()
+        live.off(self.plan, u.read, u)
+        self.assertEqual(len([k for k, *_ in u.log if k == "patch"]), 3)
+        self.assertEqual(live.state(self.plan, u.read)[0], "clean")
+
+    def test_failed_module_read_back_moves_no_hook(self):
+        f, u = self.unit()
+        u.write_bulk = lambda a, b: None                          # the bulk write did not land
+        out = live.on(self.plan, u.read, u)
+        self.assertIn("no hook moved", out[-1])
+        self.assertEqual(live.state(self.plan, u.read)[0], "clean")
+
+    def test_off_on_a_clean_unit_writes_nothing(self):
+        f, u = self.unit()
+        out = live.off(self.plan, u.read, u)
+        self.assertIn("nothing written", out[-1])
+        self.assertTrue(all(k == "read" for k, *_ in u.log))
+
+
+if __name__ == "__main__":
+    unittest.main()
