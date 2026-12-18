@@ -30,8 +30,9 @@ import nam_floor  # noqa: E402
 GRAPHS = (0x600000, 0x600001)
 SLOT_TYPE = 0x600006
 NORMAL, BIG = (0x3AE, 0x1E6), (0x75C, 0x30C)
-HEAP_A = (0x96BA4, 0x9BA5F, 0x4EBB)      # start, end, size (Block 0 DM)
-HEAP_B = (0xE4466, 0xE674A, 0x22E4)      # (Block 3 PM)
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
+HEAP_A = (0x96B9A, 0x9BA55, 0x4EBB) if LT else (0x96BA4, 0x9BA5F, 0x4EBB)      # start, end, size (Block 0 DM); LT heap a -0xa words
+HEAP_B = (0xE4458, 0xE673C, 0x22E4) if LT else (0xE4466, 0xE674A, 0x22E4)      # (Block 3 PM); LT heap b -0xe words
 
 
 def graph_members(b0, comp):

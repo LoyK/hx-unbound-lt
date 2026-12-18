@@ -25,17 +25,18 @@ Output: the cave bytes at CAVE and the 8-byte patch at 0x28135070, each checked 
 disassembling it back (capstone). Nothing is written to any firmware file.
 usage: arm_guards.py [--bytes]
 """
+import os
 import struct
 import sys
 
 
-CAVE = 0x10011870
-TRAMP = 0x28135070
-AVAIL_RET = 0x2814B7FF          # the availability pass's return address (bl at 0x2814b7fa), Thumb bit set
-MOVE_RET = 0x2811DE75           # the move/paste check's (bl at 0x2811de70)
-C1_RET, C2_RET = 0x28125ADF, 0x28125CF9   # 0x2811de44's two callers' return addresses
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
+CAVE = 0x100112A8 if LT else 0x10011870
+TRAMP = 0x2813BA08 if LT else 0x28135070          # LT table code +0x6998
+AVAIL_RET = 0x28152197 if LT else 0x2814B7FF          # the availability pass's return address (bl at 0x2814b7fa), Thumb bit set
+MOVE_RET = 0x281249B9 if LT else 0x2811DE75           # the move/paste check's (bl at 0x2811de70)
+C1_RET, C2_RET = (0x2812C627, 0x2812C841) if LT else (0x28125ADF, 0x28125CF9)   # 0x2811de44's two callers' return addresses
 DSP_STRUCT = 0xB424                         # a DSP struct's size (base + 0xb424 * index in both callers)
-import os  # noqa: E402
 MAX_BLOCKS, MAX_BIG = int(os.environ.get("NAM_MAX_BLOCKS", "13")), 2   # (16: the 2-NAM build keeps every block slot)
 COND = dict(eq=0, ne=1, hs=2, lo=3, mi=4, pl=5, hi=8, ls=9)
 

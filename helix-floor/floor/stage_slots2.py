@@ -29,7 +29,8 @@ def main():
     dm, pm = max(s[0] for s in after), max(s[1] for s in after)
     e2 = data[ents[2]['payload_off']: ents[2]['payload_off'] + ents[2]['payload_len']]
     new2, rep2 = shrink_heaps_to(e2, dm, pm)
-    assert (nam_floor2.HEAP_A2[1], nam_floor2.HEAP_B2[1]) == (0x9ba5f - (0x4ebb - dm), 0xe674a - (0x22e4 - pm)), \
+    lt = os.environ.get("NAM_LT") == "1"
+    assert (nam_floor2.HEAP_A2[1], nam_floor2.HEAP_B2[1]) == ((0x9ba55 if lt else 0x9ba5f) - (0x4ebb - dm), (0xe673c if lt else 0xe674a) - (0x22e4 - pm)), \
         "the kernel's regions disagree with the shrunk heaps"
     img, _, _ = l6ia.rebuild_archive(data, {2: l6ia.swap32(new2), 5: new5})
     open(out, "wb").write(img)

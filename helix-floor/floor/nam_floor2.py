@@ -23,13 +23,14 @@ sys.path.insert(0, HERE)
 import nam_floor as nf  # noqa: E402
 from nam_floor import nm, nam_lite, nam_pack, sasm, C, NL, KERNEL, DILATION, FAR_D  # noqa: E402
 
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
 REGIONS2 = {
-    "R3": (0x9b6b1, 0x9ba5f),       # Block 0: heap a's tail after test2c
-    "R1": (0xe729a, 0xe8000),       # Block 3: the free tail
-    "R2": (0xe6624, 0xe674a),       # Block 3: heap b's tail after test2c
+    "R3": (0x9b6a7, 0x9ba55) if LT else (0x9b6b1, 0x9ba5f),       # Block 0: heap a's tail after test2c (LT: -0xa words)
+    "R1": (0xe728c, 0xe8000) if LT else (0xe729a, 0xe8000),       # Block 3: the free tail (LT: -0xe)
+    "R2": (0xe6616, 0xe673c) if LT else (0xe6624, 0xe674a),       # Block 3: heap b's tail after test2c (LT: -0xe words)
     "RX": (0x9c600, 0x9e000),       # SIMULATOR ONLY: overflow, must end up empty
 }
-HEAP_A2, HEAP_B2 = (0x96BA4, 0x9b6b1), (0xE4466, 0xe6624)
+HEAP_A2, HEAP_B2 = ((0x96B9A, 0x9b6a7), (0xE4458, 0xe6616)) if LT else ((0x96BA4, 0x9b6b1), (0xE4466, 0xe6624))
 HDR = 53                            # stream words kept on chip: rechannel 3, head 49, scale 1
 SIL = C * (1 + NL)                  # the silence state, kept on chip after the header
 LB_N = 156                          # a layer's weights (k = 15: 153), rounded to 4

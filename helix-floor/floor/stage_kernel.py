@@ -39,7 +39,8 @@ import nam_lite  # noqa: E402
 from stage_model import HOOK_ID, BLOB0_BASE, BLOB0_CAP  # noqa: E402
 
 HOOK_REC = 0x200088                       # the registry record of primitive 0x128
-STOCK_HOOK_REC = [0x128, 0x60C266, 0x0, 0x60C2B1, 0x60C1F5, 0x8CF39, 0x9, 0x4]
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
+STOCK_HOOK_REC = [0x128, 0x60C266, 0x0, 0x60C2B1, 0x60C1F5, 0x8CF32 if LT else 0x8CF39, 0x9, 0x4]   # LT: primitive 0x128's PM handler -7 words
 H822 = [0x61343A, 0x0, 0x61349E, 0x613387]   # primitive 0x822's init, -, f3, parameter handlers
 REGIONS = {k: v for k, v in getattr(nam_floor, "REGIONS3", getattr(nam_floor, "REGIONS", {})).items() if k != "RX"}
 E2_MAX = 0x400 * 512                # Entry 2's partition: 0x400 sectors (the app's partition table 0x28116124)

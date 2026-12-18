@@ -19,9 +19,11 @@ def go(cave, cat, pid, sub=2):
         cpu.w8(BLK + 1 + k, b)
     cpu.w8(BLK + 12, cat)
     cpu.w8(BLK + 13, sub)
-    cpu.r[6 if cave == "A" else 5] = BLK
+    cpu.r[6 if cave[0] == "A" else 5] = BLK
+    if t.LT:                                     # LR at the relay: site A's bl (SITE_A + 4), site B's own return
+        cpu.r[14] = (t.SITE_A + 4) | 1 if cave == "A>" else 0x280AD22D
     cpu.r[4] = 0x55
-    to = cpu.run((ca if cave == "A" else cb) | 1)
+    to = cpu.run((ca if cave == "A" else cb) | 1)     # "A>": site A through the relay (LT disp)
     return to & ~1, cpu.r[4]
 
 
@@ -37,6 +39,10 @@ def main():
         ("B: other amp -> return", go("B", 12, 77)[0], t.B_RET),
         ("B: NAM in Amp+Cab -> return", go("B", 11, PID)[0], t.B_RET),
     ]
+    if t.LT:
+        cases += [("A via the relay: NAM amp -> IR name branch", go("A>", 12, PID), (t.IR_NAME, 0)),
+                  ("A via the relay: other amp -> stock", go("A>", 12, 77)[0], t.NON_IR),
+                  ("A via the relay: IR block -> stock IR path", go("A>", 15, 5)[0], t.IR_PATH)]
     bad = [c for c in cases if c[1] != c[2]]
     for name, got, want in cases:
         print(f"{'ok ' if got == want else 'BAD'} {name}")

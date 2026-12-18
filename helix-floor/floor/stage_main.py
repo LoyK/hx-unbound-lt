@@ -50,20 +50,21 @@ METRO = metro_settings.ENABLED               # METRONOME=1: the metronome (stage
 import browse_settings  # noqa: E402,F401  (its page, in a build with browsing; found by the import)
 E_MAIN, E_COPY, E_DB = 0, 1, 4
 E_PICTURES, E_PIXELS = 8, 9                          # the picture index and pixel store
-TAB1_BASE_PTRS = (0x28134D70, 0x28134DBC, 0x28134DD4, 0x28134EC8, 0x28134F80)
-TAB1_END_PTR = 0x28134DB8
-TAB1_CNT_INSN = 0x28134DC0
-TAB1_CNT_M1_INSNS = (0x28134DA8, 0x28134E32, 0x28134EDA)
-TAB2_BASE_PTR, TAB2_CNT_INSN = 0x280E027C, 0x280E01DC
-BLIST_PTR_TAB, BLIST_CNT_TAB = 0x28134220, 0x28134350
-SUBCAT_CNT, SUBCAT_NAMES = 0x28134480, 0x281344CC
-CAVE, CAVE_END = 0x10011870, 0x10020000
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
+TAB1_BASE_PTRS = (0x2813B708, 0x2813B754, 0x2813B76C, 0x2813B860, 0x2813B918) if LT else (0x28134D70, 0x28134DBC, 0x28134DD4, 0x28134EC8, 0x28134F80)   # LT table code +0x6998
+TAB1_END_PTR = 0x2813B750 if LT else 0x28134DB8
+TAB1_CNT_INSN = 0x2813B758 if LT else 0x28134DC0
+TAB1_CNT_M1_INSNS = (0x2813B740, 0x2813B7CA, 0x2813B872) if LT else (0x28134DA8, 0x28134E32, 0x28134EDA)
+TAB2_BASE_PTR, TAB2_CNT_INSN = (0x280E0824, 0x280E0784) if LT else (0x280E027C, 0x280E01DC)   # LT Table 2 +0x5a8
+BLIST_PTR_TAB, BLIST_CNT_TAB = (0x2813ABB8, 0x2813ACE8) if LT else (0x28134220, 0x28134350)   # LT +0x6998
+SUBCAT_CNT, SUBCAT_NAMES = (0x2813AE18, 0x2813AE64) if LT else (0x28134480, 0x281344CC)   # LT +0x6998
+CAVE, CAVE_END = (0x100112A8, 0x10020000) if LT else (0x10011870, 0x10020000)   # LT seg0 ends at 0x100112A8
 # Segment 1's tail (local SRAM bank 2, focus_emmc.VA .. focus_emmc.END) is shared with Look A (stage_look.py), which puts
 # its parts at LOOK_A .. RESERVE after the build and refuses a build whose segment 1 runs into them. A module that would
 # end past LOOK_A goes to RESERVE instead (the 4 KB Look A leaves free, up to focus_emmc.END), and the bytes between stay
 # zero: Look A writes its parts there (tests/test_floor_settings.py checks these against Look A's own)
 LOOK_A, RESERVE = 0x1008CD00, 0x10091000
-SEG0 = (0x10000000, 0x11870)
+SEG0 = (0x10000000, 0x112A8) if LT else (0x10000000, 0x11870)
 # NAM_TABLES_SDRAM=1: seg2 (SDRAM, loaded with the program) starts with a byte-identical copy of stock Entry 2 that no
 # code reads (FINDINGS.md, "Where the relocated tables go"). The tables go there, clear of its first 4 KB.
 TABLES_SDRAM = os.environ.get("NAM_TABLES_SDRAM") == "1"
@@ -743,7 +744,7 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     out = l6ia.fix_internal_crcs(bytes(out))
     log.append(f"seg0 {l0:#x} -> {l0 + delta:#x} bytes (cave {CAVE:#x}..{CAVE + delta:#x}, "
                f"{CAVE_END - CAVE - delta} bytes left); Entry 0 {len(e0):#x} -> {len(out):#x}")
-    log.append(f"guards: HOOK {len(hook)} bytes at {CAVE:#x}; 0x28135070 -> ldr.w pc, [pc] ; .word {CAVE | 1:#x}")
+    log.append(f"guards: HOOK {len(hook)} bytes at {CAVE:#x}; {arm_guards.TRAMP:#x} -> ldr.w pc, [pc] ; .word {CAVE | 1:#x}")
     log.append(f"IR-name title: caves {ca:#x} / {cb:#x} ({len(tcode)} B); sites {ir_title.SITE_A:#x}, "
                f"{ir_title.SITE_B:#x} (via relay {ir_title.RELAY:#x}) for preset ids {[] if LITE else tpids}")
     log.append(f"tables at Table 1 {a1:#x}, Table 2 {a2:#x}, lists " + ", ".join(f"({i // 4},{i % 4}) {v:#x}" for i, _, v in la)

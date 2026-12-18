@@ -17,7 +17,8 @@ import struct
 ENABLED = os.environ.get("NAM_EMMC_ART") == "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.path.join(HERE, "m4", "focus_emmc.bin")
-SEG1 = (0x10088A30, 0x3008)                 # segment 1: destination, stock length
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the LT's segment 1 sits 0x20 lower (same length)
+SEG1 = (0x10088A10, 0x3008) if LT else (0x10088A30, 0x3008)                 # segment 1: destination, stock length
 VA = SEG1[0] + SEG1[1]
 FOCUS_IMG = bytes.fromhex("e0b58ab0")       # focus_img's first two instructions: push {r5-r7, lr}; sub sp, #0x28
 SITE = bytes.fromhex("9b780bb1")            # ldrb r3, [r3, #2]; cbz r3, +6: Focus View's test at the end of dm_paint

@@ -33,14 +33,15 @@ C, NL, KERNEL, DILATION = nm.C, nm.NL, nm.KERNEL, nm.DILATION
 FAR_D = 17
 
 # The freed static regions of one Floor DSP (normal words, [start, end)).
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
 REGIONS = {
-    "R3": (0x9ba5f - 0xeb8, 0x9ba5f),     # Block 0: heap a's tail (1 big + 2 normal slots' DM)
-    "R1": (0xe729a, 0xe8000),             # Block 3: the free tail above the stock data
-    "R2": (0xe674a - 0x6d8, 0xe674a),     # Block 3: heap b's tail (1 big + 2 normal slots' PM)
+    "R3": (0x9ba55 - 0xeb8, 0x9ba55) if LT else (0x9ba5f - 0xeb8, 0x9ba5f),     # Block 0: heap a's tail (LT: heap a -0xa words)
+    "R1": (0xe728c, 0xe8000) if LT else (0xe729a, 0xe8000),             # Block 3: the free tail above the stock data (LT: -0xe)
+    "R2": (0xe673c - 0x6d8, 0xe673c) if LT else (0xe674a - 0x6d8, 0xe674a),     # Block 3: heap b's tail (LT: heap b -0xe words)
 }
 INST_DM, INST_PM = 145, 13                # what the instance blocks already hold (I0, I8)
 GUARD = 16                                # words left free right after each shrunk heap's new end
-HEAP_A, HEAP_B = (0x96BA4, 0x9BA5F - 0xEB8), (0xE4466, 0xE674A - 0x6D8)   # after stage_slots: the
+HEAP_A, HEAP_B = ((0x96B9A, 0x9BA55 - 0xEB8), (0xE4458, 0xE673C - 0x6D8)) if LT else ((0x96BA4, 0x9BA5F - 0xEB8), (0xE4466, 0xE674A - 0x6D8))   # after stage_slots: the
 #                                           amp placeholder's DM and PM blocks come from these
 PLACE_DM, PLACE_PM = 0x596, 0x1FA         # the amp placeholder's budgets (the instance's blocks)
 DM_LAYERS = (15, 0, 1, 2, 7, 8, 9)        # near rings in the instance's DM block
