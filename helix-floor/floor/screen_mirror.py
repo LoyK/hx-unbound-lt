@@ -25,15 +25,42 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "floor_mirror.s")
 ENABLED = os.environ.get("NAM_SCREEN_MIRROR") == "1"
 SPY = ENABLED and os.environ.get("NAM_MIRROR_SPY") == "1"   # EXPERIMENT: log the UI events (floor/auto/floor_spy.py)
-_SFX = "_spy" if (SPY or "--spy" in sys.argv) else ""
+LT = os.environ.get("NAM_LT") == "1"        # --lt (build_floor2.py): the LT variant (m4/floor_mirror_lt.bin)
+assert not (LT and SPY), "the spy variant's POST_A/POST_B literals have no proven LT twins yet"
+_SFX = "_spy" if (SPY or "--spy" in sys.argv) else "_lt" if LT else ""
 BIN = os.path.join(HERE, "m4", f"floor_mirror{_SFX}.bin")
 SYMS = os.path.join(HERE, "m4", f"floor_mirror{_SFX}.json")
-POST = 0x2808b668                   # the UI's event post, which the spy hooks
-REGALL = 0x280ee594                 # the editor's command registrations: the trampoline's site (4-byte aligned)
+# LT twins proven in stock LT Entry 0 (Phase 1's cluster + pattern/semantics matches; LT_PORT.md):
+LT_PRELUDE = (".equ POST, 0x2808b4fd\n.equ FB0, 0x285accd8\n"
+              ".equ REGISTER, 0x280ee745\n.equ NO_PARAMS, 0x280f7df5\n"
+              ".equ REGALL_A, 0x280f0ad1\n.equ REGALL_B, 0x280f074d\n.equ REGALL_REST, 0x280eeb47\n"
+              ".equ WRITER, 0x280edb19\n.equ PREFIX_LEN, 0x280edb3d\n.equ PREFIX, 0x280edb61\n"
+              ".equ PREFIX_RESET, 0x280edb85\n.equ REPLY_HEAD, 0x280edbc9\n"
+              ".equ LOCK, 0x10089129\n.equ UNLOCK, 0x10089149\n"
+              ".equ CLOCK, 0x10009bed\n.equ SLEEP, 0x100896fd\n")
+POST = 0x2808b4fc if LT else 0x2808b668                   # the UI's event post, which the spy hooks
+REGALL = 0x280eeb3c if LT else 0x280ee594                 # the editor's command registrations: the trampoline's site (4-byte aligned)
 
 # Every firmware address floor_mirror.s uses, with its stock first bytes (found from HXtra's Stomp addresses by
 # masked byte matching and the call graph; see docs/FINDINGS.md "Screen mirror")
-STOCK = (
+STOCK = ((
+    (0x280eeb3c, "08b501f0c7ff01f003fe", "the editor's command registrations (push {r3, lr}; both replayed bl calls)"),
+    (0x280ee744, "7b280dd8", "the editor's command table setter (cmp r0, #0x7b; bhi)"),
+    (0x280f7df4, "00207047", "the no-parameter check (stock-used trivial leaf; identical semantics)"),
+    (0x280edb18, "022807d0054ba3f1", "the reply writer getter"),
+    (0x280edb3c, "022807d0054ba3f1", "the reply prefix length getter"),
+    (0x280edb60, "022807d0054ba3f1", "the reply prefix getter"),
+    (0x280edb84, "02280c4b4ff0", "the reply prefix reset"),
+    (0x280edbc8, "70b582b08323", "the reply map's head"),
+    (0x10089128, "08b500f04df800b9", "the stream lock"),
+    (0x10089148, "08b500f097f80020", "the stream unlock"),
+    (0x10009bec, "0120fff77fbf", "the microsecond clock (movs r0, #1; b.w the timer read)"),
+    (0x100896fc, "09300928", "the task sleep"),
+    (0x280f0ad0, "034b044a", "the registrations' first call"),
+    (0x280f074c, "10b584b0", "the registrations' second call"),
+    (0x280eeb46, "01f013fe", "where the registrations go on after the trampoline"),
+    (0x2808b4fc, "f8b505461148124e", "the UI's event post (push {r3-r7, lr}; mov r5, r0; ldr r0, =mutex; ldr r6, =lists)"),
+) if LT else (
     (0x280ee594, "08b501f0c7ff01f003fe", "the editor's command registrations (push {r3, lr}; both replayed bl calls)"),
     (0x280ee19c, "7b280dd8", "the editor's command table setter (cmp r0, #0x7b; bhi)"),
     (0x280f77fc, "00207047", "the no-parameter check"),
@@ -50,7 +77,7 @@ STOCK = (
     (0x280f01a4, "10b584b0", "the registrations' second call"),
     (0x280ee59e, "01f013fe", "where the registrations go on after the trampoline (bl 0x280f01c8)"),
     (0x2808b668, "f8b505461148124e", "the UI's event post (push {r3-r7, lr}; mov r5, r0; ldr r0, =mutex; ldr r6, =lists)"),
-)
+))
 
 
 def assemble(*, check=False, update_symbols=False):
@@ -62,7 +89,8 @@ def assemble(*, check=False, update_symbols=False):
         with open(SRC, "rb") as f:
             source_bytes = f.read()
         with open(source, "wb") as f:
-            f.write((b".set SPY, 1" + bytes([10]) if _SFX else b"") + source_bytes)
+            pre = LT_PRELUDE.encode() if LT else (b".set SPY, 1" + bytes([10]) if _SFX else b"")
+            f.write(pre + source_bytes)
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))

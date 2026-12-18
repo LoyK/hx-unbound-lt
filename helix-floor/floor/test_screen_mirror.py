@@ -16,12 +16,19 @@ import screen_mirror  # noqa: E402
 CODE, SYMS = screen_mirror.load()
 CAVE = 0x10012000
 W, H, ROW = 800, 480, 1600
-FB0, FB1 = 0x285a3f50, 0x285a3f50 + W * H * 2
+_LT = screen_mirror.LT
+FB0 = 0x285accd8 if _LT else 0x285a3f50
+FB1 = FB0 + W * H * 2
 LCD = 0x40008000
-STUB = dict(REGISTER=0x280ee19c, NO_PARAMS=0x280f77fc, WRITER=0x280ed570, PREFIX_LEN=0x280ed594, PREFIX=0x280ed5b8,
-            PREFIX_RESET=0x280ed5dc, REPLY_HEAD=0x280ed620, LOCK=0x10089148, UNLOCK=0x10089168, CLOCK=0x10009bcc,
-            SLEEP=0x1008971c, REGALL_A=0x280f0528, REGALL_B=0x280f01a4, REGALL_REST=0x280ee59e,
-            S_WRITE=0x20001000, S_DONE=0x20001010, W_WRITE=0x20001020, CALLER=0x20001030, POST=0x2808b668)
+STUB = dict(REGISTER=0x280ee744 if _LT else 0x280ee19c, NO_PARAMS=0x280f7df4 if _LT else 0x280f77fc,
+            WRITER=0x280edb18 if _LT else 0x280ed570, PREFIX_LEN=0x280edb3c if _LT else 0x280ed594,
+            PREFIX=0x280edb60 if _LT else 0x280ed5b8, PREFIX_RESET=0x280edb84 if _LT else 0x280ed5dc,
+            REPLY_HEAD=0x280edbc8 if _LT else 0x280ed620, LOCK=0x10089128 if _LT else 0x10089148,
+            UNLOCK=0x10089148 if _LT else 0x10089168, CLOCK=0x10009bec if _LT else 0x10009bcc,
+            SLEEP=0x100896fc if _LT else 0x1008971c, REGALL_A=0x280f0ad0 if _LT else 0x280f0528,
+            REGALL_B=0x280f074c if _LT else 0x280f01a4, REGALL_REST=0x280eeb46 if _LT else 0x280ee59e,
+            S_WRITE=0x20001000, S_DONE=0x20001010, W_WRITE=0x20001020, CALLER=0x20001030,
+            POST=0x2808b4fc if _LT else 0x2808b668)
 ADDR = {v: k for k, v in STUB.items()}
 
 
@@ -163,9 +170,9 @@ assert call("fm_regall") == 0
 names = [x for x in log if isinstance(x, str)]
 assert names[:4] == ["REGALL_A", "REGALL_B", "REGALL_REST", "REGISTER"], names
 regs = [x for x in log if isinstance(x, tuple) and x[0] == "reg"]
-assert regs[0][1] == 0x52 and regs[0][2] == ((CAVE + sym("fm_cmd")) | 1, 0x280f77fd, 0), regs
-assert regs[1][1] == 0x51 and regs[1][2] == ((CAVE + sym("fm_input")) | 1, 0x280f77fd, 0), regs
-assert regs[2][1] == 0x50 and regs[2][2] == ((CAVE + sym("fm_peekset")) | 1, 0x280f77fd, 0), regs
+assert regs[0][1] == 0x52 and regs[0][2] == ((CAVE + sym("fm_cmd")) | 1, STUB["NO_PARAMS"] | 1, 0), regs
+assert regs[1][1] == 0x51 and regs[1][2] == ((CAVE + sym("fm_input")) | 1, STUB["NO_PARAMS"] | 1, 0), regs
+assert regs[2][1] == 0x50 and regs[2][2] == ((CAVE + sym("fm_peekset")) | 1, STUB["NO_PARAMS"] | 1, 0), regs
 assert len(regs) == 3
 print("registration: OK")
 

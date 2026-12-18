@@ -19,32 +19,69 @@
 .equ CMD, 0x52
 .equ CMD_INPUT, 0x51                @ remote input: a UI event packed in the request's seq (fm_input)
 .equ CMD_PEEK, 0x50                 @ the next frames read memory, not the screen: seq (15 bits) << 17 is the address, 0 = the screen (fm_peekset)
+@ The firmware addresses below are the Floor's; the LT variant's prelude (screen_mirror.py LT_PRELUDE) defines its own
+@ (the .ifndef guards). POST_A/POST_B are the spy variant's only (not built for the LT).
+.ifndef POST
 .equ POST, 0x2808b669               @ (event): the UI's event post, every listener of the event's class called directly
+.endif
+.ifndef POST_A
 .equ POST_A, 0x28175a08             @ POST's first two literals (live read)
+.endif
+.ifndef POST_B
 .equ POST_B, 0x281759d0
+.endif
 .equ SERVICE, 6
 .equ W, 800
 .equ H, 480
 .equ ROW_BYTES, W * 2
+.ifndef FB0
 .equ FB0, 0x285a3f50                @ the first framebuffer (the boot's LCD init, 0x2808ab8a)
+.endif
 .equ SDRAM_LO, 0x28000000
 .equ SDRAM_HI, 0x2a000000
 .equ LCD, 0x40008000                @ LPC43xx LCD controller: UPBASE +0x10, CTRL +0x18
+.ifndef REGISTER
 .equ REGISTER, 0x280ee19d           @ (command, {handler, check, 0}): the editor's command table
+.endif
+.ifndef NO_PARAMS
 .equ NO_PARAMS, 0x280f77fd          @ the check of commands without parameters (movs r0, #0; bx lr)
-.equ REGALL, 0x280ee594             @ the editor's registrations: push {r3, lr}; bl A; bl B; ...; pop {r3, pc}
+.endif
+.ifndef REGALL_A
 .equ REGALL_A, 0x280f0529           @ its first two calls, which the trampoline covers
+.endif
+.ifndef REGALL_B
 .equ REGALL_B, 0x280f01a5
+.endif
+.ifndef REGALL_REST
 .equ REGALL_REST, 0x280ee59f        @ where it goes on
+.endif
+.ifndef WRITER
 .equ WRITER, 0x280ed571             @ (service) -> {context, write(context, bytes, n)}
+.endif
+.ifndef PREFIX_LEN
 .equ PREFIX_LEN, 0x280ed595         @ (service) -> the word counting the prefix bytes
+.endif
+.ifndef PREFIX
 .equ PREFIX, 0x280ed5b9             @ (service) -> the prefix bytes
+.endif
+.ifndef PREFIX_RESET
 .equ PREFIX_RESET, 0x280ed5dd       @ (service): empties it
+.endif
+.ifndef REPLY_HEAD
 .equ REPLY_HEAD, 0x280ed621         @ (writer, seq, status): the reply map's head
+.endif
+.ifndef LOCK
 .equ LOCK, 0x10089149               @ (stream - 8)
+.endif
+.ifndef UNLOCK
 .equ UNLOCK, 0x10089169
+.endif
+.ifndef CLOCK
 .equ CLOCK, 0x10009bcd              @ () -> µs (timer 1)
+.endif
+.ifndef SLEEP
 .equ SLEEP, 0x1008971d              @ (µs): the task sleeps
+.endif
 .equ BIN32, 0xc6
 .equ HDR, 16 + 60                   @ the fixed part of the result, bitmap included
 .equ TRAILER, 12
