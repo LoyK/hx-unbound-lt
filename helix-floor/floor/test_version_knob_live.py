@@ -95,7 +95,7 @@ class TestTrial(unittest.TestCase):
 
     def test_the_image_found(self):
         self.assertEqual(self.plan.base, 0x1001A700)
-        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["2de9", "1da8", "51a8", "55a8", "cda8", "01a7", "a9a7"])
+        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["1da8", "51a8", "55a8", "cda8", "01a7", "a9a7"])
 
     def test_reads_on_step_off(self):
         f, u = self.unit()
@@ -103,9 +103,9 @@ class TestTrial(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertTrue(all(k == "read" for k, *_ in u.log))
         out = live.on(self.plan, u.read, u)
-        self.assertEqual([k for k, *_ in u.log if k != "read"], ["write"] + ["patch"] * 7, out)
+        self.assertEqual([k for k, *_ in u.log if k != "read"], ["write"] + ["patch"] * len(self.plan.v3), out)
         self.assertEqual([a for k, a, *_ in u.log if k == "patch"], [a for _, a, _ in self.plan.v3],
-                         "the store's log, selection store, draws, press, turn last")
+                         "(the store's log,) selection store, draws, press, turn last")
         self.assertEqual(live.state(self.plan, u.read)[0], "this")
         # a version step runs the trial's module: its trace ring fills, its state is the trial's
         self.version(f, live.TBASE, self.plan.syms)
@@ -130,19 +130,21 @@ class TestTrial(unittest.TestCase):
         self.assertEqual(f.blocks[5], 572, "the image's module steps")
         self.assertEqual(len(vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))), n, "the trial's no longer runs")
 
-    def test_store_hook_is_a_bw_to_the_logger(self):
+    def test_bw(self):
+        """The store log's b.w (a trial module with vk_logset, v4 / v5; the build's has none: six hooks)."""
         import capstone
-        _, a, b = self.plan.v3[0]
         md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
-        i = next(md.disasm(b, a))
-        self.assertEqual((i.mnemonic, int(i.op_str.lstrip("#"), 16)), ("b.w", live.TBASE + self.plan.syms["vk_logset"]))
+        a = live.STORE
+        self.assertNotIn("vk_logset", self.plan.syms)
+        self.assertEqual(len(self.plan.v3), 6)
         for to in (a + 0x100000, a - 0x100000, a + 2):
             i = next(md.disasm(live.bw(a, to), a))
             self.assertEqual(int(i.op_str.lstrip("#"), 16), to)
 
     def test_v3_module_left_is_accepted(self):
         f, u = self.unit()
-        what, fixed, size, sha = live.LEFT[0]
+        keep = live.LEFT
+        what, fixed, size, sha = keep[0]
         g = bytearray(u.read(live.TBASE, live.TEND - live.TBASE))
         g[:size] = b"\x01" * size
         u.write_bulk(live.TBASE, bytes(g))
@@ -153,7 +155,22 @@ class TestTrial(unittest.TestCase):
             self.assertTrue(ok, lines)
             self.assertIn("v3", "\n".join(lines))
         finally:
-            live.LEFT = ((what, fixed, size, sha),)
+            live.LEFT = keep
+
+    def test_an_earlier_trial_on_off_puts_it_back(self):
+        """The v5 trial (seven words, its store log) still on: the reads refuse, `off` puts all seven back."""
+        f, u = self.unit()
+        u.patch_atomic(live.STORE, live.bw(live.STORE, live.TBASE + live.OLD_LOGS["v5"]))
+        for k, (_, a, _) in enumerate(self.plan.v2):
+            u.patch_atomic(a, struct.pack("<I", (live.TBASE + 0x40 * k) | 1))
+        self.assertEqual(live.state(self.plan, u.read)[0], "partial")
+        self.assertFalse(live.reads(self.plan, u.read)[0])
+        u.log.clear()
+        out = live.off(self.plan, u.read, u)
+        self.assertEqual([a for k, a, *_ in u.log if k == "patch"], [a for _, a, _ in reversed(self.plan.v2)] +
+                         [live.STORE], out)
+        self.assertEqual(live.state(self.plan, u.read)[0], "clean")
+        self.assertEqual(u.read(live.STORE, 4), live.STORE_WORD)
 
     def test_refuses(self):
         spoil = (lambda f: f.u.mem_write(vk.TURN + 4, b"\x01\x02\x03\x04"),

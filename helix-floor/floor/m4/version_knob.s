@@ -53,8 +53,8 @@
 .equ ID_OF, 0x2813d05d              @ (engine, resolved, out 0x50 B, &id): a parameter's id in the store (0x2814ad70's)
 .equ STORE_SET, 0x28120ea5          @ (engine + 0x505c, id, 0, index; flag, &record, 1): the store's set (0x2814ad70's)
 .equ REC_IN, 0x281439b5             @ (outer {type, value at +1}, out): the store's form {u8 type, pad, u32 at +4}
-.equ MODEL_MAX, 127                 @ the highest Model number vk_set stores (version slot 128 is never used)
-.equ STORE_REST, 0x28120ea9         @ 0x28120ea4 after its first word (its push.w) (vk_logset, trial only)
+.equ MODEL_MIN, 1                   @ the Model numbers vk_set stores: Entry 4's Index range for the three Lite types is
+.equ MODEL_MAX, 127                 @ 1..128 (version_knob.check_params); 128 is left out: version slot 128 is never used
 .equ SEL_WORD, 0x281f2030           @ the selection the store writes: the block (word), its path (byte at +4)
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
 .equ FOLDER_PTR, 0x281342e8         @ the NAM folder's list pointer (amp_list.s), its count at +0x130
@@ -219,13 +219,14 @@ vk_sel:                             @ (r0 the block, r1 its path): the state sta
     cbnz r3, 1f
     adr r3, vk_mem
     strb r12, [r3, #5]
-1:  movs r0, #0x0b                  @ T 0B: a selection store (block, path, the pending flag)
+1:  adr r3, vk_pend                 @ T 0B: a selection store while a restore is pending (block, path, the flag);
+    ldrb r3, [r3]                   @ none otherwise: the ring is written only around a version step
+    cbz r3, 2f
+    movs r0, #0x0b
     mov r1, r5
     mov r2, r4
-    adr r3, vk_pend
-    ldrb r3, [r3]
     bl vk_tr
-    ldr r12, =PRESET_OBJ
+2:  ldr r12, =PRESET_OBJ
     blx r12
     ldr pc, =SEL_REST
 
@@ -956,8 +957,8 @@ vk_tr:
     pop {r0, r4, r5, r6, pc}
 
 @ (ctx, block, query, saved record {type, value}) -> r0 the store's result (< 0 on failure), r1 the stage reached (1 not
-@ ready, 2 ctx not ok, 3 resolve failed, 5 the id lookup failed, 6 the store refused, 7 a Model number above MODEL_MAX
-@ refused (nothing stored), 4 stored and announced).
+@ ready, 2 ctx not ok, 3 resolve failed, 5 the id lookup failed, 6 the store refused, 7 a Model number outside
+@ MODEL_MIN..MODEL_MAX refused (nothing stored), 4 stored and announced).
 @ v5: the store takes the stock's inner record {u8 type, 3 pad, u32 value at +4} (0x281439b4 makes it from the outer
 @ {type, value at +1} that GET_PARAM / SET_VALUE use); v4 passed the outer one: the Floor stored 0.0 and Model 128.
 @ v4: a knob turn's own store (0x2814ad70: the id lookup 0x2813d05c, then 0x28120ea4 into engine + 0x505c with the
@@ -1023,7 +1024,7 @@ vk_set:
     add r1, sp, #0x6c               @ made from the saved {type, value at +1} by the stock's own converter (0x2814ad70
     ldr r12, =REC_IN                @ does the same with the number now)
     blx r12
-    movs r11, #7                    @ the guard: never a Model number above MODEL_MAX (slot 128 is never a version)
+    movs r11, #7                    @ the guard: a Model number only in MODEL_MIN..MODEL_MAX
     movs r9, #0
     subs r9, #1
     movs r10, #0
@@ -1034,7 +1035,8 @@ vk_set:
     cmp r0, #0
     bne 4f
     ldr r0, [sp, #0x70]
-    cmp r0, #MODEL_MAX
+    subs r0, #MODEL_MIN
+    cmp r0, #MODEL_MAX - MODEL_MIN
     bhi 3f
 4:  ldrb r0, [r6, #8]               @ the store, as the turn's: (engine + 0x505c, id, 0, index; byte 8 == 0, &record, 1)
     cmp r0, #0
@@ -1082,30 +1084,6 @@ vk_set:
 1:  mov r1, r11
     add sp, #0x6c + 8
     pop {r4-r11, pc}
-
-@ ---- trial only: the stock store's calls logged (version_knob_live.py puts a b.w here in 0x28120ea4's first word, its
-@ push.w; the build does not). T 30 p=index (store, id, r2); T 31 p=[sp] (the record's raw words 0 and 1, [sp+8]).
-@ Then the push.w it replaced, and on into 0x28120ea8.
-vk_logset:
-    push {r0-r3, lr}
-    lsls r0, r3, #8
-    orr r0, r0, #0x30
-    ldr r3, [sp, #8]
-    mov r12, r1
-    ldr r1, [sp]
-    mov r2, r12
-    bl vk_tr
-    ldr r0, [sp, #20]               @ the caller's [sp] (the flag), [sp+4] (&record), [sp+8]
-    lsls r0, r0, #8
-    orr r0, r0, #0x31
-    ldr r12, [sp, #24]              @ the record's raw 8 bytes, as two words
-    ldr r1, [r12]
-    ldr r2, [r12, #4]
-    ldr r3, [sp, #28]
-    bl vk_tr
-    pop {r0-r3, lr}
-    push.w {r4, r5, r6, r7, r8, r9, lr}
-    ldr pc, =STORE_REST
 
 vk_pidof:                           @ r0 a block -> r0 its preset id from its descriptor, 0 none (r0-r3)
     push {r4, lr}

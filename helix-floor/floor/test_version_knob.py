@@ -688,38 +688,22 @@ class TestVersionStep(unittest.TestCase):
         rc = [r for r in t if r[1] == 0x0C]
         self.assertEqual(len(rc), len(r9))
 
-    def test_set_never_stores_a_model_above_127_stubbed_body(self):
+    def test_set_never_stores_a_model_out_of_range_stubbed_body(self):
+        for bad in (0, 128, 0x80000000):
+            self._model_refused(bad)
+
+    def _model_refused(self, bad):
         f = self.version(380)
         f.later = True
         f.turn(delta=1)
         f.finish()
         f.params[5][0] = (2, 3)
-        f.u.mem_write(BASE + f.syms["vk_pend"] + 8 + 4 + 1, struct.pack("<I", 128))   # the saved Model: 128
+        f.u.mem_write(BASE + f.syms["vk_pend"] + 8 + 4 + 1, struct.pack("<I", bad))   # the saved Model
         f.draw(0, 516)
-        self.assertNotIn(0, [c[1] for c in f.calls if c[0] == "set"], "Model 128 never stored")
+        self.assertNotIn(0, [c[1] for c in f.calls if c[0] == "set"], f"Model {bad} never stored")
         self.assertEqual(f.params[5][0], (2, 3))
         r = [x for x in f.trace() if x[1] == 0x25 and x[2] == 0]
         self.assertTrue(r and r[-1][5] == 7, r)
-
-    def test_logset_logs_and_replays(self):
-        """vk_logset (trial only): T 30 / T 31 with the stock store's arguments, then its first 8 bytes replayed."""
-        f = Floor()
-        u = f.u
-        rec = 0x20006000
-        u.mem_write(rec, bytes([3, 0x11, 0x22, 0x33]) + struct.pack("<I", 0x3EC28F5C))
-        sp = STACK - 0x40
-        u.mem_write(sp, struct.pack("<3I", 1, rec, 1))
-        for reg, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (0x505C, 0x700, 0, 2)):
-            u.reg_write(reg, v)
-        u.reg_write(UC_ARM_REG_SP, sp)
-        u.reg_write(UC_ARM_REG_LR, RET | 1)
-        u.emu_start((BASE + f.syms["vk_logset"]) | 1, 0x28120EA8, count=10_000)
-        self.assertEqual(u.reg_read(UC_ARM_REG_PC), 0x28120EA8)
-        self.assertEqual(u.reg_read(UC_ARM_REG_SP), sp - 28, "push.w {r4-r9, lr}")
-        self.assertEqual([u.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)],
-                         [0x505C, 0x700, 0, 2])
-        self.assertEqual(f.trace()[-2:], [(0, 0x30, 2, 0x505C, 0x700, 0), (1, 0x31, 1, 0x33221103, 0x3EC28F5C, 1)],
-                         "T 31: the record's raw words")
 
     def test_full_and_pedal_never_version(self):
         for pid in (383, 768):
