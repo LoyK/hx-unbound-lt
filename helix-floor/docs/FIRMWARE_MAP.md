@@ -726,6 +726,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `clk-fix-counters` | `0x29f03200..0x29f03208` | 8 B | live-tools | auto/clk_fix.py on | clk_fix.py debug counters, written by the wrappers. | code |
 | · · `trace-send-wrapper` | `0x29f03300..0x29f03334` | 52 B | live-tools | auto/trace_send.py on | trace_send.py wrapper of the DSP sender, hooked until off. | code |
 | · · `trace-send-log` | `0x29f03400..0x29f03610` | 528 B | live-tools | auto/trace_send.py on | trace_send.py ring: index + 32 records of 16 B. | code |
+| · · `version-knob-trace` | `0x29f04000..0x29f04400` | 1,024 B | version_knob | NAM_VERSION_KNOB=1, at every version step / block-type card | Version knob trace ring (NAM_VERSION_KNOB=1): header {'VKTR', count, 0, 0} + 63 records of 16 B, written by vk_tr at every keep stage (version_knob.TRACE_DOC); read with … | code |
 | · · `sharc-ctl` | `0x29f05000..0x29f050a0` | 160 B | live-tools | auto/floor_sharc.py | floor_sharc control block, stream objects and class. | code |
 | · · `evlog-ring` | `0x29f06000..0x29f06410` | 1,040 B | live-tools | auto/floor_evlog.py install | floor_evlog key-event ring. | code |
 | · · `evlog-copy-dst` | `0x29f06800..0x29f06810` | 16 B | live-tools | auto/floor_evlog.py, auto/floor_homefix.py | 16-byte read-back target of copy16 (floor_evlog, floor_homefix), during a call. | code |

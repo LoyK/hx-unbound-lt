@@ -1395,6 +1395,20 @@
    "within": "sdram-top"
   },
   {
+   "id": "version-knob-trace",
+   "space": "arm",
+   "start": "0x29f04000",
+   "end": "0x29f04400",
+   "owner": "version_knob",
+   "what": "Version knob trace ring (NAM_VERSION_KNOB=1): header {'VKTR', count, 0, 0} + 63 records of 16 B, written by vk_tr at every keep stage (version_knob.TRACE_DOC); read with the peek. Untouched power-on noise in every v1 dump.",
+   "kind": "fixed",
+   "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
+   "persist": "runtime",
+   "source": "helix-floor/floor/m4/version_knob.s:74",
+   "evidence": "CODE",
+   "within": "sdram-top"
+  },
+  {
    "id": "sharc-ctl",
    "space": "arm",
    "start": "0x29f05000",
