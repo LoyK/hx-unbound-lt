@@ -937,6 +937,7 @@ class TestKindTabs(unittest.TestCase):
                 for stock in sorted({pid.index(p) for p in set(pid)}):
                     if not ours[stock] or (want is not None and pid[want] != pid[stock]):
                         continue
+                    f.call(f.places["nam_closed"])          # (the list closed before it shows again)
                     f.open(2, 12, 2, top=7, chosen=stock, mtop=0)
                     f.cur, f.picks[:], refresh[:] = model, [], []
                     f.call(f.places["nam_open"])
@@ -951,10 +952,12 @@ class TestKindTabs(unittest.TestCase):
                     self.assertEqual(s["mtop"], page, (model, to, n))
                     self.assertEqual(f.picks, [], "nothing picked: the block keeps its model")
                     self.assertEqual(len(refresh), 1)
+            f.call(f.places["nam_closed"])
             f.open(2, 12, 2, top=7, chosen=n - 1, mtop=0)           # a plain block chosen: the stock's own
             f.cur = lst[0][0x29]
             f.call(f.places["nam_open"])
             self.assertEqual(f.full_chosen(), n - 1)
+        f.call(f.places["nam_closed"])
         f.open(2, 12, 2, top=7, chosen=0, mtop=0)                   # the grid off
         f.w32(lp.GRID_VALUE, 0)
         f.cur = lst[1][0x29]
