@@ -46,7 +46,7 @@ typedef unsigned int u32;
 #define FB0 0x285a3f50u
 #define DSP_MODEL 0x284e5758u
 #define NODES 0x5060u
-#define ID_PATHS 122                    /* "DSP Meter / Paths": 0 Off */
+#define ID_PATHS 0xcd                   /* the vid of "DSP Meter / Paths" (settings.py): 0 Off */
 
 #define DSP_LOCK ((void (*)(int))0x2813e63d)
 #define DSP_UNLOCK ((void (*)(int))0x2813e655)

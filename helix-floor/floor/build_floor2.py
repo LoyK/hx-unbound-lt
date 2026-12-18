@@ -639,7 +639,8 @@ def fn6c_src_md5():
     names = ("fn6c_tone.py", "fn6c_images.py", "fn6c_checks.py", "fn_profile.py", "nam_store.py", "nam_afb.py",
              "unbound_info.py", "partition_guard.py", "m4/nam_store_cmd.bin", "m4/nam_store_cmd.json",
              "m4/nam_store_emmc.bin", "m4/nam_store_emmc.json", "m4/nam_afb.bin", "m4/nam_afb.json", "m4/unbound_info.bin",
-             "m4/unbound_info.json", "m4/unbound_info_fn6c.bin", "m4/unbound_info_fn6c.json") + FN6C_RAW
+             "m4/unbound_info.json", "m4/unbound_info_fn6c.bin", "m4/unbound_info_fn6c.json", "m4/unbound_info_set.bin",
+             "m4/unbound_info_set.json", "m4/unbound_info_fn6c_set.bin", "m4/unbound_info_fn6c_set.json") + FN6C_RAW
     if os.environ.get("NAM_STORE_LITE") == "1":          # (the lite build's modules: the key set of the Full-only json is as it was)
         names += tuple(f"m4/{m}_lite.{x}" for m in ("nam_store_cmd", "nam_store_emmc", "nam_afb", "ir_filter", "nam_title")
                        for x in ("bin", "json"))

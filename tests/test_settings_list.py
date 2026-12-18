@@ -31,22 +31,25 @@ def test_document_shows_the_list(m):
 
 def test_a_changed_list_is_noticed(m):
     other = copy.deepcopy(m)
-    row = next(r for r in other["settings"] if r["id"] == 61)
+    row = next(r for r in other["settings"] if r["id"] == 58)
     row["ours"]["key"] = "something.else"
     del other["settings"][0]
     bad = sl.problems(other)
-    assert any("ID 61" in b for b in bad) and any("not in the list: [0]" in b for b in bad)
+    assert any("ID 58" in b for b in bad) and any("not in the list: [0]" in b for b in bad)
     assert sl.doc_problems(other)
 
 
-def test_our_settings_have_their_own_range(m):
-    """ID 61's stock range is 0..1023; the IR/NAM filter has two values, so the list gives it its own range."""
+def test_freed_ids_are_not_ours(m):
+    """61, 74, 118, 119 and 122 held settings before the pack words: the list marks them freed (with the setting's
+    key), never ours again and never spare."""
     other = copy.deepcopy(m)
     row = next(r for r in other["settings"] if r["id"] == 61)
-    assert (sl.as_built(row)["min"], sl.as_built(row)["max"]) == (0, 1)
-    del row["ours"]["max"]
+    assert row["freed"] == "ir_filter.enabled" and "ours" not in row and not row.get("spare")
+    row["ours"] = {"key": "ir_filter.enabled", "label": "IR/NAM Slot Filter"}
+    other["settings"][[r["id"] for r in other["settings"]].index(74)]["freed"] = "dsp_meter.paths"
     bad = sl.problems(other)
-    assert "ID 61: 2 words for our 0..1023" in bad and "ID 61 max: the list says 1023, the feature declares 1" in bad
+    assert any(b.startswith("ID 61: settings were stored here") for b in bad)
+    assert any(b.startswith("ID 74: settings were stored here") for b in bad)
 
 
 @pytest.mark.firmware

@@ -502,11 +502,14 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
         elif sh:
             ucode = ss.info_module(ubase, ss.info_room(ublocks), mregall and mregall | 1, st)
             ss.into(cave, ubase, ucode)
-        else:
+        else:                                          # behind the others, or (no room below Look A's place) in the
+            if ubase + len(ucode) > LOOK_A:            # reserve above it, as the settings module
+                ubase = max(ubase, RESERVE)
+                ucode = unbound_info.build(ubase, ublocks, mregall)
             assert ubase + len(ucode) <= focus_emmc.END, "the unbound info module does not fit after segment 1"
         ui = (ubase, ucode, ublocks)
     # the next free word after segment 1's appended code (NAM Full: the info module is in the tables' hole, not there)
-    tail_next = tail_end + (((len(ui[1]) + 3) & ~3) if ui and ui[0] >= focus_emmc.VA else 0)
+    tail_next = ui[0] + ((len(ui[1]) + 3) & ~3) if ui and ui[0] >= focus_emmc.VA else tail_end
     filt = None
     if ir_filter.ENABLED:                              # NAM_IR_FILTER=1: knob 1 keeps to slots of the block's kind (ir_filter.py)
         assert not E555, "NAM_IR_FILTER is for the NAM blocks whose Model is knob 1 (not the 555 experiment)"
@@ -530,20 +533,19 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     fx = sf.cave_items(cave, put, new_ni, extras, pids, hole) if sf else None   # NAM Full: the guard, PRE
     sett = None
     feats = settings.loaded_features()                 # every imported feature module that declares SETTINGS
-    decl = settings.collect(feats)                     # the enabled ones' on-unit settings (settings.py)
+    decl = settings.collect(feats)                     # the build's table entries (settings.py; () without settings)
+    assert bool(decl) == settings.has_module(), "the info module's variant does not match the settings module"
     if decl:                                           # (after NAM Full's block: FN's modules are placed first; NAM Full:
                                                        # in the tables' hole, else #38's rule: cave, segment 1, reserve)
-        view = im                                      # (the other features' patches touch no label, slot or page table the placement reads)
+        view = im                                      # (the other features' patches touch no slot or page table the placement reads)
         placement = settings.place(view, decl)
-        pages = settings.page_tables({c: settings.table(view, c) for c in placement.new_pages}, placement)
-        counts = [len(pages[c]) // settings.PER_PAGE if c in pages else len(settings.table(view, c)) // settings.PER_PAGE
-                  for c in settings.CATEGORIES]
-        ub = settings.unbound_pages(feats)             # the Unbound category: a page per feature
+        counts = [len(settings.table(view, c)) // settings.PER_PAGE for c in settings.CATEGORIES]
+        ub = settings.unbound_pages(feats, decl)       # the Unbound category: a page per feature, in GROUPS order
         text_next = 0                                  # (no feature keeps its own value text)
-        size = len(settings.build(decl, text_next, pages, ub, 0, counts)[0])   # (the module holds pointers to itself)
+        size = len(settings.build(decl, text_next, ub, 0, counts, placement)[0])   # (the module holds pointers to itself)
         sbase = sf.settings_place(fx, size) if sf else ss.settings_room(sh, size) if sh else None
         if sbase is not None:                          # NAM Full / the store: its room in the tables' hole, below the info
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)   # module's
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)   # module's
             assert len(scode) == size
             if sf:
                 sput = sf.put_settings(cave, fx, sbase, scode)   # (the write is outside the assert: it runs under -O)
@@ -552,12 +554,12 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
                 ss.into(cave, sbase, scode)
         elif CAVE + len(cave) + size <= CAVE_END:
             sbase = CAVE + len(cave)
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)
             sput = put(scode)                              # (the write is outside the assert: it runs under python -O)
             assert sput == sbase
         else:                                          # the cave is full: after segment 1, behind the others,
             sbase = tail_next if tail_next + size <= LOOK_A else max(tail_next, RESERVE)   # or above Look A's place
-            scode, ssyms = settings.build(decl, text_next, pages, ub, sbase, counts)
+            scode, ssyms = settings.build(decl, text_next, ub, sbase, counts, placement)
             assert sbase + len(scode) <= focus_emmc.END, "the settings module does not fit after segment 1"
             tail_next = sbase + ((len(scode) + 3) & ~3)
         sett = (sbase, scode, ssyms, decl, placement)
@@ -663,6 +665,7 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
             assert focus_emmc.VA + len(tail) == mirror[0], "the mirror module is not where its trampoline points"
             tail += mirror[1] + bytes((-len(mirror[1])) & 3)
         if utail:
+            tail += bytes(ui[0] - focus_emmc.VA - len(tail))       # (the zeros up to the reserve, when it is there)
             assert focus_emmc.VA + len(tail) == ui[0], "the unbound info module is not where the trampoline points"
             tail += ui[1]
         if ftail:
@@ -684,7 +687,8 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
         if ck:
             log.append(f"clock-stop wrappers appended after segment 1 at {ck[0]:#x} ({len(ck[1])} B)")
         if utail:
-            log.append(f"unbound info appended after segment 1 at {ui[0]:#x} ({len(ui[1])} B)")
+            log.append(f"unbound info appended after segment 1 at {ui[0]:#x} ({len(ui[1])} B)"
+                       + (" in the reserve above Look A's place" if ui[0] >= RESERVE else ""))
         if ftail:
             log.append(f"IR filter appended after segment 1 at {filt[0]:#x} ({len(filt[1])} B)")
         if stail:
