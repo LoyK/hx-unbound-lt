@@ -1,0 +1,301 @@
+"""Pack words and virtual IDs (settings.py, m4/settings.s) on built images, from the stock Helix Floor 3.80.0 .hxf (not in
+the repo: point HX_FLOOR_HXF at it). Two builds, as the web builder makes them (tests/test_floor_settings.build): MI
+(DSP meter and IR filter) and I (the filter alone). Their main program runs in unicorn with the stock code around our
+hooks; only the RTOS, logging, USB and screen calls are stubbed (Fw.STUBS).
+
+- boot: IDs 57..60 get their defaults; every vid reads its default through the stock GET_VALUE;
+- the knob: the stock step and reset on a vid change only its field of the pack word, through the stock setter (which
+  posts the word's ID), clamped to the range; the stock value text and label show the vid's strings;
+- a pack word without the magic, or a field out of range, reads as the default; the next write starts it again;
+- a posted pack word repaints every slot showing one of its vids (Unbound and Preferences);
+- an install carries the pack words over (twice, too), copies the values older builds stored as plain IDs, and a build
+  without a feature leaves its bits alone (MI -> I -> MI keeps the meter's values); Restore resets the words;
+- HX Edit's set (the stock setter) on a vid changes nothing; on a pack word it is an ordinary write."""
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_floor_settings import FLOOR, build  # noqa: E402
+
+pytestmark = pytest.mark.firmware
+sys.path.insert(0, str(FLOOR))
+import settings as S  # noqa: E402
+
+RECORDS, BOOT_STATE, END = 0x284E80AC, 0x282C574C, 0xDEAD0000
+CTX, SCRATCH, STACK = 0x2A200000, 0x2A100000, 0x2A000000 - 0x1000
+GET_VALUE, LIMITS_GET, CLASS, LABEL, TEXT = 0x28150828, 0x28150BE8, 0x28150BAC, 0x28094020, 0x280941C0
+STEP, RESET, SETTER, LIMITS, KEEP, REPAINT = 0x28150CB0, 0x28150930, 0x28150914, 0x2814EA2C, 0x280FA758, 0x280C31F8
+KEEP_REST, READ_FILE, BOOT_LO = 0x280FA760, 0x280FA8E8, 0x28151320
+LOCK, UNLOCK, SLOT_PAINT = 0x2808EE38, 0x2808EE44, 0x280C2DA4
+PANEL = 0x281887FC                  # the knob panel: +0xa the category, +0xb the page
+PREFS_SLOTS = 0x280C3E8C            # Preferences' page table (Look A's switches: page 2, slots 3 and 4)
+V = {p.key: p.vid for p in S.REGISTRY}
+OLD_MAIN = {57: S.MAGIC << 20 | sum(1 << S.POOL.index(i) for i in (61, 74, 122)), 61: 0, 74: 0, 122: 2, 118: 0, 119: 0}
+
+
+class Fw:
+    """A built image's main program in unicorn."""
+    STUBS = {0x281567E0: 0, 0x281569F8: 0, 0x28109A84: None, 0x28109CE8: None, 0x100117B0: None, 0x2813B360: 0,
+             0x28125F98: CTX, 0x2809300C: 1, 0x2809305C: 0, 0x28092998: 0, 0x280929F8: 0, 0x28092A60: 0, 0x280ED960: 0,
+             0x280EDAC0: 0, 0x28114A1C: 0, 0x28148154: 0, 0x100891D0: 0, 0x100891B8: None, 0x100891C8: None,
+             LOCK: 0, UNLOCK: 0, SLOT_PAINT: 0, READ_FILE: "file"}
+    POSTED = 0x2813B360
+
+    def __init__(self, path):
+        import stage_main
+        import patch_amp as pa                      # (tools/, via stage_main's upstream)
+        from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+        from unicorn import arm_const as a
+        self.a = a
+        data, _ = pa.load_l6ia_from_any(str(path))
+        im = stage_main.Image(pa.get_entry_swapped(data, 0))
+        u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+        self.mapped = set()
+        for _, p, length, dst, _ in im.segs:
+            self._map(dst, length)
+            u.mem_write(dst, bytes(im.b[p:p + length]))
+        for base, size in ((0x28150000, 0x500000), (0x29FF0000, 0x20000), (0x2A000000, 0x400000), (END, 0x10000)):
+            self._map(base, size)
+        u.reg_write(a.UC_ARM_REG_C1_C0_2, u.reg_read(a.UC_ARM_REG_C1_C0_2) | (0xF << 20))
+        u.reg_write(a.UC_ARM_REG_FPEXC, 0x40000000)
+        self.trace, self.file = [], {}
+        for at in self.STUBS:
+            u.hook_add(UC_HOOK_CODE, self._stub, begin=at, end=at + 1)
+
+    def _map(self, base, length):
+        for page in range(base & ~0xFFFF, (base + length + 0xFFFF) & ~0xFFFF, 0x10000):
+            if page not in self.mapped:
+                self.u.mem_map(page, 0x10000)
+                self.mapped.add(page)
+
+    def _stub(self, u, addr, size, _):
+        a = self.a
+        regs = [u.reg_read(r) for r in (a.UC_ARM_REG_R0, a.UC_ARM_REG_R1, a.UC_ARM_REG_R2)]
+        self.trace.append((addr, *regs))
+        ret = self.STUBS[addr]
+        if ret == "file":                           # the Globals file reader: the file's values into the records
+            for i, v in self.file.items():
+                self.set(i, v)
+            ret = 0
+        u.reg_write(a.UC_ARM_REG_R0, regs[0] if ret is None else ret)
+        u.reg_write(a.UC_ARM_REG_PC, u.reg_read(a.UC_ARM_REG_LR))
+
+    def call(self, at, *args, until=END):
+        a, u = self.a, self.u
+        regs = (a.UC_ARM_REG_R0, a.UC_ARM_REG_R1, a.UC_ARM_REG_R2, a.UC_ARM_REG_R3)
+        sp = STACK - 4 * max(0, len(args) - 4)
+        for i, v in enumerate(args[4:]):
+            u.mem_write(sp + 4 * i, struct.pack("<I", v & 0xFFFFFFFF))
+        for r, v in zip(regs, args):
+            u.reg_write(r, v & 0xFFFFFFFF)
+        u.reg_write(a.UC_ARM_REG_SP, sp)
+        u.reg_write(a.UC_ARM_REG_LR, until | 1)
+        u.emu_start(at | 1, until, count=200000)
+        assert u.reg_read(a.UC_ARM_REG_PC) == until, f"stopped at {u.reg_read(a.UC_ARM_REG_PC):#x}"
+        r0 = u.reg_read(a.UC_ARM_REG_R0)
+        return r0 - (1 << 32) if r0 & 0x80000000 else r0
+
+    def r32(self, at):
+        return struct.unpack("<I", self.u.mem_read(at, 4))[0]
+
+    def rec(self, i):
+        return self.r32(RECORDS + 0x28 * i + 0xC)
+
+    def set(self, i, v):
+        self.u.mem_write(RECORDS + 0x28 * i + 4, struct.pack("<I", i))
+        self.u.mem_write(RECORDS + 0x28 * i + 8, bytes([2, 0, 0, 0]) + struct.pack("<I", v & 0xFFFFFFFF))
+
+    def boot(self, file=None, install=False):
+        """The settings' boot: an install runs the Globals reset (fs_keep reads `file`, then the stock code deletes the
+        files: the records start empty), then the limits function for IDs 57..60 from the boot; else the file loads."""
+        self.u.mem_write(RECORDS, bytes(0x28 * 0x89))
+        if install:
+            self.file = dict(file or {})
+            self.u.mem_write(BOOT_STATE, struct.pack("<I", 0x100))
+            self.call(KEEP, until=KEEP_REST)
+            self.u.mem_write(RECORDS, bytes(0x28 * 0x89))
+        for i in range(57, 61):
+            self.u.mem_write(SCRATCH + 0x800, bytes(0x28))
+            self.u.mem_write(SCRATCH + 0x804, struct.pack("<I", i))
+            assert self.call(LIMITS, SCRATCH + 0x800, until=BOOT_LO + 0x10) == 0
+            self.u.mem_write(RECORDS + 0x28 * i, bytes(self.u.mem_read(SCRATCH + 0x800, 0x28)))
+        if file and not install:
+            for i, v in file.items():
+                self.set(i, v)
+
+    def restore(self):
+        """"Restore Global Settings": the limits function on each record, not from the boot."""
+        for i in range(57, 61):
+            assert self.call(LIMITS, RECORDS + 0x28 * i) == 0
+
+    def file_now(self):
+        return {i: self.rec(i) for i in (57, 58, 59, 60, 61, 74, 118, 119, 122)}
+
+    def get(self, vid):
+        self.u.mem_write(SCRATCH, bytes(8))
+        assert self.call(GET_VALUE, vid, SCRATCH) == 0
+        assert self.u.mem_read(SCRATCH, 1)[0] == 2
+        return self.r32(SCRATCH + 4)
+
+    def step(self, vid, delta):
+        """The stock step (4 a knob detent, as the knob listener passes it) -> 1 when the value changed."""
+        self.trace = []
+        return self.call(STEP, vid, delta, 1)
+
+    def posted(self):
+        return [r[2] for r in self.trace if r[0] == self.POSTED]   # (r1: the ID)
+
+    def text(self, vid, value):
+        self.u.mem_write(SCRATCH + 0x100, bytes([2, 0, 0, 0]) + struct.pack("<I", value) + bytes(32))
+        assert self.call(TEXT, vid, SCRATCH + 0x100, SCRATCH + 0x200, 32) == 0
+        return bytes(self.u.mem_read(SCRATCH + 0x200, 32)).split(b"\0")[0].decode()
+
+    def label(self, vid):
+        self.u.mem_write(SCRATCH + 0x300, bytes(32))
+        assert self.call(LABEL, vid, SCRATCH + 0x300, 27) == 0
+        return bytes(self.u.mem_read(SCRATCH + 0x300, 27)).split(b"\0")[0].decode()
+
+    def repaint(self, cat, page, ident):
+        """The stock repaint 0x280c31f8(panel, ID) on a page: the slots it paints."""
+        self.u.mem_write(PANEL + 0xA, bytes([cat, page]))
+        self.u.mem_write(PANEL + 0x44, b"\0")
+        self.trace = []
+        self.call(REPAINT, PANEL, ident)
+        return [r[2] for r in self.trace if r[0] == SLOT_PAINT]
+
+
+@pytest.fixture(scope="module")
+def images(tmp_path_factory):
+    _, log_mi, live_mi, mi = build(tmp_path_factory.mktemp("mi"), "M", NAM_IR_FILTER="1")
+    _, log_i, live_i, i = build(tmp_path_factory.mktemp("i"), "", NAM_IR_FILTER="1")
+    return {"MI": (mi, live_mi, log_mi), "I": (i, live_i, log_i)}
+
+
+def fw(images, mix):
+    return Fw(images[mix][0])
+
+
+def test_boot_defaults(images):
+    f = fw(images, "MI")
+    f.boot()
+    assert [f.rec(i) for i in range(57, 61)] == [S.MAGIC << 20, S.PACK_WORD, S.PACK_WORD, S.MAGIC2 << 19 | 0b111]
+    decl = S.declared()
+    for key, v in V.items():
+        assert f.get(v) == decl[key].default, key
+    f.set(73, 1)
+    assert f.get(73) == 1, "a stock ID reads as before"
+
+
+def test_step_press_text_label(images):
+    f = fw(images, "MI")
+    f.boot()
+    paths = V["dsp_meter.paths"]
+    assert f.step(paths, 4) == 1 and f.get(paths) == 2 and f.posted() == [58]
+    assert f.rec(58) == S.PACK_WORD | (2 ^ 1) << 1, "only its field of word 58"
+    assert f.step(paths, 20) == 0 and f.get(paths) == 2 and f.posted() == [], "clamped at the top: no write"
+    assert f.step(paths, -40) == 1 and f.get(paths) == 0
+    assert f.get(V["dsp_meter.blocks"]) == 1 and f.get(V["ir_filter.enabled"]) == 1, "the other fields kept"
+    f.trace = []
+    f.call(RESET, CTX, paths, 1)
+    assert f.get(paths) == 1 and f.posted() == [58] and f.rec(58) == S.PACK_WORD
+    assert [f.text(paths, k) for k in range(3)] == ["Off", "Meters", "Numbers"] and f.text(paths, 7) == "Numbers"
+    assert f.label(paths) == "DSP Meter\nPaths" and f.label(V["look_a.name_entry"]) == "Name Entry\nKeyboard"
+    assert f.text(V["look_a.name_entry"], 0) == "Wheel"
+    f.u.mem_write(SCRATCH + 0x400, bytes(0x28))
+    assert f.call(LIMITS_GET, paths, SCRATCH + 0x400) == 0
+    assert struct.unpack("<10I", f.u.mem_read(SCRATCH + 0x400, 0x28))[1:] == (paths, 2, 1, 2, 0, 2, 2, 2, 1)
+    f.u.mem_write(SCRATCH + 0x500, b"\xff")
+    assert f.call(CLASS, paths, SCRATCH + 0x500) == 0 and f.u.mem_read(SCRATCH + 0x500, 1)[0] == 0
+
+
+def test_bad_words_read_defaults(images):
+    f = fw(images, "MI")
+    f.boot()
+    f.set(58, 0x12345678)                               # no magic (an old backup, a stray write)
+    assert f.get(V["dsp_meter.paths"]) == 1 and f.get(V["ir_filter.enabled"]) == 1
+    assert f.step(V["ir_filter.enabled"], -4) == 1 and f.rec(58) == S.PACK_WORD | 1 << 3, "the write starts it again"
+    f.set(58, S.PACK_WORD | 2 << 1)                     # paths' field 2: value 3, past Numbers
+    assert f.get(V["dsp_meter.paths"]) == 1
+
+
+def test_repaint_maps_the_pack_word(images):
+    f = fw(images, "MI")
+    f.boot()
+    assert f.repaint(6, 0, 58) == [0, 1], "the meter's page: its two slots"
+    assert f.repaint(6, 1, 58) == [0] and f.repaint(6, 1, 59) == []
+    f.u.mem_write(PREFS_SLOTS + 2 * 9, struct.pack("<2H", V["look_a.model_list_view"], V["look_a.name_entry"]))
+    assert f.repaint(1, 1, 58) == [3, 4], "Look A's switches on Preferences, once its boot code placed them"
+    assert f.repaint(1, 0, 73) == [0], "a stock ID as before (Snapshot Edits)"
+
+
+def test_install_matrix(images):
+    f = fw(images, "MI")
+    f.boot(install=True)                                # first install from stock: defaults
+    assert f.file_now()[58] == S.PACK_WORD and f.rec(60) == S.MAGIC2 << 19 | 0b111
+    f.boot(OLD_MAIN, install=True)                      # from a build that stored them as plain IDs
+    assert [f.get(V[k]) for k in ("dsp_meter.blocks", "dsp_meter.paths", "ir_filter.enabled",
+                                  "look_a.model_list_view", "look_a.name_entry")] == [0, 2, 0, 0, 0]
+    assert f.rec(57) == S.MAGIC << 20, "no plain ID: an older build carries nothing back"
+    old = f.file_now()
+    f.boot(old, install=True)                           # install twice
+    assert f.file_now() == old
+    f.boot({**old, 57: OLD_MAIN[57], 61: 1, 74: 1, 122: 0}, install=True)
+    assert f.get(V["dsp_meter.paths"]) == 2, "a word with the magic and its group in marker 2: never copied again"
+    no_filter = {57: S.MAGIC << 20 | sum(1 << S.POOL.index(i) for i in (74, 122)), 61: 0, 74: 0, 122: 2}
+    f.boot(no_filter, install=True)                     # an older build without the filter: 61 is not its value
+    assert f.get(V["ir_filter.enabled"]) == 1 and f.get(V["dsp_meter.paths"]) == 2
+    f.boot({58: 7, 60: old[60], 57: OLD_MAIN[57], 122: 0}, install=True)
+    assert f.get(V["dsp_meter.paths"]) == 0, "a bad word: the old plain value, whatever marker 2 says"
+
+
+def test_build_switch_keeps_shared_values(images):
+    mi, i = fw(images, "MI"), fw(images, "I")
+    mi.boot(install=True)
+    for key, d in (("dsp_meter.paths", 4), ("dsp_meter.blocks", -4), ("ir_filter.enabled", -4),
+                   ("look_a.model_list_view", -4)):
+        assert mi.step(V[key], d) == 1
+    first = mi.file_now()
+    i.boot(first, install=True)                         # the filter alone: the meter's bits are not its own
+    assert i.rec(58) == first[58] and i.get(V["ir_filter.enabled"]) == 0
+    assert i.step(V["ir_filter.enabled"], 4) == 1
+    mi.boot(i.file_now(), install=True)
+    assert [mi.get(V[k]) for k in ("dsp_meter.paths", "dsp_meter.blocks", "ir_filter.enabled",
+                                   "look_a.model_list_view")] == [2, 0, 1, 0]
+    assert mi.rec(60) == S.MAGIC2 << 19 | 0b111
+
+
+def test_same_place_in_every_build(images):
+    """A setting's vid, word, field, page order and slot come from the registry, not from the build."""
+    tabs = {}
+    for mix in ("MI", "I"):
+        f = fw(images, mix)
+        tab = int(images[mix][1]["fs_tab"], 16)
+        n = f.u.mem_read(tab + 1, 1)[0]
+        tabs[mix] = {struct.unpack_from("<H", f.u.mem_read(tab + 8 + 16 * k, 16))[0]:
+                     bytes(f.u.mem_read(tab + 8 + 16 * k, 16))[:5] for k in range(n)}
+    shared = set(tabs["MI"]) & set(tabs["I"])
+    assert V["ir_filter.enabled"] in shared and all(tabs["MI"][v] == tabs["I"][v] for v in shared)
+    assert "0xce ir_filter.enabled" in images["I"][2] and "0xce ir_filter.enabled" in images["MI"][2]
+
+
+def test_hx_edit_set_on_a_vid_changes_nothing(images):
+    f = fw(images, "MI")
+    f.boot()
+    before = bytes(f.u.mem_read(RECORDS, 0x28 * 0x89))
+    f.u.mem_write(SCRATCH, bytes([2, 0, 0, 0]) + struct.pack("<I", 0))
+    assert f.call(SETTER, CTX, V["dsp_meter.paths"], SCRATCH, 5) < 0
+    assert bytes(f.u.mem_read(RECORDS, 0x28 * 0x89)) == before
+    f.u.mem_write(SCRATCH, bytes([2, 0, 0, 0]) + struct.pack("<I", S.PACK_WORD | 3 << 1))
+    f.trace = []
+    assert f.call(SETTER, CTX, 58, SCRATCH, 5) >= 0 and f.posted() == [58] and f.get(V["dsp_meter.paths"]) == 2
+
+
+def test_restore_global_settings(images):
+    f = fw(images, "MI")
+    f.boot(install=True)
+    assert f.step(V["dsp_meter.paths"], 4) == 1
+    f.restore()
+    assert f.rec(58) == S.PACK_WORD and f.get(V["dsp_meter.paths"]) == 1 and f.rec(60) == S.MAGIC2 << 19 | 0b111
