@@ -50,6 +50,9 @@
 .equ CTX_UNLOCK, 0x2813e655
 .equ SET_VALUE, 0x2813ba7d          @ (engine, block, query, value record {type, value}): the knob turn's set
 .equ CORE_ADJUST, 0x2814b135        @ (ctx, block, query, step; [sp] accel): a knob turn's own path (ir_filter's settle)
+.equ ID_OF, 0x2813d05d              @ (engine, resolved, out 0x50 B, &id): a parameter's id in the store (0x2814ad70's)
+.equ STORE_SET, 0x28120ea5          @ (engine + 0x505c, id, 0, index; flag, &record, 1): the store's set (0x2814ad70's)
+.equ STORE_REST, 0x28120ea9         @ 0x28120ea4 after its first word (its push.w) (vk_logset, trial only)
 .equ SEL_WORD, 0x281f2030           @ the selection the store writes: the block (word), its path (byte at +4)
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
 .equ FOLDER_PTR, 0x281342e8         @ the NAM folder's list pointer (amp_list.s), its count at +0x130
@@ -950,13 +953,17 @@ vk_tr:
     str r3, [r4, #12]
     pop {r0, r4, r5, r6, pc}
 
-@ (ctx, block, query, saved record {type, value}) -> r0 < 0 on failure, r1 the stage reached (1 not ready, 2 ctx not
-@ ok, 3 resolve failed, 4 set called): a knob turn's set (0x2814b134's steps: engine, ready, ctx, resolve, lock, set,
-@ unlock) with the saved record as the new value.
-@ frame: sp+0 resolved (8 B)
+@ (ctx, block, query, saved record {type, value}) -> r0 the store's result (< 0 on failure), r1 the stage reached (1 not
+@ ready, 2 ctx not ok, 3 resolve failed, 5 the id lookup failed, 6 the store refused, 4 stored and announced).
+@ v4: a knob turn's own store (0x2814ad70: the id lookup 0x2813d05c, then 0x28120ea4 into engine + 0x505c with the
+@ new record), then its announcement (SET_VALUE, as 0x2814b134 does after it). v3 called only the announcement: on the
+@ Floor it returned 0 and the value stayed (T 25 stage 4, T 26 unchanged).
+@ T 09 p=index (engine, id, the lookup's result); T 0C p=index (the store's result, the announcement's, the value).
+@ frame: [sp], [sp+4], [sp+8] the store's 5th..7th arguments, sp+0x10 resolved (8 B), sp+0x18 the id, sp+0x1c the
+@ lookup's buffer (0x50 B)
 vk_set:
-    push {r4-r9, lr}
-    sub sp, #12
+    push {r4-r11, lr}
+    sub sp, #0x6c + 8
     mov r4, r0
     mov r5, r1
     mov r6, r2
@@ -966,43 +973,119 @@ vk_set:
     mov r8, r0
     ldr r3, =READY
     blx r3
-    movs r1, #1
+    movs r11, #1
     cmp r0, #0
     beq 9f
     mov r0, r4
     ldr r3, =CTX_OK
     blx r3
-    movs r1, #2
+    movs r11, #2
     cmp r0, #0
     beq 9f
     mov r0, r8
     mov r1, r5
     ldr r2, [r6]
-    mov r3, sp
+    add r3, sp, #0x10
     ldr r12, =RESOLVE
     blx r12
-    movs r1, #3
+    movs r11, #3
     cmp r0, #0
     blt 1f
     mov r0, r4
     ldr r3, =CTX_LOCK
     blx r3
+    mvn r0, #0
+    str r0, [sp, #0x18]
     mov r0, r8
+    add r1, sp, #0x10
+    add r2, sp, #0x1c
+    add r3, sp, #0x18
+    ldr r12, =ID_OF
+    blx r12
+    mov r9, r0
+    mov r3, r0                      @ T 09
+    mov r1, r8
+    ldr r2, [sp, #0x18]
+    ldr r0, [r6, #4]
+    lsls r0, r0, #8
+    orr r0, r0, #9
+    bl vk_tr
+    movs r11, #5
+    cmp r9, #0
+    blt 2f
+    ldrb r0, [r6, #8]               @ the store, as the turn's: (engine + 0x505c, id, 0, index; byte 8 == 0, &record, 1)
+    cmp r0, #0
+    ite eq
+    moveq r0, #1
+    movne r0, #0
+    str r0, [sp]
+    str r7, [sp, #4]
+    movs r0, #1
+    str r0, [sp, #8]
+    add r0, r8, #0x5000
+    add r0, r0, #0x5c
+    ldr r1, [sp, #0x18]
+    movs r2, #0
+    ldr r3, [r6, #4]
+    ldr r12, =STORE_SET
+    blx r12
+    mov r9, r0
+    movs r11, #6
+    movs r10, #0
+    cmp r9, #0
+    blt 3f
+    mov r0, r8                      @ the announcement, as 0x2814b134's
     mov r1, r5
     mov r2, r6
     mov r3, r7
     ldr r12, =SET_VALUE
     blx r12
-    mov r9, r0
-    mov r0, r4
+    mov r10, r0
+    movs r11, #4
+3:  mov r0, r7                      @ T 0C
+    bl rec_tv
+    mov r3, r2
+    mov r1, r9
+    mov r2, r10
+    ldr r0, [r6, #4]
+    lsls r0, r0, #8
+    orr r0, r0, #0x0c
+    bl vk_tr
+2:  mov r0, r4
     ldr r3, =CTX_UNLOCK
     blx r3
     mov r0, r9
-    movs r1, #4
     b 1f
 9:  mvn r0, #0
-1:  add sp, #12
-    pop {r4-r9, pc}
+1:  mov r1, r11
+    add sp, #0x6c + 8
+    pop {r4-r11, pc}
+
+@ ---- trial only: the stock store's calls logged (version_knob_live.py puts a b.w here in 0x28120ea4's first word, its
+@ push.w; the build does not). T 30 p=index (store, id, r2); T 31 p=[sp] (the record's type, its value, [sp+8]).
+@ Then the push.w it replaced, and on into 0x28120ea8.
+vk_logset:
+    push {r0-r3, lr}
+    lsls r0, r3, #8
+    orr r0, r0, #0x30
+    ldr r3, [sp, #8]
+    mov r12, r1
+    ldr r1, [sp]
+    mov r2, r12
+    bl vk_tr
+    ldr r0, [sp, #20]               @ the caller's [sp] (the flag), [sp+4] (&record), [sp+8]
+    lsls r0, r0, #8
+    orr r0, r0, #0x31
+    ldr r12, [sp, #24]
+    ldr r3, [sp, #28]
+    push {r0}
+    mov r0, r12
+    bl rec_tv
+    pop {r0}
+    bl vk_tr
+    pop {r0-r3, lr}
+    push.w {r4, r5, r6, r7, r8, r9, lr}
+    ldr pc, =STORE_REST
 
 vk_pidof:                           @ r0 a block -> r0 its preset id from its descriptor, 0 none (r0-r3)
     push {r4, lr}

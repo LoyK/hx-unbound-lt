@@ -1404,7 +1404,7 @@
    "kind": "fixed",
    "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/version_knob.s:74",
+   "source": "helix-floor/floor/m4/version_knob.s:77",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -16561,6 +16561,17 @@
    "excludes": [],
    "group": "tool",
    "read_at": "helix-floor/floor/art_map.py:28",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
+   "name": "HX_VK_TRIAL",
+   "default": "the v2 test image under firmware-tests",
+   "what": "The version knob image a RAM trial runs on (test_version_knob_live.py)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_version_knob_live.py:25",
    "offline_evidence": "",
    "floor_evidence": ""
   },

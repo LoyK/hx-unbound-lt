@@ -43,8 +43,8 @@ STUBS = {
     0x2809287C: "scratch", 0x2809290C: "zero", 0x28092B54: "zero", 0x28092BAC: "page", 0x28139A24: "zero",
     0x2814A834: "info",
     0x2813AAB8: "get", 0x28148A8C: "change", 0x28134ED0: "model", 0x2813C554: "engine", 0x28137AF0: "one",
-    0x2813C454: "one", 0x2813E18C: "zero", 0x2813E63C: "lock", 0x2813E654: "unlock", 0x2814A238: "default",
-    0x2813BA7C: "set", OLD & ~1: "old",
+    0x2813C454: "one", 0x2813E18C: "resolve", 0x2813E63C: "lock", 0x2813E654: "unlock", 0x2814A238: "default",
+    0x2813BA7C: "set", OLD & ~1: "old", 0x2813D05C: "idof", 0x28120EA4: "store",
 }
 
 _SEGS = None
@@ -175,14 +175,23 @@ class Floor:
             rec = struct.unpack("<I", u.mem_read(sp, 4))[0]  # (0x2814a35e), never a value (the v1 keep's fault)
             u.mem_write(rec, bytes([1, 1, 0, 0, 0]))
             self.calls.append(("default",))
-        elif kind == "set":                                 # (eng, block, query {-2, i, 0}, value record {type, value})
-            w0, i, w2 = struct.unpack("<iIi", u.mem_read(r[2], 12))
+        elif kind == "resolve":                             # (eng, block, query word 0, out): the block resolved
+            self.resolved = r[1]
+        elif kind == "idof":                                # (eng, resolved, out 0x50, &id)
+            u.mem_write(r[3], struct.pack("<I", 0x700))
+        elif kind == "store":                               # (eng + 0x505c, id, 0, index; flag, &record, 1): THE set
+            flag, recp, last = struct.unpack("<3I", u.mem_read(sp, 12))
+            assert (r[0], r[1], r[2], flag, last) == (0x505C, 0x700, 0, 1, 1), (r, flag, last)
+            rec = bytes(u.mem_read(recp, 5))
+            ps = self.params[self.resolved]
+            assert 1 <= rec[0] <= 5 and rec[0] == ps[r[3]][0], rec
+            ps[r[3]] = (rec[0], struct.unpack_from("<I", rec, 1)[0])
+            self.calls.append(("set", r[3], ps[r[3]]))
+        elif kind == "set":                                 # (eng, block, query {-2, i, 0}, record): an announcement
+            w0, i, w2 = struct.unpack("<iIi", u.mem_read(r[2], 12))   # only (on the Floor it stores nothing)
             rec = bytes(u.mem_read(r[3], 5))
-            word = r[1]
             assert (w0, w2) == (-2, 0) and 1 <= rec[0] <= 5, (w0, w2, rec)
-            assert rec[0] == self.params[word][i][0], "a record of another type"
-            self.params[word][i] = (rec[0], struct.unpack_from("<I", rec, 1)[0])
-            self.calls.append(("set", i, self.params[word][i]))
+            self.calls.append(("announce", i))
         elif kind == "adjust" and self.filter and r[3] == 0:  # the IR/NAM filter's settle (step 0): a number the
             ps = self.params.get(r[1])                        # block's version cannot play -> the first it can (1)
             if ps and self.blocks.get(r[1]) in (516, 572) and ps[0][1] in self.a2only:
@@ -617,11 +626,11 @@ class TestVersionStep(unittest.TestCase):
         self.assertEqual(f.byte(BASE + f.syms["vk_pend"]), 0)
         t = f.trace()
         codes = [r[1] for r in t]
-        self.assertEqual(codes[:11], [1] + [2] * 8 + [3] + [0x14])
+        self.assertTrue({0x14, 0x24, 0x25, 0x26, 0x09, 0x0C} <= set(codes), "v4: 5 records a parameter, the ring wraps")
         self.assertIn(8, codes)
         self.assertEqual([r for r in t if r[1] == 0x25][0][2:4], (0, 0), "T 25 0: set returned 0")
         self.assertEqual(t[-1][1:4], (0x0A, 0, 0), "T 0A 0: done")
-        self.assertEqual([r[0] for r in t], list(range(len(t))), "in order, numbered")
+        self.assertEqual([r[0] for r in t], list(range(t[0][0], t[0][0] + len(t))), "in order, numbered")
 
     def test_late_restore_number_memory_stubbed_body(self):
         f = self.version(380)
@@ -659,6 +668,38 @@ class TestVersionStep(unittest.TestCase):
         t = f.trace()
         self.assertEqual(len(t), vk.TR_N)
         self.assertEqual([r[0] for r in t], list(range(t[0][0], t[0][0] + vk.TR_N)))
+
+    def test_set_stores_then_announces_stubbed_body(self):
+        f = self.version(380)
+        calls = f.turn(delta=1)
+        k = kinds(calls)
+        for i in (0, 1, 2):
+            self.assertLess(k.index("set"), k.index("announce"))
+        self.assertEqual(k.count("set"), k.count("announce"))
+        t = f.trace()
+        r9 = [r for r in t if r[1] == 9]
+        self.assertTrue(r9 and all(r[4] == 0x700 and r[5] == 0 for r in r9), "T 09: the id, the lookup's result")
+        rc = [r for r in t if r[1] == 0x0C]
+        self.assertEqual(len(rc), len(r9))
+
+    def test_logset_logs_and_replays(self):
+        """vk_logset (trial only): T 30 / T 31 with the stock store's arguments, then its first 8 bytes replayed."""
+        f = Floor()
+        u = f.u
+        rec = 0x20006000
+        u.mem_write(rec, bytes([3]) + struct.pack("<I", 0x3EC28F5C))
+        sp = STACK - 0x40
+        u.mem_write(sp, struct.pack("<3I", 1, rec, 1))
+        for reg, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (0x505C, 0x700, 0, 2)):
+            u.reg_write(reg, v)
+        u.reg_write(UC_ARM_REG_SP, sp)
+        u.reg_write(UC_ARM_REG_LR, RET | 1)
+        u.emu_start((BASE + f.syms["vk_logset"]) | 1, 0x28120EA8, count=10_000)
+        self.assertEqual(u.reg_read(UC_ARM_REG_PC), 0x28120EA8)
+        self.assertEqual(u.reg_read(UC_ARM_REG_SP), sp - 28, "push.w {r4-r9, lr}")
+        self.assertEqual([u.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)],
+                         [0x505C, 0x700, 0, 2])
+        self.assertEqual(f.trace()[-2:], [(0, 0x30, 2, 0x505C, 0x700, 0), (1, 0x31, 1, 3, 0x3EC28F5C, 1)])
 
     def test_full_and_pedal_never_version(self):
         for pid in (383, 768):

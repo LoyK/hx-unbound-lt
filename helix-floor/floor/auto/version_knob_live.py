@@ -1,12 +1,12 @@
 """RAM trial of the version knob module (version_knob.s, as committed) on a Floor that runs a version knob image
 (the v2 test image: SMNLFIV + NAM_VIOLET + NAM_VERSION_KNOB, its module in the tables' hole). Nothing is installed:
-A RESTART UNDOES ALL OF IT (the six hook words come back from the image, the SDRAM copy is never run again). Dry run
+A RESTART UNDOES ALL OF IT (the seven hook words come back from the image, the SDRAM copy is never run again). Dry run
 by default: without --go it opens no connection and prints the reads it would make and the writes it would do.
 
   version_knob_live.py plan  IMAGE.hxf          (default) the plan for this image, no connection
-  version_knob_live.py state IMAGE.hxf --go     the reads only: the six hook words, the trial's range, the trace ring
-  version_knob_live.py on    IMAGE.hxf --go     the reads, then the module (bulk) and the six hook words, one at a time
-  version_knob_live.py off   IMAGE.hxf --go     the six hook words as the image has them (the module's bytes stay)
+  version_knob_live.py state IMAGE.hxf --go     the reads only: the seven hook words, the trial's range, the trace ring
+  version_knob_live.py on    IMAGE.hxf --go     the reads, then the module (bulk) and the seven hook words, one at a time
+  version_knob_live.py off   IMAGE.hxf --go     the seven hook words as the image has them (the module's bytes stay)
   version_knob_live.py trace IMAGE.hxf --go     read the trace ring (0x29f04000, 1 KB) and decode it
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). Its module is found from its own hook
@@ -25,7 +25,8 @@ restore); it is built with the image module's words (vk_on: the lock setting's p
 vk_fld, vk_anc: the folder's three items, vk_old: the amp list's old assign target), each read from the image and
 checked against what version_knob.build makes for this registry.
 
-What it changes: the six hook words, each an aligned word (patch_atomic): the release table word for code 12
+What it changes: the seven hook words, each an aligned word (patch_atomic): v4's log of the stock store (0x28120ea4's
+push.w -> b.w vk_logset: T 30 / T 31 on every stock store, a knob turned by hand included; first on, last off), the release table word for code 12
 (0x280b0170) and the second word of each of the five `ldr.w pc, [pc]` jumps the image put at 0x280ab060 (turn),
 0x28105694 (selection store), 0x280ad368 / 0x280ad4c4 (value text) and 0x280ad3b4 (name). Order on: the selection
 store, the three draw windows, the press, the turn last (until it moves, the image's own turn runs, and its door
@@ -33,21 +34,21 @@ needs its own draw's mark, which no longer comes: a turn steps nothing); off: th
 
 NOT trialled (stays the image's): the amp list's al_data old-assign word (0x1001dcf0, local SRAM, which floor_poke
 cannot reach), so a block-type card from the browser still goes through the image's module (its v2 keep). Nothing else
-differs between the v2 and the v3 images (Entry 0: the module, that word and these six words; the single bytes at
+differs between the v2 and the v3 images (Entry 0: the module, that word and these six words (the trial adds the store's log); the single bytes at
 0x280e9990 / 0x280ebc74 that differ between dumps are run-time data: every image has 0x3c / 0x3c there).
 
 Untestable this way: a block-type card from the browser with the new keep (above); the module at the build's place
 (local SRAM) and the build's own checks there (the image's read-back covers them); a version step during the boot or
 across a restart (the trial is gone then); the settings row (unchanged since v2: the trial reads the same lock word).
 
-Reads first (floor_peek): the six words as the image has them (clean) or as this trial writes them (on); anything else
+Reads first (floor_peek): the seven words as the image has them (clean) or as this trial writes them (on); anything else
 (another module, half of each): `on` refuses, `off` puts back only those that are the image's or this trial's. The
-trial range as the image has it, or this trial's module left there (from an earlier `on`); the trace ring never
+trial range as the image has it, or this trial's module left there (from an earlier `on`) or v3's (LEFT); the trace ring never
 written or the ring's magic; the home view shown (0x2818c21c = 1), no knob pressed (the panel's armed bytes
 0x281852d4..db) and no key held (0x281852e4).
 
 A failed read-back stops at once: after the module's, no hook has moved (the bytes there are unused); after a hook
-word's, the hooks before it point at the trial, the rest at the image (`off` puts all six back, or a restart).
+word's, the hooks before it point at the trial, the rest at the image (`off` puts all seven back, or a restart).
 """
 import hashlib
 import json
@@ -69,6 +70,25 @@ V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
          ("value text (r7)", vk.TEXT7 + 4, "vk_text7"), ("name", vk.NAME + 4, "vk_name"),
          ("press (release table, code 12)", vk.KEY_WORD, "vk_key"), ("turn", vk.TURN + 4, "vk_turn"))
+# v4: the stock store's first word (its push.w {r4-r9, lr}) -> b.w vk_logset, which logs T 30 / T 31 and runs it. It
+# goes first on (a knob turned by hand logs from then on) and last off. Stock code in SDRAM (Entry 0): floor_poke
+# writes it as it writes the turn's word.
+STORE = 0x28120EA4
+STORE_WORD = bytes.fromhex("2de9f043")
+# A module an earlier trial left at TBASE that the reads accept (`on` writes it over): (what, its fixed part's length
+# (to vk_bound), its size, sha256 of the fixed part as built with the v2 image's words)
+LEFT = (("v3 (commit 099b1fa)", 2712, 2936, "5832455b7ac3aa05dcb54d1ce4850f9b1c0b397f7bc0f259f3e20c7965ce24b1"),)
+
+
+def bw(at, to):
+    """The Thumb-2 b.w at `at` to `to`, as the word in memory."""
+    off = to - (at + 4)
+    assert off % 2 == 0 and -(1 << 24) <= off < (1 << 24)
+    s, i1, i2 = (off >> 24) & 1, (off >> 23) & 1, (off >> 22) & 1
+    j1, j2 = 1 - (i1 ^ s), 1 - (i2 ^ s)
+    hw1 = 0xF000 | (s << 10) | ((off >> 12) & 0x3FF)
+    hw2 = 0x9000 | (j1 << 13) | (j2 << 11) | ((off >> 1) & 0x7FF)
+    return struct.pack("<HH", hw1, hw2)
 
 
 def never_written(b):
@@ -101,8 +121,11 @@ class Plan:
         assert TBASE + len(code) <= TEND
         self.module, self.syms, self.anc, self.old = code, syms, anc, old_w
         self.fixed = syms["vk_bound"]                   # code and the build's words; from vk_bound on: its run-time state
-        self.v2 = [(what, a, struct.pack("<I", w(a))) for what, a, _ in HOOKS]
-        self.v3 = [(what, a, struct.pack("<I", (TBASE + syms[sym]) | 1)) for what, a, sym in HOOKS]
+        assert im.rd(STORE, 4) == STORE_WORD, f"the store at {STORE:#x}: {im.rd(STORE, 4).hex()}, not its push.w"
+        self.v2 = [("stock store (log only)", STORE, STORE_WORD)] + \
+            [(what, a, struct.pack("<I", w(a))) for what, a, _ in HOOKS]
+        self.v3 = [("stock store (log only)", STORE, bw(STORE, TBASE + syms["vk_logset"]))] + \
+            [(what, a, struct.pack("<I", (TBASE + syms[sym]) | 1)) for what, a, sym in HOOKS]
         self.range = im.rd(TBASE, TEND - TBASE)
 
     def print(self):
@@ -119,13 +142,13 @@ class Plan:
         print(f"  {TBASE:#010x} module: {len(self.module)} B (bulk)")
         for what, a, b in self.v3:
             print(f"  {a:#010x} {what}: {b.hex()} (patch_atomic)")
-        print("OFF: the six words back, the other way round:")
+        print("OFF: the seven words back, the other way round:")
         for what, a, b in reversed(self.v2):
             print(f"  {a:#010x} {what}: {b.hex()}")
 
 
 def state(plan, rd):
-    """-> (what is on the unit, lines): "clean" (the image's six words), "this" (the trial's six), "partial" (each one
+    """-> (what is on the unit, lines): "clean" (the image's seven words), "this" (the trial's seven), "partial" (each one
     of the two), "other" (a word that is neither)."""
     got = [rd(a, 4) for _, a, _ in plan.v2]
     kind = ["image" if g == b2 else "trial" if g == b3 else "other"
@@ -137,6 +160,16 @@ def state(plan, rd):
     return st, lines
 
 
+def left_by(plan, got):
+    """-> which trial left a module in `got` (the range's bytes): this one, an earlier one (LEFT), or None."""
+    if got[:plan.fixed] == plan.module[:plan.fixed] and got[len(plan.module):] == plan.range[len(plan.module):]:
+        return "this trial's module"
+    for what, fixed, size, sha in LEFT:
+        if hashlib.sha256(got[:fixed]).hexdigest() == sha and got[size:] == plan.range[size:]:
+            return f"the {what} trial's module"
+    return None
+
+
 def reads(plan, rd):
     """The checks before any write; rd(addr, n) -> bytes. -> (ok, lines)."""
     st, lines = state(plan, rd)
@@ -144,11 +177,10 @@ def reads(plan, rd):
     if st in ("this", "partial"):
         lines.append("the trial is on (or half): `off` first (or a restart)")
     got = rd(TBASE, TEND - TBASE)
-    left = got[:plan.fixed] == plan.module[:plan.fixed] and got[len(plan.module):] == plan.range[len(plan.module):]
-    good = got == plan.range or left
+    left = left_by(plan, got)
+    good = got == plan.range or left is not None
     ok &= good
-    lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (" (this trial's module, left)"
-                                                                                   if left else ""))
+    lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (f" ({left}, left)" if left else ""))
     ring = rd(vk.TRACE, vk.TRACE_SIZE)
     good = never_written(ring) or ring[:4] == struct.pack("<I", vk.TR_MAGIC)
     ok &= good
@@ -179,7 +211,7 @@ def on(plan, rd, poke):
 
 
 def off(plan, rd, poke):
-    """The six words back as the image has them (only those that are the image's or this trial's). -> lines."""
+    """The seven words back as the image has them (only those that are the image's or this trial's). -> lines."""
     st, lines = state(plan, rd)
     if st == "clean":
         return lines + ["the image's words already: nothing written"]

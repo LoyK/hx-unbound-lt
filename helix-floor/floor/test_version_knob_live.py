@@ -95,7 +95,7 @@ class TestTrial(unittest.TestCase):
 
     def test_the_image_found(self):
         self.assertEqual(self.plan.base, 0x1001A700)
-        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["1da8", "51a8", "55a8", "cda8", "01a7", "a9a7"])
+        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["2de9", "1da8", "51a8", "55a8", "cda8", "01a7", "a9a7"])
 
     def test_reads_on_step_off(self):
         f, u = self.unit()
@@ -103,9 +103,9 @@ class TestTrial(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertTrue(all(k == "read" for k, *_ in u.log))
         out = live.on(self.plan, u.read, u)
-        self.assertEqual([k for k, *_ in u.log if k != "read"], ["write"] + ["patch"] * 6, out)
+        self.assertEqual([k for k, *_ in u.log if k != "read"], ["write"] + ["patch"] * 7, out)
         self.assertEqual([a for k, a, *_ in u.log if k == "patch"], [a for _, a, _ in self.plan.v3],
-                         "selection store, draws, press, turn last")
+                         "the store's log, selection store, draws, press, turn last")
         self.assertEqual(live.state(self.plan, u.read)[0], "this")
         # a version step runs the trial's module: its trace ring fills, its state is the trial's
         self.version(f, live.TBASE, self.plan.syms)
@@ -129,6 +129,31 @@ class TestTrial(unittest.TestCase):
         f.turn(delta=1)
         self.assertEqual(f.blocks[5], 572, "the image's module steps")
         self.assertEqual(len(vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))), n, "the trial's no longer runs")
+
+    def test_store_hook_is_a_bw_to_the_logger(self):
+        import capstone
+        _, a, b = self.plan.v3[0]
+        md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
+        i = next(md.disasm(b, a))
+        self.assertEqual((i.mnemonic, int(i.op_str.lstrip("#"), 16)), ("b.w", live.TBASE + self.plan.syms["vk_logset"]))
+        for to in (a + 0x100000, a - 0x100000, a + 2):
+            i = next(md.disasm(live.bw(a, to), a))
+            self.assertEqual(int(i.op_str.lstrip("#"), 16), to)
+
+    def test_v3_module_left_is_accepted(self):
+        f, u = self.unit()
+        what, fixed, size, sha = live.LEFT[0]
+        g = bytearray(u.read(live.TBASE, live.TEND - live.TBASE))
+        g[:size] = b"\x01" * size
+        u.write_bulk(live.TBASE, bytes(g))
+        self.assertFalse(live.reads(self.plan, u.read)[0], "an unknown module: refused")
+        live.LEFT = ((what, fixed, size, __import__("hashlib").sha256(bytes(g[:fixed])).hexdigest()),)
+        try:
+            ok, lines = live.reads(self.plan, u.read)
+            self.assertTrue(ok, lines)
+            self.assertIn("v3", "\n".join(lines))
+        finally:
+            live.LEFT = ((what, fixed, size, sha),)
 
     def test_refuses(self):
         spoil = (lambda f: f.u.mem_write(vk.TURN + 4, b"\x01\x02\x03\x04"),
