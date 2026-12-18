@@ -77,7 +77,7 @@ class Place:
 
 # The groups, in marker 2's bit order and the Unbound pages' order; the module that declares each one's SETTINGS.
 GROUPS = ("dsp_meter", "ir_filter", "look_a")
-GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_panel"}
+GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_settings"}
 # Groups whose settings every build with the module has (their feature switches itself on at boot: Look A)
 ALWAYS = ("look_a",)
 

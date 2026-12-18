@@ -50,15 +50,8 @@ KB_ID = 0xD0                    # the keyboard's switch's vid (look_a.name_entry
 EDIT_KEYS_SLOT, EDIT_KEYS_STOCK = 0x2818A380 + 0x28, 0x280CF791
 HOME_AT, OLD_HOME_AT, SETTINGS_BYTES_AT = 144, 148, 152  # the home view's paint, the old one, the meter's settings
 POST_AT, OLD_POST_AT, HKEYS_AT = 156, 160, 164          # the event post's branch, the old target, the home view's keys
-# The two switches, on Preferences page 2 (Look A's boot code puts their vids there): settings.py labels them, keeps
-# their values in a pack word and includes them in every build with its module (settings.ALWAYS), as Look A switches
-# itself on at boot. Look A is not a build switch of its own here (stage_look.py adds it).
-SETTINGS = (settings.Setting("look_a.model_list_view", ("Model List", "View"), ("List", "Grid"), default=1,
-                             category="Preferences"),
-            settings.Setting("look_a.name_entry", ("Name Entry", "Keyboard"), ("Wheel", "QWERTY"), default=1,
-                             category="Preferences"))
-SETTINGS_TITLE = "Look A"
-ENABLED = False
+# The two switches (look_settings.py: settings.py reads them there in every build)
+from look_settings import SETTINGS, SETTINGS_TITLE, ENABLED  # noqa: E402,F401
 assert (GRID_ID, KB_ID) == tuple(settings.vid(s.key) for s in SETTINGS)
 # look_panel.c reads the two switches from pack word 58 itself (no lock): bits 4 and 5, one bit each, default 1
 PACK_AT = settings.RECORDS + settings.RECORD * 58 + settings.VALUE
