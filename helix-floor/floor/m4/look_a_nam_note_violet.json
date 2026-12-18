@@ -2,13 +2,13 @@
  "sources": {
   "look_layout.py": "8c3dcee36a101382c992b2af94118b63",
   "m4/look_header.c": "d77f01fc20aed7fb071e6fca80210763",
-  "m4/look_panel.c": "7ec86010d49b3bf77558dba40ee2fd4e",
+  "m4/look_panel.c": "e7fcd1b00ee3d1783188ca7ce7d3be28",
   "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
   "m4/look_boot.c": "2245f648810c31f17b9c07f0ae0b10f4",
   "m4/look_reset.s": "bdb69b304be2906fbb5ccee281ae16dc",
   "m4/m0_idle.s": "c3fd455c54869079199673598b449b87",
   "look_header.py": "b362b86bf97ece5fb11f3f5519e30555",
-  "look_panel.py": "a566cccf2cdd30c3d1ca95791124db5d",
+  "look_panel.py": "d3c6f3ae5851d126cb4a431fd9de3cce",
   "io_meter.py": "2ece3fd76fcb866ba627148ef73a3cac",
   "look_boot.py": "e46019a902bdad3dba710f56c5096ea6",
   "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
@@ -19,34 +19,39 @@
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_nam_note_violet.bin",
-   "md5": "f68ee9b6afac4ae6c5cbefc77f23cbe7"
+   "md5": "519d4fa3c4627104d1522f7ee509d298"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_nam_note_violet.bin",
-   "md5": "6af527a1377e332658cff94636682e38"
+   "md5": "b6c4b0941cca84146f600a12bcb8c649"
   }
  },
  "places": {
-  "lp_home": "0x29f9379c",
-  "nam_open": "0x29f90314",
-  "nam_tab": "0x29f97054",
-  "lp_turn": "0x29f9106a",
-  "nam_rail": "0x29f917b2",
-  "violet_panel": "0x29f91970",
-  "nam_top": "0x29f97058",
+  "lp_home": "0x29f93adc",
+  "nam_closed": "0x29f90318",
+  "nam_open": "0x29f90336",
+  "nam_win_e": "0x29f97470",
+  "nam_keep": "0x29f97468",
+  "nam_tab": "0x29f9746c",
+  "nam_win_first": "0x29f97488",
+  "nam_win_n": "0x29f9748c",
+  "lp_turn": "0x29f912c4",
+  "nam_rail": "0x29f91aa0",
+  "violet_panel": "0x29f91c60",
+  "nam_top": "0x29f97490",
   "pictured": "0x10090e64",
-  "stored_picture": "0x29f94652",
-  "note_box": "0x29f93954",
+  "stored_picture": "0x29f94a7a",
+  "note_box": "0x29f93c98",
   "named": "0x10090f04",
-  "picture_of_name": "0x29f947aa",
+  "picture_of_name": "0x29f94bd2",
   "violet_hooked": "0x10090f2c",
-  "violet_text": "0x29f936e8",
-  "violet_slider": "0x29f9370c",
-  "violet_slider_dim": "0x29f93730",
-  "violet_slider_mid": "0x29f93754",
-  "violet_rect": "0x29f93778",
-  "noted": "0x29f9704c",
-  "note_locked": "0x29f97048"
+  "violet_text": "0x29f93a28",
+  "violet_slider": "0x29f93a4c",
+  "violet_slider_dim": "0x29f93a70",
+  "violet_slider_mid": "0x29f93a94",
+  "violet_rect": "0x29f93ab8",
+  "noted": "0x29f97480",
+  "note_locked": "0x29f9747c"
  }
 }

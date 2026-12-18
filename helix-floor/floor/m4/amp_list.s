@@ -33,6 +33,8 @@
 @   (the return addresses AL_RET1..3) with a key (+0xc category 12, +0xd sub 2, +0x10 index) on one of our tagged
 @   entries: the stock assignment body with r3 = 0, then the Model is set to the entry's number as a knob turn
 @   (CORE_ADJUST, delta number - current, accel 0). Every other call goes to the stub's old target as it came.
+@   The folder's pointer may be a part of ITEMS while the list is open (Look A's NAM tabs show one kind's entries:
+@   the pointer and the count that part's): al_assign and al_row take the index in the list as it is.
 @ al_pic_r4 / al_pic_r3: Look A's far part calls stored_picture(id, &side) from its model grid (item in r4) and from
 @   picture_of_name (item in r3). For one of our tagged entries, the capture table's picture of its number
 @   (ICONS + 1920, u16 per number - 1, 0xffff none) when the icon store has one; else stored_picture as before.
@@ -459,16 +461,17 @@ al_assign:                          @ (ctx, block, key, r3), lr the caller's
     bne a_go
     ldr r2, [r7, #0x10]             @ the index
     ldr r12, =FOLDER_PTR
-    ldr r0, [r12]
+    ldr r0, [r12]                   @ the list: ITEMS, or a part of it (a NAM tab), the index the list's own
     adr.w r1, al_data
     ldr r1, [r1, #D_ITEMS]
-    cmp r0, r1
-    bne a_go
-    ldr r0, [r12, #CNT_OFF]
-    cmp r2, r0
+    subs r3, r0, r1
+    cmp r3, #(MAXN * ISIZE)
+    bhs a_go
+    ldr r3, [r12, #CNT_OFF]
+    cmp r2, r3
     bhs a_go
     add r2, r2, r2, lsl #1
-    add r2, r1, r2, lsl #4
+    add r2, r0, r2, lsl #4
     ldrb r0, [r2, #0x2a]
     cmp r0, #TAG0
     bne a_go
@@ -655,11 +658,12 @@ al_rowitem:                         @ (row i, its string) -> the entry of ours r
     bhi ri_no
     add r1, r2, r1, lsl #2
     ldr r2, =MODEL_TABLE
-    ldr r3, [r2, r1, lsl #2]        @ the list
+    ldr r3, [r2, r1, lsl #2]        @ the list: ITEMS, or a part of it (Look A's NAM tab shows one kind's entries)
     adr.w r12, al_data
     ldr r0, [r12, #D_ITEMS]
-    cmp r3, r0
-    bne ri_no
+    subs r0, r3, r0
+    cmp r0, #(MAXN * ISIZE)
+    bhs ri_no
     add r2, r2, #0x130
     ldr r2, [r2, r1, lsl #2]        @ its count
     ldrb r0, [r6, #0x49]
