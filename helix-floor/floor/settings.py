@@ -20,6 +20,7 @@ Feature M4 code reads a value with the stock GET_VALUE (0x28150828: (ID, out) ->
 declares no settings is unchanged (no module, no patch).
 """
 import collections
+import contextlib
 import dataclasses
 import importlib
 import json
@@ -270,10 +271,32 @@ def feature_title(m):
     return getattr(m, "SETTINGS_TITLE", m.__name__)
 
 
+_PRESENT = None                     # has_module's answer while a reader of an image says it (image_has_module)
+
+
 def has_module():
     """Whether this build gets the settings module: an enabled feature (by its switch, not an ALWAYS group) declares
-    settings. stage_main checks collect() agrees; the editor info module picks its variant by it before placement."""
+    settings. stage_main checks collect() agrees; the editor info module and the filter's room depend on it. A reader
+    of a built image answers for the image (`with assume(image_has_module(im))`), never by this process's switches."""
+    if _PRESENT is not None:
+        return _PRESENT
     return any(getattr(importlib.import_module(GROUP_MODULES[g]), "ENABLED", False) for g in GROUPS if g not in ALWAYS)
+
+
+def image_has_module(im):
+    """Whether a built Entry 0 (an Image: im.rd(va, n)) has the settings module: fs_limits' trampoline at LIMITS."""
+    return im.rd(LIMITS, 4) == tramp(0)[:4]
+
+
+@contextlib.contextmanager
+def assume(present):
+    """has_module() answers `present` inside (a reader of an image); nested uses restore the outer answer."""
+    global _PRESENT
+    old, _PRESENT = _PRESENT, bool(present)
+    try:
+        yield
+    finally:
+        _PRESENT = old
 
 
 def collect(modules):

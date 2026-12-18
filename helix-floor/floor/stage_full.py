@@ -557,6 +557,14 @@ def fn6c_check_boot_site(im):
 
 
 def fn6c_apply_e0(e0, linfo, template=None, env=None):
+    """_fn6c_apply_e0 with the settings module's presence (the info module's variant, the filter's room) taken from the
+    image itself (settings.image_has_module), whatever this process's switches."""
+    import settings
+    with settings.assume(settings.image_has_module(Image(e0))):
+        return _fn6c_apply_e0(e0, linfo, template, env)
+
+
+def _fn6c_apply_e0(e0, linfo, template=None, env=None):
     """The locked Entry 0 (fullnam_lock.apply_e0's output) -> (Entry 0 with FN6c's ARM side, info,
     log). linfo: the lock's info (FN6a's: syms, the ids; with NAM_AFB its hold / scan0 / cens1 / getm / setm / map, and
     shadow). template: the image's Full table (fn6c_template; needed with NAM_AFB). env: the switches (os.environ by
