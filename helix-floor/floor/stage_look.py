@@ -37,6 +37,8 @@ import floor_hxf  # noqa: E402
 import hxf  # noqa: E402,F401
 import stage_main  # noqa: E402
 import look_layout  # noqa: E402
+import look_panel  # noqa: E402
+import settings  # noqa: E402
 
 M4 = os.path.join(HERE, "m4")
 MANIFEST = os.path.join(M4, "look_a.json")
@@ -209,6 +211,13 @@ def add(e0, live, p=None):
     swap(M0_START_CALL, bl(M0_START_CALL, M0_START_STOCK), bl(M0_START_CALL, m0_syms["pre"]))
     swap(M0_STOP_LITERAL, struct.pack("<I", M0_STOP_STOCK), struct.pack("<I", m0_syms["idle"] | 1))
     swap(M0_END_AT, M0_END_STOCK, bl(M0_END_AT, m0_syms["boot"]))
+    # the two switches: the settings framework's vids (settings.py), which the boot code puts on Preferences; their table
+    # entries say so (shown), for HX Edit Unbound
+    assert "fs_tab" in live, "Look A's switches need the settings module (a build with the DSP meter has it)"
+    for addr, b in settings.mark_shown(int(live["fs_tab"], 16), [s.key for s in look_panel.SETTINGS],
+                                       lambda a, n: bytes(at(a, n)[0][at(a, n)[1]:at(a, n)[1] + n])).items():
+        seg, o = at(addr, 1)
+        seg[o:o + 1] = b
     out = bytearray(e0[:0x34])
     for k, base in enumerate(bases):
         out += struct.pack("<3I", len(data[k]), base, len(out) + 12 + len(data[k])) + data[k]

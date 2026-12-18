@@ -7,13 +7,15 @@
 @ some build has set up) and ID 57 the first one (MAGIC << 20; older builds put one bit per plain ID they declared
 @ below it). Each setting is shown and stepped as a virtual ID (vid, settings.py's REGISTRY): an ID no stock record has.
 @
-@ The table at fs_tab (settings.py writes it; docs/SETTINGS.md is the format, the editor reads it too): u8 format,
-@ u8 entries, u8 entries the hooks look up (the first ones; the others are only for the install's copy), u8 0, u32 the
-@ groups this build declares, then 16 bytes an entry {u16 vid, u8 word ID, u8 lsb, u8 width, u8 flags (bit 0 a
-@ number, bits 1..5 the old ID's bit in an older build's marker 57, bit 6 copy the old ID's value without that bit,
-@ bit 7 shown on a page), u16 offset of its strings (the label "Section\nName", then the choices, each NUL ended),
-@ u16 min, u16 max, u16 default, u8 the ID it was stored at before the packs (0: none), u8 its group}, then the
-@ strings, then any page tables the build moved and the Unbound pages.
+@ The table at fs_tab (settings.py writes it; docs/SETTINGS.md gives its format, which HX Edit Unbound reads too: the
+@ module's start, fs_desc, names it): a 16-byte head {u8 format, u8 entries, u8 entries the hooks look up (the first
+@ ones; the others only carry an old value at an install), u8 Unbound pages, u32 the groups this build declares, u32
+@ fs_tab's address, u16 the strings' offset, u16 the pages' offset}, then 16 bytes an entry {u16 vid, u8 word ID,
+@ u8 lsb, u8 width, u8 flags (bit 0 a number, bits 1..5 the old ID's bit in an older build's marker 57, bit 6 copy the
+@ old ID's value without that bit, bit 7 shown on a page), u16 offset of its strings (the label "Section\nName", then
+@ the choices, each NUL ended; 0xffff none), u16 min, u16 max, u16 default, u8 the ID it was stored at before the packs
+@ (0: none), u8 its group}, then the strings, then the Unbound pages (6 u16 vids a page, a title pointer a page, the
+@ titles).
 @
 @ Trampolines (8 bytes each, ldr.w pc, [pc]) enter here; each passes any other ID on to the stock code, replaying
 @ the instructions it covers:
@@ -86,6 +88,7 @@
 .equ BOOT_LO, 0x28151320            @ the settings' boot init: its limits calls return inside it
 .equ BOOT_LEN, 0x41a
 .equ E_SIZE, 16
+.equ HEAD, 16                       @ the table's head
 .equ LOCK, 0x2808ee39               @ the GUI widget lock / unlock
 .equ UNLOCK, 0x2808ee45
 .equ SET_IMAGE, 0x2808e605          @ (image widget, picture index)
@@ -130,6 +133,9 @@
 
     .text
     .align 2
+fs_desc:                            @ the build: "SETS", then the editor's settings blob ("set" and its bin head, then
+    .word 0x53544553                @ fs_tab to the module's end): its offset in the module and its length. HX Edit
+    .word 0, 0                      @ Unbound's identify query (unbound_info.s) finds it by fs_limits' trampoline
 .thumb_func
 fs_limits:                          @ r0 the record; lr the caller
     ldr r3, [r0, #4]
@@ -179,7 +185,7 @@ lim_err:
 find:                               @ r3 a vid -> r1 its entry, or 0; uses r2, r12
     adr.w r1, fs_tab
     ldrb r2, [r1, #2]
-    adds r1, #8
+    adds r1, #HEAD
 find_next:
     cbz r2, find_none
     ldrh r12, [r1]
@@ -260,9 +266,8 @@ fnew:                               @ r0 a value in range, r1 its entry -> r0 it
 
 str_of:                             @ r1 an entry -> r0 its first string (the label); uses r2
     adr.w r0, fs_tab
-    ldrb r2, [r0, #1]
-    add.w r0, r0, r2, lsl #4
-    adds r0, #8
+    ldrh r2, [r0, #12]              @ the strings' offset
+    add r0, r2
     ldrh r2, [r1, #6]
     add r0, r2
     bx lr
@@ -502,7 +507,7 @@ keep_word:                          @ a word with the magic is carried as it is,
     ldr r8, [r4, #57 * 0x28]        @ the old marker 57
     adr.w r1, fs_tab
     ldrb r7, [r1, #1]
-    adds r1, #8
+    adds r1, #HEAD
 keep_next:                          @ r1 the entry, r7 how many left, r9 the groups
     cbz r7, keep_marker
     ldrb r6, [r1, #14]              @ the ID it was stored at before the packs
@@ -1028,4 +1033,6 @@ fs_next:                            @ where other IDs' value text goes (| 1), or
     .word 0
 fs_words:                           @ the build: IDs 57..60, {default, carried over an install (0xffffffff: none)}
     .space 32
+fs_set:                             @ the build: (pad), "set" and the bin 16 head of the blob (msgpack), right before
+    .space 8                        @ the table
 fs_tab:                             @ the build appends the table here

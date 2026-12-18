@@ -274,8 +274,8 @@ def test_same_place_in_every_build(images):
         f = fw(images, mix)
         tab = int(images[mix][1]["fs_tab"], 16)
         n = f.u.mem_read(tab + 1, 1)[0]
-        tabs[mix] = {struct.unpack_from("<H", f.u.mem_read(tab + 8 + 16 * k, 16))[0]:
-                     bytes(f.u.mem_read(tab + 8 + 16 * k, 16))[:5] for k in range(n)}
+        tabs[mix] = {struct.unpack_from("<H", f.u.mem_read(tab + S.HEAD + 16 * k, 16))[0]:
+                     bytes(f.u.mem_read(tab + S.HEAD + 16 * k, 16))[:5] for k in range(n)}
     shared = set(tabs["MI"]) & set(tabs["I"])
     assert V["ir_filter.enabled"] in shared and all(tabs["MI"][v] == tabs["I"][v] for v in shared)
     assert "0xce ir_filter.enabled" in images["I"][2] and "0xce ir_filter.enabled" in images["MI"][2]
@@ -299,3 +299,22 @@ def test_restore_global_settings(images):
     assert f.step(V["dsp_meter.paths"], 4) == 1
     f.restore()
     assert f.rec(58) == S.PACK_WORD and f.get(V["dsp_meter.paths"]) == 1 and f.rec(60) == S.MAGIC2 << 19 | 0b111
+
+
+def test_the_editors_table(images):
+    """The blob HX Edit Unbound's identify reply carries ("set"), found as the info module finds it, read back."""
+    blobs = {}
+    for mix in ("MI", "I"):
+        f = fw(images, mix)
+        blobs[mix] = S.read_blob(lambda va, n: bytes(f.u.mem_read(va, n)))
+    b = blobs["MI"]
+    assert b["format"] == S.FORMAT and b["groups"] == ["dsp_meter", "ir_filter", "look_a"]
+    assert b["pages"] == [("Unbound: DSP Meter", [0xCC, 0xCD]), ("Unbound: IR/NAM Filter", [0xCE])]
+    e = {x["vid"]: x for x in b["entries"]}
+    assert e[0xCD]["label"] == "DSP Meter\nPaths" and e[0xCD]["choices"] == ["Off", "Meters", "Numbers"]
+    assert (e[0xCD]["word"], e[0xCD]["lsb"], e[0xCD]["width"], e[0xCD]["default"]) == (58, 1, 2, 1)
+    assert e[0xCF]["label"] == "Model List\nView" and not e[0xCF]["shown"], "Look A is not in this build"
+    assert e[0xCE]["shown"] and e[0xCE]["group"] == "ir_filter"
+    i = {x["vid"]: x for x in blobs["I"]["entries"]}
+    assert blobs["I"]["pages"] == [("Unbound: IR/NAM Filter", [0xCE])] and blobs["I"]["groups"] == ["ir_filter", "look_a"]
+    assert i[0xCD]["label"] is None and not i[0xCD]["shown"] and i[0xCD]["legacy"] == 122, "the meter's: old value only"

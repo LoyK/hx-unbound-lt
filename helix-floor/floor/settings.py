@@ -415,7 +415,7 @@ SAVED = 0x281514A4                  # the settings' boot init, where it clears t
 VID_HOOKS = {0x28150828: "fs_gv", 0x28150BE8: "fs_lg", 0x28150BAC: "fs_cls", 0x28094020: "fs_lab",
              0x28150CB0: "fs_step", 0x28150930: "fs_reset"}
 FORMAT = 1                          # the table's format (docs/SETTINGS.md; HX Edit Unbound reads it)
-HEAD, E_SIZE = 8, 16
+HEAD, E_SIZE = 16, 16
 F_NUMBER, F_ANY, F_SHOWN = 1, 0x40, 0x80
 NONE = 0xFFFFFFFF
 NO_STRINGS = 0xFFFF
@@ -440,7 +440,7 @@ STOCK = {
 SYMBOLS = ("fs_limits", "fs_keep", "fs_text", "fs_saved", "fs_flag", "fs_next", "fs_tab", "fs_hilite", "fs_init7",
            "fs_paint7", "fs_show7", "fs_slot", "fs_turn", "fs_press", "fs_repaint", "fs_title", "fs_dim7", "fs_lit7",
            "fs_icons7", "fs_titles7", "fs_counts7", "fs_ub_n", "fs_ub_ids", "fs_ub_titles", "fs_ub_name", "fs_w7",
-           "fs_make7", "fs_words") + tuple(VID_HOOKS.values())
+           "fs_make7", "fs_words", "fs_desc", "fs_set") + tuple(VID_HOOKS.values())
 W7_LABEL, W7_SIZE = 0x50, 0xC0      # fs_w7: the Unbound cell's image widget at +0, its label at +0x50
 STOCK_TITLE_PTRS = (0x280C3DBC, 0x280C3DC8, 0x280C3DD4, 0x280C3DE0, 0x280C3DF0, 0x280C3DFC)   # u32[6] at 0x280c3ebc
 STOCK_COUNTS = (4, 2, 2, 1, 1, 1)   # u32[6] at COUNTS
@@ -558,12 +558,12 @@ def words(entries):
     return struct.pack("<8I", MAGIC << 20, NONE, PACK_WORD, NONE, PACK_WORD, NONE, m2, NONE)
 
 
-def table_bytes(entries, placement=None):
-    """fs_tab's bytes (docs/SETTINGS.md): the head, the entries (full ones first), the strings."""
+def table_bytes(entries, placement=None, base=0, ub=()):
+    """fs_tab's bytes (docs/SETTINGS.md): the head, the entries (full ones first), the strings, the Unbound pages (6
+    vids a page, then a title pointer a page, then the titles). base: fs_tab's address on the unit."""
     full = [e for e in entries if e.full]
     assert full == list(entries[:len(full)]), "full entries first"
     placed = {e.place.key for e, _ in (placement.slots if placement else ())}
-    head = struct.pack("<BBBBI", FORMAT, len(entries), len(full), 0, groups_mask(entries))
     out, text = [], b""
     for e in entries:
         s, p = e.setting, e.place
@@ -576,40 +576,100 @@ def table_bytes(entries, placement=None):
             text += strings(s)
         out.append(struct.pack("<HBBBBHHHHBB", p.vid, p.word, p.lsb, p.width, flags, off, s.min, s.max, s.default,
                                p.legacy, GROUPS.index(p.group)))
-    assert len(text) < NO_STRINGS
-    return head + b"".join(out) + text
-
-
-def build(entries, text_next=0, ub=None, base=0, counts=STOCK_COUNTS, placement=None):
-    """The module's bytes for `entries` (collect) and its symbols, plus "ub_pages" (and with them "ub_ids" and
-    "ub_titles", offsets). ub: unbound_pages(...); with pages there the Unbound data goes in at `base` (the module's
-    address: its titles are pointers), counts the stock categories' page counts."""
-    code, syms = load()
-    syms = dict(syms)
-    assert syms["fs_tab"] == len(code), "the table goes at the module's end"
-    c = bytearray(code)
-    struct.pack_into("<I", c, syms["fs_next"], (text_next | 1) if text_next else 0)
-    c[syms["fs_words"]:syms["fs_words"] + 32] = words(entries)
-    c += table_bytes(entries, placement)
-    c += bytes(-len(c) % 4)
-    syms["ub_pages"] = len(ub or ())
+    body = b"".join(out)
+    strs = HEAD + len(body)
+    pages = strs + len(text)
+    pages += -pages % 4
+    tail = b""
     if ub:
         ids = [i for _, page in ub for i in page]
-        syms["ub_ids"] = len(c)
-        c += struct.pack("<%dH" % len(ids), *ids)
-        c += bytes(-len(c) % 4)
+        tail = struct.pack("<%dH" % len(ids), *ids)
+        at = pages + len(tail) + 4 * len(ub)
         texts = {}
         for title, _ in ub:
             if title not in texts:
-                texts[title] = len(c)
-                c += title.encode() + b"\0"
-        c += bytes(-len(c) % 4)
-        syms["ub_titles"] = len(c)
-        c += b"".join(struct.pack("<I", base + texts[t]) for t, _ in ub)
+                texts[title] = at + sum(len(t) + 1 for t in texts)
+        tail += b"".join(struct.pack("<I", base + texts[t]) for t, _ in ub)
+        tail += b"".join(t.encode() + b"\0" for t in texts)
+    head = struct.pack("<BBBBIIHH", FORMAT, len(entries), len(full), len(ub), groups_mask(entries), base, strs, pages)
+    assert len(text) < NO_STRINGS and len(head) == HEAD
+    return head + body + text + bytes(pages - strs - len(text)) + tail
+
+
+def build(entries, text_next=0, ub=None, base=0, counts=STOCK_COUNTS, placement=None):
+    """The module's bytes for `entries` (collect) and its symbols, plus "ub_pages", "ub_ids" and "ub_titles" (offsets)
+    and "set" / "set_len", the editor's blob (fs_desc). ub: unbound_pages(...); the module goes at `base` (its titles
+    and the table's head hold addresses), counts the stock categories' page counts."""
+    code, syms = load()
+    syms = dict(syms)
+    assert syms["fs_tab"] == len(code) and syms["fs_desc"] == 0 and syms["fs_limits"] == 12, \
+        "the descriptor first, right before fs_limits (unbound_info.s finds it there), the table at the end"
+    ub = ub or []
+    c = bytearray(code)
+    struct.pack_into("<I", c, syms["fs_next"], (text_next | 1) if text_next else 0)
+    c[syms["fs_words"]:syms["fs_words"] + 32] = words(entries)
+    tab = syms["fs_tab"]
+    c += table_bytes(entries, placement, base + tab, ub)
+    c += bytes(-len(c) % 4)
+    blob = len(c) - tab
+    syms["set"], syms["set_len"] = tab - 7, blob + 7
+    c[tab - 7:tab] = b"\xa3set\xc5" + struct.pack(">H", blob)          # msgpack "set": bin 16
+    struct.pack_into("<2I", c, syms["fs_desc"] + 4, syms["set"], syms["set_len"])
+    syms["ub_pages"] = len(ub)
+    if ub:
+        _, _, _, _, _, _, _, pages = struct.unpack_from("<BBBBIIHH", c, tab)
+        syms["ub_ids"], syms["ub_titles"] = tab + pages, tab + pages + 12 * len(ub)
         struct.pack_into("<3I", c, syms["fs_ub_n"], len(ub), base + syms["ub_ids"], base + syms["ub_titles"])
         struct.pack_into("<7I", c, syms["fs_titles7"], *STOCK_TITLE_PTRS, base + syms["fs_ub_name"])
         struct.pack_into("<7I", c, syms["fs_counts7"], *counts, len(ub))
     return bytes(c), syms
+
+
+def read_blob(rd):
+    """The editor's view of a unit (or an image): rd(va, n) its bytes. Follows fs_limits' trampoline at LIMITS to the
+    module's descriptor and reads the "set" blob as HX Edit Unbound gets it in the identify reply (unbound_info.py)
+    -> {"format", "groups", "entries": [...], "pages": [(title, [vid, ...]), ...]}, or None without the module."""
+    tr = rd(LIMITS, 8)
+    if tr[:4] != tramp(0)[:4]:
+        return None
+    desc = (struct.unpack("<I", tr[4:])[0] & ~1) - 12
+    magic, off, n = struct.unpack("<3I", rd(desc, 12))
+    if magic != 0x53544553:
+        return None
+    blob = rd(desc + off, n)
+    assert blob[:5] == b"\xa3set\xc5" and struct.unpack(">H", blob[5:7])[0] == n - 7
+    t = blob[7:]
+    fmt, count, _, npages, groups, at, strs, pages = struct.unpack_from("<BBBBIIHH", t)
+    entries = []
+    for k in range(count):
+        v, word, lsb, width, flags, off, lo, hi, df, legacy, group = struct.unpack_from("<HBBBBHHHHBB", t, HEAD + E_SIZE * k)
+        texts = t[strs + off:].split(b"\0") if off != NO_STRINGS else []
+        nch = 0 if flags & F_NUMBER else hi - lo + 1
+        entries.append({"vid": v, "word": word, "lsb": lsb, "width": width, "number": bool(flags & F_NUMBER),
+                        "shown": bool(flags & F_SHOWN), "min": lo, "max": hi, "default": df, "legacy": legacy,
+                        "group": GROUPS[group] if group < len(GROUPS) else group,
+                        "label": texts[0].decode() if texts else None,
+                        "choices": [x.decode() for x in texts[1:1 + nch]] if texts else []})
+    out_pages = []
+    for p in range(npages):
+        ids = list(struct.unpack_from("<6H", t, pages + 12 * p))
+        title_at, = struct.unpack_from("<I", t, pages + 12 * npages + 4 * p)
+        out_pages.append((t[title_at - at:].split(b"\0")[0].decode(), [i for i in ids if i != EMPTY]))
+    return {"format": fmt, "groups": [g for i, g in enumerate(GROUPS) if groups >> i & 1], "entries": entries,
+            "pages": out_pages}
+
+
+def mark_shown(table_at, entries_keys, rd):
+    """{address: byte} that set the shown flag (bit 7 of +5) of the table entries with these keys (a feature that
+    places its settings itself: Look A). rd(va, n): the image's bytes; table_at: fs_tab's address (live.json)."""
+    n = rd(table_at + 1, 1)[0]
+    out = {}
+    for k in range(n):
+        e = table_at + HEAD + E_SIZE * k
+        vid_, = struct.unpack("<H", rd(e, 2))
+        if vid_ in {vid(key) for key in entries_keys}:
+            out[e + 5] = bytes([rd(e + 5, 1)[0] | F_SHOWN])
+    return out
 
 
 def tramp(target):

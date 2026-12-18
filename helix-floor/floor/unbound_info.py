@@ -5,7 +5,13 @@ HX Edit sums each block's DSP load from its own catalog, so the editor has to kn
 their costs (3600 standard, 3250 with the PAIR kernel, and later the NAM Pedal block). The reply's result is a fixed
 MessagePack map the build writes after the code:
 
-    {"fmt": 1, "blocks": [[preset id, DSP cost], ...], "feat": ["mirror", "meter", ...], "ver": 1, "mf": <4096 bytes>}
+    {"fmt": 1, "blocks": [[preset id, DSP cost], ...], "feat": ["mirror", "meter", ...], "ver": 1, "mf": <4096 bytes>,
+     "set": <the settings table> or nil}
+
+"set" is the on-unit settings' table (settings.py, docs/SETTINGS.md: every setting's vid, storage, range, label and
+choices, its page), which the code finds when the reply begins: the module that settings.py adds starts with a
+descriptor ("SETS", the blob's offset and length) right before the code fs_limits' trampoline at 0x2814ea2c jumps to.
+A build without settings sends nil. HX Edit Unbound's settings panel reads it.
 
 It is also the identify query of HX Edit Unbound's Art packs: "mf" holds the 8 sectors of the Floor's manifest
 (auto/floor_manifest.py, at 0x45fff0), read from the eMMC when the command comes. The build ends the table with the key
@@ -56,6 +62,9 @@ ENABLED = os.environ.get("NAM_UNBOUND_INFO") != "0"      # on by default; NAM_UN
 CMD = 0x4f                              # stock uses 0x53; 0x50..0x52 are the mirror's
 FORMAT = 1
 REGALL = 0x280ee594
+# The keys the module sends after the table, which the map's head counts: "mf" (its head ends the table) and "set"
+# (the settings module's blob for the editor, settings.py fs_desc; nil without one)
+TAIL_KEYS = 2
 MAX_TABLE = 200                         # the reply stays far below an editor message's size (the manifest adds 4 KB)
 MAX_TABLE_LITE = 256                    # a table whose `store` map has the kinds marker (NAM_STORE_LITE, nam_store.STORE_KINDS:
                                         # 10 B more): its own limit, so the Full store's slot stays 200. Six NAM models on one build
@@ -129,7 +138,7 @@ def table(blocks, env=None):
                     + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
-    raw = bytes([raw[0] + 1]) + raw[1:] + mf_head()
+    raw = bytes([raw[0] + TAIL_KEYS]) + raw[1:] + mf_head()
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"
     return raw
 
@@ -233,13 +242,13 @@ def unpack_table(raw):
     """The base table's bytes (table()) -> (blocks, feat names), checked to be exactly what table() builds from them:
     the map with "ver", then the "mf" head, which the map's head counts (pack's subset only)."""
     raw, tail = bytes(raw), mf_head()
-    assert raw.endswith(tail) and 0x81 <= raw[0] <= 0x8F, "the table does not end with the manifest's head"
-    data, used = unpack(bytes([raw[0] - 1]) + raw[1:-len(tail)])
+    assert raw.endswith(tail) and 0x80 + TAIL_KEYS <= raw[0] <= 0x8F, "the table does not end with the manifest's head"
+    data, used = unpack(bytes([raw[0] - TAIL_KEYS]) + raw[1:-len(tail)])
     assert used == len(raw) - len(tail) and isinstance(data, dict), "not one map"
     assert set(data) == {"fmt", "blocks", "feat", "ver"} and data["fmt"] == FORMAT and data["ver"] == VERSION, data
     blocks, feat = [tuple(b) for b in data["blocks"]], list(data["feat"])
     again = pack({"fmt": FORMAT, "blocks": [list(b) for b in blocks], "feat": feat, "ver": VERSION})
-    assert bytes([again[0] + 1]) + again[1:] + tail == raw, "the table does not round-trip"
+    assert bytes([again[0] + TAIL_KEYS]) + again[1:] + tail == raw, "the table does not round-trip"
     return blocks, feat
 
 
@@ -256,7 +265,7 @@ def table_fn6c(blocks, feat, store=None, env=None):
     if store is not None:
         data["store"] = dict(store)
     raw = pack(data)
-    raw = bytes([raw[0] + 1]) + raw[1:] + mf_head()
+    raw = bytes([raw[0] + TAIL_KEYS]) + raw[1:] + mf_head()
     assert raw[0] <= 0x8F
     limit = max_table(store)
     assert len(raw) <= limit, f"the FN6c info table is {len(raw)} bytes (its limit {limit})"
