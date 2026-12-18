@@ -2590,7 +2590,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_FULL_NOTE` | experimental | off | "Used by NAM Full" on path 2's row of Look A's home view while the engine lock holds (fullnam_lock.py's LOCKED, read only); drawing only. |  | helix-floor/floor/build_floor2.py:1113 | test_full_note.py | none yet |
 | `NAM_VIOLET` | experimental | off | NAM in violet: everything of a NAM block that the stock and Look A draw in Amp's red (and IR's pink) in violet #7F66FF instead (its dims in the stock's proportion): the … |  | helix-floor/floor/build_floor2.py:1097 | test_nam_violet.py, test_nam_rail.py | on a Floor 2026-12-17 (image eb75e2d1) and with the tab filter 2026-12-18 (c2eff10d) |
 | `HX_FLOOR_NOTE` | tool | unset | A build with NAM_FULL_NOTE=1 (or an FN6c Look A build with NOTE_FRESH=1), for test_full_note.py |  | helix-floor/floor/test_full_note.py:26 |  |  |
-| `HX_FLOOR_NAMRAIL` | tool | unset | A built SMNLFIV image with NAM_AMP_LIST=1 (Look A's NAM_RAIL parts and the amp list in it), for test_nam_rail.py |  | helix-floor/floor/test_nam_rail.py:28 |  |  |
+| `HX_FLOOR_NAMRAIL` | tool | unset | A built SMNLFIV image with NAM_AMP_LIST=1 (Look A's NAM_RAIL parts and the amp list in it), for test_nam_rail.py |  | helix-floor/floor/test_nam_rail.py:30 |  |  |
 | `HX_FLOOR_TRIAL` | tool | unset (HX_FLOOR_BUILD) | The image a RAM trial of the amp list is for, for test_amp_list_live.py |  | helix-floor/floor/test_amp_list_live.py:23 |  |  |
 <!-- END TABLE -->
 

@@ -18,8 +18,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import amp_list as al  # noqa: E402
+import settings  # noqa: E402
 import look_panel as lp  # noqa: E402
 import nam_store as NS  # noqa: E402
+FILTER_OFF = 1 << settings.registry("ir_filter.enabled").lsb     # pack word 58's filter bit set: the filter Off
 
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC  # noqa: E402
@@ -149,7 +151,9 @@ class Floor:
         for dsp in (0, 1):
             for cat in range(19):
                 self.w32(TYPE_BITS + 4 * (19 * dsp + cat), nam_bits if cat == 12 else bits)
-        self.w32(lp.PACK_AT, lp.word(grid=1))
+        # pack word 58: the grid view on; the IR/NAM slot filter (bit 3, stored inverted) Off, as Global Setting 61's
+        # zero word was before the settings packs (with it On a Blocks card's pick also moves the number: not covered here)
+        self.w32(lp.PACK_AT, lp.word(grid=1) | FILTER_OFF)
         self.store(caps)
         self.w32(VIEW + 0x40, 0)
         self.call(CTOR, VIEW, count=50_000_000)
@@ -734,7 +738,7 @@ class TestRail(unittest.TestCase):
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps)
-        f.w32(lp.PACK_AT, lp.word(grid=0))                                     # (the whole list: the list view, no tabs)
+        f.w32(lp.PACK_AT, lp.word(grid=0) | FILTER_OFF)                                     # (the whole list: the list view, no tabs)
         for mtop, chosen, want in ((24, 27, 23), (20, 27, 23), (23, 27, 23), (24, 26, 22)):
             f.open(2, 12, 2, top=7, chosen=chosen, mtop=mtop)
             self.assertEqual(self.notice(f, chosen)["mtop"], want, (mtop, chosen))
@@ -777,7 +781,7 @@ class TestRail(unittest.TestCase):
     def test_list_view_is_the_stocks(self):
         """With the grid off (the list view) the rail is the stock's: no NAM row, Amp > NAM as before"""
         f = Floor(CAPS)
-        f.w32(lp.PACK_AT, lp.word(grid=0))
+        f.w32(lp.PACK_AT, lp.word(grid=0) | FILTER_OFF)
         f.open(0, 12, 2, top=7)
         self.assertNotIn("NAM", [t for t, _, _ in f.rail()])
         f.key(DOWN)
@@ -959,7 +963,7 @@ class TestKindTabs(unittest.TestCase):
             self.assertEqual(f.full_chosen(), n - 1)
         f.call(f.places["nam_closed"])
         f.open(2, 12, 2, top=7, chosen=0, mtop=0)                   # the grid off
-        f.w32(lp.PACK_AT, lp.word(grid=0))
+        f.w32(lp.PACK_AT, lp.word(grid=0) | FILTER_OFF)
         f.cur = lst[1][0x29]
         f.call(f.places["nam_open"])
         self.assertEqual(f.state()["chosen"], 0)
@@ -1100,7 +1104,7 @@ class TestUnitKinds(unittest.TestCase):
     def test_list_view_whole_list(self):
         """The list view (grid off): the stock's whole list, no part"""
         f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
-        f.w32(lp.PACK_AT, lp.word(grid=0))
+        f.w32(lp.PACK_AT, lp.word(grid=0) | FILTER_OFF)
         f.open(2, 12, 2, top=7, chosen=3)
         self.assertEqual((f.window(), len(f.nam_list())), (None, 27))
         s = f.key(DOWN)
