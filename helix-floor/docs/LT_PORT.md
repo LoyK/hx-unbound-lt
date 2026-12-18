@@ -74,14 +74,67 @@ Load-bearing unknowns (device-side, cannot be settled from the images):
    allocator on the LT's Entry 2 copy, the store modules' other firmware
    calls) each need LT twins; none were located in Phase 3.
 
-Device probing needed later (read-only first, editor closed, recovery stock
-file at hand): read the card struct's sector count through the poke/RAM-run
-stub (as `auto/floor_emmc.py` does on Floor, with LT READ `0x1000504c`);
-scan-read (never write) the candidate ranges — `0x3b7607`, the gap around
-`0x3c0000`, `0x400000`, `0x45fff0` — and record blank (all-0x00/all-0xff) vs
-content hash; only then write a manifest-sized probe to `0x45fff0`, read it
-back through the firmware read, and clear it. Until then the LT 0x4f sends
-no `mf` and there is no 0x13 store on LT.
+The probe itself is now built (below, “Screen mirror / poke channel” and
+`auto/floor_emmc_lt.py`). What it still cannot settle statically, and what
+gates the next step, is exactly unknowns 1–2 above, answered on the device:
+
+**Device-side run order (read-only; do not skip steps):**
+
+1. Install the LT plain+mirror image (`Helix_LT_v3.80.0_NAM2_INFO_MIRROR.hxf`,
+   MD5 `71cf4b532c92d60fc87cf8189df653fc`) with Line 6 Updater in Offline
+   Mode. First confirm the unit and the mirror work (screen in HX Edit
+   Unbound / `auto/floor_mirror.py`) and that stock recovery works
+   (footswitches 6+12 at power-on, then the stock LT file) **before**
+   trusting any probe result. HX Edit closed (or the HX_LINK bridge).
+2. `python auto/floor_emmc_lt.py sectorcount` — expect a count ≥ `0x45fff8`
+   (the manifest must be inside the card). Abort the store plan if smaller.
+   The tool first refuses unless the SDRAM window's top 64 KB still holds
+   the boot pattern; a refusal means stop and rethink the window, not retry.
+3. `python auto/floor_emmc_lt.py scan` — defaults `0x3b7606` (control: the
+   last partition sector, expect DATA), `0x3b7607`, `0x3c0000`, `0x400000`,
+   `0x45fff0`, 64 sectors each, blank-00/blank-ff/DATA with MD5. Also scan
+   neighbours the results suggest (e.g. `0x3c8100`, sectors just below
+   `0x400000`) before concluding any range is unused.
+4. Only if 2–3 show the card large enough and the candidate ranges blank:
+   a manifest-sized write probe (a separate, reviewed step — not in this
+   tool): write 8 sectors at `0x45fff0`, read them back through READ, then
+   clear them. Only after that, enable `mf` in the LT 0x4f and consider the
+   0x13 store retarget (unknown 3 remains either way).
+
+Until a write probe is reviewed and run, the LT 0x4f sends no `mf` and
+there is no 0x13 store on LT.
+
+## Screen mirror / poke channel for LT (built)
+
+`screen_mirror.py` LT variant (`m4/floor_mirror_lt.bin`, same size/symbols as
+the Floor's; Floor binary byte-identical): registers 0x52 (mirror), 0x51
+(remote input) and 0x50 (peek/poke, `fm_peekset` incl. the live poke). LT
+twins, all by exact pattern/semantics in stock LT Entry 0: the editor cluster
+as 0x4f's (REGALL `0x280eeb3c` +0x5a8, REGISTER `0x280ee744`, WRITER/PREFIX_LEN/
+PREFIX `0x280edb18/3c/60`, RESET `0x280edb84`, REPLY_HEAD `0x280edbc8`,
+REGALL_A/B `0x280f0ad0/0x280f074c`, LOCK/UNLOCK `0x10089128/0x10089148`);
+POST `0x2808b4fc` (exact 8-byte pattern `f8b505461148124e`, unique);
+CLOCK `0x10009bec` (exact pattern, `movs r0,#1; b.w` timer read);
+SLEEP `0x100896fc` (seg1 −0x20, exact pattern); FB0 `0x285accd8` (the caller
+of the seg0 LCD init at `0x10003360` via its PLT slot: struct field +0x54,
+with 800×480 in the same struct). Not built for LT: the spy variant
+(POST_A/POST_B literals unproven; `NAM_MIRROR_SPY` is refused under `--lt`).
+LT unicorn test (`test_screen_mirror.py` under `NAM_LT=1`) passes: registration,
+frames, peek window, live poke, remote input.
+
+`auto/floor_emmc_lt.py` is the read-only probe above: LT PID `0x424A` through
+a shared `hx_ctl.HxCtl` into the unchanged `floor_poke`/`floor_peek` (byte-by-byte
+poke, no bulk/live.json needed), LT READ `0x1000504c`, card struct `0x10080000`.
+Window SDRAM `0x29F00000..0x29F60000` (stub `0x29F02000`, buffer `0x29F20000`):
+no live literal in stock LT Entry 0 points into it (word-aligned scan; the
+hits are data coincidences), the plain LT builds allocate nothing there, and
+the tool runtime-refuses unless the never-written top 64 KB
+(`0x29F50000..0x29F60000`) still holds the boot pattern. `sectorcount` copies
+card+0x250 into the buffer with a stub (peek windows reach SDRAM only; the
+card struct is in local SRAM). There is no write function and no eMMC write
+address in the tool (tested). Offline tests: `tests/test_lt_emmc_probe.py`
+(fake poke/peek over a fake card: sectorcount, read, scan classes, past-end
+error, dirty-window refusal, no-write-path).
 
 ## Phase 4: settings / Look A inventory (nothing implemented)
 
@@ -118,9 +171,7 @@ LT seg1 end `0x1008BA18`: plausibly −0x20, unproven), and per-layout
 prebuilt modules keyed to Floor layouts. Effort: large; depends on the meter
 retarget.
 
-Adjacent, not in Phase 4 scope: `screen_mirror` uses exactly the editor
-cluster whose LT twins Phase 1 proved (`m4/screen_mirror.s` literals are the
-same REGISTER/WRITER/REGALL set), so its retarget looks like pure address
-substitution; it was not implemented because the plain LT build does not
-need it. `fn1_*` (NAM Full facts, 11 literals) twins are not located and
-Full is out of scope for the LT plain build.
+Adjacent, since built: `screen_mirror`'s LT retarget (see “Screen mirror /
+poke channel” above; spy variant excluded). `fn1_*` (NAM Full facts,
+11 literals) twins are not located and Full is out of scope for the LT
+plain build.
