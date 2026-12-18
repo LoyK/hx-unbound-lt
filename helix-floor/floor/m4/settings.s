@@ -1,6 +1,6 @@
 @ settings.s: on-unit settings for features (settings.py declares them; docs/SETTINGS.md is the how-to).
 @
-@ Storage. Every setting is a field of a pack word: the main-store values of IDs 58 and 59 (bit 31 0, bits 30..27 the
+@ Storage. Every setting is a field of a pack word: the main-store values of the IDs in fs_ids but 57 and 60 (bit 31 0, bits 30..27 the
 @ magic 0xA, 27 data bits). A field holds (value - min) XOR (default - min), so a word of zeros under the magic is every
 @ setting at its default. A word without the magic, or a field whose value falls outside min..max, reads as the
 @ default. ID 60 is the second marker (bits 30..19 MAGIC2, bits 18..0 one per feature group: the groups whose fields
@@ -20,7 +20,7 @@
 @ Trampolines (8 bytes each, ldr.w pc, [pc]) enter here; each passes any other ID on to the stock code, replaying
 @ the instructions it covers:
 @ - fs_limits over the limits function 0x2814ea2c (r0 = a 40-byte record, ID at +4), which the boot and "Restore
-@   Global Settings" call for every record: IDs 57..60 become int records 0..0x7fffffff whose default is their word's
+@   Global Settings" call for every record: the IDs of fs_ids become int records 0..0x7fffffff whose default is their word's
 @   default (fs_words); on the boot after a firmware install the word fs_keep carried over goes in instead (fs_flag).
 @ - fs_saved over 0x281514a4, the end of the settings' boot init, where it clears the main store's state: after that
 @   clear, when a carried word went in, it marks the store for saving (the dirty bytes, as the stock setter does).
@@ -88,6 +88,7 @@
 .equ BOOT_LO, 0x28151320            @ the settings' boot init: its limits calls return inside it
 .equ BOOT_LEN, 0x41a
 .equ E_SIZE, 16
+.equ IDS, 15                       @ how many IDs fs_ids has (with its padding 16 bytes, then fs_words)
 .equ HEAD, 16                       @ the table's head
 .equ LOCK, 0x2808ee39               @ the GUI widget lock / unlock
 .equ UNLOCK, 0x2808ee45
@@ -138,13 +139,10 @@ fs_desc:                            @ the build: "SETS", then the editor's setti
     .word 0, 0                      @ Unbound's identify query (unbound_info.s) finds it by fs_limits' trampoline
 .thumb_func
 fs_limits:                          @ r0 the record; lr the caller
-    ldr r3, [r0, #4]
-    subs r3, #57
-    cmp r3, #3
-    bhi lim_stock                   @ (unsigned: IDs 57..60 only)
     push {r4, r5, lr}
-    adr.w r1, fs_words
-    add.w r1, r1, r3, lsl #3        @ {default, carried} a word
+    ldr r3, [r0, #4]
+    bl word_of                      @ {default, carried} of a marker or a pack word
+    cbz r1, lim_stock
     movs r2, #2                     @ an int
     strb r2, [r0, #8]
     strb r2, [r0, #0x10]
@@ -175,12 +173,29 @@ lim_done:
     movs r0, #0
     pop {r4, r5, pc}
 lim_stock:
+    pop {r4, r5, lr}
     ldr r3, [r0, #4]                @ the two instructions the trampoline covers
     cmp.w r3, #0x17e
     bge lim_err
     ldr pc, =LIMITS_REST
 lim_err:
     ldr pc, =LIMITS_ERR
+
+word_of:                            @ r3 an ID -> r1 its {default, carried} in fs_words, or 0; uses r2, r12
+    adr.w r1, fs_ids
+    movs r2, #IDS - 1
+word_next:
+    ldrb.w r12, [r1, r2]
+    cmp r12, r3
+    beq word_found
+    subs r2, #1
+    bpl word_next
+    movs r1, #0
+    bx lr
+word_found:
+    add.w r1, r1, r2, lsl #3
+    adds r1, #16
+    bx lr
 
 find:                               @ r3 a vid -> r1 its entry, or 0; uses r2, r12
     adr.w r1, fs_tab
@@ -483,11 +498,13 @@ fs_keep:                            @ the Globals reset's start (no arguments)
     cmp r0, #0
     blt keep_go
     ldr r4, =RECORDS + 0xc          @ (a file the reader can't parse leaves the records zero from boot: no magic)
-    adr.w r5, fs_words + 12         @ 58's carried word, then 59's (8 bytes on)
-    movs r6, #58
+    adr.w r5, fs_words + 12         @ 58's carried word, then the next ID's (8 bytes on; 60, marker 2, is set below)
+    adr.w r3, fs_ids
+    movs r6, #1
 keep_word:                          @ a word with the magic is carried as it is, else the defaults
+    ldrb r1, [r3, r6]
     movs r0, #0x28
-    mla r0, r6, r0, r4
+    mla r0, r1, r0, r4
     ldr r0, [r0]
     lsrs r1, r0, #27
     cmp r1, #PACK
@@ -495,7 +512,7 @@ keep_word:                          @ a word with the magic is carried as it is,
     movne r0, #PACK_WORD
     str r0, [r5], #8
     adds r6, #1
-    cmp r6, #60
+    cmp r6, #IDS
     bne keep_word
     ldr r0, [r4, #60 * 0x28]        @ the old marker 2: its groups, or none
     lsrs r1, r0, #19
@@ -908,10 +925,12 @@ press_ub:
 
 .thumb_func
 fs_repaint:                         @ 0x280c3200, a setting changed: r3 the category, r4 the panel, r5 the ID
-    cmp r5, #58
-    beq rep_pack
-    cmp r5, #59
-    beq rep_pack
+    push {r0, r1, r2, r3, lr}
+    mov r3, r5
+    bl word_of
+    cmp r1, #0
+    pop.w {r0, r1, r2, r3, lr}
+    bne rep_pack                    @ (a marker: no slot shows a vid of it)
     cmp r3, #UB
     beq rep_ub
     bhi rep_none
@@ -1026,8 +1045,11 @@ fs_flag:                            @ 1 once a value carried over an install wen
     .word 0
 fs_next:                            @ where other IDs' value text goes (| 1), or 0: the stock code
     .word 0
-fs_words:                           @ the build: IDs 57..60, {default, carried over an install (0xffffffff: none)}
-    .space 32
+fs_ids:                             @ marker 57, the first two pack words, marker 2, then the other pack words in the
+    .byte 57, 58, 59, 60, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132    @ storage order (settings.WORD_IDS)
+    .align 2
+fs_words:                           @ the build: by fs_ids, {default, carried over an install (0xffffffff: none)}
+    .space 8 * IDS
 fs_set:                             @ the build: (pad), "set" and the bin 16 head of the blob (msgpack), right before
     .space 8                        @ the table
 fs_tab:                             @ the build appends the table here

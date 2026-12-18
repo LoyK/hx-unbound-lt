@@ -103,20 +103,25 @@ def full(entries):
 def test_registry_lines():
     """The committed lines: their storage, vid and slot never move; each value has its own bits of a pack word."""
     assert [(p.key, p.word, p.lsb, p.width, p.vid, p.slot, p.legacy) for p in S.REGISTRY] == LINES
-    assert S.PACK_WORDS == (58, 59) and S.MARKER_ID == 57 and S.MARKER2_ID == 60
+    assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
+    assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
     assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0]
     assert S.next_place(2) == (58, 6, 0xD1), "a new setting: the next free bits and vid"
     assert S.next_place(22) == (59, 0, 0xD1), "the next word when it does not fit"
-    assert raises(lambda: S.next_place(28)), "no room: the other IDs are not taken"
+    assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
+    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 6 if w == 58 else 0, 21 if w == 58 else 27, 0x180 + w, None)
+                                 for w in S.PACK_WORDS)
+    assert S.next_place(1, full_up[:7]) == (62, 0, 0xD1), "past word 59: the next ID in the storage order"
+    assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
 
 
 def test_marker():
     """Marker 57 is the magic alone; marker 2 (ID 60) has one bit per group the build sets up."""
     e = S.collect([module(True, FILTER)])
     assert S.groups_mask(e) == 0b110, "the filter and Look A (in every build with settings)"
-    assert struct.unpack("<8I", S.words(e)) == (0x5E7 << 20, S.NONE, S.PACK_WORD, S.NONE, S.PACK_WORD, S.NONE,
-                                                0x5E8 << 19 | 0b110, S.NONE)
+    want = {57: 0x5E7 << 20, 60: 0x5E8 << 19 | 0b110}
+    assert struct.unpack("<30I", S.words(e)) == tuple(x for i in S.WORD_IDS for x in (want.get(i, S.PACK_WORD), S.NONE))
     assert S.PACK_WORD == 0x50000000
 
 
@@ -166,7 +171,7 @@ def test_registry_rules():
     base = S.Place("ir_filter.x", "ir_filter", 58, 10, 2, 0xD1, 1)
     S.check_registry(S.REGISTRY + (base,))
     for why, change in (("not a pack word", dict(word=56)), ("the marker", dict(word=57)),
-                        ("the second marker", dict(word=60)), ("the metronome's", dict(word=62)),
+                        ("the second marker", dict(word=60)), ("no spare ID", dict(word=64)),
                         ("a shipped ID", dict(word=74)), ("Look A's shipped ID", dict(word=118)),
                         ("past bit 26", dict(lsb=26)), ("no bits", dict(width=0)), ("overlaps", dict(lsb=0)),
                         ("a taken vid", dict(vid=0xCC)), ("not a vid", dict(vid=73)),

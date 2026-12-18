@@ -30,20 +30,20 @@ import subprocess
 import sys
 import tempfile
 
-# The main-store IDs the framework stores in, in the order they are taken (fixed: never reorder, append only). The pack
-# words come first; the metronome's eleven IDs are reserved for it and not used here; the IDs settings were shipped on
-# before the packs come last, and the build stops before it takes one (the owner decides then). A freed shipped ID is
-# never used again as a plain setting.
-PACK_WORDS = (58, 59)
-RESERVED_IDS = (62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)     # the metronome's (wip/metronome-*)
+# The main-store IDs the framework stores in, in the order they are taken (fixed: never reorder, append only): the pack
+# words, all carried by m4/settings.s in every build with the module (with or without a setting in them yet, so a build
+# keeps what a later one stores there), then the IDs settings were shipped on before the packs, where the build stops
+# (the owner decides then; m4/settings.s does not carry them). A freed shipped ID is never used again as a plain setting.
+PACK_WORDS = (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
 SHIPPED_IDS = (61, 74, 122, 118, 119)
-STORAGE_ORDER = PACK_WORDS + RESERVED_IDS + SHIPPED_IDS
+STORAGE_ORDER = PACK_WORDS + SHIPPED_IDS
 MARKER_ID = 57                      # marker 57: MAGIC << 20 (older builds: one bit per plain ID they declared, POOL)
 MARKER2_ID = 60                     # marker 2: MAGIC2 << 19 | one bit per group (GROUPS) a build has set up (a record;
 #                                     the copy at an install goes by the pack word's magic alone)
+WORD_IDS = (MARKER_ID, *PACK_WORDS[:2], MARKER2_ID, *PACK_WORDS[2:])       # m4/settings.s: fs_ids, the IDs it carries
 MAGIC, MAGIC2 = 0x5E7, 0x5E8
 # The main-store IDs the framework itself holds (docs/settings_list.json lists them as ours)
-IDS = {57: "settings.marker", 58: "settings.pack_58", 59: "settings.pack_59", 60: "settings.marker2"}
+IDS = {MARKER_ID: "settings.marker", MARKER2_ID: "settings.marker2", **{w: f"settings.pack_{w}" for w in PACK_WORDS}}
 PACK, PACK_LSB, DATA_BITS = 0xA, 27, 27     # a pack word: bit 31 0, bits 30..27 PACK, 27 data bits
 PACK_WORD = PACK << PACK_LSB        # every field at its default
 GROUP_BITS = 19
@@ -155,7 +155,7 @@ def vids():
 
 def next_place(width, places=REGISTRY):
     """(word, lsb, vid) for a new registry line of `width` bits: the first free bits in the storage order and the next
-    vid. Raises past the pack words: the metronome's IDs are reserved, and the shipped IDs are the owner's to give."""
+    vid. Raises past the pack words: the shipped IDs are the owner's to give."""
     used = {w: 0 for w in PACK_WORDS}
     for p in places:
         used[p.word] = max(used[p.word], p.lsb + p.width)
@@ -164,9 +164,8 @@ def next_place(width, places=REGISTRY):
     for w in PACK_WORDS:
         if used[w] + width <= DATA_BITS:
             return w, used[w], v
-    raise ValueError(f"no room for {width} bits in the pack words {PACK_WORDS}: the next IDs in the storage order are "
-                     f"the metronome's, {RESERVED_IDS} (reserved for it, not used here), then the shipped IDs "
-                     f"{SHIPPED_IDS}. STOP: taking a shipped ID is the owner's decision.")
+    raise ValueError(f"no room for {width} bits in the pack words {PACK_WORDS}: next in the storage order are the shipped "
+                     f"IDs {SHIPPED_IDS}. STOP: taking a shipped ID is the owner's decision.")
 
 
 def check_registry(places=REGISTRY):
@@ -178,8 +177,6 @@ def check_registry(places=REGISTRY):
         def bad(why):
             raise ValueError(f"REGISTRY {p.key!r}: {why}")
         if p.word not in PACK_WORDS:
-            if p.word in RESERVED_IDS:
-                bad(f"ID {p.word} is reserved for the metronome")
             if p.word in SHIPPED_IDS:
                 bad(f"ID {p.word} was shipped as a plain setting. STOP: taking a shipped ID is the owner's decision")
             bad(f"ID {p.word} is not a pack word {PACK_WORDS}")
@@ -472,7 +469,7 @@ STOCK = {
 SYMBOLS = ("fs_limits", "fs_keep", "fs_text", "fs_saved", "fs_flag", "fs_next", "fs_tab", "fs_hilite", "fs_init7",
            "fs_paint7", "fs_show7", "fs_slot", "fs_turn", "fs_press", "fs_repaint", "fs_title", "fs_dim7", "fs_lit7",
            "fs_icons7", "fs_titles7", "fs_counts7", "fs_ub_n", "fs_ub_ids", "fs_ub_titles", "fs_ub_name", "fs_w7",
-           "fs_make7", "fs_words", "fs_desc", "fs_set") + tuple(VID_HOOKS.values())
+           "fs_make7", "fs_ids", "fs_words", "fs_desc", "fs_set") + tuple(VID_HOOKS.values())
 W7_LABEL, W7_SIZE = 0x50, 0xC0      # fs_w7: the Unbound cell's image widget at +0, its label at +0x50
 STOCK_TITLE_PTRS = (0x280C3DBC, 0x280C3DC8, 0x280C3DD4, 0x280C3DE0, 0x280C3DF0, 0x280C3DFC)   # u32[6] at 0x280c3ebc
 STOCK_COUNTS = (4, 2, 2, 1, 1, 1)   # u32[6] at COUNTS
@@ -585,9 +582,9 @@ def groups_mask(entries):
 
 
 def words(entries):
-    """fs_words: IDs 57..60, each {default, carried (NONE)}."""
+    """fs_words: the IDs of WORD_IDS, each {default, carried (NONE)}."""
     m2 = MAGIC2 << 19 | groups_mask(entries)
-    return struct.pack("<8I", MAGIC << 20, NONE, PACK_WORD, NONE, PACK_WORD, NONE, m2, NONE)
+    return b"".join(struct.pack("<2I", {MARKER_ID: MAGIC << 20, MARKER2_ID: m2}.get(i, PACK_WORD), NONE) for i in WORD_IDS)
 
 
 def table_bytes(entries, placement=None, base=0, ub=()):
@@ -639,7 +636,8 @@ def build(entries, text_next=0, ub=None, base=0, counts=STOCK_COUNTS, placement=
     ub = ub or []
     c = bytearray(code)
     struct.pack_into("<I", c, syms["fs_next"], (text_next | 1) if text_next else 0)
-    c[syms["fs_words"]:syms["fs_words"] + 32] = words(entries)
+    assert bytes(c[syms["fs_ids"]:syms["fs_ids"] + len(WORD_IDS)]) == bytes(WORD_IDS) and syms["fs_words"] == syms["fs_ids"] + 16, "m4/settings.s: fs_ids"
+    c[syms["fs_words"]:syms["fs_words"] + 8 * len(WORD_IDS)] = words(entries)
     tab = syms["fs_tab"]
     c += table_bytes(entries, placement, base + tab, ub)
     c += bytes(-len(c) % 4)

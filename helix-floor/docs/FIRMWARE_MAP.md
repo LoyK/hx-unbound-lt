@@ -1754,7 +1754,7 @@ defaults on savedadodo's Floor after installing Look A, though no source proves 
 | 58, 59 | pack words: the features' settings as bit fields | settings module |
 | 60 | marker 2: `0x5E8 << 19` plus a bit per feature group a build has set up | settings module |
 | 61, 74, 118, 119, 122 | older builds' plain values, copied into the pack words once at an install; never a setting again | settings module |
-| 62, 63, 120, 121, 123..125, 129..132 | nothing; reserved for the metronome | none |
+| 62, 63, 120, 121, 123..125, 129..132 | the next pack words, in this order: the magic and no setting yet | settings module |
 
 The settings themselves, all fields of word 58:
 
@@ -1772,8 +1772,8 @@ Spare IDs were established by a scan of the stock image made for this map on 202
 loads, the setter table; the scripts are kept with the research notes, not in the repository): an ID counts as spare if both its labels are empty, no stock code loads it as an immediate before calling
 one of the five accessors, and the setter takes its plain path. That leaves 20 IDs: 57..63, 74, 118..125, 129..132
 [stock]. The scan cannot see an ID computed at run time, and the save and restore code touches every record by design,
-so "spare" means "no stock feature found that uses it", not proof. Of the 20, the settings module uses 57..60, keeps 61, 74, 118, 119 and 122 unused and
-reserves the other eleven for the metronome: none is free for a feature, which takes a field of a pack word instead.
+so "spare" means "no stock feature found that uses it", not proof. Of the 20, the settings module uses 57..60 and, as
+pack words, the other eleven, and keeps 61, 74, 118, 119 and 122 unused: none is free for a feature, which takes a field of a pack word instead.
 
 <!-- TABLE: settings -->
 | ID | Name | Owner | Status | Values | Stored | Sure |
@@ -1787,32 +1787,32 @@ reserves the other eleven for the metronome: none is free for a feature, which t
 | 60 | settings.marker2 | settings | main | 0x5E8 << 19 plus one bit per feature group a build has set up (dsp_meter, ir_filter, look_a); on no page | main store, value u32 at 0x284e8a18 | code |
 | 61 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a40 | stock |
 | 61 | (unused: older builds' ir_filter.enabled) | settings | main | an older build's plain value of ir_filter.enabled (vid 0xCE), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e8a40 | code |
-| 62 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 5 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e8a68 (settings.value_addr) | code |
-| 62 |  | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a68 | stock |
-| 63 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 6 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e8a90 (settings.value_addr) | code |
-| 63 |  | none | free | type 2, 0..100 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a90 | stock |
+| 62 | pack word 62 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e8a68 | code |
+| 62 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a68 | stock |
+| 63 | pack word 63 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e8a90 | code |
+| 63 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..100 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a90 | stock |
 | 74 | (unused: older builds' dsp_meter.blocks) | settings | main | an older build's plain value of dsp_meter.blocks (vid 0xCC), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e8c48 | code |
 | 118 | (unused: older builds' look_a.model_list_view) | settings | main | an older build's plain value of look_a.model_list_view (vid 0xCF), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e9328 | code |
 | 119 | (unused: older builds' look_a.name_entry) | settings | main | an older build's plain value of look_a.name_entry (vid 0xD0), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e9350 | code |
-| 120 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 10 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9378 (settings.value_addr) | code |
-| 120 |  | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9378 | stock |
-| 121 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 11 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e93a0 (settings.value_addr) | code |
-| 121 |  | none | free | type 2, 0..14 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e93a0 | stock |
+| 120 | pack word 120 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9378 | code |
+| 120 | (stock: unused; ours, the 'main' row below) | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9378 | stock |
+| 121 | pack word 121 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e93a0 | code |
+| 121 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..14 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e93a0 | stock |
 | 122 | (unused: older builds' dsp_meter.paths) | settings | main | an older build's plain value of dsp_meter.paths (vid 0xCD), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e93c8 | code |
-| 123 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 13 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e93f0 (settings.value_addr) | code |
-| 123 |  | none | free | type 3, -14..12 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e93f0 | stock |
-| 124 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 14 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9418 (settings.value_addr) | code |
-| 124 |  | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9418 | stock |
-| 125 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 15 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9440 (settings.value_addr) | code |
-| 125 |  | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9440 | stock |
-| 129 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 16 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e94e0 (settings.value_addr) | code |
-| 129 |  | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e94e0 | stock |
-| 130 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 17 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9508 (settings.value_addr) | code |
-| 130 |  | none | free | type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9508 | stock |
-| 131 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 18 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9530 (settings.value_addr) | code |
-| 131 |  | none | free | type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9530 | stock |
-| 132 | (POOL reserve, unassigned) | pr-38 | open-pr | in POOL (bit 19 of the marker); not in IDS; PR #38 SETTINGS.md lists it free | main store, value u32 at 0x284e9558 (settings.value_addr) | code |
-| 132 |  | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9558 | stock |
+| 123 | pack word 123 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e93f0 | code |
+| 123 | (stock: unused; ours, the 'main' row below) | none | free | type 3, -14..12 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e93f0 | stock |
+| 124 | pack word 124 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9418 | code |
+| 124 | (stock: unused; ours, the 'main' row below) | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9418 | stock |
+| 125 | pack word 125 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9440 | code |
+| 125 | (stock: unused; ours, the 'main' row below) | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9440 | stock |
+| 129 | pack word 129 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e94e0 | code |
+| 129 | (stock: unused; ours, the 'main' row below) | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e94e0 | stock |
+| 130 | pack word 130 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9508 | code |
+| 130 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9508 | stock |
+| 131 | pack word 131 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9530 | code |
+| 131 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9530 | stock |
+| 132 | pack word 132 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e9558 | code |
+| 132 | (stock: unused; ours, the 'main' row below) | none | free | type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e9558 | stock |
 | 204 | dsp_meter.blocks (vid 0xCC) | dsp-meter | main | 0 = On, 1 = Off (default 1) | field of pack word 58: lsb 0, width 1; no store of its own | code |
 | 205 | dsp_meter.paths (vid 0xCD) | dsp-meter | main | 0 = Off, 1 = Meters, 2 = Numbers (default 1) | field of pack word 58: lsb 1, width 2; no store of its own | code |
 | 206 | ir_filter.enabled (vid 0xCE) | ir-filter | main | 0 = Off, 1 = On (default 1) | field of pack word 58: lsb 3, width 1; no store of its own | code |

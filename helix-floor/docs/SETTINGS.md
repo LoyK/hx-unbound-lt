@@ -17,7 +17,8 @@ below). The joystick moves on that grid with or without Look A.
 
 ## How a setting is stored and shown
 
-- **Storage.** Two spare main-store IDs, 58 and 59, are *pack words*: bit 31 is 0, bits 30..27 are `0b1010` (the
+- **Storage.** Thirteen spare main-store IDs (58, 59, 62, 63, 120, 121, 123..125 and 129..132) are *pack words*:
+  bit 31 is 0, bits 30..27 are `0b1010` (the
   magic), and bits 26..0 hold the settings' fields. A field holds `(value - min) XOR (default - min)`, so a word with
   every field 0 is every setting at its default (`settings.PACK_WORD`, 0x50000000). A word without the magic reads as
   all defaults, and a field above its max reads as its default.
@@ -45,10 +46,14 @@ stores a setting in the same bits, shows it under the same vid, on the same page
 | `look_a.model_list_view` | 0xCF | 58 | 4 | 1 | Preferences page 2, slot 5 (Look A's boot code puts it there) | 118 |
 | `look_a.name_entry` | 0xD0 | 58 | 5 | 1 | Preferences page 2, slot 6 (likewise) | 119 |
 
-Storage is taken in a fixed order: the pack words 58 and 59 (54 bits); then the metronome's IDs (62, 63, 120, 121, 123,
-124, 125, 129, 130, 131, 132), which are reserved for it and never used here; then the IDs settings were stored at
-before the packs (61, 74, 122, 118, 119). `next_place` stops the build before it takes one of those: that is the
-owner's decision. A freed ID is never used again as a plain setting.
+Storage is taken in a fixed order: the pack words 58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131 and 132 (351
+bits), then the IDs settings were stored at before the packs (61, 74, 122, 118, 119). Every build with the module gives
+all thirteen words their limits, carries them over an install and repaints their vids, whether or not it has a setting
+in them, so going back to an earlier build with the packs keeps what a later one stored. A new setting therefore needs
+no change to `m4/settings.s`: a registry line and a declaration are enough.
+`next_place` and `check_registry` stop the build before the last five, which the module does not carry: using them is the
+owner's decision. A freed ID is never used again as a plain setting. HX Edit's backup leaves out 118..125 and 132
+(GLOBAL_SETTINGS.md), so a setting in one of those words would not be in a backup; 62, 63 and 129..131 are in it.
 
 Pages: the Unbound pages come in the groups' fixed order (`GROUPS`), each setting in its fixed slot. A build without a
 feature leaves its page out (no blank page) and leaves its bits alone.
@@ -170,6 +175,7 @@ small by reading right before each write, and reads back after it.
   fit below Look A's place. With NAM Full or the NAM capture store (a builder mix with C or F) the module goes in the
   tables' hole instead (`stage_full.settings_place` with NAM Full, `stage_store.settings_room` with the store alone):
   its room is reserved from the hole's top, right below the editor info module's room.
+- **Next setting:** word 58 has 21 bits left, then 59 comes next (`next_place` gives the place).
 
 ## Worked example: the DSP meter (`NAM_DSP_METER=1`)
 
@@ -214,7 +220,7 @@ settle. The class table keeps updating either way, so turning the switch back On
 
 | Site | Hook | What it does |
 |---|---|---|
-| `0x2814ea2c` limits function | `fs_limits` | IDs 57..60: the markers and pack words (their defaults, or the carried values on the boot after an install). The module's descriptor for the editor sits right before it |
+| `0x2814ea2c` limits function | `fs_limits` | the markers (57, 60) and the pack words (their defaults, or the carried values on the boot after an install). The module's descriptor for the editor sits right before it |
 | `0x28150828`, `0x28150be8`, `0x28150bac`, `0x28094020`, `0x28150cb0`, `0x28150930` (value, limits, class, long label, step, reset) | `fs_gv`, `fs_lg`, `fs_cls`, `fs_lab`, `fs_step`, `fs_reset` | a vid: its field of the pack word, its range and default, its label; the step and reset write the whole word through the stock setter (which posts the word's ID). Other IDs go to the stock code |
 | `0x280fa758` Global Settings reset | `fs_keep` | on an install's boot (state 0x100), reads the settings file first: carries the pack words, copies an older build's plain values once |
 | `0x281514a4` end of the settings' boot init | `fs_saved` | after the stock clear of the store's state: marks it for saving when a value was carried over |

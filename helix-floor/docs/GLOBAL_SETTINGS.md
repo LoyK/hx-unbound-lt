@@ -18,7 +18,7 @@ python helix-floor/scripts/settings_list.py stock STOCK.hxf       # the list aga
 ## In short
 
 - Reading and writing the Floor's settings needs **no firmware change**. Stock firmware has a command to read one
-  setting, one to write one, one to read all and one to write all, and they reach our settings too (the pack words 58 and 59:
+  setting, one to write one, one to read all and one to write all, and they reach our settings too (the pack words:
   change one setting with a read-modify-write of its field, [SETTINGS.md](SETTINGS.md#hx-edit-unbound)).
 - To change a setting, send **command 25** (write one). It goes through the same routine as the Floor's own knobs.
   Never write the value into memory.
@@ -226,7 +226,7 @@ firmware install on record; which step of an install sets it has not been traced
 
 ## Our settings
 
-On stock firmware these IDs are unused. Our settings themselves are bit fields of 58 and 59, shown under virtual IDs
+On stock firmware these IDs are unused. Our settings themselves are bit fields of the pack words, taken in SETTINGS.md's order, shown under virtual IDs
 ([SETTINGS.md](SETTINGS.md)). Older builds stored them at 61, 74, 118, 119 and 122; an install copies those once, and
 the IDs are not used again.
 
@@ -237,6 +237,17 @@ the IDs are not used again.
 | 58 | (settings pack word 58) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal1Max` |
 | 59 | (settings pack word 59) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal2Min` |
 | 60 | (the settings' second marker) | 0x5E8 << 19, plus a bit for each feature group a build has set up | 0x2F400000 + the build's groups | no | an older build's plain value is copied only for a group without its bit: a wrong value copies it again | `Pedal2Max` |
+| 62 | (settings pack word 62) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal3Max` |
+| 63 | (settings pack word 63) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal1PWM` |
+| 120 | (settings pack word 120) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | none |
+| 121 | (settings pack word 121) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | none |
+| 123 | (settings pack word 123) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | none |
+| 124 | (settings pack word 124) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | none |
+| 125 | (settings pack word 125) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | none |
+| 129 | (settings pack word 129) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `TapFunction` |
+| 130 | (settings pack word 130) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `FS7Function` |
+| 131 | (settings pack word 131) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `FS8Function` |
+| 132 | (settings pack word 132) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `P36LastHomeView` |
 <!-- /list:ours -->
 
 HX Edit's names for 57 to 60 belong to other Helix models.
@@ -327,17 +338,6 @@ Spare numbers, which no stock code on the Floor uses. The values are the stock r
 <!-- list:spare -->
 | ID | HX Edit's name | Type | Values | Default | Known from |
 |---|---|---|---|---|---|
-| 62 | `Pedal3Max` | int | 0 to 1023 | 1023 | stock file, a Floor, HX Edit |
-| 63 | `Pedal1PWM` | int | 0 to 100 | 100 | stock file, a Floor, HX Edit |
-| 120 | none | bool | 0 to 1 | 1 | stock file, a Floor |
-| 121 | none | int | 0 to 14 | 0 | stock file, a Floor |
-| 123 | none | float | -14 to 12 | 0 | stock file, a Floor |
-| 124 | none | bool | 0 to 1 | 1 | stock file, a Floor |
-| 125 | none | bool | 0 to 1 | 0 | stock file, a Floor |
-| 129 | `TapFunction` | bool | 0 to 1 | 0 | stock file, a Floor, HX Edit |
-| 130 | `FS7Function` | int | 0 to 9 | 8 | stock file, a Floor, HX Edit |
-| 131 | `FS8Function` | int | 0 to 9 | 9 | stock file, a Floor, HX Edit |
-| 132 | `P36LastHomeView` | bool | 0 to 1 | 0 | stock file, a Floor, HX Edit |
 <!-- /list:spare -->
 
 ## The second store: IDs 150 to 164

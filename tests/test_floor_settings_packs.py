@@ -3,7 +3,7 @@ the repo: point HX_FLOOR_HXF at it). Two builds, as the web builder makes them (
 (DSP meter and IR filter) and I (the filter alone). Their main program runs in unicorn with the stock code around our
 hooks; only the RTOS, logging, USB and screen calls are stubbed (Fw.STUBS).
 
-- boot: IDs 57..60 get their defaults; every vid reads its default through the stock GET_VALUE;
+- boot: the markers and the pack words get their defaults; every vid reads its default through the stock GET_VALUE;
 - the knob: the stock step and reset on a vid change only its field of the pack word, through the stock setter (which
   posts the word's ID), clamped to the range; the stock value text and label show the vid's strings;
 - a pack word without the magic, or a field out of range, reads as the default; the next write starts it again;
@@ -110,7 +110,7 @@ class Fw:
         self.u.mem_write(RECORDS + 0x28 * i + 4, struct.pack("<I", i))
         self.u.mem_write(RECORDS + 0x28 * i + 8, bytes([2, 0, 0, 0]) + struct.pack("<I", v & 0xFFFFFFFF))
 
-    def boot(self, file=None, install=False, ids=range(57, 61)):
+    def boot(self, file=None, install=False, ids=S.WORD_IDS):
         """The settings' boot: an install runs the Globals reset (fs_keep reads `file`, then the stock code deletes the
         files: the records start empty), then the limits function for `ids` (the module's own) from the boot; else the
         file loads."""
@@ -131,11 +131,11 @@ class Fw:
 
     def restore(self):
         """"Restore Global Settings": the limits function on each record, not from the boot."""
-        for i in range(57, 61):
+        for i in S.WORD_IDS:
             assert self.call(LIMITS, RECORDS + 0x28 * i) == 0
 
     def file_now(self):
-        return {i: self.rec(i) for i in (57, 58, 59, 60, 61, 74, 118, 119, 122)}
+        return {i: self.rec(i) for i in sorted(S.WORD_IDS + S.SHIPPED_IDS)}
 
     def get(self, vid):
         self.u.mem_write(SCRATCH, bytes(8))
@@ -252,6 +252,50 @@ def test_install_matrix(images):
     assert f.get(V["ir_filter.enabled"]) == 1 and f.get(V["dsp_meter.paths"]) == 2
     f.boot({58: 7, 60: old[60], 57: OLD_MAIN[57], 122: 0}, install=True)
     assert f.get(V["dsp_meter.paths"]) == 0, "a bad word: the old plain value, whatever marker 2 says"
+
+
+def test_every_pack_word_is_carried(images):
+    """Each ID of the storage order up to the shipped ones, with or without a setting in it yet: its own value over an
+    install, the defaults when it has no magic (stock's value, a plain one) and after "Restore Global Settings"."""
+    f = fw(images, "I")
+    f.boot()
+    assert [f.rec(w) for w in S.PACK_WORDS] == [S.PACK_WORD] * 13
+    file = {w: S.PACK_WORD | 0x2A5A5A5 ^ w * 0x8101 for w in S.PACK_WORDS}
+    f.boot({**file, 60: S.MAGIC2 << 19 | 0b1111}, install=True)
+    assert {w: f.rec(w) for w in S.PACK_WORDS} == file and f.rec(60) == S.MAGIC2 << 19 | 0b1111
+    for bad in S.PACK_WORDS[2:]:
+        f.boot({**file, bad: 1023, 60: S.MAGIC2 << 19 | 0b1111}, install=True)
+        assert {w: f.rec(w) for w in S.PACK_WORDS} == {**file, bad: S.PACK_WORD}
+    f.restore()
+    assert [f.rec(w) for w in S.PACK_WORDS] == [S.PACK_WORD] * 13
+    f.u.mem_write(SCRATCH + 0x800, bytes(0x28))
+    for other in (56, *S.SHIPPED_IDS, 126, 128, 133):
+        f.u.mem_write(SCRATCH + 0x804, struct.pack("<I", other))
+        f.call(LIMITS, SCRATCH + 0x800, until=0x2814EA36)       # (the stock function goes on)
+
+
+def test_a_setting_works_in_every_pack_word(images):
+    """The meter's paths moved to each pack word in turn (its table entry's word byte): step, value, install, reset,
+    repaint."""
+    vid = V["dsp_meter.paths"]
+    for w in S.PACK_WORDS:
+        f = fw(images, "MI")                            # (a power-on: no word carried over from the last round)
+        table = struct.unpack("<I", f.u.mem_read(LIMITS + 4, 4))[0] - 13    # the module's descriptor
+        table += struct.unpack("<I", f.u.mem_read(table + 4, 4))[0] + 7
+        n = f.u.mem_read(table + 1, 1)[0]
+        entry, = (at for at in range(table + S.HEAD, table + S.HEAD + S.E_SIZE * n, S.E_SIZE)
+                  if struct.unpack("<H", f.u.mem_read(at, 2))[0] == vid)
+        f.u.mem_write(entry + 2, bytes([w]))
+        f.boot()
+        assert f.get(vid) == 1 and f.step(vid, 4) == 1 and f.get(vid) == 2 and f.posted() == [w], w
+        want = {x: S.PACK_WORD | ((2 ^ 1) << 1 if x == w else 0) for x in S.PACK_WORDS}
+        assert {x: f.rec(x) for x in S.PACK_WORDS} == want, w
+        assert f.repaint(6, 0, w) == ([0, 1] if w == 58 else [1]), w
+        f.boot(f.file_now(), install=True)
+        assert f.get(vid) == 2 and {x: f.rec(x) for x in S.PACK_WORDS} == want, w
+        f.trace = []
+        f.call(RESET, CTX, vid, 1)
+        assert f.get(vid) == 1 and f.posted() == [w] and f.rec(w) == S.PACK_WORD, w
 
 
 def test_build_switch_keeps_shared_values(images):

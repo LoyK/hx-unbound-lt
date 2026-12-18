@@ -11206,7 +11206,7 @@
    "row_size": 40,
    "row_count": 137,
    "ids": "main store 0..136 (0..0x88); highest valid ID overall 0x17d = 381 (GET_VALUE, store get 0x2814f2a8, setter 0x2814f448, limits 0x2814ea2c all bound at 0x17e)",
-   "row_layout": "+4 ID, +8 type, +0xc value (u32), +0x10/+0x14 min (type, value), +0x18/+0x1c max, +0x20/+0x24 default (+0x10..+0x24 STOCK by emulation; +0x10/+0x18/+0x20 as type words CODE from PR #38 settings.s:22-24,140-176)",
+   "row_layout": "+4 ID, +8 type, +0xc value (u32), +0x10/+0x14 min (type, value), +0x18/+0x1c max, +0x20/+0x24 default (+0x10..+0x24 STOCK by emulation; +0x10/+0x18/+0x20 as type words CODE from PR #38 settings.s:22-24,141-177)",
    "value_offset": "0xc",
    "value_address": "0x284e80ac + 40*id + 0xc",
    "end": "0x284e9614",
@@ -12038,17 +12038,17 @@
    },
    {
     "id": 62,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e8a68 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e8a68",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 5 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 62",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 62,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12056,21 +12056,21 @@
     "stored": "main store, value u32 at 0x284e8a68",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 63,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e8a90 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e8a90",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 6 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 63",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 63,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 2, 0..100 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12078,7 +12078,7 @@
     "stored": "main store, value u32 at 0x284e8a90",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 64,
@@ -12720,17 +12720,17 @@
    },
    {
     "id": 120,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9378 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9378",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 10 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 120",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 120,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12738,21 +12738,21 @@
     "stored": "main store, value u32 at 0x284e9378",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 121,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e93a0 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e93a0",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 11 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 121",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 121,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 2, 0..14 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12760,7 +12760,7 @@
     "stored": "main store, value u32 at 0x284e93a0",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 122,
@@ -12774,17 +12774,17 @@
    },
    {
     "id": 123,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e93f0 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e93f0",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 13 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 123",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 123,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 3, -14..12 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12792,21 +12792,21 @@
     "stored": "main store, value u32 at 0x284e93f0",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 124,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9418 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9418",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 14 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 124",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 124,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12814,21 +12814,21 @@
     "stored": "main store, value u32 at 0x284e9418",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 125,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9440 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9440",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 15 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 125",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 125,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12836,7 +12836,7 @@
     "stored": "main store, value u32 at 0x284e9440",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 126,
@@ -12873,17 +12873,17 @@
    },
    {
     "id": 129,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e94e0 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e94e0",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 16 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 129",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 129,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12891,21 +12891,21 @@
     "stored": "main store, value u32 at 0x284e94e0",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 130,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9508 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9508",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 17 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 130",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 130,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12913,21 +12913,21 @@
     "stored": "main store, value u32 at 0x284e9508",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 131,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9530 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9530",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 18 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 131",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 131,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 2, 0..9 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12935,21 +12935,21 @@
     "stored": "main store, value u32 at 0x284e9530",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 132,
-    "owner": "pr-38",
-    "status": "open-pr",
-    "stored": "main store, value u32 at 0x284e9558 (settings.value_addr)",
-    "source": "PR #38 (the settings framework) helix-floor/floor/settings.py:38,51",
+    "owner": "settings",
+    "status": "main",
+    "stored": "main store, value u32 at 0x284e9558",
+    "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
-    "name": "(POOL reserve, unassigned)",
-    "values": "in POOL (bit 19 of the marker); not in IDS; PR #38 SETTINGS.md lists it free"
+    "name": "pack word 132",
+    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 132,
-    "name": "",
+    "name": "(stock: unused; ours, the 'main' row below)",
     "owner": "none",
     "status": "free",
     "values": "type 1, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
@@ -12957,7 +12957,7 @@
     "stored": "main store, value u32 at 0x284e9558",
     "source": "project notes (labels.py, idscan.py, setter table 0x2814f4b6, limits.py)",
     "evidence": "STOCK",
-    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan; in PR #38's POOL but not assigned"
+    "evidence_note": "empty labels, no immediate-ID stock read, setter plain path, on no stock page; a computed ID is not caught by the scan"
    },
    {
     "id": 133,
