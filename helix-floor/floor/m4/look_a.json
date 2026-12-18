@@ -3,13 +3,13 @@
  "sources": {
   "look_layout.py": "8c3dcee36a101382c992b2af94118b63",
   "m4/look_header.c": "6d2eaa53276c41c2ac520564770f86e7",
-  "m4/look_panel.c": "32403dbb7140ac067d033e4a9c12d968",
+  "m4/look_panel.c": "eab3ed52af0d2b5faecb10c19f7c27b6",
   "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
   "m4/look_boot.c": "270a1b68b9e3388bf6a3aab45b92a416",
   "m4/look_reset.s": "bdb69b304be2906fbb5ccee281ae16dc",
   "m4/m0_idle.s": "c3fd455c54869079199673598b449b87",
   "look_header.py": "b362b86bf97ece5fb11f3f5519e30555",
-  "look_panel.py": "076f4edeedf3ca6b6d5e80482c51218f",
+  "look_panel.py": "732f661b08b50f69af5905cbade3f3fb",
   "io_meter.py": "2ece3fd76fcb866ba627148ef73a3cac",
   "look_boot.py": "bc8dece4f59a6fdcc3f5b082ba923c98",
   "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
@@ -30,12 +30,12 @@
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel.bin",
-   "md5": "df3acd9f49c9c7a2b794304f141734b0"
+   "md5": "32f2397d448f2ad8ef3885ee37e6d6d2"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far.bin",
-   "md5": "081a1d6e171c4383bf1e9c15ee967d78"
+   "md5": "8db6ed8f8b913fd55fe044f1604695e4"
   },
   "meter": {
    "at": "0x29f70000",

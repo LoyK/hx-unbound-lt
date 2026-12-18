@@ -114,7 +114,7 @@ def assemble(*, check=False, update_symbols=False, source=None, lite=False):
                 nm, val, *_ = struct.unpack_from("<IIIBBH", b, s[4] + 16 * i)
                 name = b[st[4] + nm:].split(b"\0")[0].decode()
                 if name in ("if_send", "if_step", "if_assign", "if_assign1", "if_core", "if_core7", "if_pids", "if_pedal",
-                            "if_cls", "if_on", "if_full", "if_sb", "if_ktab"):
+                            "if_cls", "if_on", "if_fld", "if_full", "if_sb", "if_ktab"):
                     syms[name] = val
     syms = dict(sorted(syms.items()))
     if text is not None:
@@ -168,6 +168,13 @@ def check_store_constants():
     return got
 
 
+
+def switch_words(c, syms):
+    """The switch's words in the module: its pack word's value address and its field (settings.py), read lock-free."""
+    s, p = SETTINGS[0], settings.registry(SETTINGS[0].key)
+    struct.pack_into("<I", c, syms["if_on"], settings.RECORDS + settings.RECORD * p.word + settings.VALUE)
+    struct.pack_into("<6B", c, syms["if_fld"], p.lsb, (1 << p.width) - 1, s.default - s.min, s.min, s.max, s.default)
+
 def build(nam_pids, pedal_pid=0, full_pid=0, sb=0, *, ktab=None):
     """The module's bytes with its preset ids written: nam_pids the NAM capture blocks (NAM A2 Lite and the NAM Lite n
     blocks), pedal_pid the NAM Pedal block (0 when the build has none); full_pid and sb (both or neither) the NAM Full
@@ -188,7 +195,7 @@ def build(nam_pids, pedal_pid=0, full_pid=0, sb=0, *, ktab=None):
     assert syms["if_full"] == syms["if_pedal"] + 2 and syms["if_sb"] % 4 == 0
     c = bytearray(code)
     struct.pack_into("<H", c, syms["if_pedal"], pedal_pid)
-    struct.pack_into("<I", c, syms["if_on"], settings.vid(SETTINGS[0].key))
+    switch_words(c, syms)
     struct.pack_into("<%dH" % (MAX_PIDS + 1), c, syms["if_pids"], *(list(nam_pids) + [0] * (MAX_PIDS + 1 - len(nam_pids))))
     if sb:
         check_store_constants()
@@ -211,7 +218,7 @@ def _build_lite(ktab, sb):
     assert "if_pedal" not in syms and "if_full" not in syms and "if_pids" not in syms
     check_store_constants()
     c = bytearray(code)
-    struct.pack_into("<I", c, syms["if_on"], settings.vid(SETTINGS[0].key))
+    switch_words(c, syms)
     for i, (p, (kind, mask)) in enumerate(kt.items()):
         struct.pack_into("<HBB", c, syms["if_ktab"] + 4 * i, p, kind, mask)
     struct.pack_into("<I", c, syms["if_sb"], sb)

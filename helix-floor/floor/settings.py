@@ -40,6 +40,8 @@ STORAGE_ORDER = PACK_WORDS + RESERVED_IDS + SHIPPED_IDS
 MARKER_ID = 57                      # marker 57: MAGIC << 20 (older builds: one bit per plain ID they declared, POOL)
 MARKER2_ID = 60                     # marker 2: MAGIC2 << 19 | one bit per group (GROUPS) some build has set up
 MAGIC, MAGIC2 = 0x5E7, 0x5E8
+# The main-store IDs the framework itself holds (docs/settings_list.json lists them as ours)
+IDS = {57: "settings.marker", 58: "settings.pack_58", 59: "settings.pack_59", 60: "settings.marker2"}
 PACK, PACK_LSB, DATA_BITS = 0xA, 27, 27     # a pack word: bit 31 0, bits 30..27 PACK, 27 data bits
 PACK_WORD = PACK << PACK_LSB        # every field at its default
 GROUP_BITS = 19

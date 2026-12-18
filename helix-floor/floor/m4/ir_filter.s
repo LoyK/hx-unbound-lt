@@ -54,7 +54,6 @@
 
 .equ KERNEL_SEND, 0x1000dfa1        @ the veneer's stock target
 .equ STEP_FN, 0x28122a49            @ the stock parameter step (its stack arguments stay in the caller's frame)
-.equ GET_VALUE, 0x28150829          @ (ID, out): a Global Setting (a vid: settings.py's hook), value at out + 4
 .equ STEP_RET, 0x2814ae39           @ after the window
 .equ NAM_W0, 0x3f000000             @ 0.5
 .equ NAM_W1, 0xbf000000             @ -0.5
@@ -400,23 +399,35 @@ if_core7:                           @ 0x28147e94 (ctx, block, model): the same f
     movs r7, #0
     ldr pc, =CORE7_REST
 
-if_value:                           @ -> r12 the switch's value (GET_VALUE on its vid): 0 Off; every other register kept
-    push {r0, r1, r2, r3, r4, lr}
-    sub sp, #8
-    ldr r0, if_on
-    mov r1, sp
-    movs r2, #1
-    str r2, [sp, #4]                @ (On, should the read fail)
-    ldr r12, =GET_VALUE
-    blx r12
-    ldr r12, [sp, #4]
-    add sp, #8
-    pop {r0, r1, r2, r3, r4, pc}
+if_value:                           @ -> r12 the switch's value: its field of the pack word (settings.py), decoded here
+    push {r0, r1, lr}               @ with a plain load (no lock: the hooks run inside the stock knob and model code);
+    ldr r12, if_on                  @ a word without the pack magic, or a value past max, reads as the default. Every
+    ldr r12, [r12]                  @ other register kept
+    adr r1, if_fld
+    lsrs r0, r12, #27
+    cmp r0, #0xa
+    bne 1f
+    ldrb r0, [r1, #0]
+    lsr r12, r12, r0
+    ldrb r0, [r1, #1]
+    and r12, r12, r0
+    ldrb r0, [r1, #2]
+    eor r12, r12, r0
+    ldrb r0, [r1, #3]
+    add r12, r12, r0
+    ldrb r0, [r1, #4]
+    cmp r12, r0
+    bls 2f
+1:  ldrb r12, [r1, #5]
+2:  pop {r0, r1, pc}
 
     .ltorg
     .align 2
 if_on:
-    .word 0                         @ the switch's vid (the build writes it: settings.vid("ir_filter.enabled"))
+    .word 0                         @ the address of its pack word's value (the build writes it, from settings.py)
+if_fld:
+    .byte 0, 0, 0, 0, 0, 0          @ its field: lsb, mask, default - min, min, max, default (the build writes them)
+    .align 2
 .if LITE
 if_ktab:
     .space 32                       @ the store's NAM blocks: 8 x {pid u16, kind u8, class mask u8} (the build writes it)

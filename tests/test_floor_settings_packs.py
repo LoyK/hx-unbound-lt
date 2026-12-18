@@ -18,7 +18,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_floor_settings import FLOOR, build  # noqa: E402
+import os  # noqa: E402
+import subprocess  # noqa: E402
+from test_floor_settings import FLOOR, WORKER, build  # noqa: E402
 
 pytestmark = pytest.mark.firmware
 sys.path.insert(0, str(FLOOR))
@@ -108,16 +110,17 @@ class Fw:
         self.u.mem_write(RECORDS + 0x28 * i + 4, struct.pack("<I", i))
         self.u.mem_write(RECORDS + 0x28 * i + 8, bytes([2, 0, 0, 0]) + struct.pack("<I", v & 0xFFFFFFFF))
 
-    def boot(self, file=None, install=False):
+    def boot(self, file=None, install=False, ids=range(57, 61)):
         """The settings' boot: an install runs the Globals reset (fs_keep reads `file`, then the stock code deletes the
-        files: the records start empty), then the limits function for IDs 57..60 from the boot; else the file loads."""
+        files: the records start empty), then the limits function for `ids` (the module's own) from the boot; else the
+        file loads."""
         self.u.mem_write(RECORDS, bytes(0x28 * 0x89))
         if install:
             self.file = dict(file or {})
             self.u.mem_write(BOOT_STATE, struct.pack("<I", 0x100))
             self.call(KEEP, until=KEEP_REST)
             self.u.mem_write(RECORDS, bytes(0x28 * 0x89))
-        for i in range(57, 61):
+        for i in ids:
             self.u.mem_write(SCRATCH + 0x800, bytes(0x28))
             self.u.mem_write(SCRATCH + 0x804, struct.pack("<I", i))
             assert self.call(LIMITS, SCRATCH + 0x800, until=BOOT_LO + 0x10) == 0
@@ -318,3 +321,71 @@ def test_the_editors_table(images):
     i = {x["vid"]: x for x in blobs["I"]["entries"]}
     assert blobs["I"]["pages"] == [("Unbound: IR/NAM Filter", [0xCE])] and blobs["I"]["groups"] == ["ir_filter", "look_a"]
     assert i[0xCD]["label"] is None and not i[0xCD]["shown"] and i[0xCD]["legacy"] == 122, "the meter's: old value only"
+
+
+# An older build: the settings stored as plain IDs (61, 74, 122) under marker 57, from a checkout of the code before the
+# pack words (HX_FLOOR_OLD: its root, e.g. a worktree of the commit before them). Its main program runs in the same
+# harness: its fs_keep / fs_limits on the same hook sites, the stock GET_VALUE reading its plain IDs.
+OLD_IDS = (57, 61, 74, 122)
+OLD_DEFAULTS = {61: 1, 74: 1, 122: 1}                  # the older build's defaults (filter On, blocks Off, paths Meters)
+STOCK_FREED = {61: 0, 74: 1, 122: 1, 118: 1, 119: 1}   # what a new build's file holds there: the stock defaults
+
+
+@pytest.fixture(scope="module")
+def old_image(tmp_path_factory):
+    root = os.environ.get("HX_FLOOR_OLD")
+    if not root:
+        pytest.skip("HX_FLOOR_OLD (a checkout of the code before the pack words) is not set")
+    tmp = tmp_path_factory.mktemp("old")
+    env = dict(os.environ)
+    env.update(__import__("re").findall(r'(\w+): "([^"]*)"', WORKER.split("var BASE_ENV")[1].split("};")[0]))
+    env.update(NAM_DSP_OPT="1", NAM_DSP_METER="1", NAM_IR_FILTER="1", NAM_STAGE_DIR=str(tmp / "stage"))
+    for k in ("NAM_NAMES", "NAM_SPLASH"):
+        env.pop(k, None)
+    out = tmp / "old.hxf"
+    r = subprocess.run([sys.executable, str(Path(root) / "helix-floor" / "floor" / "build_floor2.py"),
+                        os.environ["HX_FLOOR_HXF"], "-o", str(out)], env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    assert "settings" in r.stdout and "61" in r.stdout, "not an older build with the meter and filter settings"
+    return out
+
+
+def new_file(mi):
+    """MI after an install, the meter and filter changed on the knob: its settings file (freed IDs as stock left them)."""
+    mi.boot(install=True)
+    for key, d in (("dsp_meter.paths", 4), ("dsp_meter.blocks", -4), ("ir_filter.enabled", -4)):
+        assert mi.step(V[key], d) == 1
+    return {**mi.file_now(), **STOCK_FREED}
+
+
+def test_downgrade_by_install(images, old_image):
+    """New file -> an older build's install: its moved settings start at their defaults (never the pack word's bits)."""
+    new, o = new_file(fw(images, "MI")), Fw(old_image)
+    o.boot(new, install=True, ids=OLD_IDS)
+    assert {i: o.get(i) for i in OLD_DEFAULTS} == OLD_DEFAULTS
+    assert o.rec(57) >> 20 == S.MAGIC and o.rec(57) & 0xFFFFF, "the older build's own marker, its IDs listed"
+    mi = fw(images, "MI")                               # and up again: the older build's values are copied
+    o.step(122, 4)
+    mi.boot(o.file_now(), install=True)
+    assert mi.get(V["dsp_meter.paths"]) == 2 and mi.get(V["ir_filter.enabled"]) == 1
+
+
+def test_new_backup_on_an_old_build(images, old_image):
+    """HX Edit restoring a new build's backup on an older build: the plain IDs get stock values, each in its range (the
+    filter Off, as a stock backup gives); the pack words are IDs the older build never reads; its next install carries
+    nothing (marker 57 without IDs) and starts at the defaults."""
+    new, o = new_file(fw(images, "MI")), Fw(old_image)
+    o.boot({}, install=True, ids=OLD_IDS)
+    o.boot(new)                                         # (the restore writes the records)
+    assert {i: o.get(i) for i in OLD_DEFAULTS} == {61: 0, 74: 1, 122: 1}
+    o.boot(o.file_now(), install=True, ids=OLD_IDS)
+    assert {i: o.get(i) for i in OLD_DEFAULTS} == OLD_DEFAULTS
+
+
+def test_old_backup_on_the_new_build(images):
+    """An older build's backup restored on the new one: 58..60 come back as the older file had them (the stock defaults:
+    1023, 0, 1023): no magic, so every vid reads its default; nothing else is read from the plain IDs until an install."""
+    mi = fw(images, "MI")
+    mi.boot(install=True)
+    mi.boot({**OLD_MAIN, 58: 1023, 59: 0, 60: 1023})
+    assert [mi.get(p.vid) for p in S.REGISTRY] == [1] * len(S.REGISTRY)     # (every default is 1)

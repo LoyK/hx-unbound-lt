@@ -166,18 +166,10 @@ def as_built(r):
     return {**r, **(r.get("ours") or {})}
 
 
-def declared():
-    """{ID: Setting} of our settings declared in floor/ as settings.Setting (Look A's two, 118 and 119, are not)."""
-    sys.path.insert(0, fm.FLOOR)
-    import dsp_meter
-    import ir_filter
-    return {s.id: s for s in dsp_meter.SETTINGS + ir_filter.SETTINGS}
-
-
 def problems(m):
     sys.path.insert(0, fm.FLOOR)
     import settings as S
-    features = declared()
+    freed = {p.legacy: p.key for p in S.REGISTRY if p.legacy}
     bad, seen = [], set()
     for r in m["settings"]:
         sid = r["id"]
@@ -202,14 +194,11 @@ def problems(m):
             b = as_built(r)
             if "words" in b and len(b["words"]) != b["max"] - b["min"] + 1:
                 bad.append(f"ID {sid}: {len(b['words'])} words for our {b['min']}..{b['max']}")
-            if not b["min"] <= b["default"] <= b["max"]:
+            if isinstance(b["default"], int) and not b["min"] <= b["default"] <= b["max"]:
                 bad.append(f"ID {sid}: our default is out of our range")
-            if sid in features:
-                s = features[sid]
-                want = {"min": s.min, "max": s.max, "default": s.default, "words": list(s.choices)}
-                bad += [f"ID {sid} {k}: the list says {b.get(k)!r}, the feature declares {v!r}"
-                        for k, v in want.items() if b.get(k) != v]
-        if sid in S.POOL and sid not in S.IDS and not r.get("spare"):
+        if sid in S.SHIPPED_IDS and (r.get("ours") or r.get("freed") != freed.get(sid)):
+            bad.append(f"ID {sid}: settings were stored here before the packs ({freed.get(sid)}): mark it freed, not ours")
+        if sid in S.POOL and sid not in S.IDS and sid not in S.SHIPPED_IDS and not r.get("spare"):
             bad.append(f"ID {sid}: spare in settings.py, not marked in the list")
     missing = [i for i in MAIN if i not in seen]
     if missing:
@@ -226,6 +215,8 @@ def num(v):
 
 
 def values(r):
+    if (r.get("ours") or {}).get("text"):
+        return r["ours"]["text"]
     w = (r.get("ours") or {}).get("words") or r.get("words")
     if r["id"] == 32:
         return "0 = 0 dB, then 1 to 18 = 9 to 60 dB in steps of 3"
@@ -244,7 +235,8 @@ def values(r):
 
 def default(r):
     o = r.get("ours") or {}
-    return num(o["default"] if "default" in o else r.get("default"))
+    d = o["default"] if "default" in o else r.get("default")
+    return d if isinstance(d, str) else num(d)
 
 
 def name(r):
@@ -276,7 +268,8 @@ def blocks(m):
     return {
         "menu": "\n".join(menu).rstrip(),
         "ours": table([r for r in rows if r.get("ours")], ("id", "name", "values", "default", "pc", "why", "hx")),
-        "off-menu": table([r for r in rows if r["id"] in MAIN and not r.get("page") and not r.get("ours") and not r.get("spare")],
+        "off-menu": table([r for r in rows if r["id"] in MAIN and not r.get("page") and not r.get("ours") and not r.get("spare")
+                                and not r.get("freed")],
                           ("id", "name", "hx", "type", "values", "default", "pc", "why", "known")),
         "spare": table([r for r in rows if r.get("spare")], ("id", "hx", "type", "values", "default", "known")),
         "dsp-off-menu": table([r for r in group("dsp") if not r.get("page")], ("id", "name", "hx", "values", "default", "why", "known")),

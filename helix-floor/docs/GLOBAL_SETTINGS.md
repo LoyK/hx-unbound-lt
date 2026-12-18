@@ -18,7 +18,8 @@ python helix-floor/scripts/settings_list.py stock STOCK.hxf       # the list aga
 ## In short
 
 - Reading and writing the Floor's settings needs **no firmware change**. Stock firmware has a command to read one
-  setting, one to write one, one to read all and one to write all, and they reach our settings too (IDs 61, 74, 118, 119, 122).
+  setting, one to write one, one to read all and one to write all, and they reach our settings too (the pack words 58 and 59:
+  change one setting with a read-modify-write of its field, [SETTINGS.md](SETTINGS.md#hx-edit-unbound)).
 - To change a setting, send **command 25** (write one). It goes through the same routine as the Floor's own knobs.
   Never write the value into memory.
 - **The Floor does not check the value.** A PC can store a number outside the range, or of the wrong type. The program
@@ -91,16 +92,13 @@ HX Edit only sends back the settings its own table lists as part of a backup. It
 
 | ID | | After a restore |
 |---|---|---|
-| 74, 118, 119, 122 | DSP Meter Blocks, Model List View, Name Entry, DSP Meter Paths | **not touched** |
-| 61 | IR/NAM Slot Filter | **the backup's value.** A backup made on stock firmware has 0, which is Off |
-| 57 | the marker of the settings framework | **the backup's value.** A backup made on stock firmware has 0 |
+| 58, 59 | the settings' pack words | **the backup's value.** A backup from this build brings its settings back. One from stock firmware or from an older build has 1023 and 0 there (no pack magic): every setting reads as its default |
+| 57, 60 | the settings' markers | **the backup's value.** They only steer what the next firmware install copies from an older build's plain IDs |
 
-So after restoring a backup made on stock firmware, the IR/NAM filter is Off. The marker is 0 too, and then the next
-firmware install resets our settings to their defaults instead of keeping them (`fs_keep` keeps nothing without the
-marker). Neither harms the Floor. This was read from the files, not tried on a Floor.
+Neither harms the Floor. This was read from the files, not tried on a Floor. What HX Edit's own Global Settings window
+shows for 58 to 60 (it knows them as other models' pedal limits, 0 to 1023) has not been checked.
 
-For a new setting, prefer an ID that a restore leaves alone: **120, 121, 123, 124, 125 and 132**. It does write 58, 59, 60, 62,
-63, 129, 130 and 131.
+New settings are bit fields of the pack words (SETTINGS.md): no new main-store ID is taken.
 
 ## The settings on the Floor's menu
 
@@ -228,20 +226,20 @@ firmware install on record; which step of an install sets it has not been traced
 
 ## Our settings
 
-On stock firmware these IDs are unused. Offer them only when the build has the feature.
+On stock firmware these IDs are unused. Our settings themselves are bit fields of 58 and 59, shown under virtual IDs
+([SETTINGS.md](SETTINGS.md)). Older builds stored them at 61, 74, 118, 119 and 122; an install copies those once, and
+the IDs are not used again.
 
 <!-- list:ours -->
 | ID | Name | Values | Default | From a PC | Why | HX Edit's name |
 |---|---|---|---|---|---|---|
-| 57 | (the framework's marker) | 0 to 1023 | 0 | no | records which settings the build declares; a wrong value loses our settings at the next install | `Pedal1Min` |
-| 61 | IR/NAM Slot Filter | 0 = Off, 1 = On | 1 | yes |  | `Pedal3Min` |
-| 74 | DSP Meter Blocks | 0 = On, 1 = Off | 1 | yes |  | `LastHomeView` |
-| 118 | Model List View | 0 = List, 1 = Grid | 1 | yes |  | none |
-| 119 | Name Entry Keyboard | 0 = Wheel, 1 = QWERTY | 1 | yes |  | none |
-| 122 | DSP Meter Paths | 0 = Off, 1 = Meters, 2 = Numbers | 1 | yes |  | none |
+| 57 | (the settings' marker) | 0x5E7 << 20 (an older build's: plus a bit for each plain ID it used) | 0x5E700000 | no | an install copies an older build's plain values only where its bit is set: a wrong value loses them | `Pedal1Min` |
+| 58 | (settings pack word 58) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal1Max` |
+| 59 | (settings pack word 59) | bit 31 0, bits 30..27 0b1010, bits 26..0 the settings' fields (SETTINGS.md) | 0x50000000 | no | change one setting with a read-modify-write of its field (command 24, then 25; SETTINGS.md), never a whole word from an old copy | `Pedal2Min` |
+| 60 | (the settings' second marker) | 0x5E8 << 19, plus a bit for each feature group a build has set up | 0x2F400000 + the build's groups | no | an older build's plain value is copied only for a group without its bit: a wrong value copies it again | `Pedal2Max` |
 <!-- /list:ours -->
 
-HX Edit's names for 57, 61 and 74 belong to other Helix models; it has none for 118, 119 and 122.
+HX Edit's names for 57 to 60 belong to other Helix models.
 
 ## Settings that are not on the Floor's menu
 
@@ -329,9 +327,6 @@ Spare numbers, which no stock code on the Floor uses. The values are the stock r
 <!-- list:spare -->
 | ID | HX Edit's name | Type | Values | Default | Known from |
 |---|---|---|---|---|---|
-| 58 | `Pedal1Max` | int | 0 to 1023 | 1023 | stock file, a Floor, HX Edit |
-| 59 | `Pedal2Min` | int | 0 to 1023 | 0 | stock file, a Floor, HX Edit |
-| 60 | `Pedal2Max` | int | 0 to 1023 | 1023 | stock file, a Floor, HX Edit |
 | 62 | `Pedal3Max` | int | 0 to 1023 | 1023 | stock file, a Floor, HX Edit |
 | 63 | `Pedal1PWM` | int | 0 to 100 | 100 | stock file, a Floor, HX Edit |
 | 120 | none | bool | 0 to 1 | 1 | stock file, a Floor |

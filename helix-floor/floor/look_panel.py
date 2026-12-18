@@ -60,6 +60,15 @@ SETTINGS = (settings.Setting("look_a.model_list_view", ("Model List", "View"), (
 SETTINGS_TITLE = "Look A"
 ENABLED = False
 assert (GRID_ID, KB_ID) == tuple(settings.vid(s.key) for s in SETTINGS)
+# look_panel.c reads the two switches from pack word 58 itself (no lock): bits 4 and 5, one bit each, default 1
+PACK_AT = settings.RECORDS + settings.RECORD * 58 + settings.VALUE
+assert [(p.word, p.lsb, p.width) for p in map(settings.registry, (s.key for s in SETTINGS))] == [(58, 4, 1), (58, 5, 1)]
+assert [(s.min, s.max, s.default) for s in SETTINGS] == [(0, 1, 1)] * 2
+
+
+def word(grid=1, kb=1):
+    """Pack word 58 with the two switches at these values (the other fields at their defaults): for the tests."""
+    return settings.PACK_WORD | ((grid ^ 1) << 4) | ((kb ^ 1) << 5)
 PRESENT_AT = 20                 # lp_present's branch
 HANDLER_AT, OLD_HANDLER_AT, LIFTED_AT = 40, 44, 48      # lp_handler's branch, the old handler, 1 while home is shown
 
