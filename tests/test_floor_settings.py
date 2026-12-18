@@ -59,7 +59,7 @@ MAIN_PLAIN = "c9a69a985b3dc4fd8291ed899443c0ca"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
 NO_STORE = {"NAM_TABLES_SDRAM": "", "NAM_STORE_CMD": "", "NAM_STORE_EMMC": ""}
-PM_NO_STORE = "0d6e5a82ec3bd8e3d6a6490e1e61617d"
+PM_NO_STORE = "e5a720b901e23e4848751303378679ad"
 
 
 def test_no_settings_no_module(tmp_path):
@@ -380,7 +380,7 @@ def test_filter_switch_with_full(tmp_path, monkeypatch):
     assert m.title(6, 0) == "Unbound: DSP Meter" and m.title(6, 1) == "Unbound: IR/NAM Filter"
     assert m.turn(6, 1, 0)[:2] == (0x28150CB0, 0xCE), "the switch's knob steps its vid"
     decl = S.collect([types.SimpleNamespace(ENABLED=True, SETTINGS=x.SETTINGS, __name__=x.__name__) for x in (DM, IF)])
-    assert struct.unpack("<8I", S.words(decl))[6] == 0x2F400007 and S.groups_mask(decl) == 0b111
+    assert struct.unpack("<30I", S.words(decl))[2 * S.WORD_IDS.index(60)] == 0x2F400007 and S.groups_mask(decl) == 0b111
     assert S.read_blob(lambda va, n: im.rd(va, n))["pages"] == [("Unbound: DSP Meter", [0xCC, 0xCD]),
                                                                ("Unbound: IR/NAM Filter", [0xCE])]
     sett = int(live["settings"], 16)
