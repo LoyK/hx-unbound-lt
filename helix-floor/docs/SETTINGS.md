@@ -27,8 +27,9 @@ below). The joystick moves on that grid with or without Look A.
   their slots as they hold stock IDs. Vids are taken from 0xCC..0xF9 first (they fit an M4 `movs` / `cmp`), then
   0x89..0x95, 0xA5..0xBD and 0x17F..0x7FFF.
 - **Markers.** ID 57 holds `0x5E7 << 20`: an older build stored settings as plain values and set a bit in it for each ID
-  it used (`settings.POOL`). ID 60 holds `0x5E8 << 19` plus a bit for each feature group a build has set up (`GROUPS`),
-  so an install copies an older build's plain value once, never again.
+  it used (`settings.POOL`). ID 60 holds `0x5E8 << 19` plus a bit for each feature group a build has set up (`GROUPS`).
+  An install copies an older build's plain values only into a pack word the file holds without the magic: a word
+  with the magic was written by a build with the packs (at an install or by the knob) and is kept as it is.
 
 ### The registry
 
@@ -113,22 +114,23 @@ default out of range, a key declared twice), so a mistake fails the build.
 | Global Settings > "Restore Global Settings" | default | default |
 | Footswitch "reset Global Settings" at power-on | **kept** (the firmware can't tell it from an install) | reset |
 | Other power-on factory resets | default | reset |
-| HX Edit restoring a Global Settings backup | the backup's pack words; a backup from stock or from an older build (58 = 1023, 59 = 0, as stock keeps them) reads as the defaults | the backup's |
+| HX Edit restoring a Global Settings backup | the backup's pack words; a backup from stock or from an older build (58 = 1023, 59 = 0, as stock keeps them) reads as the defaults, and the next install copies its plain values unless a knob has changed a setting in that word since | the backup's |
 
 How the "kept" rows work: every firmware install ends in a boot that deletes the Global Settings file before the settings
 are loaded. The module reads the file first (`fs_keep`): it carries a pack word with the magic as it is (else starts it
-at the defaults), copies an older build's plain values into it under the rules above, and records the groups in marker
-60. Once the boot has finished setting up the settings, it marks them to be saved, so the file holds the values again
+at the defaults), copies an older build's plain values into a word that had no magic (each value in range, of an ID
+that build declared), and records the groups in marker 60. Once the boot has finished setting up the settings, it marks them to be saved, so the file holds the values again
 before the next power-off or install.
 
-A backup made on this build and restored on an older one is harmless: the older build never reads 58..60, its plain IDs
-get the values this build left there (the stock defaults: the filter Off, as a stock backup gives), and its marker 57
-without IDs makes its next install start at its defaults.
+A backup made on this build and restored on an older one is harmless: the older build never reads 58..60; 61 gets the
+value this build left there (the stock default 0: the filter Off, as a stock backup gives), and 74, 118, 119 and 122
+(not in a backup) stay as they were; its marker 57 without IDs makes its next install start at its defaults.
 
 ## HX Edit Unbound
 
-**The settings table.** The editor's identify query (command 0x4f, `unbound_info.py`) ends with a key `"set"`: the
-settings module's table (below) as a bin 16, or nil from a build without the module. The info module finds it on the
+**The settings table.** In a build with the settings module, the editor's identify query (command 0x4f,
+`unbound_info.py`) ends with a key `"set"`: the module's table (below) as a bin 16 (nil should the module not be found).
+A build without the module has no `"set"` key: its info module is the one it has always had. The info module finds it on the
 unit: the trampoline at 0x2814ea2c jumps to `fs_limits`, which the module's 12-byte descriptor precedes ("SETS", the
 blob's offset in the module, its length). `settings.read_blob` reads it the way the editor does.
 

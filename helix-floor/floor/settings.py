@@ -38,7 +38,8 @@ RESERVED_IDS = (62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)     # the m
 SHIPPED_IDS = (61, 74, 122, 118, 119)
 STORAGE_ORDER = PACK_WORDS + RESERVED_IDS + SHIPPED_IDS
 MARKER_ID = 57                      # marker 57: MAGIC << 20 (older builds: one bit per plain ID they declared, POOL)
-MARKER2_ID = 60                     # marker 2: MAGIC2 << 19 | one bit per group (GROUPS) some build has set up
+MARKER2_ID = 60                     # marker 2: MAGIC2 << 19 | one bit per group (GROUPS) a build has set up (a record;
+#                                     the copy at an install goes by the pack word's magic alone)
 MAGIC, MAGIC2 = 0x5E7, 0x5E8
 # The main-store IDs the framework itself holds (docs/settings_list.json lists them as ours)
 IDS = {57: "settings.marker", 58: "settings.pack_58", 59: "settings.pack_59", 60: "settings.marker2"}
@@ -267,6 +268,12 @@ def declared():
 
 def feature_title(m):
     return getattr(m, "SETTINGS_TITLE", m.__name__)
+
+
+def has_module():
+    """Whether this build gets the settings module: an enabled feature (by its switch, not an ALWAYS group) declares
+    settings. stage_main checks collect() agrees; the editor info module picks its variant by it before placement."""
+    return any(getattr(importlib.import_module(GROUP_MODULES[g]), "ENABLED", False) for g in GROUPS if g not in ALWAYS)
 
 
 def collect(modules):

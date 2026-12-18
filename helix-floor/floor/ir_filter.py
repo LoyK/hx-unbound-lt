@@ -169,6 +169,20 @@ def check_store_constants():
 
 
 
+# The room NAM Full and the capture store keep for the filter at the tables' hole's end, whether or not the build has
+# it: the filter's size (base, lite). A build without the settings module has no filter and keeps these rooms, the
+# filter's size before its switch moved into a pack word, so such builds are byte for byte what they were.
+ROOM_WITHOUT_SETTINGS = (728, 752)
+
+
+def room(lite):
+    """The filter's room, word aligned: its size in a build with the settings module, else ROOM_WITHOUT_SETTINGS."""
+    import settings
+    if not settings.has_module():
+        return ROOM_WITHOUT_SETTINGS[bool(lite)]
+    return (len(load(lite)[0]) + 3) & ~3
+
+
 def switch_words(c, syms):
     """The switch's words in the module: its pack word's value address and its field (settings.py), read lock-free."""
     s, p = SETTINGS[0], settings.registry(SETTINGS[0].key)

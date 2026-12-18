@@ -512,18 +512,13 @@ keep_next:                          @ r1 the entry, r7 how many left, r9 the gro
     cbz r7, keep_marker
     ldrb r6, [r1, #14]              @ the ID it was stored at before the packs
     cbz r6, keep_skip
-    ldrb r3, [r1, #15]
-    lsr.w r0, r9, r3
-    lsls r0, r0, #31
-    beq keep_copy                   @ the old marker 2 lacks its group
-    ldrb r0, [r1, #2]               @ ... or has it, but the word was bad
-    movs r2, #0x28
+    ldrb r0, [r1, #2]               @ copied only into a word the file had without the magic: one with it was written
+    movs r2, #0x28                  @ by a pack build (an install, the knob), so it is the value
     mla r0, r0, r2, r4
     ldr r0, [r0]
     lsrs r0, r0, #27
     cmp r0, #PACK
     beq keep_skip
-keep_copy:
     lsr.w r0, r8, #20
     movw r2, #MAGIC
     cmp r0, r2

@@ -534,6 +534,7 @@ def build_e0(e0, src_ni, new_ni, n_params, xeno_ni=None, names=None, extras=()):
     sett = None
     feats = settings.loaded_features()                 # every imported feature module that declares SETTINGS
     decl = settings.collect(feats)                     # the build's table entries (settings.py; () without settings)
+    assert bool(decl) == settings.has_module(), "the info module's variant does not match the settings module"
     if decl:                                           # (after NAM Full's block: FN's modules are placed first; NAM Full:
                                                        # in the tables' hole, else #38's rule: cave, segment 1, reserve)
         view = im                                      # (the other features' patches touch no slot or page table the placement reads)

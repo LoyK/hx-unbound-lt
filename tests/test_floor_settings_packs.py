@@ -329,6 +329,12 @@ def test_the_editors_table(images):
 OLD_IDS = (57, 61, 74, 122)
 OLD_DEFAULTS = {61: 1, 74: 1, 122: 1}                  # the older build's defaults (filter On, blocks Off, paths Meters)
 STOCK_FREED = {61: 0, 74: 1, 122: 1, 118: 1, 119: 1}   # what a new build's file holds there: the stock defaults
+NOT_RESTORED = {21, 28, 29, 64, 74, 78, *range(118, 126), 132}   # HX Edit's backup leaves these out (GLOBAL_SETTINGS.md)
+
+
+def restore_backup(f, now, backup):
+    """HX Edit restoring `backup` on a unit whose file is `now`: every ID but NOT_RESTORED takes the backup's value."""
+    f.boot({**now, **{i: v for i, v in backup.items() if i not in NOT_RESTORED}})
 
 
 @pytest.fixture(scope="module")
@@ -376,8 +382,9 @@ def test_new_backup_on_an_old_build(images, old_image):
     nothing (marker 57 without IDs) and starts at the defaults."""
     new, o = new_file(fw(images, "MI")), Fw(old_image)
     o.boot({}, install=True, ids=OLD_IDS)
-    o.boot(new)                                         # (the restore writes the records)
-    assert {i: o.get(i) for i in OLD_DEFAULTS} == {61: 0, 74: 1, 122: 1}
+    o.step(122, 4)                                      # the older build's own value, which the restore leaves alone
+    restore_backup(o, {i: o.rec(i) for i in OLD_IDS}, new)
+    assert {i: o.get(i) for i in OLD_DEFAULTS} == {61: 0, 74: 1, 122: 2}
     o.boot(o.file_now(), install=True, ids=OLD_IDS)
     assert {i: o.get(i) for i in OLD_DEFAULTS} == OLD_DEFAULTS
 
@@ -389,3 +396,18 @@ def test_old_backup_on_the_new_build(images):
     mi.boot(install=True)
     mi.boot({**OLD_MAIN, 58: 1023, 59: 0, 60: 1023})
     assert [mi.get(p.vid) for p in S.REGISTRY] == [1] * len(S.REGISTRY)     # (every default is 1)
+
+
+def test_old_backup_then_knob_then_install(images):
+    """An older build's backup restored on the new one (57 with its IDs, 58..60 the stock values, 61 the backup's), then
+    the knob changes a setting: the next install keeps the knob's value (the word has the magic again), never the plain
+    IDs' values."""
+    mi = fw(images, "MI")
+    mi.boot(install=True)
+    now = {**mi.file_now(), **STOCK_FREED}
+    restore_backup(mi, now, {**OLD_MAIN, 58: 1023, 59: 0, 60: 1023, 61: 1})
+    assert mi.step(V["dsp_meter.paths"], 4) == 1 and mi.step(V["ir_filter.enabled"], -4) == 1
+    after = [mi.get(V[k]) for k in ("dsp_meter.paths", "ir_filter.enabled")]
+    assert after == [2, 0]
+    mi.boot({**now, **mi.file_now()}, install=True)
+    assert [mi.get(V[k]) for k in ("dsp_meter.paths", "ir_filter.enabled")] == after

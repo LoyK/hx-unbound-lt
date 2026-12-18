@@ -254,7 +254,7 @@ def filter_room(lite=None):
     FN's modules never depend on that switch. lite (NAM_STORE_LITE; None: the environment's): the lite variant's size
     (ir_filter_lite.bin, 24 B more: the info room and everything below it moves down by that)."""
     import ir_filter
-    return (len(ir_filter.load(lite_filter(lite))[0]) + 3) & ~3
+    return ir_filter.room(lite_filter(lite))
 
 
 def filter_place(hole_end, lite=None):

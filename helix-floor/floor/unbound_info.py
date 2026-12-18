@@ -57,14 +57,31 @@ BIN = os.path.join(HERE, "m4", "unbound_info.bin")
 SYMS = os.path.join(HERE, "m4", "unbound_info.json")
 BIN_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.bin")      # UI_MORE = 1
 SYMS_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.json")
-VARIANTS = {False: (BIN, SYMS, ""), True: (BIN_FN6C, SYMS_FN6C, ".equ UI_MORE, 1\n")}
+VARIANTS = {(False, False): (BIN, SYMS, ""), (True, False): (BIN_FN6C, SYMS_FN6C, ".equ UI_MORE, 1\n"),
+            # with_set(): a build with the settings module; its reply ends with the settings' table, "set" (UI_SET)
+            (False, True): (os.path.join(HERE, "m4", "unbound_info_set.bin"), os.path.join(HERE, "m4", "unbound_info_set.json"),
+                            ".equ UI_SET, 1\n"),
+            (True, True): (os.path.join(HERE, "m4", "unbound_info_fn6c_set.bin"),
+                           os.path.join(HERE, "m4", "unbound_info_fn6c_set.json"), ".equ UI_MORE, 1\n.equ UI_SET, 1\n")}
 ENABLED = os.environ.get("NAM_UNBOUND_INFO") != "0"      # on by default; NAM_UNBOUND_INFO=0 leaves it out
 CMD = 0x4f                              # stock uses 0x53; 0x50..0x52 are the mirror's
 FORMAT = 1
 REGALL = 0x280ee594
-# The keys the module sends after the table, which the map's head counts: "mf" (its head ends the table) and "set"
-# (the settings module's blob for the editor, settings.py fs_desc; nil without one)
-TAIL_KEYS = 2
+
+
+def with_set():
+    """Whether this build has the settings module (settings.has_module): then the module (its _set variants) ends the
+    reply with the settings' table, "set"; a build without it keeps the module as it is without settings."""
+    import settings
+    return settings.has_module()
+
+
+def tail_keys():
+    """The keys the module sends after the table, which the map's head counts: "mf" (its head ends the table) and, with
+    the settings module, "set" (its blob for the editor, settings.py fs_desc)."""
+    return 2 if with_set() else 1
+
+
 MAX_TABLE = 200                         # the reply stays far below an editor message's size (the manifest adds 4 KB)
 MAX_TABLE_LITE = 256                    # a table whose `store` map has the kinds marker (NAM_STORE_LITE, nam_store.STORE_KINDS:
                                         # 10 B more): its own limit, so the Full store's slot stays 200. Six NAM models on one build
@@ -138,15 +155,15 @@ def table(blocks, env=None):
                     + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
-    raw = bytes([raw[0] + TAIL_KEYS]) + raw[1:] + mf_head()
+    raw = bytes([raw[0] + tail_keys()]) + raw[1:] + mf_head()
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"
     return raw
 
 
-def assemble(*, check=False, update_symbols=False, fn6c=False):
+def assemble(*, check=False, update_symbols=False, fn6c=False, set_=False):
     """Assemble in temporary files; validate symbol layout before publishing (as screen_mirror.assemble).
-    fn6c: the FN6c variant (UI_MORE = 1) into m4/unbound_info_fn6c.bin / .json."""
-    bin_path, syms_path, pre = VARIANTS[fn6c]
+    fn6c: the FN6c variant (UI_MORE = 1) into m4/unbound_info_fn6c.bin / .json; set_: the "set" variants (UI_SET)."""
+    bin_path, syms_path, pre = VARIANTS[fn6c, set_]
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
@@ -190,8 +207,8 @@ def assemble(*, check=False, update_symbols=False, fn6c=False):
     return code, syms
 
 
-def load(fn6c=False):
-    bin_path, syms_path, _ = VARIANTS[fn6c]
+def load(fn6c=False, set_=None):
+    bin_path, syms_path, _ = VARIANTS[fn6c, with_set() if set_ is None else set_]
     return open(bin_path, "rb").read(), json.load(open(syms_path))
 
 
@@ -242,13 +259,13 @@ def unpack_table(raw):
     """The base table's bytes (table()) -> (blocks, feat names), checked to be exactly what table() builds from them:
     the map with "ver", then the "mf" head, which the map's head counts (pack's subset only)."""
     raw, tail = bytes(raw), mf_head()
-    assert raw.endswith(tail) and 0x80 + TAIL_KEYS <= raw[0] <= 0x8F, "the table does not end with the manifest's head"
-    data, used = unpack(bytes([raw[0] - TAIL_KEYS]) + raw[1:-len(tail)])
+    assert raw.endswith(tail) and 0x80 + tail_keys() <= raw[0] <= 0x8F, "the table does not end with the manifest's head"
+    data, used = unpack(bytes([raw[0] - tail_keys()]) + raw[1:-len(tail)])
     assert used == len(raw) - len(tail) and isinstance(data, dict), "not one map"
     assert set(data) == {"fmt", "blocks", "feat", "ver"} and data["fmt"] == FORMAT and data["ver"] == VERSION, data
     blocks, feat = [tuple(b) for b in data["blocks"]], list(data["feat"])
     again = pack({"fmt": FORMAT, "blocks": [list(b) for b in blocks], "feat": feat, "ver": VERSION})
-    assert bytes([again[0] + TAIL_KEYS]) + again[1:] + tail == raw, "the table does not round-trip"
+    assert bytes([again[0] + tail_keys()]) + again[1:] + tail == raw, "the table does not round-trip"
     return blocks, feat
 
 
@@ -265,7 +282,7 @@ def table_fn6c(blocks, feat, store=None, env=None):
     if store is not None:
         data["store"] = dict(store)
     raw = pack(data)
-    raw = bytes([raw[0] + TAIL_KEYS]) + raw[1:] + mf_head()
+    raw = bytes([raw[0] + tail_keys()]) + raw[1:] + mf_head()
     assert raw[0] <= 0x8F
     limit = max_table(store)
     assert len(raw) <= limit, f"the FN6c info table is {len(raw)} bytes (its limit {limit})"
@@ -329,7 +346,9 @@ def check_stock_after_mirror(im):
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
         for v in (False, True):
-            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, fn6c=v)
-            print(f"{'fn6c' if v else 'base'}: {len(code)} bytes; {syms}")
+            for w in (False, True):
+                code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                                      fn6c=v, set_=w)
+                print(f"{'fn6c' if v else 'base'}{' set' if w else ''}: {len(code)} bytes")
     else:
         print(__doc__)

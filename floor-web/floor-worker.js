@@ -328,6 +328,10 @@ var SOURCES = [
   "helix-floor/floor/m4/nam_afb.s",                  // (nam_afb.sb_check reads its SB_* equates at build time)
   "helix-floor/floor/m4/unbound_info_fn6c.bin",
   "helix-floor/floor/m4/unbound_info_fn6c.json",
+  "helix-floor/floor/m4/unbound_info_set.bin",
+  "helix-floor/floor/m4/unbound_info_set.json",
+  "helix-floor/floor/m4/unbound_info_fn6c_set.bin",
+  "helix-floor/floor/m4/unbound_info_fn6c_set.json",
   "helix-floor/floor/stage_look.py",            // Look A: its parts compiled ahead of time (m4/look_a.json lists them)
   "helix-floor/floor/look_layout.py",
   "helix-floor/floor/m4/look_a.json",
