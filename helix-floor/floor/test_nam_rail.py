@@ -588,7 +588,7 @@ class TestRail(unittest.TestCase):
         f.open(0, 12, 2, top=7)
         f.key(RIGHT)
         rail = f.rail()
-        for want, top in ((4, 0), (8, 2), (8, 2)):
+        for want, top in ((4, 2), (8, 2), (8, 2)):         # (the page showing the last four: the last)
             s = f.key(DOWN)
             self.assertEqual((s["chosen"], s["mtop"]), (want, top))
         self.assertEqual(f.numbers(), LITES)
@@ -707,15 +707,16 @@ class TestRail(unittest.TestCase):
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps)
         self.assertEqual(len(f.full_list()), 31)
-        f.open(2, 12, 2, top=7, chosen=1, mtop=0)
+        f.open(0, 12, 2, top=7)
+        f.key(RIGHT)
         self.assertEqual(f.window(), (0, 24))
         for _ in range(9):
             s = f.key(DOWN)
             self.assertLessEqual(s["mtop"], 16, s)
             self.assertLessEqual(s["mtop"], s["chosen"])
             self.assertLess(s["chosen"], s["mtop"] + 8)
-        self.assertEqual((s["chosen"], s["mtop"]), (21, 16), "the last line: down stays")
-        while f.state()["chosen"] >= 4:
+        self.assertEqual((s["chosen"], s["mtop"]), (20, 16), "the last line: down stays")
+        while f.state()["col"] == 2 and f.state()["chosen"] >= 4:
             f.key(UP)
         f.key(UP)
         f.key(RIGHT)
@@ -807,7 +808,7 @@ class TestKindTabs(unittest.TestCase):
     def to_tab(f, k):
         """from the models up into the bar (on the card's tab), to the first tab by the turn (which stays in the bar),
         then k tabs right"""
-        while f.state()["chosen"] >= 4:
+        while f.state()["col"] == 2 and f.state()["chosen"] >= 4:
             f.key(UP)
         f.key(UP)
         for _ in range(4):
@@ -1049,7 +1050,7 @@ class TestUnitKinds(unittest.TestCase):
             s = f.turn(1)
         self.assertEqual((s["col"], s["chosen"], s["mtop"]), (2, 10, 3), "the turn: to the last, no further")
         self.assertEqual(f.numbers()[s["chosen"]], U_CAB[-1])
-        while f.state()["chosen"] >= 4:
+        while f.state()["col"] == 2 and f.state()["chosen"] >= 4:
             f.key(UP)
         f.key(UP)
         f.key(LEFT)

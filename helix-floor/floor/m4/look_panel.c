@@ -2003,8 +2003,11 @@ FAR __attribute__((used)) static void nam_closed(void)
         nam_window(NAM_VIEW, -1);
 }
 
-/* into NAM's models on tab t (the bar's down, the rail's right): the part first, then the stock's key; its first card
- * unless the block's own entry is in it. Not on the models after (no room): the whole list again */
+/* into NAM's models on tab t (the bar's down, the rail's right): the part first, then the stock's keys. From the rail
+ * the stock's way in takes the choice placed (the block's own entry in that tab, else its first) and picks it; from the
+ * bar the tab's first is picked by the stock's own step onto it (a one-entry part: the step from the entry after it,
+ * the part one longer for that step), the block's own entry only placed. Not on the models after (no room): the whole
+ * list again */
 FAR static void nam_into(u32 view, int t, int from_rail)
 {
     u32 which = 0;
@@ -2014,17 +2017,36 @@ FAR static void nam_into(u32 view, int t, int from_rail)
     nam_tab = (u32)t;
     nam_window(view, t);
     u32 to = keep && nam_win_e ? R32(at) : 0;   /* (the block's entry, moved into the part with it) */
-    R32(at) = to;                               /* the stock's way in takes (and picks) the choice there */
-    R8(view + 0x49) = (u8)nam_page((int)to & ~3, (int)to);
-    if (from_rail)
+    if (from_rail) {
+        R32(at) = to;                           /* the stock's way in takes (and picks) the choice there */
+        R8(view + 0x49) = (u8)nam_page((int)to & ~3, (int)to);
         nam_switch(view, 1, RIGHT);
-    else
+    } else {
         nam_press(view, RIGHT);
+    }
     if (R8(view + 0x43) != 2) {
         nam_window(view, -1);
         return;
     }
-    if (R32(at) != to && to < R32(NAM_CNT)) {   /* the stock's way in chose by its own rule: ours */
+    if (!from_rail && !keep && nam_win_e) {     /* down from the bar: onto the tab's first by the stock's step */
+        u32 n = R32(NAM_CNT), grow = n == 1 && nam_win_first + 1 < nam_win_n;
+        if (n >= 2 || grow) {
+            volatile u32 e[2];
+            e[0] = 1u | (u32)UP << 8;
+            e[1] = 1;
+            if (grow)
+                R32(NAM_CNT) = 2;
+            move(KEYS_STOCK, (u32)e, view, UP, at, 1, 0);
+            if (grow) {
+                R32(NAM_CNT) = 1;
+                R32(at) = 0;
+                R8(view + 0x49) = 0;
+                ((void (*)(u32))0x280c9acd)(view);
+            }
+            return;
+        }
+    }
+    if (R32(at) != to && to < R32(NAM_CNT)) {   /* the stock's way in chose by its own rule: ours, nothing picked */
         R32(at) = to;
         R8(view + 0x49) = (u8)nam_page((int)to & ~3, (int)to);
         ((void (*)(u32))0x280c9acd)(view);

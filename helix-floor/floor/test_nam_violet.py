@@ -362,23 +362,16 @@ class TestListViolet(unittest.TestCase):
 
 @LIST
 class TestBarCards(unittest.TestCase):
-    """In NAM's bar the cards show the highlighted tab's first page (nam_page's rule), as down would: nothing chosen,
-    picked or moved; down still goes to the tab's first card; back up and left, and out of the bar, as before"""
+    """In NAM's bar the cards show the highlighted tab's own first cards (its part of the list), as down shows them:
+    nothing chosen, picked or moved; down goes to the tab's first card; an empty tab shows no card, only a line"""
 
     def test_cards_follow_the_tab(self):
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 21)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         kinds = {n: 1 if n <= 10 else 2 for n in range(1, 21)}         # 10 amps, 10 amp + cab, 2 pedals, the blocks
         f = List(caps, kinds=kinds)
-        n = len(f.nam_list())
         self.assertEqual(f.tabs()[0], ["Amps", "Amp+Cab", "Pedals", "Other"])
-        firsts = [0, 10, 20, 22]
-
-        def page(first):
-            top = first & ~3
-            if first >= n - 8 and top > n - 12:
-                return n - 8
-            return min(top, n - 8)
+        counts = [10, 10, 2, 5]
         f.open(0, 12, 2, top=7)
         f.key(TR.RIGHT)
         seen = []
@@ -396,28 +389,36 @@ class TestBarCards(unittest.TestCase):
             bar = f.cards()
             self.assertEqual(f.picks, [], "nothing picked")
             self.assertEqual(f.state(), before, "the stock's choice and page unchanged")
+            blank = [i for i, c in enumerate(bar) if not any(c)]
+            self.assertEqual(blank, list(range(min(counts[t], 8), 8)), f"tab {t}: its own cards, the rest blank")
             s = f.key(TR.DOWN)
-            self.assertEqual((s["col"], s["chosen"], s["mtop"]), (2, firsts[t], page(firsts[t])), t)
-            skip = (firsts[t] - s["mtop"],)
-            self.assertEqual(f.cards(skip), [None if i in skip else c for i, c in enumerate(bar)],
-                             f"tab {t}: the bar showed the page down shows")
+            self.assertEqual((s["col"], s["chosen"], s["mtop"]), (2, 0, 0), t)
+            self.assertEqual(f.cards((0,)), [None if i == 0 else c for i, c in enumerate(bar)],
+                             f"tab {t}: the bar showed what down shows")
             seen.append(bar)
-        self.assertEqual([page(x) for x in firsts], [0, 8, n - 8, n - 8], "(Pedals and Other: the stock's last page)")
-        self.assertEqual(len({tuple(c) for c in seen}), 3, "three pages shown")
+        self.assertEqual(len({tuple(c) for c in seen}), 4, "four tabs, four sets of cards")
         while f.state()["col"] != 1:
             f.key(TR.UP)
-        for _ in range(3):
-            f.turn(1)
-        for t in (2, 1, 0):                                     # right to Other, then back left tab by tab
+        for t in (2, 1, 0):                                     # back left tab by tab
             f.key(TR.LEFT)
             f.paint()
             self.assertEqual(f.cards(), seen[t], t)
         s = f.key(TR.LEFT)
         self.assertEqual(s["col"], 0, "left of the first tab: the rail")
-        f.paint()
-        self.assertEqual(f.cards(), seen[0], "on the rail: the list's first eight")
-        s = f.key(TR.RIGHT)                                     # and into the models again: the stock's own
+        s = f.key(TR.RIGHT)                                     # and into the models again
         self.assertEqual(s["col"], 2)
+
+    def test_empty_tab(self):
+        """A tab with no capture: no card, the line "No captures of this kind" where they would be"""
+        f = List({1: ("lite", "A"), 4: ("lite", "B")}, kinds={1: 1, 4: 1})
+        f.open(0, 12, 2, top=7)
+        f.key(TR.RIGHT)                                         # into NAM: the default tab, empty: its bar
+        self.assertEqual((f.state()["col"], f.u32(f.places["nam_tab"])), (1, TR.AMPCAB))
+        f.paint()
+        grounds = [struct.unpack("<%dH" % (len(c) // 2), c).count(c5(2, 3, 4)) for c in f.cards()]
+        self.assertEqual(grounds, [0] * 8, "no card (no card's ground)")
+        line = f.rd(TR.FRAME + 180 * 1600, 20 * 1600)
+        self.assertTrue(any(line), "the line is drawn")
 
     def test_up_from_the_first_line(self):
         """up from a card on the first line: the bar on its tab, the same page still shown"""
@@ -428,7 +429,7 @@ class TestBarCards(unittest.TestCase):
         f.paint()
         before = f.cards((1,))                                  # (the chosen card: highlighted)
         s = f.key(TR.UP)
-        self.assertEqual((s["col"], s["type"], f.u32(f.places["nam_tab"])), (1, 2, TR.AMPS))
+        self.assertEqual((s["col"], s["type"], f.u32(f.places["nam_tab"])), (1, 2, TR.AMPCAB))   # (the default tab)
         f.paint()
         self.assertEqual(f.cards((1,)), before)
 
