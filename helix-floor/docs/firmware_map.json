@@ -2025,7 +2025,7 @@
    "start": "0x440000",
    "end": "0x44000a",
    "owner": "picture-store",
-   "what": "Icon store header \"HXPI\" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: floor_emmc_art.ICON_NAM_NONE), NAM marker at 1912, capture table at 1920, category colours at 2304. Written last by floor_emmc_art.py icons / floor_look.py send; floor_look.py look and live rewrite the capture table and the map at the NAM blocks' ids; read with the icons into 0x29A00000 by fe_hook at the first home-view paint.",
+   "what": "Icon store header \"HXPI\" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: floor_emmc_art.ICON_NAM_NONE), NAM marker at 1912, capture table at 1920, the captures' kinds at 2176 (u8 x 128: 0 not known, 1 amp, 2 amp + cab, 3 pedal, 4 other; read by the NAM amp list's al_kinds), category colours at 2304. Written last by floor_emmc_art.py icons / floor_look.py send; floor_look.py look and live rewrite the capture table, the kinds and the map at the NAM blocks' ids; read with the icons into 0x29A00000 by fe_hook at the first home-view paint.",
    "kind": "fixed",
    "within": "emmc-store",
    "when": "",
@@ -3797,24 +3797,24 @@
    "space": "arm",
    "owner": "amp-list",
    "kind": "floating",
-   "what": "NAM amp list: 1,700 B (code, al_data: the list's and NAMES' addresses, the build's folder array and its anchors, the init it chains to, the assign stub's old target, Look A's stored_picture, named[], pictured[] and picture_of_name (the pinned far part's, or the NAM_RAIL far part's from m4/look_a_nam.json), the run-time state and the UI tick listener); added after Look A in the tables' hole, 1,024 B below the lowest module at the hole's top (room kept for the parked knob lock)",
+   "what": "NAM amp list: 2,144 B (code, al_data: the list's and NAMES' addresses, the build's folder array and its anchors, the init it chains to, the assign stub's old target, Look A's stored_picture, named[], pictured[] and picture_of_name (the pinned far part's, or the NAM_RAIL far part's from m4/look_a_nam*.json), the run-time state and the UI tick listener); added after Look A in the tables' hole, 1,024 B below the lowest module at the hole's top (room kept for the parked knob lock)",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "persist": "image",
    "source": "helix-floor/floor/amp_list.py:324",
    "evidence": "EMU",
-   "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py)"
+   "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py, test_nam_rail.py); on a Floor in the NAM_VIOLET images (2026-12-17/18)"
   },
   {
    "id": "amp-list-items",
    "space": "arm",
    "owner": "amp-list",
    "kind": "floating",
-   "what": "NAM amp list: the folder's entries, 128 x 48 B (6,144 B, zeros in the image), right below the module: 0x1001c620..0x1001de20 in SMNLFIV. al_fill writes them once (+0xe the name cut to 16, which is what the stock's rows copy; +0x29 the store number, +0x2a/+0x2b the tag 0xa1 0x5e), then the NAM folder's pointer word 0x281342e8 and its count word 0x28134418 last; the build's own folder array (the boot scan's anchors) is never written. In local SRAM below 0x10100000, which Look A's grid takes as a list address",
+   "what": "NAM amp list: the folder's entries, 128 x 48 B (6,144 B, zeros in the image), right below the module: 0x1001c258..0x1001da58 in the SMNLFIV NAM_VIOLET image (it moves with the module). al_fill writes them once (+0xe the name cut to 16, which is what the stock's rows copy; +0x27 the entry's kind group with the kind table; +0x29 the store number, +0x2a/+0x2b the tag 0xa1 0x5e), then the NAM folder's pointer word 0x281342e8 and its count word 0x28134418 last; the build's own folder array (the boot scan's anchors) is never written. With NAM_AMP_LIST's Look A tabs, while the joystick is on NAM's models in the grid, Look A sets those two words to one tab's part of ITEMS (count first, then pointer; the whole list's pointer, count and the part's first entry kept in its far data, nam_win_e / nam_win_n / nam_win_first) and puts them back when the joystick leaves the models or the list closes; al_assign and al_row take an entry within ITEMS from the pointer as it is. In local SRAM below 0x10100000, which Look A's grid takes as a list address",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "persist": "image",
-   "source": "helix-floor/floor/amp_list.py:324",
+   "source": "helix-floor/floor/amp_list.py:324; helix-floor/floor/m4/look_panel.c:1629-1639,1844-1866,1985-2004",
    "evidence": "EMU",
-   "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py); the first version (25-character names) ran as a RAM trial on a Floor 2026-12-16"
+   "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py, test_nam_rail.py: the tabs' parts); the first version (25-character names) ran as a RAM trial on a Floor 2026-12-16; the tab windows on a Floor 2026-12-18 (snapshot and preset changes with a tab open)"
   },
   {
    "id": "amp-list-names",
@@ -3842,6 +3842,26 @@
    "source": "helix-floor/floor/amp_list.py:89",
    "evidence": "EMU",
    "evidence_note": "placed and read back by amp_list.apply_l6ia in a build (2026-12-16); run in the emulator (test_amp_list.py), not yet on a Floor"
+  },
+  {
+   "id": "amp-list-kbuf",
+   "space": "arm",
+   "start": "0x29905000",
+   "end": "0x29905a00",
+   "owner": "amp-list",
+   "kind": "fixed",
+   "within": "sdram-top",
+   "what": "NAM amp list: KBUF, 2,560 B: al_kinds reads the icon store header's sectors 0..4 from the card into it once a boot (the magic, the NAM marker at 1912, the kind bytes at 2176), under the card's mutex taken with a try; between the editor info module's manifest buffer and Focus View's picture cache",
+   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "persist": "runtime",
+   "source": "helix-floor/floor/m4/amp_list.s:27-31,73-77,382",
+   "code_check": {
+    "file": "helix-floor/floor/m4/amp_list.s",
+    "regex": "^\\.equ KBUF, (0x[0-9A-Fa-f]+)",
+    "field": "start"
+   },
+   "evidence": "EMU",
+   "evidence_note": "test_amp_list.py (the fill by kind from a header in the emulator's card); the kinds' tabs on a Floor 2026-12-17/18"
   },
   {
    "id": "amp-list-trial",
@@ -3893,6 +3913,12 @@
   {
    "a": "ram-art-pics",
    "b": "unbound-info-mfbuf",
+   "what": "auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. On a current build that range holds every Focus View buffer, the editor info module's manifest buffer and other tools' areas, so running it overwrites them (and it writes its jump into the meter module without checking what is there).",
+   "fix": "make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it"
+  },
+  {
+   "a": "ram-art-pics",
+   "b": "amp-list-kbuf",
    "what": "auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. On a current build that range holds every Focus View buffer, the editor info module's manifest buffer and other tools' areas, so running it overwrites them (and it writes its jump into the meter module without checking what is there).",
    "fix": "make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it"
   },
@@ -4331,6 +4357,86 @@
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "1d65727733854ffe"
+  },
+  {
+   "id": "look-a-violet-text",
+   "space": "arm",
+   "addr": "0x2808e080",
+   "len": 8,
+   "stock": "text widget colour setter (widget, colour: +0x1c): push {r3, r4, r5, lr}; mov r4, r0; mov r5, r1; bl WLOCK (its first 10 B checked)",
+   "becomes": "ldr.w pc,[pc]; .word violet_text|1 (Look A's far part): violet_colour (Amp's red and IR's pink to violet for a NAM block's knob panel widget), then the setter's first instructions and on past the patch",
+   "owner": "look-a",
+   "when": "NAM_VIOLET=1 with Look A",
+   "installed": "runtime",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/m4/look_panel.c:4224-4235,4253,4262-4282",
+   "evidence": "FLOOR",
+   "evidence_note": "patched by violet_hooks at the first home or list paint only where the stock's words are (else left alone); EMU test_nam_violet.py test_stock_setters; the panel violet on a Floor 2026-12-17 (eb75e2d1)",
+   "stock_sha": "b9d6bf6ccead1df1"
+  },
+  {
+   "id": "look-a-violet-slider",
+   "space": "arm",
+   "addr": "0x2808dd50",
+   "len": 8,
+   "stock": "slider widget colour setter (+0x1c): push {r3, r4, r5, lr}; mov r4, r0; mov r5, r1; bl WLOCK (its first 10 B checked)",
+   "becomes": "ldr.w pc,[pc]; .word violet_slider|1 (Look A's far part): violet_colour (Amp's red and IR's pink to violet for a NAM block's knob panel widget), then the setter's first instructions and on past the patch",
+   "owner": "look-a",
+   "when": "NAM_VIOLET=1 with Look A",
+   "installed": "runtime",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/m4/look_panel.c:4224-4235,4254,4262-4282",
+   "evidence": "FLOOR",
+   "evidence_note": "patched by violet_hooks at the first home or list paint only where the stock's words are (else left alone); EMU test_nam_violet.py test_stock_setters; the panel violet on a Floor 2026-12-17 (eb75e2d1)",
+   "stock_sha": "907b7d1165bd2329"
+  },
+  {
+   "id": "look-a-violet-slider-dim",
+   "space": "arm",
+   "addr": "0x2808dc90",
+   "len": 8,
+   "stock": "slider widget dim colour setter (+0xc): push {r3, r4, r5, lr}; mov r4, r0; mov r5, r1; bl WLOCK (its first 10 B checked)",
+   "becomes": "ldr.w pc,[pc]; .word violet_slider_dim|1 (Look A's far part): violet_colour (Amp's red and IR's pink to violet for a NAM block's knob panel widget), then the setter's first instructions and on past the patch",
+   "owner": "look-a",
+   "when": "NAM_VIOLET=1 with Look A",
+   "installed": "runtime",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/m4/look_panel.c:4224-4235,4255,4262-4282",
+   "evidence": "FLOOR",
+   "evidence_note": "patched by violet_hooks at the first home or list paint only where the stock's words are (else left alone); EMU test_nam_violet.py test_stock_setters; the panel violet on a Floor 2026-12-17 (eb75e2d1)",
+   "stock_sha": "907b7d1165bd2329"
+  },
+  {
+   "id": "look-a-violet-slider-mid",
+   "space": "arm",
+   "addr": "0x2808dcc0",
+   "len": 8,
+   "stock": "slider widget middle colour setter (+0x10): push {r3, r4, r5, lr}; mov r4, r0; mov r5, r1; bl WLOCK (its first 10 B checked)",
+   "becomes": "ldr.w pc,[pc]; .word violet_slider_mid|1 (Look A's far part): violet_colour (Amp's red and IR's pink to violet for a NAM block's knob panel widget), then the setter's first instructions and on past the patch",
+   "owner": "look-a",
+   "when": "NAM_VIOLET=1 with Look A",
+   "installed": "runtime",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/m4/look_panel.c:4224-4235,4256,4262-4282",
+   "evidence": "FLOOR",
+   "evidence_note": "patched by violet_hooks at the first home or list paint only where the stock's words are (else left alone); EMU test_nam_violet.py test_stock_setters; the panel violet on a Floor 2026-12-17 (eb75e2d1)",
+   "stock_sha": "907b7d1165bd2329"
+  },
+  {
+   "id": "look-a-violet-rect",
+   "space": "arm",
+   "addr": "0x2808ea84",
+   "len": 8,
+   "stock": "rect widget colour setter (+0): push {r3, r4, r5, lr}; mov r4, r0; mov r5, r1; bl WLOCK (its first 10 B checked)",
+   "becomes": "ldr.w pc,[pc]; .word violet_rect|1 (Look A's far part): violet_colour (Amp's red and IR's pink to violet for a NAM block's knob panel widget), then the setter's first instructions and on past the patch",
+   "owner": "look-a",
+   "when": "NAM_VIOLET=1 with Look A",
+   "installed": "runtime",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/m4/look_panel.c:4224-4235,4257,4262-4282",
+   "evidence": "FLOOR",
+   "evidence_note": "patched by violet_hooks at the first home or list paint only where the stock's words are (else left alone); EMU test_nam_violet.py test_stock_setters; the panel violet on a Floor 2026-12-17 (eb75e2d1)",
+   "stock_sha": "b9d6bf6ccead1df1"
   },
   {
    "id": "look-a-present-literal",
@@ -6964,14 +7070,14 @@
    "addr": "0x28148a84",
    "len": 8,
    "stock": "movs r3,#0; b.w 0x28148908; nop (model assignment stub)",
-   "becomes": "its jump's word -> al_assign|1 (with the IR filter: the word after if_assign's ldr.w pc; without: ldr.w pc,[pc]; .word al_assign|1). From the browser's three calls (0x280ca494, 0x280caaae, 0x280cab8a) on an entry of ours: the body, then the Model set to the entry's number; every other call goes to the old target as it came",
+   "becomes": "its jump's word -> al_assign|1 (with the IR filter: the word after if_assign's ldr.w pc; without: ldr.w pc,[pc]; .word al_assign|1). From the browser's three calls (0x280ca494, 0x280caaae, 0x280cab8a) on an entry of ours: the body, then the Model set to the entry's number; on a block that has the entry's block type already (BLOCK_DESC's preset id the entry's) the Model only, so its controller entries and snapshot rows stay; every other call goes to the old target as it came",
    "owner": "amp-list",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/amp_list.py:65",
+   "source": "helix-floor/floor/amp_list.py:65; helix-floor/floor/m4/amp_list.s:442,490-509",
    "evidence": "EMU",
-   "evidence_note": "stock bytes asserted (STOCK, or the IR filter's tramp); run in the emulator (test_amp_list.py), not yet on a Floor",
+   "evidence_note": "stock bytes asserted (STOCK, or the IR filter's tramp); run in the emulator (test_amp_list.py, test_nam_rail.py's same-type walk); on a Floor 2026-12-18 a same-type walk kept the snapshot controller and the EXP entry (edit buffers differ in the Model only)",
    "shares_site_with": [
     "ir-filter-assign"
    ],
@@ -7667,12 +7773,13 @@
    "signature": "(preset, block id, u32 out[13]) -> <0 none; model/preset id = out[0]>>8 | byte4<<24 (0xFFFFFFFF empty)",
    "what": "block descriptor",
    "used_by": [
+    "amp-list",
     "dsp-meter",
     "focus-view",
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:72,253-262",
+   "source": "helix-floor/floor/m4/look_header.c:72,253-262; helix-floor/floor/m4/amp_list.s:65,490-509",
    "evidence": "CODE",
    "also_called": [
     "block_descriptor"
@@ -17238,13 +17345,13 @@
   {
    "name": "NAM_AMP_LIST",
    "default": "off",
-   "what": "NAM amp list: Amp > NAM lists one entry per store number holding a healthy Lite capture, then each Pedal capture (number order, the capture's name), then the block types; picking one inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal by the capture's kind and layer class) and sets the Model to that number. Written once after the name cache is ready, from a UI tick listener while the model list is hidden; Look A shows each entry's picture by its number, and with its grid NAM as a row of its own in the rail (tabs Amps, Pedals, Blocks: Look A's NAM_RAIL parts, m4/look_a_nam.json). Needs the store (C or F). Kept through --mix",
+   "what": "NAM amp list: Amp > NAM lists one entry per store number holding a healthy Lite or Pedal capture (the capture's name), then the block types; with the icon store header's kind bytes (nam.kinds) grouped by kind (amps, amps with cab, pedals, the rest), else the Lite captures then the Pedal captures. Picking one inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal by the capture's kind and layer class) and sets the Model to that number; a block that has that block type already only gets the Model set (its controller entries and snapshot rows stay). Written once after the name cache is ready, from a UI tick listener while the model list is hidden; Look A shows each entry's picture by its number, and with its grid NAM as a row of its own in the rail (Look A's NAM_RAIL parts, m4/look_a_nam.json): tabs Amps, Amp+Cab, Pedals, Other with the kinds (else Amps, Pedals, Blocks), the models a tab's own part of the list. Needs the store (C or F). Kept through --mix",
    "needs": [],
    "excludes": [],
    "group": "experimental",
    "read_at": "helix-floor/floor/build_floor2.py:1058",
    "offline_evidence": "test_amp_list.py, test_amp_list_live.py, test_nam_rail.py",
-   "floor_evidence": "none yet"
+   "floor_evidence": "the kinds, tab filter and same-type pick on a Floor with NAM_VIOLET (2026-12-17/18, image c2eff10d)"
   },
   {
    "name": "HX_FLOOR_BUILD",
@@ -17267,6 +17374,17 @@
    "read_at": "helix-floor/floor/build_floor2.py:1105",
    "offline_evidence": "test_full_note.py",
    "floor_evidence": "none yet"
+  },
+  {
+   "name": "NAM_VIOLET",
+   "default": "off",
+   "what": "NAM in violet: everything of a NAM block that the stock and Look A draw in Amp's red (and IR's pink) in violet #7F66FF instead (its dims in the stock's proportion): the knob panel through five stock colour setters hooked at the first home or list paint, the block's tile, the rail's NAM row and \"Used by NAM Full\". Look A's nam_note_violet parts (look_panel.c -DNAM_VIOLET, m4/look_a_nam_note_violet.json). Needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1. Kept through --mix",
+   "needs": [],
+   "excludes": [],
+   "group": "experimental",
+   "read_at": "helix-floor/floor/build_floor2.py:1089",
+   "offline_evidence": "test_nam_violet.py, test_nam_rail.py",
+   "floor_evidence": "on a Floor 2026-12-17 (image eb75e2d1) and with the tab filter 2026-12-18 (c2eff10d)"
   },
   {
    "name": "HX_FLOOR_NOTE",
