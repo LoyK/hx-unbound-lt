@@ -45,6 +45,7 @@ stores a setting in the same bits, shows it under the same vid, on the same page
 | `ir_filter.enabled` | 0xCE | 58 | 3 | 1 | Unbound: IR/NAM Filter, slot 1 | 61 |
 | `look_a.model_list_view` | 0xCF | 58 | 4 | 1 | Preferences page 2, slot 5 (Look A's boot code puts it there) | 118 |
 | `look_a.name_entry` | 0xD0 | 58 | 5 | 1 | Preferences page 2, slot 6 (likewise) | 119 |
+| `version_knob.lock` | 0xD1 | 58 | 6 | 1 | Unbound: Model Knob, slot 1 | (none) |
 
 Storage is taken in a fixed order: the pack words 58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131 and 132 (351
 bits), then the IDs settings were stored at before the packs (61, 74, 122, 118, 119). Every build with the module gives

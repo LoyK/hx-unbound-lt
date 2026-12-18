@@ -263,6 +263,7 @@ var SOURCES = [
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/settings.py",
   "helix-floor/floor/look_settings.py",
+  "helix-floor/floor/version_knob_settings.py",
   "helix-floor/floor/partition_guard.py",
   "helix-floor/floor/spec555.py",
   "helix-floor/floor/unbound_info.py",

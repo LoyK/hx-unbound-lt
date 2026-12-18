@@ -79,8 +79,9 @@ class Place:
 
 
 # The groups, in marker 2's bit order and the Unbound pages' order; the module that declares each one's SETTINGS.
-GROUPS = ("dsp_meter", "ir_filter", "look_a")
-GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_settings"}
+GROUPS = ("dsp_meter", "ir_filter", "look_a", "version_knob")
+GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_settings",
+                 "version_knob": "version_knob_settings"}
 # Groups whose settings every build with the module has (their feature switches itself on at boot: Look A)
 ALWAYS = ("look_a",)
 
@@ -94,6 +95,7 @@ REGISTRY = (
           legacy_any=True, boot_placed=True),
     Place("look_a.name_entry", "look_a", 58, 5, 1, 0xD0, ("Preferences", RESERVED_SLOTS[1]), legacy=119,
           legacy_any=True, boot_placed=True),
+    Place("version_knob.lock", "version_knob", 58, 6, 1, 0xD1, 0),
 )
 
 RECORDS, RECORD, VALUE = 0x284E80AC, 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc

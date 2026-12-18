@@ -17,7 +17,8 @@ FILTER = ir_filter.SETTINGS[0]                              # the IR/NAM filter'
 LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1, 2, 0xCD, 1, 122),
          ("ir_filter.enabled", 58, 3, 1, 0xCE, 0, 61),
          ("look_a.model_list_view", 58, 4, 1, 0xCF, ("Preferences", PREFS + 20), 118),
-         ("look_a.name_entry", 58, 5, 1, 0xD0, ("Preferences", PREFS + 22), 119)]
+         ("look_a.name_entry", 58, 5, 1, 0xD0, ("Preferences", PREFS + 22), 119),
+         ("version_knob.lock", 58, 6, 1, 0xD1, 0, 0)]
 
 
 class FakeImage:
@@ -106,16 +107,16 @@ def test_registry_lines():
     assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
     assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
-    assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0]
-    assert S.next_place(2) == (58, 6, 0xD1), "a new setting: the next free bits and vid"
-    assert S.next_place(22) == (59, 0, 0xD1), "the next word when it does not fit"
+    assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1]
+    assert S.next_place(2) == (58, 7, 0xD2), "a new setting: the next free bits and vid"
+    assert S.next_place(22) == (59, 0, 0xD2), "the next word when it does not fit"
     assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
-    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 6 if w == 58 else 0, 21 if w == 58 else 27, 0x180 + w, None)
+    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 7 if w == 58 else 0, 20 if w == 58 else 27, 0x180 + w, None)
                                  for w in S.PACK_WORDS)
-    assert S.next_place(1, full_up[:7]) == (62, 0, 0xD1), "past word 59: the next ID in the storage order"
+    assert S.next_place(1, full_up[:len(S.REGISTRY) + 2]) == (62, 0, 0xD2), "past word 59: the next ID in the storage order"
     assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
     no129 = tuple(p for p in full_up if p.word not in (129, 130))
-    assert S.next_place(1, no129) == (130, 0, 0xD1), "HX Edit's restore writes over 129: passed over"
+    assert S.next_place(1, no129) == (130, 0, 0xD2), "HX Edit's restore writes over 129: passed over"
     assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, 0xD1, None),)))
 
 
@@ -171,7 +172,7 @@ def test_collect_rules():
 
 def test_registry_rules():
     """The registry's own rules: only pack words, fields inside them and apart, one vid, key and slot each."""
-    base = S.Place("ir_filter.x", "ir_filter", 58, 10, 2, 0xD1, 1)
+    base = S.Place("ir_filter.x", "ir_filter", 58, 10, 2, 0xD2, 1)
     S.check_registry(S.REGISTRY + (base,))
     for why, change in (("not a pack word", dict(word=56)), ("the marker", dict(word=57)),
                         ("the second marker", dict(word=60)), ("no spare ID", dict(word=64)),
@@ -205,7 +206,7 @@ def test_look_a_slots_stay_free():
     assert all(S.registry(k).boot_placed for k in ("look_a.model_list_view", "look_a.name_entry"))
     pref = setting("t_pref.a", category="Preferences")
     def entry(at):
-        return S.Entry(pref, S.Place(pref.key, "look_a", 58, 10, 1, 0xD1, ("Preferences", at)), True)
+        return S.Entry(pref, S.Place(pref.key, "look_a", 58, 10, 1, 0xD2, ("Preferences", at)), True)
 
     for at, why in ((PREFS + 20, "Look A's"), (PREFS + 22, "Look A's"), (PREFS + 24, "past it"), (PREFS + 17, "not a slot")):
         assert raises(lambda: S.place(FakeImage(), (entry(at),))), why
@@ -218,7 +219,7 @@ def test_look_a_slots_stay_free():
     except AssertionError as e:
         assert "is not empty" in str(e), e
     for at in S.RESERVED_SLOTS:                                             # no second line on Look A's slots
-        line = S.Place("look_a.x", "look_a", 58, 10, 1, 0xD1, ("Preferences", at))
+        line = S.Place("look_a.x", "look_a", 58, 10, 1, 0xD2, ("Preferences", at))
         assert raises(lambda: S.check_registry(S.REGISTRY + (line,)))
     for key in ("look_a.model_list_view", "look_a.name_entry"):            # Look A's lines can't be declared again
         other = S.Setting(key, ("A", "B"), ("Off", "On"))

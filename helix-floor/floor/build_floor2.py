@@ -226,7 +226,8 @@ MIX_SPLASH = os.path.join(HERE, "splash", "unbound_boot.png")
 MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell (LOOK_COMPILE starts zig; FN6* leak)
 # what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
 # off by default and not one of the page's; with it on the image is not the page's REFERENCE)
-MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET")    # (NAM_FULL_NOTE: full_note.py, the same kind)
+MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET",    # (NAM_FULL_NOTE: full_note.py, the same kind)
+            "NAM_VERSION_KNOB")                                                # (version_knob.py: the same kind)
 
 
 def needs_store(mix):
@@ -1115,6 +1116,13 @@ def _main():
         assert locked and "L" in (mix or ""), "NAM_FULL_NOTE=1 needs NAM Full (the engine lock) and Look A (L)"
         bf.run(os.path.join(HERE, "full_note.py"), "--l6ia", s4, s4 + ".fnote", f"{locked:#x}")
         os.replace(s4 + ".fnote", s4)
+        v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
+        assert "ALL OK" in v
+        bf.slots(s4)
+    if os.environ.get("NAM_VERSION_KNOB") == "1":   # knob 1 of a NAM block as Lock / Amp / Version (version_knob.py):
+        assert os.environ.get("NAM_AMP_LIST") == "1", "NAM_VERSION_KNOB=1 needs NAM_AMP_LIST=1"   # below its NAMES
+        bf.run(os.path.join(HERE, "version_knob.py"), "--l6ia", s4, s4 + ".vk")
+        os.replace(s4 + ".vk", s4)
         v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
         assert "ALL OK" in v
         bf.slots(s4)
