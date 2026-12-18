@@ -16,3 +16,5 @@ helix-floor/names/names.csv
 
 # zig global cache (helix-floor/floor/zig_env.py)
 .zig-cache-global/
+
+scratch/
