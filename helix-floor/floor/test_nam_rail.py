@@ -149,7 +149,7 @@ class Floor:
         for dsp in (0, 1):
             for cat in range(19):
                 self.w32(TYPE_BITS + 4 * (19 * dsp + cat), nam_bits if cat == 12 else bits)
-        self.w32(lp.GRID_VALUE, 1)
+        self.w32(lp.PACK_AT, lp.word(grid=1))
         self.store(caps)
         self.w32(VIEW + 0x40, 0)
         self.call(CTOR, VIEW, count=50_000_000)
@@ -734,7 +734,7 @@ class TestRail(unittest.TestCase):
         caps = {n: ("lite", f"Cap {n:02d}") for n in range(1, 25)}
         caps.update({30: ("pedal", "Ped 30"), 31: ("pedal", "Ped 31")})
         f = Floor(caps)
-        f.w32(lp.GRID_VALUE, 0)                                     # (the whole list: the list view, no tabs)
+        f.w32(lp.PACK_AT, lp.word(grid=0))                                     # (the whole list: the list view, no tabs)
         for mtop, chosen, want in ((24, 27, 23), (20, 27, 23), (23, 27, 23), (24, 26, 22)):
             f.open(2, 12, 2, top=7, chosen=chosen, mtop=mtop)
             self.assertEqual(self.notice(f, chosen)["mtop"], want, (mtop, chosen))
@@ -777,7 +777,7 @@ class TestRail(unittest.TestCase):
     def test_list_view_is_the_stocks(self):
         """With the grid off (the list view) the rail is the stock's: no NAM row, Amp > NAM as before"""
         f = Floor(CAPS)
-        f.w32(lp.GRID_VALUE, 0)
+        f.w32(lp.PACK_AT, lp.word(grid=0))
         f.open(0, 12, 2, top=7)
         self.assertNotIn("NAM", [t for t, _, _ in f.rail()])
         f.key(DOWN)
@@ -959,7 +959,7 @@ class TestKindTabs(unittest.TestCase):
             self.assertEqual(f.full_chosen(), n - 1)
         f.call(f.places["nam_closed"])
         f.open(2, 12, 2, top=7, chosen=0, mtop=0)                   # the grid off
-        f.w32(lp.GRID_VALUE, 0)
+        f.w32(lp.PACK_AT, lp.word(grid=0))
         f.cur = lst[1][0x29]
         f.call(f.places["nam_open"])
         self.assertEqual(f.state()["chosen"], 0)
@@ -1100,7 +1100,7 @@ class TestUnitKinds(unittest.TestCase):
     def test_list_view_whole_list(self):
         """The list view (grid off): the stock's whole list, no part"""
         f = Floor(UNIT_CAPS, kinds=UNIT_KINDS)
-        f.w32(lp.GRID_VALUE, 0)
+        f.w32(lp.PACK_AT, lp.word(grid=0))
         f.open(2, 12, 2, top=7, chosen=3)
         self.assertEqual((f.window(), len(f.nam_list())), (None, 27))
         s = f.key(DOWN)
