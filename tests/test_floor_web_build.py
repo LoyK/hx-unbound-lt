@@ -1,7 +1,8 @@
 """floor-web/floor-worker.js, the in-browser Floor build: it loads every Python module the build's scripts import.
 A module missing from its SOURCES list fails only in the browser (the Pyodide run cannot fetch it), so check here.
 FULL_SOURCES (NAM Full's modules) are fetched only for a NAM Full build; SOURCES alone build every other mix.
-Each mix (a letter per option, the worker's mixOf) is the file build_floor2.py --mix builds on a PC: its REFERENCE MD5."""
+Each mix (a letter per option, the worker's mixOf) is the file build_floor2.py --mix builds on a PC; REFERENCE holds the MD5s
+of a short list of them (builder_references.REFERENCE_MIXES), and a build of any other mix reports reference "none"."""
 import hashlib
 import json
 import os
@@ -122,7 +123,7 @@ def test_look_a_parts_not_stale():
 
 
 def page_mixes():
-    """Every mix the page can build, in the worker's REFERENCE order (builder_references.py writes that table)."""
+    """Every mix the page can build, in the page's order (REFERENCE's short list keeps it)."""
     s3 = ["", "S", "P", "M", "SP", "SM", "PM", "SPM"]
     mixes = s3 + [m + "N" for m in s3]
     mixes += [m + "L" for m in mixes if "M" in m]           # Look A needs the meter
@@ -142,13 +143,43 @@ def reference(name="REFERENCE"):
     return re.findall(r'"([SPMNLCFIV]*)": "([0-9a-f]{32})"', WORKER.split(f"var {name} = {{")[1].split("};")[0])
 
 
-def test_every_toggle_mix_has_a_reference():
+def short_list():
+    sys.path.insert(0, str(ROOT / "helix-floor/scripts"))
+    import builder_references as br
+    return list(br.REFERENCE_MIXES)
+
+
+def test_page_mixes():
     """194 mixes: 74 without the store, 80 with it (C), 40 with NAM Full (F, which has the store)."""
     mixes = page_mixes()
-    assert [m for m, _ in reference()] == mixes and len(mixes) == 194
+    assert len(mixes) == 194
     assert (sum(not set("CF") & set(m) for m in mixes), sum("C" in m for m in mixes), sum("F" in m for m in mixes)) == \
         (74, 80, 40)
     assert all(m.replace("C", "") in mixes or needs_store(m.replace("C", "")) for m in mixes if "C" in m)
+
+
+def test_every_short_list_mix_has_a_reference():
+    """REFERENCE is the short list (builder_references.REFERENCE_MIXES), every one a mix the page builds, in the page's
+    order: builder_references.py writes it."""
+    short = short_list()
+    assert [m for m, _ in reference()] == [m for m in page_mixes() if m in short] and len(short) == len(set(short))
+    assert set(short) <= set(page_mixes()) and 10 <= len(short) <= 12
+
+
+def test_short_list_covers_the_options():
+    """The short list holds the all-in-one (SMNLFIV), the fullest build without a store (SPMNLV), the page's default
+    selection, the mix with no options, SPMC, SPMN and MNLFI; between them every option letter is on in one mix and off
+    in another, all three store states are built (none, C, F), and NAM Pedal both with and without the store."""
+    short = short_list()
+    page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
+    letters = dict(js_letters())
+    default = "".join(letters[o] for o in re.findall(r'data-opt="(\w+)" checked', page))
+    for mix in ("SMNLFIV", "SPMNLV", default, "", "SPMC", "SPMN", "MNLFI"):
+        assert mix in short, mix
+    for c in "SPMNLCFIV":
+        assert any(c in m for m in short) and any(c not in m for m in short), c
+    assert any(not set("CF") & set(m) for m in short) and any("C" in m for m in short) and any("F" in m for m in short)
+    assert any("P" in m and "C" in m for m in short) and any("P" in m and "C" not in m for m in short)
 
 
 def test_references_are_built():
@@ -176,7 +207,7 @@ def test_fingerprint_covers_what_the_worker_fetches():
     fetched = all_listed() | {re.search(rf'var {n} = "([^"]+)"', WORKER).group(1) for n in ("NAMES_CSV", "SPLASH")}
     assert set(br.inputs()) == fetched
     assert set(re.findall(r'(?<!function )\bput\((\w+)', WORKER)) <= {"SOURCES", "FULL_SOURCES", "NAMES_CSV", "SPLASH"}
-    assert br.mixes() == page_mixes() == [m for m, _ in reference()]
+    assert br.page_mixes() == page_mixes() and br.mixes() == [m for m, _ in reference()]
 
 
 def test_page_toggles_match_the_worker():
@@ -218,6 +249,11 @@ def test_tested_mixes_are_their_reference_build():
     """A mix marked as run on a Floor must be the exact file the page builds for it (its reference MD5)."""
     ref, tested = dict(reference()), dict(reference("TESTED"))
     assert all(ref.get(mix) == md5 for mix, md5 in tested.items()), tested
+
+
+def test_tested_mixes_are_on_the_short_list():
+    """Only a short-list mix can be marked as run on a Floor: any other has no reference build to pin its file."""
+    assert set(dict(reference("TESTED"))) <= set(short_list())
 
 
 # ---- the worker's tables, read from its source (the way build_floor2.py --mix must read them: test_full_mix_env)
@@ -495,10 +531,10 @@ def test_pmnli_fits(tmp_path):
 
 @pytest.mark.slow
 @pytest.mark.firmware
-@pytest.mark.parametrize("mix", ["PMNLCIV", "MNLFIV"])
+@pytest.mark.parametrize("mix", ["PMNLCIV", "SMNLFIV"])
 def test_live_look_fits_with_the_store(tmp_path, mix):
     """Live look (V) beside the captures store and every NAM type, in the fullest mixes: without NAM Full (PMNLCIV: the
-    store's modules, the info module, the IR filter and the settings module in the tables' hole) and with it (MNLFIV).
+    store's modules, the info module, the IR filter and the settings module in the tables' hole) and with it (SMNLFIV).
     The block-look module goes in the seg0 cave (660 bytes left after it), the bridge port in the Entry 2 copy clear of
     the tables, the identify table says "blk", and Look A is added: nothing is dropped to make room."""
     stock = os.environ.get("HX_FLOOR_HXF")
@@ -535,7 +571,7 @@ def test_page_frees_the_full_worker():
 
 def test_firmware_map_has_the_reference_table():
     """docs/firmware_map.json's builder_mixes (FIRMWARE_MAP.md's builder-mixes table) is the worker's REFERENCE table,
-    in its order, with TESTED's marks."""
+    in its order (the short list), with TESTED's marks."""
     m = json.loads((ROOT / "helix-floor/docs/firmware_map.json").read_text(encoding="utf-8"))
     tested = dict(reference("TESTED"))
     assert [(x["mix"], x["reference_md5"], x["tested_mark"]) for x in m["builder_mixes"]] ==         [(mix, md5, tested.get(mix) == md5) for mix, md5 in reference()]
@@ -602,6 +638,24 @@ def test_worker_full_has_the_store_and_refuses_what_needs_it():
 
 
 @needs_node
+def test_off_list_mix_reports_none():
+    """A mix off the short list (SPMNL, SPM; MNLF with NAM Full) builds through the same path as its nearest short-list
+    mix (the same scripts, plus or minus the letters' own stages) and reports reference "none"; the page then says the
+    build was not checked against a reference build, and that this is expected for most mixes."""
+    short = short_list()
+    assert not {"SPMNL", "SPM", "MNLF"} & set(short)
+    r = fake(["SPMNLV", "SPMNL", "SPM", "MNLFI", "MNLF"])
+    assert [b["result"]["reference"] for b in r] == ["differs", "none", "none", "differs", "none"], [b["result"] for b in r]
+    name = lambda b: [Path(a[0]).name for a in b["runs"]]
+    assert name(r[0]) == name(r[1]) and name(r[2]) == [n for n in name(r[1]) if n != "stage_look.py"]
+    assert [a[:3] for a in r[3]["runs"]] == [a[:3] for a in r[4]["runs"]] and r[4]["runs"][0][3] == "MNLF"
+    assert dict(r[1]["env"]) == worker_env("SPMNL") and dict(r[0]["env"]) == worker_env("SPMNLV")
+    page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
+    status = re.search(r'm\.reference === "none" \? "([^"]+)"', page)
+    assert status and "not checked against a reference build" in status[1] and "expected for most mixes" in status[1]
+
+
+@needs_node
 def test_full_sources_fetched_only_for_full():
     """A build without NAM Full (the first one: the page load) fetches SOURCES and none of FULL_SOURCES; the first NAM
     Full build fetches FULL_SOURCES, and later builds never fetch them again."""
@@ -617,11 +671,13 @@ def test_full_sources_fetched_only_for_full():
 def test_worker_runs_each_mix():
     """Every mix in one worker: the environment it sets is worker_env (its tables); a mix without F runs the stage
     sequence; a NAM Full mix runs build_floor2.py --mix <mix> (no worker stage: the CLI's own sequence, so it builds
-    the REFERENCE file, faster DSP code included); the progress count is exact; nothing is left in /work."""
+    the REFERENCE file, faster DSP code included); the progress count is exact; nothing is left in /work. A short-list
+    mix is compared with its reference (the stand-in's MD5 differs); any other reports "none" and builds the same way."""
     F = "helix-floor/floor/"
-    mixes = page_mixes()
+    mixes, short = page_mixes(), short_list()
     for mix, b in zip(mixes, fake(mixes)):
-        assert b["result"].get("mix") == mix and b["result"]["reference"] != "none", (mix, b["result"])
+        assert b["result"].get("mix") == mix, (mix, b["result"])
+        assert b["result"]["reference"] == ("differs" if mix in short else "none"), (mix, b["result"])
         assert b["result"]["live"], mix
         steps = [s for s, _ in b["progress"]]
         assert steps == list(range(1, len(steps) + 1)) and {n for _, n in b["progress"]} == {len(steps)}, b["progress"]
@@ -638,6 +694,7 @@ def test_worker_runs_each_mix():
             assert len(steps) == 8 + ("S" in mix) + ("L" in mix)
         assert env == worker_env(mix), mix
         assert set(b["left"]) <= {"/work/names.csv"}, (mix, b["left"])
+    assert sum(m not in short for m in mixes) == 194 - len(short)
     bad = fake(["SPMNF", "LF"])
     assert "NAM Pedal" in bad[0]["result"]["error"] and bad[0]["runs"] == [] and bad[0]["fetched"] == []
     assert "meter" in bad[1]["result"]["error"] and bad[1]["runs"] == []
@@ -715,11 +772,11 @@ def browser_builds(tmp_path, mixes, full):
 
 @pytest.mark.slow
 @pytest.mark.firmware
-@pytest.mark.parametrize("mix", ["F", "MF", "SMNF", "SMNLF", "SMNLFI"])
+@pytest.mark.parametrize("mix", ["F", "SMNLF", "MNLFI", "SMNLFIV"])
 def test_full_reference_mixes(tmp_path, mix):
-    """NAM Full mixes (alone, with the meter, the widest without Look A, with Look A) as the worker builds them from
-    the files it fetches == their REFERENCE MD5s (build_floor2.py --mix all prints that table). One test per mix (the
-    five builds, each in its own folder): pytest -n runs them side by side."""
+    """The short list's NAM Full mixes (alone, with Look A, with the filter, the all-in-one) as the worker builds them
+    from the files it fetches == their REFERENCE MD5s. One test per mix (each build in its own folder): pytest -n runs
+    them side by side."""
     ref = dict(reference())
     got = browser_builds(tmp_path, [mix], full=True)
     assert got == {m: ref[m] for m in got} == {mix: ref[mix]}, got
@@ -732,11 +789,11 @@ def test_page_store_mix_is_the_lite_release(tmp_path):
     builds it (its environment and its fetched files only: the lite store's modules among them), is the release with Look
     A byte for byte: the lite release, test_fn_release's LITE_RELEASE_MD5 (that build: build_floor2.STORE_MIX,
     --full, stage_look.py; the Full-only fallback, NAM_FN_FULL_ONLY, is not a page build), which is also its REFERENCE MD5. Without
-    the filter (MNLF) the page's file is another one."""
+    the filter (MNLF, not on the short list) the page's file is another one: it is not checked here."""
     pinned = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', (ROOT / "helix-floor/floor/test_fn_release.py").read_text(
         encoding="utf-8"), re.M)[1]
     ref = dict(reference())
-    assert ref["MNLFI"] == pinned != ref["MNLF"]
+    assert ref["MNLFI"] == pinned
     got = browser_builds(tmp_path, ["MNLFI"], full=True)
     assert got == {"MNLFI": pinned}, (got, pinned)
 
@@ -744,13 +801,12 @@ def test_page_store_mix_is_the_lite_release(tmp_path):
 @pytest.mark.slow
 @pytest.mark.firmware
 def test_reference_without_full_sources(tmp_path):
-    """Mixes without NAM Full build their REFERENCE file from SOURCES alone (no FULL_SOURCES in the tree): the lite store
-    with the Lite-only blocks and with NAM Pedal and the Lite blocks, the meter's pinned place (M, PM), Look A, the
-    filter; and without the store (User IR slots), the fullest that fits Look A."""
+    """The short list's mixes without NAM Full build their REFERENCE file from SOURCES alone (no FULL_SOURCES in the
+    tree): the lite store alone and with NAM Pedal, the fullest store layout (PMNLCIV), the meter alone, the page's
+    default, the filter without a store and the fullest build without one (SPMNLV)."""
     ref = dict(reference())
-    got = browser_builds(tmp_path, ["C", "PC", "MLCI", "PMNLCI", "SPMNLCI", "SPMNLC", "SPMNCI", "SPMLCI", "", "SPMLI",
-                                    "PMNLV"], full=False)
-    assert got == {m: ref[m] for m in got}, got
+    got = browser_builds(tmp_path, [m for m in short_list() if "F" not in m], full=False)
+    assert got == {m: ref[m] for m in got} and len(got) == 8, got
 
 
 def test_page_says_where_captures_play_from():

@@ -205,7 +205,7 @@ buildBtn.addEventListener("click", async function () {
       document.getElementById("devBox").hidden = !m.live || m.reference === "differs";
       if (m.reference === "differs") { bst.className = "status bad"; bst.textContent = "Built, but it is not the same file as the reference build of this mix. Don't install it; please report this."; }
       else if (m.tested) { bst.className = "status ok"; bst.textContent = "Done. This exact file has run on a Helix Floor."; }
-      else { bst.className = "status warnText"; bst.textContent = "Done" + (m.reference === "match" ? " (same file as the reference build)" : "") + ". This mix has NOT been run on a Floor yet: know the recovery steps before you install it."; }
+      else { bst.className = "status warnText"; bst.textContent = "Done" + (m.reference === "match" ? " (same file as the reference build)" : m.reference === "none" ? ". This build was not checked against a reference build: until the next firmware release only a short list of option mixes is checked (the default selection and the all-in-one build, every option but NAM Pedal and Lite blocks, among them), so this is expected for most mixes" : "") + ". This mix has NOT been run on a Floor yet: know the recovery steps before you install it."; }
       free(); busy = false; ready();
     }
   };
