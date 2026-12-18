@@ -95,8 +95,10 @@ HX Edit only sends back the settings its own table lists as part of a backup. It
 | 58, 59 | the settings' pack words | **the backup's value.** A backup from this build brings its settings back. One from stock firmware or from an older build has 1023 and 0 there (no pack magic): every setting reads as its default; the next install copies its plain values (61 the backup's, 74 and 122 as the unit held them) unless a knob has changed a setting since |
 | 57, 60 | the settings' markers | **the backup's value.** They only steer what the next firmware install copies from an older build's plain IDs |
 
-Neither harms the Floor. This was read from the files, not tried on a Floor. What HX Edit's own Global Settings window
-shows for 58 to 60 (it knows them as other models' pedal limits, 0 to 1023) has not been checked.
+Neither harms the Floor. Checked on a Floor with HX Edit: a backup holds 57 to 60 whole, its restore brings the settings
+back, and a backup from a build before the packs gives the defaults. One pack word does not come back: 129 (HX Edit's
+`TapFunction`) is right in the backup and 1 after the restore, so no setting goes there. HX Edit shows none of these
+settings on a page of its own.
 
 New settings are bit fields of the pack words (SETTINGS.md): no new main-store ID is taken.
 

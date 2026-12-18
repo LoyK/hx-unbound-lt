@@ -114,6 +114,9 @@ def test_registry_lines():
                                  for w in S.PACK_WORDS)
     assert S.next_place(1, full_up[:7]) == (62, 0, 0xD1), "past word 59: the next ID in the storage order"
     assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
+    no129 = tuple(p for p in full_up if p.word not in (129, 130))
+    assert S.next_place(1, no129) == (130, 0, 0xD1), "HX Edit's restore writes over 129: passed over"
+    assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, 0xD1, None),)))
 
 
 def test_marker():

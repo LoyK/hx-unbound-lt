@@ -53,7 +53,9 @@ in them, so going back to an earlier build with the packs keeps what a later one
 no change to `m4/settings.s`: a registry line and a declaration are enough.
 `next_place` and `check_registry` stop the build before the last five, which the module does not carry: using them is the
 owner's decision. A freed ID is never used again as a plain setting. HX Edit's backup leaves out 118..125 and 132
-(GLOBAL_SETTINGS.md), so a setting in one of those words would not be in a backup; 62, 63 and 129..131 are in it.
+(GLOBAL_SETTINGS.md), so a setting in one of those words would not be in a backup. Words 58 and 59 come back whole from a
+backup (checked on a Floor); 62, 63, 130 and 131 are in it, their restore with a value not checked. No setting may use 129
+(`settings.NO_SETTINGS_IN`): it is in the backup, but HX Edit's restore leaves 1 there. That leaves 324 bits.
 
 Pages: the Unbound pages come in the groups' fixed order (`GROUPS`), each setting in its fixed slot. A build without a
 feature leaves its page out (no blank page) and leaves its bits alone.

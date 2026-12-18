@@ -36,6 +36,9 @@ import tempfile
 # (the owner decides then; m4/settings.s does not carry them). A freed shipped ID is never used again as a plain setting.
 PACK_WORDS = (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
 SHIPPED_IDS = (61, 74, 122, 118, 119)
+# Pack words no setting may use: HX Edit's restore writes its own value over them (129, its TapFunction: 1 afterwards on a
+# Floor, with the right word in the backup). The module carries them all the same.
+NO_SETTINGS_IN = (129,)
 STORAGE_ORDER = PACK_WORDS + SHIPPED_IDS
 MARKER_ID = 57                      # marker 57: MAGIC << 20 (older builds: one bit per plain ID they declared, POOL)
 MARKER2_ID = 60                     # marker 2: MAGIC2 << 19 | one bit per group (GROUPS) a build has set up (a record;
@@ -162,7 +165,7 @@ def next_place(width, places=REGISTRY):
     taken = {p.vid for p in places}
     v = next(x for x in vids() if x not in taken)
     for w in PACK_WORDS:
-        if used[w] + width <= DATA_BITS:
+        if w not in NO_SETTINGS_IN and used[w] + width <= DATA_BITS:
             return w, used[w], v
     raise ValueError(f"no room for {width} bits in the pack words {PACK_WORDS}: next in the storage order are the shipped "
                      f"IDs {SHIPPED_IDS}. STOP: taking a shipped ID is the owner's decision.")
@@ -180,6 +183,8 @@ def check_registry(places=REGISTRY):
             if p.word in SHIPPED_IDS:
                 bad(f"ID {p.word} was shipped as a plain setting. STOP: taking a shipped ID is the owner's decision")
             bad(f"ID {p.word} is not a pack word {PACK_WORDS}")
+        if p.word in NO_SETTINGS_IN:
+            bad(f"HX Edit's restore overwrites pack word {p.word}: no setting goes there (NO_SETTINGS_IN)")
         if not (1 <= p.width and 0 <= p.lsb and p.lsb + p.width <= DATA_BITS):
             bad("the field is not inside the word's 27 data bits")
         mine = set(range(p.lsb, p.lsb + p.width))
