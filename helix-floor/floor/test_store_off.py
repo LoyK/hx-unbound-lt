@@ -138,18 +138,25 @@ def test_reference():
 def test_identify_table():
     import unbound_info as U
     segs = entry0_segments()
-    code, syms = U.load(False)
+    import settings
+    with_set = hxf_ram.seg_read(segs, settings.LIMITS, 4) == settings.tramp(0)[:4]      # (a build with the settings module)
+    code, syms = U.load(False, with_set)
     at = find(segs, code[:syms["ui_impl"]])
     assert len(at) == 1, f"the info module's code at {[hex(a) for a in at]} (want once)"
     va = at[0]
     impl, n = struct.unpack("<II", hxf_ram.seg_read(segs, va + syms["ui_impl"], 8))
     raw = hxf_ram.seg_read(segs, va + syms["ui_table"], n)
-    blocks, feat = U.unpack_table(raw)                  # (asserts the keys are exactly fmt, blocks, feat, ver)
+    by_env, U.with_set = U.with_set, lambda: with_set    # (the image says which reply it has, not this process's switches)
+    try:
+        blocks, feat = U.unpack_table(raw)              # (asserts the keys are exactly fmt, blocks, feat, ver)
+    finally:
+        U.with_set = by_env
     assert b"store" not in raw, "the word store in the 0x4f table"
     bad = [f for f in feat if f.startswith("store") or f == "afb"]
     assert not bad, f"the store's features in feat: {bad}"
-    fcode, fsyms = U.load(True)                          # the store's variant of the module
-    assert not find(segs, fcode[:64]), "the store's info module variant is in Entry 0"
+    for set_ in (False, True):
+        fcode, _ = U.load(True, set_)                   # the store's variants of the module
+        assert not find(segs, fcode[:64]), "the store's info module variant is in Entry 0"
     m4 = os.path.join(HERE, "m4")
     for name in sorted(os.listdir(m4)):
         if name.endswith(".bin") and name.startswith(("nam_store_", "nam_afb")):

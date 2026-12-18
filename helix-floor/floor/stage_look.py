@@ -37,6 +37,7 @@ import floor_hxf  # noqa: E402
 import hxf  # noqa: E402,F401
 import stage_main  # noqa: E402
 import look_layout  # noqa: E402
+import settings  # noqa: E402
 
 M4 = os.path.join(HERE, "m4")
 MANIFEST = os.path.join(M4, "look_a.json")
@@ -52,7 +53,7 @@ M0_STOP_LITERAL, M0_STOP_STOCK = 0x200009B8, 0x200045C9         # the I2S stop p
 M0_END_AT, M0_END_STOCK = 0x200009A6, bytes.fromhex("012003b0")  # movs r0, #1; add sp, #12
 # What the parts are made from: m4/look_a.json records their MD5s, and test_look_prebuilt.py says when they are stale
 SOURCES = ("look_layout.py", "m4/look_header.c", "m4/look_panel.c", "m4/io_meter.c", "m4/look_boot.c", "m4/look_reset.s", "m4/m0_idle.s",
-           "look_header.py", "look_panel.py", "io_meter.py", "look_boot.py", "auto/look_header_live.py",
+           "look_header.py", "look_panel.py", "look_settings.py", "io_meter.py", "look_boot.py", "auto/look_header_live.py",
            "auto/look_panel_live.py", "auto/io_meter_live.py")
 PART_FILES = {"header": "look_header.bin", "font": "look_font.bin", "panel": "look_panel.bin", "far": "look_panel_far.bin",
               "meter": "io_meter.bin"}
@@ -209,6 +210,13 @@ def add(e0, live, p=None):
     swap(M0_START_CALL, bl(M0_START_CALL, M0_START_STOCK), bl(M0_START_CALL, m0_syms["pre"]))
     swap(M0_STOP_LITERAL, struct.pack("<I", M0_STOP_STOCK), struct.pack("<I", m0_syms["idle"] | 1))
     swap(M0_END_AT, M0_END_STOCK, bl(M0_END_AT, m0_syms["boot"]))
+    # the two switches: the settings framework's vids (settings.py), which the boot code puts on Preferences; their table
+    # entries say so (shown), for HX Edit Unbound
+    assert "fs_tab" in live, "Look A's switches need the settings module (a build with the DSP meter has it)"
+    for addr, b in settings.mark_shown(int(live["fs_tab"], 16), [p.key for p in settings.REGISTRY if p.group == "look_a"],
+                                       lambda a, n: bytes(at(a, n)[0][at(a, n)[1]:at(a, n)[1] + n])).items():
+        seg, o = at(addr, 1)
+        seg[o:o + 1] = b
     out = bytearray(e0[:0x34])
     for k, base in enumerate(bases):
         out += struct.pack("<3I", len(data[k]), base, len(out) + 12 + len(data[k])) + data[k]

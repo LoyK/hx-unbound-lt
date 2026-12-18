@@ -54,7 +54,7 @@ class Floor:
             mu.mem_write(dst, bytes(seg))
         for a in STUBS:
             mu.mem_write(a, bytes.fromhex("00207047"))          # movs r0, #0; bx lr
-        mu.mem_write(0x284E80AC + 40 * lp.GRID_ID + 0xC, bytes(4))                  # the view switch: List
+        mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=0)))              # the view switch: List
         mu.mem_write(lp.VA, CODE)
         mu.mem_write(lp.FAR_VA, FAR)
         mu.mem_write(lp.VA + 24, struct.pack("<I", OLD | 1))
@@ -987,7 +987,7 @@ def model_grid(segs, shot=None):
         mu.mem_write(cat_icons + 0x24 * i + 0xC, struct.pack("<2i", 25, 25 + 39 * i))
         mu.mem_write(cat_icons + 0x24 * i + 0x20, bytes(4))
     mu.mem_write(lp.VA + lp.OLD_MODELS_AT, struct.pack("<I", OLD | 1))
-    mu.mem_write(lp.GRID_VALUE, struct.pack("<I", 1))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=1)))
     mu.mem_write(0x28188EB8 + 0x43, bytes([2]))                  # the joystick in the models
     mu.mem_write(0x281043E8, bytes.fromhex("7047"))             # the selected block: DSP 0
     px = lambda x, y: struct.unpack("<H", mu.mem_read(FB0 + 2 * (y * 800 + x), 2))[0]
@@ -1096,14 +1096,14 @@ def model_grid(segs, shot=None):
     mu.mem_write(0x28700800 + 32 * 0, b"Noise Gate" + bytes(6))      # the list scrolls
     paint()
     assert bytes(mu.mem_read(FB0, 768000)) != once
-    mu.mem_write(lp.GRID_VALUE, bytes(4))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=0)))
     paint()
     assert xy(models + 0x30 * 3, 8) == (524, 142) and xy(cats + 0x30 * 3, 8) == (50, 142)
     assert xy(types + 0x30, 8) == (265, 64) and xy(cat_icons + 0x24 * 7, 0xC) == (25, 298)
     # the joystick in the categories: the stock empties the rows; the category's first models and its types stay, dim
     table, counts = f.word(0x28134220 + 4 * 4 * 3), f.word(0x28134350 + 4 * 4 * 3)
     assert counts >= 8
-    mu.mem_write(lp.GRID_VALUE, struct.pack("<I", 1))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=1)))
     mu.mem_write(0x281043E8, bytes.fromhex("7047"))
     mu.mem_write(0x28188EB8 + 0x4F, bytes([3, 0, 0, 0]))
     mu.mem_write(0x28188EB8 + 0x43, bytes([2]))
@@ -1181,13 +1181,13 @@ def model_grid(segs, shot=None):
                          begin=a, end=a + 1) for a in RAIL_PAINT]
     want = [(0x2808E7BC, 0x50C), (0x2808E22C, 0xBD4), (0x2808E810, 0x50C), (0x2808E27C, 0xBD4)]
     mu.mem_write(0x28175358, struct.pack("<I", 1))
-    mu.mem_write(lp.GRID_VALUE, struct.pack("<I", 1))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=1)))
     for column, expected in ((0, []), (1, want), (2, want)):
         mu.mem_write(0x28188EB8 + 0x43, bytes([column]))
         drawn.clear()
         paint()
         assert drawn == expected, ("the rail's paint", column, drawn)
-    mu.mem_write(lp.GRID_VALUE, bytes(4))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=0)))
     drawn.clear()
     paint()
     assert not drawn, ("the list's rail", drawn)
@@ -1196,7 +1196,7 @@ def model_grid(segs, shot=None):
 
     # the pickers as channel strips: the block's type first, then a knob's setting each (fader, toggle, arc, chooser)
     mu.mem_write(0x28175358, struct.pack("<I", 1))
-    mu.mem_write(lp.GRID_VALUE, struct.pack("<I", 1))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=1)))
     mu.mem_write(0x281043E8, bytes.fromhex("00207047"))
     mu.mem_write(lh.FONT_VA, lh.font_blob())
     view = 0x28188EB8
@@ -1474,9 +1474,9 @@ def model_grid(segs, shot=None):
     # nowhere else
     assert post(2, 0, -1, column=2) == (0, -1) and post(1, 9, column=2) == (9, 1), "moved elsewhere"
     assert post(2, 3, -1, column=4, shown=0) == (3, -1) and post(1, 9, shown=0) == (9, 1), "moved with no strips"
-    mu.mem_write(lp.GRID_VALUE, bytes(4))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=0)))
     assert post(2, 3, -1, shown=1) == (3, -1), "moved in the list view"
-    mu.mem_write(lp.GRID_VALUE, struct.pack("<I", 1))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=1)))
     # the merge: the one type first, its sixth setting on a second row
     mu.mem_write(title, b"Merge\0\0\0")
     mu.mem_write(HOME_VIEW, struct.pack("<I", 1))
@@ -1703,7 +1703,7 @@ def list_dials(segs):
         assert bool(reached) == drawn, ("the meter's scale", ml, hex(widget), reached)
     event(1)
     mu.mem_write(0x28175358, struct.pack("<I", 1))               # the list shown
-    mu.mem_write(lp.GRID_VALUE, bytes(4))
+    mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=0)))
     paint_once = lambda: (mu.ctl_flush_tb(), f.call(lp.VA + lp.PRESENT_AT, FB0, count=20_000_000))
     mu.mem_write(FB0, bytes(768000))
     paint_once()
@@ -1798,12 +1798,12 @@ def keyboard(segs):
     shot = None
     view, node = 0x2818A380, 0x28175328
     kb_at = f.word(lp.VA + 180)                # the module's chosen row, then column
-    setting = 0x284E80AC + 40 * lp.KB_ID + 0xC
+    setting = lp.PACK_AT                       # pack word 58: the keyboard's switch (and the view's)
     mu.mem_write(0x2808A060, bytes.fromhex("00207047"))          # a repaint asked for
     mu.mem_write(0x29F80000, lh.font_blob())
     mu.mem_write(view, bytes(0xA00))
     mu.mem_write(node, struct.pack("<I", 1))
-    mu.mem_write(setting, struct.pack("<I", 1))
+    mu.mem_write(setting, struct.pack("<I", lp.word(kb=1)))
     event = 0x20000100
     paint = lambda fb=FB0: (mu.ctl_flush_tb(), f.call(lp.VA + lp.PRESENT_AT, fb, count=60_000_000))
     got = lambda: (bytes(mu.mem_read(view + 0x48, 16)), mu.mem_read(view + 1, 1)[0])
@@ -1918,7 +1918,7 @@ def keyboard(segs):
     key(joy)
     assert trimmed() == (b"q" * 8, 8), got()
     # the wheel chosen: the stock's keys, nothing drawn, its letters shown again once the editor is gone
-    mu.mem_write(setting, bytes(4))
+    mu.mem_write(setting, struct.pack("<I", lp.word(kb=0)))
     before = got()
     key(down)
     assert got()[0] != before[0] and got()[1] == before[1], "the stock's key not passed on"
@@ -1971,7 +1971,7 @@ def joystick(segs):
             f.call(lp.VA + lp.PRESENT_AT, FB0, count=400_000_000)
             assert f.word(slot) == after, (hex(slot), shown, hex(before), hex(f.word(slot)))
         mu.mem_write(node, bytes(4))
-    grid = lambda on: mu.mem_write(lp.GRID_VALUE, struct.pack("<I", on))
+    grid = lambda on: mu.mem_write(lp.PACK_AT, struct.pack("<I", lp.word(grid=on)))
 
     def press(key, col, chosen=0, top=0, cat=3, type_=0, value=1, at=lp.KEYS_AT):
         got.clear()

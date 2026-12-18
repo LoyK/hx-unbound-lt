@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 
+import settings
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "look_panel.c")
 BIN = os.path.join(HERE, "m4", "look_panel.bin")
@@ -39,16 +41,27 @@ SETTINGS_AT, OLD_SETTINGS_AT = 68, 72                  # Global Settings' paint 
 MODELS_AT, OLD_MODELS_AT = 76, 80                      # the model list's paint and the old one
 GS_AT, OLD_GS_AT, GS_ON_AT = 84, 88, 92                 # Global Settings' show / hide handler, the old one, shown
 PL_AT, OLD_PL_AT, PL_ON_AT = 96, 100, 104               # the preset list's likewise
-GRID_ID = 118                   # the spare Global Setting the module reads: 1 (its default), the model list as a picture grid; 0, a list
+GRID_ID = 0xCF                  # the switch's vid (settings.py, look_a.model_list_view): 1 (its default), the model list as a picture grid; 0, a list
 TEXT_AT, OLD_TEXT_AT = 108, 112                         # the value-text branch and the routine it goes on to
 ML_AT, OLD_ML_AT, ML_ON_AT = 116, 120, 124              # the model list's show / hide handler, the old one, shown
 KEYS_AT, PKEYS_AT = 128, 136                            # the model list's and the preset list's key routines
 EKEYS_AT = 176                  # the name editor's key routine
-KB_ID = 119                     # the spare Global Setting of the keyboard: 1 (its default) QWERTY, 0 the wheel
+KB_ID = 0xD0                    # the keyboard's switch's vid (look_a.name_entry): 1 (its default) QWERTY, 0 the wheel
 EDIT_KEYS_SLOT, EDIT_KEYS_STOCK = 0x2818A380 + 0x28, 0x280CF791
 HOME_AT, OLD_HOME_AT, SETTINGS_BYTES_AT = 144, 148, 152  # the home view's paint, the old one, the meter's settings
 POST_AT, OLD_POST_AT, HKEYS_AT = 156, 160, 164          # the event post's branch, the old target, the home view's keys
-GRID_VALUE = 0x284E80AC + 40 * GRID_ID + 0xC            # its value in the settings' store
+# The two switches (look_settings.py: settings.py reads them there in every build)
+from look_settings import SETTINGS, SETTINGS_TITLE, ENABLED  # noqa: E402,F401
+assert (GRID_ID, KB_ID) == tuple(settings.vid(s.key) for s in SETTINGS)
+# look_panel.c reads the two switches from pack word 58 itself (no lock): bits 4 and 5, one bit each, default 1
+PACK_AT = settings.RECORDS + settings.RECORD * 58 + settings.VALUE
+assert [(p.word, p.lsb, p.width) for p in map(settings.registry, (s.key for s in SETTINGS))] == [(58, 4, 1), (58, 5, 1)]
+assert [(s.min, s.max, s.default) for s in SETTINGS] == [(0, 1, 1)] * 2
+
+
+def word(grid=1, kb=1):
+    """Pack word 58 with the two switches at these values (the other fields at their defaults): for the tests."""
+    return settings.PACK_WORD | ((grid ^ 1) << 4) | ((kb ^ 1) << 5)
 PRESENT_AT = 20                 # lp_present's branch
 HANDLER_AT, OLD_HANDLER_AT, LIFTED_AT = 40, 44, 48      # lp_handler's branch, the old handler, 1 while home is shown
 

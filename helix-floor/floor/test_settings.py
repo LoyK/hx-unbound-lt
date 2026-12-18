@@ -1,20 +1,23 @@
-"""settings: the registry's declarations, rules and page placement (plain Python, no emulator)."""
+"""settings: the registry, the declarations' rules and the page placement (plain Python, no emulator)."""
+import contextlib
 import os
 import struct
 import sys
 import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dsp_meter  # noqa: E402
+import ir_filter  # noqa: E402
 import settings as S  # noqa: E402
-
-DOC_IDS = dict(S.IDS)                # (the registry as committed: what docs/SETTINGS.md lists)
-S.IDS.setdefault(61, "ir_filter.enabled")   # a sample On/Off switch for these tests (the IR/NAM filter's, in its PR)
 
 PREFS = S.TABLES["Preferences"]
 PADLOCK_MD5 = "da5e6b11feafc6acdc0db8387db9642d"           # the 35 x 38 lit padlock (approved 2026-12-01)
-FILTER = S.Setting(61, "ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"), default=1)
-PREF_FILTER = S.Setting(61, "ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"), default=1,
-                        category="Preferences")
+FILTER = ir_filter.SETTINGS[0]                              # the IR/NAM filter's On/Off switch, on Unbound
+# the registry's lines as builds have used them (append only: a unit may hold their values)
+LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1, 2, 0xCD, 1, 122),
+         ("ir_filter.enabled", 58, 3, 1, 0xCE, 0, 61),
+         ("look_a.model_list_view", 58, 4, 1, 0xCF, ("Preferences", PREFS + 20), 118),
+         ("look_a.name_entry", 58, 5, 1, 0xD0, ("Preferences", PREFS + 22), 119)]
 
 
 class FakeImage:
@@ -44,7 +47,7 @@ class FakeImage:
 
 
 def module(enabled, *settings):
-    return types.SimpleNamespace(ENABLED=enabled, SETTINGS=tuple(settings))
+    return types.SimpleNamespace(ENABLED=enabled, SETTINGS=tuple(settings), __name__="a_module")
 
 
 def raises(fn):
@@ -53,88 +56,6 @@ def raises(fn):
     except (ValueError, AssertionError):
         return True
     return False
-
-
-def dummies(n, category="Preferences"):
-    ids = [i for i in S.POOL if i not in (S.MARKER_ID,) + S.RESERVED_OWN_CODE]
-    return [S.Setting(ids[k], f"test.d{k}", ("Test", f"D{k}"), ("A", "B"), category=category) for k in range(n)]
-
-
-def test_value_addr():
-    assert S.value_addr(61) == 0x284E8A40
-    assert S.value_addr(57) == 0x284E89A0
-
-
-def test_marker():
-    assert S.POOL.index(61) == 4
-    assert S.mask([FILTER]) == 1 << 4
-    assert S.marker([FILTER]) == 0x5E7 << 20 | 1 << 4
-
-
-def test_collect_rules():
-    assert S.collect([module(True, FILTER)]) == (FILTER,)
-    assert S.collect([module(False, FILTER)]) == ()
-    bad = [
-        S.Setting(56, "ir_filter.enabled", ("A", "B"), ("Off", "On")),               # not in the pool
-        S.Setting(74, "ir_filter.enabled", ("A", "B"), ("Off", "On")),               # another feature's ID
-        S.Setting(57, "settings.marker", ("A", "B"), ("Off", "On")),                 # the marker
-        S.Setting(61, "other.key", ("A", "B"), ("Off", "On")),                      # IDS names another key
-        S.Setting(61, "ir_filter.enabled", ("A" * 13, "B"), ("Off", "On")),         # label part too long
-        S.Setting(61, "ir_filter.enabled", ("A", "B" * 13), ("Off", "On")),
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), ("Off",)),                   # one choice
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), tuple("abcdefghijklmnopq")),  # 17 choices
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), ("x" * 16, "On")),           # choice too long
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), ("Off", "On"), default=2),   # default out of range
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), ("Off", "On"), category="Nope"),
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), lo=5, hi=4),                 # empty number range
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), lo=0, hi=10000),             # number too big
-        S.Setting(61, "ir_filter.enabled", ("A\nC", "B"), ("Off", "On")),          # a control character in a label
-        S.Setting(61, "ir_filter.enabled", ("A", "B"), ("O\0f", "On")),            # ... in a choice
-    ]
-    for b in bad:
-        assert raises(lambda: S.collect([module(True, b)])), b
-    assert raises(lambda: S.collect([module(True, FILTER), module(True, FILTER)]))   # duplicate ID
-    num = S.Setting(61, "ir_filter.enabled", ("A", "B"), lo=0, hi=120, default=42)
-    assert S.collect([module(True, num)]) == (num,) and (num.min, num.max) == (0, 120)
-    assert (FILTER.min, FILTER.max) == (0, 1)
-
-
-def test_place_existing_slot():
-    im = FakeImage()
-    p = S.place(im, [PREF_FILTER])
-    assert p.slots == [(PREF_FILTER, PREFS + 16)] and p.new_pages == {}
-    assert S.place(im, [FILTER]) == S.Placement([], {}), "Unbound settings are not placed in stock tables"
-
-
-def test_look_a_slots_stay_free():
-    """Preferences page 2's last two slots are Look A's (its switches, IDs 118 / 119): never placed there, and Preferences
-    gets no new pages (its table would move away from them)."""
-    assert S.RESERVED_SLOTS == (PREFS + 20, PREFS + 22) and S.RESERVED_OWN_CODE == (118, 119)
-    d = dummies(3)
-    p = S.place(FakeImage(), d[:2])
-    assert [a for _, a in p.slots] == [PREFS + 16, PREFS + 18] and p.new_pages == {}
-    assert raises(lambda: S.place(FakeImage(), d))
-    im = FakeImage()
-    im.wr(PREFS + 16, struct.pack("<2H", 74, 122))     # two settings already there: no room left
-    assert raises(lambda: S.place(im, [PREF_FILTER]))
-    for sid in (118, 119):                             # Look A's IDs can't be declared
-        assert raises(lambda: S.collect([module(True, S.Setting(sid, S.IDS[sid], ("A", "B"), ("Off", "On")))]))
-
-
-def test_place_new_page():
-    im = FakeImage()
-    disp = S.TABLES["Displays"]
-    im.wr(disp + 8, struct.pack("<2H", 1, 2))          # every Displays slot taken
-    d = dummies(7, "Displays")
-    p = S.place(im, d)
-    assert p.slots == [] and p.new_pages == {"Displays": d}
-    p = S.place(FakeImage(), d)                        # 2 free slots, then a new page for the other 5
-    assert [s for s, _ in p.slots] == d[:2] and p.new_pages == {"Displays": d[2:]}
-
-
-def test_default_category_is_unbound():
-    assert FILTER.category == S.UNBOUND == "Unbound"
-    assert S.collect([module(True, FILTER)]) == (FILTER,)
 
 
 def feature(name, settings, title=None, enabled=True):
@@ -147,41 +68,210 @@ def feature(name, settings, title=None, enabled=True):
     return m
 
 
-def test_loaded_features_need_no_list():
-    """A new feature module is found by its declaration alone (no edit in stage_main)."""
-    ids = [i for i in S.POOL if i not in S.IDS]
-    s = S.Setting(ids[0], "made_up.flag", ("Made Up", "Flag"), ("Off", "On"))
-    S.IDS[s.id] = s.key
-    m = feature("made_up_feature", [s], "Made Up")
-    sys.modules[m.__name__] = m
+def setting(key, choices=("A", "B"), category=S.UNBOUND, **kw):
+    return S.Setting(key, ("T", key.split(".")[1][:12]), choices, category=category, **kw)
+
+
+@contextlib.contextmanager
+def registered(*modules, slots=None):
+    """The made-up features' lines added as their author would add them: each feature a group (named as its module),
+    each setting on the next free bits and vid; its slot is `slots[key]`, else its number in the module."""
+    saved = S.REGISTRY, S.GROUPS, S.GROUP_MODULES
+    places = list(S.REGISTRY)
+    for m in modules:
+        for k, s in enumerate(m.SETTINGS):
+            width = S.bits(s.max - s.min)
+            word, lsb, vid = S.next_place(width, places)
+            places.append(S.Place(s.key, m.__name__, word, lsb, width, vid, (slots or {}).get(s.key, k)))
+        sys.modules[m.__name__] = m
+    S.REGISTRY = tuple(places)
+    S.GROUPS = S.GROUPS + tuple(m.__name__ for m in modules)
+    S.GROUP_MODULES = {**S.GROUP_MODULES, **{m.__name__: m.__name__ for m in modules}}
     try:
+        S.check_registry(S.REGISTRY)
+        yield
+    finally:
+        S.REGISTRY, S.GROUPS, S.GROUP_MODULES = saved
+        for m in modules:
+            sys.modules.pop(m.__name__, None)
+
+
+def full(entries):
+    return [e.place.key for e in entries if e.full]
+
+
+def test_registry_lines():
+    """The committed lines: their storage, vid and slot never move; each value has its own bits of a pack word."""
+    assert [(p.key, p.word, p.lsb, p.width, p.vid, p.slot, p.legacy) for p in S.REGISTRY] == LINES
+    assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
+    assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
+    S.check_registry()
+    assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0]
+    assert S.next_place(2) == (58, 6, 0xD1), "a new setting: the next free bits and vid"
+    assert S.next_place(22) == (59, 0, 0xD1), "the next word when it does not fit"
+    assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
+    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 6 if w == 58 else 0, 21 if w == 58 else 27, 0x180 + w, None)
+                                 for w in S.PACK_WORDS)
+    assert S.next_place(1, full_up[:7]) == (62, 0, 0xD1), "past word 59: the next ID in the storage order"
+    assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
+    no129 = tuple(p for p in full_up if p.word not in (129, 130))
+    assert S.next_place(1, no129) == (130, 0, 0xD1), "HX Edit's restore writes over 129: passed over"
+    assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, 0xD1, None),)))
+
+
+def test_marker():
+    """Marker 57 is the magic alone; marker 2 (ID 60) has one bit per group the build sets up."""
+    e = S.collect([module(True, FILTER)])
+    assert S.groups_mask(e) == 0b110, "the filter and Look A (in every build with settings)"
+    want = {57: 0x5E7 << 20, 60: 0x5E8 << 19 | 0b110}
+    assert struct.unpack("<30I", S.words(e)) == tuple(x for i in S.WORD_IDS for x in (want.get(i, S.PACK_WORD), S.NONE))
+    assert S.PACK_WORD == 0x50000000
+
+
+def test_collect_rules():
+    got = S.collect([module(True, FILTER)])
+    assert full(got) == ["ir_filter.enabled", "look_a.model_list_view", "look_a.name_entry"]
+    assert [e.place.key for e in got if not e.full] == ["dsp_meter.blocks", "dsp_meter.paths"], "old values only"
+    assert got[0] == S.Entry(FILTER, S.registry(FILTER.key), True)
+    assert S.collect([module(False, FILTER)]) == ()
+    place = S.Place("ir_filter.enabled", "ir_filter", 58, 3, 1, 0xCE, 0)
+    bad = [
+        S.Setting("ir_filter.enabled", ("A" * 13, "B"), ("Off", "On")),             # label part too long
+        S.Setting("ir_filter.enabled", ("A", "B" * 13), ("Off", "On")),
+        S.Setting("ir_filter.enabled", ("A", "B"), ("Off",)),                       # one choice
+        S.Setting("ir_filter.enabled", ("A", "B"), tuple("abcdefghijklmnopq")),     # 17 choices
+        S.Setting("ir_filter.enabled", ("A", "B"), ("x" * 16, "On")),               # choice too long
+        S.Setting("ir_filter.enabled", ("A", "B"), ("Off", "On"), default=2),       # default out of range
+        S.Setting("ir_filter.enabled", ("A", "B"), ("Off", "On"), category="Nope"),
+        S.Setting("ir_filter.enabled", ("A", "B"), lo=5, hi=4),                     # empty number range
+        S.Setting("ir_filter.enabled", ("A", "B"), lo=0, hi=10000),                 # number too big
+        S.Setting("ir_filter.enabled", ("A\nC", "B"), ("Off", "On")),               # a control character in a label
+        S.Setting("ir_filter.enabled", ("A", "B"), ("O\0f", "On")),                 # ... in a choice
+        S.Setting("ir_filter.enabled", ("A", "B"), ("a", "b", "c")),                # more than its field holds
+        S.Setting("ir_filter.enabled", ("A", "B"), ("Off", "On"), category="Preferences"),     # its line is Unbound
+    ]
+    wide = S.Place("ir_filter.enabled", "ir_filter", 58, 8, 14, 0xCE, 0)            # (so only the rule named fails)
+    for k, b in enumerate(bad):
+        assert raises(lambda: S.check(b, place if k >= len(bad) - 2 else wide)), b
+    assert raises(lambda: S.check(FILTER, S.Place("ir_filter.enabled", "ir_filter", 58, 3, 1, 0xCE, ("Preferences", PREFS))))
+    assert raises(lambda: S.collect([module(True, bad[0])])), "not its group module's declaration"
+    assert raises(lambda: S.registry("other.key")), "no registry line"
+    assert full(S.collect([module(True, FILTER), module(True, FILTER)])) == full(got), "one line, one entry"
+    num = S.Setting("t_num.n", ("A", "B"), lo=0, hi=120, default=42)
+    m = feature("t_num", [num])
+    with registered(m):
+        e = next(e for e in S.collect([m]) if e.place.key == num.key)
+        assert e.setting == num and e.place.width == 7 and (num.min, num.max) == (0, 120)
+    for b in (S.Setting("t_bad.x", ("A" * 13, "B"), ("Off", "On")), S.Setting("t_bad.x", ("A", "B"), ("Off",))):
+        m = feature("t_bad", [b])
+        with registered(m):
+            assert raises(lambda: S.collect([m])), "a bad declaration fails the build"
+    assert (FILTER.min, FILTER.max) == (0, 1)
+
+
+def test_registry_rules():
+    """The registry's own rules: only pack words, fields inside them and apart, one vid, key and slot each."""
+    base = S.Place("ir_filter.x", "ir_filter", 58, 10, 2, 0xD1, 1)
+    S.check_registry(S.REGISTRY + (base,))
+    for why, change in (("not a pack word", dict(word=56)), ("the marker", dict(word=57)),
+                        ("the second marker", dict(word=60)), ("no spare ID", dict(word=64)),
+                        ("a shipped ID", dict(word=74)), ("Look A's shipped ID", dict(word=118)),
+                        ("past bit 26", dict(lsb=26)), ("no bits", dict(width=0)), ("overlaps", dict(lsb=0)),
+                        ("a taken vid", dict(vid=0xCC)), ("not a vid", dict(vid=73)),
+                        ("listed twice", dict(key="ir_filter.enabled")), ("unknown group", dict(group="nope", key="nope.x")),
+                        ("not in its group", dict(key="dsp_meter.x")), ("a taken slot", dict(slot=0)),
+                        ("no older build used it", dict(legacy=73))):
+        bad = S.dataclasses.replace(base, **change)
+        assert raises(lambda: S.check_registry(S.REGISTRY + (bad,))), why
+
+
+def test_place_existing_slot():
+    im = FakeImage()
+    pref = setting("t_pref.a", category="Preferences")
+    m = feature("t_pref", [pref])
+    with registered(m, slots={pref.key: ("Preferences", PREFS + 16)}):
+        entries = S.collect([m, module(True, FILTER)])
+        mine = next(e for e in entries if e.place.key == pref.key)
+        assert S.place(im, entries).slots == [(mine, PREFS + 16)], "Unbound and boot-placed ones are not placed"
+    assert S.place(im, S.collect([module(True, FILTER)])) == S.Placement([])
+
+
+def test_look_a_slots_stay_free():
+    """Preferences page 2's last two slots are Look A's (its boot code puts its switches' vids there): nothing else is
+    ever placed there, nor on a slot in use or outside the table."""
+    assert S.RESERVED_SLOTS == (PREFS + 20, PREFS + 22)
+    assert [S.registry(k).slot for k in ("look_a.model_list_view", "look_a.name_entry")] == \
+        [("Preferences", a) for a in S.RESERVED_SLOTS]
+    assert all(S.registry(k).boot_placed for k in ("look_a.model_list_view", "look_a.name_entry"))
+    pref = setting("t_pref.a", category="Preferences")
+    def entry(at):
+        return S.Entry(pref, S.Place(pref.key, "look_a", 58, 10, 1, 0xD1, ("Preferences", at)), True)
+
+    for at, why in ((PREFS + 20, "Look A's"), (PREFS + 22, "Look A's"), (PREFS + 24, "past it"), (PREFS + 17, "not a slot")):
+        assert raises(lambda: S.place(FakeImage(), (entry(at),))), why
+    im = FakeImage()                                                        # a slot in use stops the build (apply)
+    for va, stock in S.STOCK.items():
+        im.wr(va, stock)
+    try:
+        S.apply(im, 0x1001F000, {}, (), S.place(im, (entry(PREFS + 14),)))
+        raise RuntimeError("a slot in use was written")
+    except AssertionError as e:
+        assert "is not empty" in str(e), e
+    for at in S.RESERVED_SLOTS:                                             # no second line on Look A's slots
+        line = S.Place("look_a.x", "look_a", 58, 10, 1, 0xD1, ("Preferences", at))
+        assert raises(lambda: S.check_registry(S.REGISTRY + (line,)))
+    for key in ("look_a.model_list_view", "look_a.name_entry"):            # Look A's lines can't be declared again
+        other = S.Setting(key, ("A", "B"), ("Off", "On"))
+        assert raises(lambda: S.collect([module(True, other)]))
+
+
+def test_default_category_is_unbound():
+    assert FILTER.category == S.UNBOUND == "Unbound"
+    assert "ir_filter.enabled" in full(S.collect([module(True, FILTER)]))
+
+
+def test_loaded_features_need_no_list():
+    """A new feature module is found by its declaration and registry line alone (no edit in stage_main)."""
+    s = setting("made_up_feature.flag", ("Off", "On"))
+    m = feature("made_up_feature", [s], "Made Up")
+    with registered(m):
         assert m in S.loaded_features()
-        assert s in S.collect(S.loaded_features())
-        assert S.unbound_pages([m]) == [("Unbound: Made Up", [s.id] + [S.EMPTY] * 5)]
+        entries = S.collect(S.loaded_features())
+        assert S.Entry(s, S.registry(s.key), True) in entries
+        assert S.unbound_pages([m], entries) == [("Unbound: Made Up", [S.vid(s.key)] + [S.EMPTY] * 5)]
         other = types.ModuleType("not_a_feature")
         other.__file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "x.py")
         other.ENABLED, other.SETTINGS = True, (s,)
         sys.modules["not_a_feature"] = other
-        assert other not in S.loaded_features(), "only modules beside settings.py are features"
-    finally:
-        del S.IDS[s.id]
-        sys.modules.pop(m.__name__, None)
-        sys.modules.pop("not_a_feature", None)
+        try:
+            assert other not in S.loaded_features(), "only modules beside settings.py are features"
+        finally:
+            sys.modules.pop("not_a_feature", None)
 
 
 def test_unbound_pages():
-    ids = [i for i in S.POOL if i not in (S.MARKER_ID,)]
-    d = [S.Setting(ids[k], f"t.d{k}", ("T", f"D{k}"), ("A", "B")) for k in range(7)]
-    one = feature("f_one", d[:1], "One")
-    six = feature("f_six", d[:6])
+    """A page per feature, in GROUPS order, each setting on its registry slot (6 a page), empty where none."""
+    d = [setting(f"f_seven.d{k}") for k in range(7)]
+    one = feature("f_one", [setting("f_one.a")], "One")
+    gap = feature("f_gap", [setting("f_gap.a"), setting("f_gap.b")])
     seven = feature("f_seven", d, "Seven")
-    off = feature("f_off", d[:1], "Off", enabled=False)
-    pref = feature("f_pref", [PREF_FILTER], "Pref")
-    assert S.unbound_pages([one]) == [("Unbound: One", [d[0].id] + [S.EMPTY] * 5)]
-    assert S.unbound_pages([six]) == [("Unbound: f_six", [s.id for s in d[:6]])]
-    assert S.unbound_pages([seven, off, pref]) == [("Unbound: Seven", [s.id for s in d[:6]]),
-                                                   ("Unbound: Seven", [d[6].id] + [S.EMPTY] * 5)]
-    assert raises(lambda: S.unbound_pages([feature("f_long", d[:1], "x" * 55)])), "titles fit the 64-byte title"
+    off = feature("f_off", [setting("f_off.a")], "Off", enabled=False)
+    pref = feature("f_pref", [setting("f_pref.a", category="Preferences")], "Pref")
+    mods = (one, gap, seven, off, pref)
+    slots = {"f_gap.a": 2, "f_gap.b": 9, "f_pref.a": ("Preferences", PREFS + 16)}
+    with registered(*mods, slots=slots):
+        v = S.vid
+        entries = S.collect(list(mods))
+        got = S.unbound_pages([pref, seven, off, gap, one], entries)          # (the modules' order does not matter)
+        e = S.EMPTY
+        assert got == [("Unbound: One", [v("f_one.a")] + [e] * 5),
+                       ("Unbound: f_gap", [e, e, v("f_gap.a"), e, e, e]),
+                       ("Unbound: f_gap", [e, e, e, v("f_gap.b"), e, e]),
+                       ("Unbound: Seven", [v(s.key) for s in d[:6]]),
+                       ("Unbound: Seven", [v(d[6].key)] + [e] * 5)], got
+    long = feature("f_long", [setting("f_long.a")], "x" * 55)
+    with registered(long):
+        assert raises(lambda: S.unbound_pages([long], S.collect([long]))), "titles fit the 64-byte title"
 
 
 def rgb555(data):
@@ -239,14 +329,14 @@ def test_icon_patch_in_place():
 
 def test_meter_declares_its_settings():
     """The DSP meter's two settings on the framework, with the values its M4 code reads (unchanged)."""
-    import dsp_meter
     assert dsp_meter.SETTINGS == (
-        S.Setting(74, "dsp_meter.blocks", ("DSP Meter", "Blocks"), ("On", "Off"), default=1),     # 0 = On (dm_cfg)
-        S.Setting(122, "dsp_meter.paths", ("DSP Meter", "Paths"), ("Off", "Meters", "Numbers"), default=1))
+        S.Setting("dsp_meter.blocks", ("DSP Meter", "Blocks"), ("On", "Off"), default=1),     # 0 = On (dm_cfg)
+        S.Setting("dsp_meter.paths", ("DSP Meter", "Paths"), ("Off", "Meters", "Numbers"), default=1))
     assert dsp_meter.SETTINGS_TITLE == "DSP Meter"
     m = types.SimpleNamespace(ENABLED=True, SETTINGS=dsp_meter.SETTINGS, SETTINGS_TITLE="DSP Meter", __name__="dsp_meter")
-    assert S.collect([m]) == dsp_meter.SETTINGS
-    assert S.unbound_pages([m]) == [("Unbound: DSP Meter", [74, 122] + [S.EMPTY] * 4)]
+    entries = S.collect([m])
+    assert [e.setting for e in entries if e.full and e.place.group == "dsp_meter"] == list(dsp_meter.SETTINGS)
+    assert S.unbound_pages([m], entries) == [("Unbound: DSP Meter", [0xCC, 0xCD] + [S.EMPTY] * 4)]
     p = dsp_meter.patches(0x1001F000, dsp_meter.load()[1])
     assert dsp_meter.TEXT_FN not in p and not any(0x28097C58 <= va < 0x2809A000 or 0x280C3E08 <= va < 0x280C3EA4
                                                   for va in p), "labels, slots and value text are the framework's"
@@ -254,7 +344,7 @@ def test_meter_declares_its_settings():
 
 def test_malformed_settings_fail_the_build():
     """A feature module whose SETTINGS is not a tuple of Setting is an error, not silently left out."""
-    for bad in (((74, b"x", 0),), [S.Setting(119, "t.x", ("A", "B"), ("A", "B"))]):
+    for bad in (((74, b"x", 0),), [S.Setting("t.x", ("A", "B"), ("A", "B"))]):
         m = feature("clash", [])
         m.SETTINGS = bad
         sys.modules[m.__name__] = m
@@ -265,14 +355,11 @@ def test_malformed_settings_fail_the_build():
 
 
 def test_feature_order_is_stable():
-    """Pages follow SETTINGS_ORDER (default 100), then the module name, not import order."""
-    ids = [i for i in S.POOL if i not in S.IDS]
-    a = feature("zeta_feature", [S.Setting(ids[0], "z.a", ("Z", "A"), ("A", "B"))], "Zeta")
-    b = feature("alpha_feature", [S.Setting(ids[1], "a.b", ("A", "B"), ("A", "B"))], "Alpha")
-    c = feature("mid_feature", [S.Setting(ids[2], "m.c", ("M", "C"), ("A", "B"))], "Mid")
+    """Features are found in SETTINGS_ORDER (default 100), then module name order, not import order."""
+    a = feature("zeta_feature", [setting("zeta_feature.a")], "Zeta")
+    b = feature("alpha_feature", [setting("alpha_feature.b")], "Alpha")
+    c = feature("mid_feature", [setting("mid_feature.c")], "Mid")
     c.SETTINGS_ORDER = 10
-    for s in a.SETTINGS + b.SETTINGS + c.SETTINGS:
-        S.IDS[s.id] = s.key
     for m in (a, b, c):                                            # imported in this order
         sys.modules[m.__name__] = m
     try:
@@ -281,8 +368,6 @@ def test_feature_order_is_stable():
     finally:
         for m in (a, b, c):
             sys.modules.pop(m.__name__, None)
-            for s in m.SETTINGS:
-                S.IDS.pop(s.id, None)
 
 
 def test_tab_sites():
@@ -293,12 +378,11 @@ def test_tab_sites():
 
 
 def test_doc_matches_registry():
-    """docs/SETTINGS.md lists every claimed ID with its key, and the free IDs, as settings.py has them."""
+    """docs/SETTINGS.md has a table row for every registry line: its key, vid and field, as settings.py has them."""
     doc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "SETTINGS.md"), encoding="utf-8").read()
-    for sid, key in DOC_IDS.items():
-        assert f"| {sid} | `{key}` |" in doc, (sid, key)
-    free = ", ".join(str(i) for i in S.POOL if i not in DOC_IDS)
-    assert f"Free IDs: {free}." in doc, free
+    for p in S.REGISTRY:
+        row = f"| `{p.key}` | 0x{p.vid:02X} | {p.word} | {p.lsb} | {p.width} |"
+        assert row in doc, row
 
 
 for name, fn in list(globals().items()):
