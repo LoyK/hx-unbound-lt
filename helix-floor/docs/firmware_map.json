@@ -17006,7 +17006,7 @@
   {
    "name": "FN_ALL_BLOCKS",
    "default": "True: a module constant (fn1_arm_facts.FN_ALL_BLOCKS), not an environment variable",
-   "what": "NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the engine, six models (their Table 1 rows, the 0x4f table's six blocks, PRE with the Lite kind, 956 B, the info module's room 428 B, the lite filter's blocks [380, 383, 768, 516, 572]). In force only through fn1_arm_facts.fn_all_blocks(): in a NAM Full build (NAM_FULL=1) of a lite profile (NAM_LITE_POOL), never in the Full-only fallback (NAM_FN_FULL_ONLY=1) nor without NAM Full. False: NAM Full's build is the three-model one, byte for byte",
+   "what": "NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the engine, six models (their Table 1 rows, the 0x4f table's six blocks, PRE with the Lite kind, 916 B, the info module's room 428 B, the lite filter's blocks [380, 383, 768, 516, 572]). In force only through fn1_arm_facts.fn_all_blocks(): in a NAM Full build (NAM_FULL=1) of a lite profile (NAM_LITE_POOL), never in the Full-only fallback (NAM_FN_FULL_ONLY=1) nor without NAM Full. False: NAM Full's build is the three-model one, byte for byte",
    "needs": [
     "NAM_FULL",
     "NAM_LITE_POOL"
@@ -17367,7 +17367,7 @@
   {
    "name": "NAM_FULL_NOTE",
    "default": "off",
-   "what": "\"Used by NAM Full\" on path 2's row of Look A's home view while the engine lock holds (fullnam_lock.py's LOCKED, read only); drawing only. Look A's note parts (look_panel.c -DFULL_NOTE, m4/look_a_note.json, or look_a_nam_note.json with NAM_AMP_LIST), full_note.py writes LOCKED's address into their note_locked word. Needs NAM Full and Look A (L). Kept through --mix",
+   "what": "\"Used by NAM Full\" on path 2's row of Look A's home view while the engine lock holds (fullnam_lock.py's LOCKED, read only); drawing only. Look A's note parts (look_panel.c -DFULL_NOTE, m4/look_a_note.json, or look_a_nam_note.json with NAM_AMP_LIST), full_note.py writes LOCKED's address into their note_locked word. Also PRE's row F (fullnam_cost.pre_x_replace): the NAM Pedal a NAM A2 Full replaces in place is left out of the X count, so Pedal -> Full in place passes (PRE 40 B longer with every NAM block, 956 B; the modules after it in the tables' hole 40 B on). Needs NAM Full and Look A (L). Kept through --mix",
    "needs": [],
    "excludes": [],
    "group": "experimental",
@@ -18085,62 +18085,62 @@
   },
   {
    "mix": "F",
-   "reference_md5": "476af91fce10a288371ee5b466c0822e",
+   "reference_md5": "fed974db94e981212c014ae87f81b986",
    "tested_mark": false
   },
   {
    "mix": "SF",
-   "reference_md5": "b5df9df09dff66ef3066c88490e1710f",
+   "reference_md5": "7fa4c7d4ccdbe892ed53a6dd55b53fc3",
    "tested_mark": false
   },
   {
    "mix": "MF",
-   "reference_md5": "162ed85af802e6e0183d70c1b825fdee",
+   "reference_md5": "17e4d50fa78cc053f730bf0c4d7cb608",
    "tested_mark": false
   },
   {
    "mix": "SMF",
-   "reference_md5": "7a0b1b65c8778c34699233545d519a0f",
+   "reference_md5": "36f645d4a5937bb99dba64c03c866332",
    "tested_mark": false
   },
   {
    "mix": "NF",
-   "reference_md5": "86e6721d4d8a5906eec0be700518abf6",
+   "reference_md5": "824c47840599fb5d80bd8ac9f087b468",
    "tested_mark": false
   },
   {
    "mix": "SNF",
-   "reference_md5": "04aba676b1cac4ef92f51d0291da4cb5",
+   "reference_md5": "82e610d267ed1dad6d6d8b1e659b72a4",
    "tested_mark": false
   },
   {
    "mix": "MNF",
-   "reference_md5": "ff5143df088f2faaf984da47a80d3162",
+   "reference_md5": "3760568a9f07b341f4e29f9c9cc40a3b",
    "tested_mark": false
   },
   {
    "mix": "SMNF",
-   "reference_md5": "8bb4eff4e7f87e8741a318ac1f28358f",
+   "reference_md5": "1bc4ed9b90d57ed901b36d1c0d6cee6c",
    "tested_mark": false
   },
   {
    "mix": "MLF",
-   "reference_md5": "8d6490c8cd02d7363a91f8de9ae5ae9c",
+   "reference_md5": "2202c03084b87adf4cae6bbdc725b4a2",
    "tested_mark": false
   },
   {
    "mix": "SMLF",
-   "reference_md5": "a32901eaf67b675749cac9d684133186",
+   "reference_md5": "f017cc11fa141455032336593f56e019",
    "tested_mark": false
   },
   {
    "mix": "MNLF",
-   "reference_md5": "712b33dca423710dea36ba9827b1fea8",
+   "reference_md5": "af8ea1e77b98a8e238a4a556a85b110a",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "c0c80d49e45c4e64f60ed9306e1f2736",
+   "reference_md5": "d6ef4364b86b8e6ec0b3928881871b51",
    "tested_mark": false
   },
   {
@@ -18375,62 +18375,62 @@
   },
   {
    "mix": "FI",
-   "reference_md5": "4c1449ee9248045c32ffe27e999a352c",
+   "reference_md5": "6ff92f68270cf58b466b7f41c6f7f651",
    "tested_mark": false
   },
   {
    "mix": "SFI",
-   "reference_md5": "04d81cd11caf6fb7b86010a09def3df7",
+   "reference_md5": "79e217c2a2291b5c6923a28715fce03e",
    "tested_mark": false
   },
   {
    "mix": "MFI",
-   "reference_md5": "98375008b5f4db8f04fcdf8204e1076d",
+   "reference_md5": "5da078c4d00976a42f6c394be30dfef4",
    "tested_mark": false
   },
   {
    "mix": "SMFI",
-   "reference_md5": "d6357253334f75a23dbd56d782290126",
+   "reference_md5": "104f7bcfa3d31feb86bf8e8a1e687adb",
    "tested_mark": false
   },
   {
    "mix": "NFI",
-   "reference_md5": "2562f0443937a4934402575a75b13f52",
+   "reference_md5": "30fc4e9906c726bf45239ce13fa085d8",
    "tested_mark": false
   },
   {
    "mix": "SNFI",
-   "reference_md5": "c69634d5dddd7e68b5369f72dda44058",
+   "reference_md5": "bae71caa7471c150d263fdb7226b46dc",
    "tested_mark": false
   },
   {
    "mix": "MNFI",
-   "reference_md5": "6ebf4b17b2cd3848738d2c0456dff2bd",
+   "reference_md5": "4a4df1029a14806e51a97ef3292f024d",
    "tested_mark": false
   },
   {
    "mix": "SMNFI",
-   "reference_md5": "51d8d458b3f299fca917e0064d375588",
+   "reference_md5": "cf173bb80b32841b8ce1f921cc5f96ba",
    "tested_mark": false
   },
   {
    "mix": "MLFI",
-   "reference_md5": "a563eed29203bf75ecd58541ce7d1663",
+   "reference_md5": "8b56b1a5711c8508f08cb0ce773b4075",
    "tested_mark": false
   },
   {
    "mix": "SMLFI",
-   "reference_md5": "856184582f2e36ca8b89092a31328df3",
+   "reference_md5": "f7d3a0e0956d6bb261d7e7236dc8bce8",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "5d4c4f837b44ec1b857b88198f16ad0c",
-   "tested_mark": false
+   "reference_md5": "ffb329061fc4f783b1504ce41b6b471d",
+   "tested_mark": true
   },
   {
    "mix": "SMNLFI",
-   "reference_md5": "90fc9c88deec9b23e1f9757498ae3608",
+   "reference_md5": "04bf6d61c4432b91829b734e10c129ff",
    "tested_mark": false
   },
   {
@@ -18595,42 +18595,42 @@
   },
   {
    "mix": "MFV",
-   "reference_md5": "482f48b7b9202944d842cfa158b06f83",
+   "reference_md5": "439740ea192d8123f3111beff6167daa",
    "tested_mark": false
   },
   {
    "mix": "SMFV",
-   "reference_md5": "9bae2e27acc8088f18806e68c69125b3",
+   "reference_md5": "0b348ebed66ff9af4642f3cd4183e950",
    "tested_mark": false
   },
   {
    "mix": "MNFV",
-   "reference_md5": "96504a7f67ec4a6c52913a7bc819c869",
+   "reference_md5": "afbc60e3ce2ba66853927535a49cc1d6",
    "tested_mark": false
   },
   {
    "mix": "SMNFV",
-   "reference_md5": "7b4a38b4dc8530c260a8ea135e71ac21",
+   "reference_md5": "47fec8809df52b3a568c978768f0b835",
    "tested_mark": false
   },
   {
    "mix": "MLFV",
-   "reference_md5": "68782a60abc0b009397e51d0559925ba",
+   "reference_md5": "ca7bf06e61e2a3eb94b9be5a7306294a",
    "tested_mark": false
   },
   {
    "mix": "SMLFV",
-   "reference_md5": "8d0ee48f47f7e6d27365ba7311ca950e",
+   "reference_md5": "36d2f0ba5a502d98d3c4a4d5484ce3b3",
    "tested_mark": false
   },
   {
    "mix": "MNLFV",
-   "reference_md5": "936b3c38727904483d5ee76ea260081b",
+   "reference_md5": "2d376e5502885edb57ec70a057008a3c",
    "tested_mark": false
   },
   {
    "mix": "SMNLFV",
-   "reference_md5": "4263d9d6f7bea277f8d65d777eee16fb",
+   "reference_md5": "2967ebf7b95bef26a76dcb7c2ed20f14",
    "tested_mark": false
   },
   {
@@ -18775,42 +18775,42 @@
   },
   {
    "mix": "MFIV",
-   "reference_md5": "9b2718c9b2f7d9eb1a72ab4473c3b3d4",
+   "reference_md5": "50496a9e347830873f1ecf0df7a51a26",
    "tested_mark": false
   },
   {
    "mix": "SMFIV",
-   "reference_md5": "ebdf7018b5f045282899b86625304e0e",
+   "reference_md5": "b4440244bfc3a9316144f6c3089e4eb4",
    "tested_mark": false
   },
   {
    "mix": "MNFIV",
-   "reference_md5": "a8eb7d3f3b3da4f5df2fc7823e2b8d14",
+   "reference_md5": "30ad3974dfaac70d154eefbc6cea647f",
    "tested_mark": false
   },
   {
    "mix": "SMNFIV",
-   "reference_md5": "59ba564609ab509cd672b524ceeb2cb0",
+   "reference_md5": "3a9f61420b9ce89b019df7a5c4b28995",
    "tested_mark": false
   },
   {
    "mix": "MLFIV",
-   "reference_md5": "b6e78c6d157eed9ab756ed16ffc0617f",
+   "reference_md5": "b33949026a91251086bcee53c5521a2c",
    "tested_mark": false
   },
   {
    "mix": "SMLFIV",
-   "reference_md5": "9f6ba2122598cc5278ff5bd73f870e96",
+   "reference_md5": "82ed7fb67b1fc04b443c615dac71ef41",
    "tested_mark": false
   },
   {
    "mix": "MNLFIV",
-   "reference_md5": "4c501677272116f5df8411279c1296d7",
+   "reference_md5": "7c9706141d576157a867e727451e67fd",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "12760e9875956c4e31779b7949913480",
+   "reference_md5": "827f4888c106efbe5746568095ca87aa",
    "tested_mark": false
   }
  ],

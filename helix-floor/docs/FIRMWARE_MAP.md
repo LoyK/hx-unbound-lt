@@ -129,10 +129,10 @@ and every builder mix with the store (C, or F) reuses the hole with the captures
 every step replays. From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and
 the route block), then the engine lock (1,680 bytes) and the FN6c ARM tail. In the release (and the debug twin: both
 profiles take the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_ALL_BLOCKS`) the seg0 block
-is 2,320 bytes at `0x100119a4..0x100122b4` (PRE is 956 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 /
-14 blocks, and a Full may replace a Pedal in place), the lock is at `0x100122b4..0x10012944`, and the tail holds the 0x13 command module and the store core in
+is 2,280 bytes at `0x100119a4..0x1001228c` (PRE is 916 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 /
+14 blocks), the lock is at `0x1001228c..0x1001291c`, and the tail holds the 0x13 command module and the store core in
 their lite variants, AFB with the Lite feed, the boot stub (which also hides the engine's item: `stage_full.hide_engine`), the FN6c 0x4f table in its 256-byte slot
-(`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 16,748 bytes at `0x10012944..0x10016ab0`
+(`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 16,748 bytes at `0x1001291c..0x10016a88`
 [emulator]. From the end down, two rooms are reserved in every FN mix, or three with the settings module: the IR
 filter's last 752 bytes (`0x1001eff4..0x1001f2e4`: the lite filter's size) and, below them, the editor info module's
 428 bytes (`0x1001ee48..0x1001eff4`: the largest base module beside NAM Full with its six blocks,
@@ -197,7 +197,7 @@ fallback) [emulator]. FN's modules
 are placed from the hole's start up, below it, and the allocator refuses a module that would reach it. Segment 1 ends
 with the screen mirror, and the 4 KB reserve above Look A's place stays free [emulator]. Without NAM Full,
 `stage_main.py`'s rule still holds: the cave, else behind segment 1 below Look A's header, else the reserve at
-`0x10091000`. Room left in the release: 31,752 bytes of the hole between FN's tail (it ends `0x10016ab0`) and the
+`0x10091000`. Room left in the release: 31,792 bytes of the hole between FN's tail (it ends `0x10016a88`) and the
 settings module, 108 bytes of headroom in the info module, 952 bytes of the seg0 cave, 408 bytes of segment 1 before
 Look A's header, and after Look A 244 bytes up to the reserve plus the reserve's 4,096; the FN6c 0x4f table, with its
 six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`). The lite IR title names no preset id and is 12
@@ -210,16 +210,16 @@ bytes shorter, so the meter's pad after it is 344 bytes and the meter keeps its 
 |---|---|---|
 | guard hook | `0x10011870..0x100119a4` | 308 |
 | FN guard | `0x100119a4..0x10011ae8` | 324 |
-| FN PRE | `0x10011ae8..0x10011ea4` | 956 |
-| FN route block | `0x10011ea4..0x100122b4` | 1,040 |
-| engine lock | `0x100122b4..0x10012944` | 1,680 |
-| 0x13 command module | `0x10012944..0x100140e8` | 6,052 |
-| store core | `0x100140e8..0x10014e04` | 3,356 |
-| AFB | `0x10014e04..0x10016818` | 6,676 |
-| boot stub | `0x10016818..0x10016844` | 44 |
-| FN6c 0x4f table | `0x10016844..0x10016944` | 256 |
-| store title module | `0x10016944..0x10016ab0` | 364 |
-| free (tables' hole) | `0x10016ab0..0x1001e6b8` | 31,752 |
+| FN PRE | `0x10011ae8..0x10011e7c` | 916 |
+| FN route block | `0x10011e7c..0x1001228c` | 1,040 |
+| engine lock | `0x1001228c..0x1001291c` | 1,680 |
+| 0x13 command module | `0x1001291c..0x100140c0` | 6,052 |
+| store core | `0x100140c0..0x10014ddc` | 3,356 |
+| AFB | `0x10014ddc..0x100167f0` | 6,676 |
+| boot stub | `0x100167f0..0x1001681c` | 44 |
+| FN6c 0x4f table | `0x1001681c..0x1001691c` | 256 |
+| store title module | `0x1001691c..0x10016a88` | 364 |
+| free (tables' hole) | `0x10016a88..0x1001e6b8` | 31,792 |
 | settings module | `0x1001e6b8..0x1001ee48` | 1,936 |
 | editor info module | `0x1001ee48..0x1001eff4` | 428 |
 | IR filter | `0x1001eff4..0x1001f2e4` | 752 |
@@ -2775,18 +2775,18 @@ mark [code] (the Floor builds table below).
 | SMNLC | `57d1520e25f2590b7f1599b62f79fd32` | no |
 | PMNLC | `13d6bce3d2ba47f5ecfe2cab54856ac3` | no |
 | SPMNLC | `049da8660564755702c36f3a8b5ddbd1` | no |
-| F | `476af91fce10a288371ee5b466c0822e` | no |
-| SF | `b5df9df09dff66ef3066c88490e1710f` | no |
-| MF | `162ed85af802e6e0183d70c1b825fdee` | no |
-| SMF | `7a0b1b65c8778c34699233545d519a0f` | no |
-| NF | `86e6721d4d8a5906eec0be700518abf6` | no |
-| SNF | `04aba676b1cac4ef92f51d0291da4cb5` | no |
-| MNF | `ff5143df088f2faaf984da47a80d3162` | no |
-| SMNF | `8bb4eff4e7f87e8741a318ac1f28358f` | no |
-| MLF | `8d6490c8cd02d7363a91f8de9ae5ae9c` | no |
-| SMLF | `a32901eaf67b675749cac9d684133186` | no |
-| MNLF | `712b33dca423710dea36ba9827b1fea8` | no |
-| SMNLF | `c0c80d49e45c4e64f60ed9306e1f2736` | no |
+| F | `fed974db94e981212c014ae87f81b986` | no |
+| SF | `7fa4c7d4ccdbe892ed53a6dd55b53fc3` | no |
+| MF | `17e4d50fa78cc053f730bf0c4d7cb608` | no |
+| SMF | `36f645d4a5937bb99dba64c03c866332` | no |
+| NF | `824c47840599fb5d80bd8ac9f087b468` | no |
+| SNF | `82e610d267ed1dad6d6d8b1e659b72a4` | no |
+| MNF | `3760568a9f07b341f4e29f9c9cc40a3b` | no |
+| SMNF | `1bc4ed9b90d57ed901b36d1c0d6cee6c` | no |
+| MLF | `2202c03084b87adf4cae6bbdc725b4a2` | no |
+| SMLF | `f017cc11fa141455032336593f56e019` | no |
+| MNLF | `af8ea1e77b98a8e238a4a556a85b110a` | no |
+| SMNLF | `d6ef4364b86b8e6ec0b3928881871b51` | no |
 | I | `2cd3086522bc5e88fe7740544d6d820e` | no |
 | SI | `24413155ecfe9ed2109559151f7e900a` | no |
 | PI | `9403e65621bbe605c10ee49d5c5c9b47` | no |
@@ -2833,18 +2833,18 @@ mark [code] (the Floor builds table below).
 | SMNLCI | `d37a4f74257de9d4ec44f3da9a145ceb` | no |
 | PMNLCI | `67b0cf53d13108fab294861da8efb5ae` | no |
 | SPMNLCI | `ec1176195d4f31730d247f7360d7f2ec` | no |
-| FI | `4c1449ee9248045c32ffe27e999a352c` | no |
-| SFI | `04d81cd11caf6fb7b86010a09def3df7` | no |
-| MFI | `98375008b5f4db8f04fcdf8204e1076d` | no |
-| SMFI | `d6357253334f75a23dbd56d782290126` | no |
-| NFI | `2562f0443937a4934402575a75b13f52` | no |
-| SNFI | `c69634d5dddd7e68b5369f72dda44058` | no |
-| MNFI | `6ebf4b17b2cd3848738d2c0456dff2bd` | no |
-| SMNFI | `51d8d458b3f299fca917e0064d375588` | no |
-| MLFI | `a563eed29203bf75ecd58541ce7d1663` | no |
-| SMLFI | `856184582f2e36ca8b89092a31328df3` | no |
-| MNLFI | `5d4c4f837b44ec1b857b88198f16ad0c` | no |
-| SMNLFI | `90fc9c88deec9b23e1f9757498ae3608` | no |
+| FI | `6ff92f68270cf58b466b7f41c6f7f651` | no |
+| SFI | `79e217c2a2291b5c6923a28715fce03e` | no |
+| MFI | `5da078c4d00976a42f6c394be30dfef4` | no |
+| SMFI | `104f7bcfa3d31feb86bf8e8a1e687adb` | no |
+| NFI | `30fc4e9906c726bf45239ce13fa085d8` | no |
+| SNFI | `bae71caa7471c150d263fdb7226b46dc` | no |
+| MNFI | `4a4df1029a14806e51a97ef3292f024d` | no |
+| SMNFI | `cf173bb80b32841b8ce1f921cc5f96ba` | no |
+| MLFI | `8b56b1a5711c8508f08cb0ce773b4075` | no |
+| SMLFI | `f7d3a0e0956d6bb261d7e7236dc8bce8` | no |
+| MNLFI | `ffb329061fc4f783b1504ce41b6b471d` | yes |
+| SMNLFI | `04bf6d61c4432b91829b734e10c129ff` | no |
 | MV | `637275b6eae06557a0a92351d3edda11` | no |
 | SMV | `b41d6b91b70ef130a6f39e095b87df21` | no |
 | PMV | `8312a32e3f58d0b5d0f5c18de3dcab79` | no |
@@ -2877,14 +2877,14 @@ mark [code] (the Floor builds table below).
 | SMNLCV | `ee3283b644acfb03620b774b527369cc` | no |
 | PMNLCV | `40604c32ce689763baad89adf7388427` | no |
 | SPMNLCV | `811bbcaf3bdc320d62f2515ca1a9ed29` | no |
-| MFV | `482f48b7b9202944d842cfa158b06f83` | no |
-| SMFV | `9bae2e27acc8088f18806e68c69125b3` | no |
-| MNFV | `96504a7f67ec4a6c52913a7bc819c869` | no |
-| SMNFV | `7b4a38b4dc8530c260a8ea135e71ac21` | no |
-| MLFV | `68782a60abc0b009397e51d0559925ba` | no |
-| SMLFV | `8d0ee48f47f7e6d27365ba7311ca950e` | no |
-| MNLFV | `936b3c38727904483d5ee76ea260081b` | no |
-| SMNLFV | `4263d9d6f7bea277f8d65d777eee16fb` | no |
+| MFV | `439740ea192d8123f3111beff6167daa` | no |
+| SMFV | `0b348ebed66ff9af4642f3cd4183e950` | no |
+| MNFV | `afbc60e3ce2ba66853927535a49cc1d6` | no |
+| SMNFV | `47fec8809df52b3a568c978768f0b835` | no |
+| MLFV | `ca7bf06e61e2a3eb94b9be5a7306294a` | no |
+| SMLFV | `36d2f0ba5a502d98d3c4a4d5484ce3b3` | no |
+| MNLFV | `2d376e5502885edb57ec70a057008a3c` | no |
+| SMNLFV | `2967ebf7b95bef26a76dcb7c2ed20f14` | no |
 | MIV | `15357cacf719de7920d1f54784901013` | no |
 | SMIV | `198374a97596fc38dc37dab3da35d55a` | no |
 | PMIV | `4f27c6e17bd9101eec7702ef83fdfeff` | no |
@@ -2913,14 +2913,14 @@ mark [code] (the Floor builds table below).
 | SMNLCIV | `199a62f691b7e352afa23b1b999c140b` | no |
 | PMNLCIV | `7e4e25eb47d673521a07589696a69c93` | no |
 | SPMNLCIV | `5df68fbe64db627f3696b628285f0382` | no |
-| MFIV | `9b2718c9b2f7d9eb1a72ab4473c3b3d4` | no |
-| SMFIV | `ebdf7018b5f045282899b86625304e0e` | no |
-| MNFIV | `a8eb7d3f3b3da4f5df2fc7823e2b8d14` | no |
-| SMNFIV | `59ba564609ab509cd672b524ceeb2cb0` | no |
-| MLFIV | `b6e78c6d157eed9ab756ed16ffc0617f` | no |
-| SMLFIV | `9f6ba2122598cc5278ff5bd73f870e96` | no |
-| MNLFIV | `4c501677272116f5df8411279c1296d7` | no |
-| SMNLFIV | `12760e9875956c4e31779b7949913480` | no |
+| MFIV | `50496a9e347830873f1ecf0df7a51a26` | no |
+| SMFIV | `b4440244bfc3a9316144f6c3089e4eb4` | no |
+| MNFIV | `30ad3974dfaac70d154eefbc6cea647f` | no |
+| SMNFIV | `3a9f61420b9ce89b019df7a5c4b28995` | no |
+| MLFIV | `b33949026a91251086bcee53c5521a2c` | no |
+| SMLFIV | `82ed7fb67b1fc04b443c615dac71ef41` | no |
+| MNLFIV | `7c9706141d576157a867e727451e67fd` | no |
+| SMNLFIV | `827f4888c106efbe5746568095ca87aa` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
