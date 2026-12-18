@@ -4,7 +4,7 @@
 (INPUTS_SHA256), into the worker.
 
   python builder_references.py STOCK.hxf [--out DIR] [--check] [-n N]
-                                                    build the short list (12 mixes, about 4 minutes with 4 at once)
+                                                    build the short list (12 mixes, about 5 minutes with 4 at once)
                                                     from the stock Floor 3.80.0 file, N at once (into DIR, default
                                                     build/references), and write them (and the builder-mixes table of
                                                     docs/firmware_map.json and FIRMWARE_MAP.md); --check only compares
@@ -89,7 +89,7 @@ def recorded(text=None):
 
 # The short list: the mixes REFERENCE holds (in the page's order, mixes()). Until the next firmware release cuts the page
 # to two builds, the page builds all of its mixes but checks only these against a PC build, so a change to the firmware
-# sources costs a 4-minute rebuild instead of 31. Chosen so that, between them, every option letter is on in one mix and
+# sources costs a 5-minute rebuild instead of 31. Chosen so that, between them, every option letter is on in one mix and
 # off in another, all three store states (none, C, F) are built, and NAM Pedal (P) is built with and without the store:
 #   ""         no option: the plain base build
 #   M          the meter alone (tests/test_floor_settings.py's meter build)

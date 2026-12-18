@@ -2630,7 +2630,7 @@ without the store L, P and I with N or V, `build_floor2.needs_store`: Look A doe
 12 bytes past Look A's header; every V mix fits beside the store and every NAM type). The page builds all of them, but
 only a short list of 12 (`REFERENCE_MIXES` in `helix-floor/scripts/builder_references.py`, which says why each is there)
 has a reference MD5 of the same mix built on a PC by `build_floor2.py --mix` (`REFERENCE` in `floor-worker.js`, written
-by `builder_references.py`, about 4 minutes); a build of any other mix reports reference "none" and the page says it was
+by `builder_references.py`, about 5 minutes); a build of any other mix reports reference "none" and the page says it was
 not checked against a reference build [code]. `builder_references.py --all` builds all 194 for a one-off audit (about 31
 minutes) and writes nothing. This holds until the next firmware release, which cuts the page to two builds. Live look adds nothing to a mix
 without V, and C adds nothing to a mix but the store. A mix's MD5 changes whenever one of its build inputs does, so

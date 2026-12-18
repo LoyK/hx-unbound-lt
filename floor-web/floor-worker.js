@@ -42,7 +42,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
-// <stock .hxf> (the short list: about 4 minutes).
+// <stock .hxf> (the short list: about 5 minutes).
 var INPUTS_SHA256 = "febd3871cef698358f8c96d751e9a5aabc15e53b8ce3cb7e271e92478e0bc63b";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix and
