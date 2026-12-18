@@ -39,9 +39,10 @@ stage_kernel); the bytes do not depend on it (test_fn_release.py's test_diag_doe
 included, no manifest: the LT's manifest sector is not proven) from the stock LT 3.80.0 file, with NAM_LT=1 for the
 stages (the LT's relinked addresses in stage_slots / nam_floor* / stage_kernel / stage_main / arm_guards / ir_title /
 focus_emmc / unbound_info, the LT .hxf pack without the final pad). Refuses --mix/--full/test images and the
-Floor-addressed feature variables (mirror, meter, Focus View, clock-stop, IR filter, block look, tables in SDRAM,
-store, NAM Full, bridge port, names, splash, art); NAM_PEDAL / NAM_LAYERS / NAM_PAIR / NAM_NOSENT / NAM_DSP_COST
-(the Phase 2 kernel variants) stay allowed. Default output build/Helix_LT_v3.80.0_NAM2_PERSONAL.hxf.
+Floor-addressed feature variables (meter, Focus View, clock-stop, IR filter, block look, tables in SDRAM,
+store, NAM Full, bridge port, names, splash, art); NAM_SCREEN_MIRROR (the LT mirror variant, the poke channel the
+LT eMMC probe uses), NAM_PEDAL / NAM_LAYERS / NAM_PAIR / NAM_NOSENT / NAM_DSP_COST (the Phase 2 kernel variants)
+stay allowed. Default output build/Helix_LT_v3.80.0_NAM2_PERSONAL.hxf.
 
 --meter (a TEST image, never in the builder's REFERENCE; off, every build is unchanged): the cycles meter, each NAM
 block plays meter frames instead of audio (no KernelCheck). Alone it is the meter kernel (nam_floor5m) in the personal
@@ -897,7 +898,7 @@ def _main():
     if lt:
         assert not set(argv) & {FULL_FLAG, "--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
                                 "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
-        bad = [k for k in ("NAM_SCREEN_MIRROR", "NAM_DSP_METER", "NAM_EMMC_ART", "NAM_CLK_STOP", "NAM_IR_FILTER",
+        bad = [k for k in ("NAM_DSP_METER", "NAM_EMMC_ART", "NAM_CLK_STOP", "NAM_IR_FILTER",
                            "NAM_BLOCK_LOOK", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_FULL", "NAM_BRIDGE_PORT",
                            "NAM_NAMES", "NAM_SPLASH", "NAM_ART") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
