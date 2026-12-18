@@ -52,6 +52,8 @@
 .equ CORE_ADJUST, 0x2814b135        @ (ctx, block, query, step; [sp] accel): a knob turn's own path (ir_filter's settle)
 .equ ID_OF, 0x2813d05d              @ (engine, resolved, out 0x50 B, &id): a parameter's id in the store (0x2814ad70's)
 .equ STORE_SET, 0x28120ea5          @ (engine + 0x505c, id, 0, index; flag, &record, 1): the store's set (0x2814ad70's)
+.equ REC_IN, 0x281439b5             @ (outer {type, value at +1}, out): the store's form {u8 type, pad, u32 at +4}
+.equ MODEL_MAX, 127                 @ the highest Model number vk_set stores (version slot 128 is never used)
 .equ STORE_REST, 0x28120ea9         @ 0x28120ea4 after its first word (its push.w) (vk_logset, trial only)
 .equ SEL_WORD, 0x281f2030           @ the selection the store writes: the block (word), its path (byte at +4)
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
@@ -954,13 +956,17 @@ vk_tr:
     pop {r0, r4, r5, r6, pc}
 
 @ (ctx, block, query, saved record {type, value}) -> r0 the store's result (< 0 on failure), r1 the stage reached (1 not
-@ ready, 2 ctx not ok, 3 resolve failed, 5 the id lookup failed, 6 the store refused, 4 stored and announced).
+@ ready, 2 ctx not ok, 3 resolve failed, 5 the id lookup failed, 6 the store refused, 7 a Model number above MODEL_MAX
+@ refused (nothing stored), 4 stored and announced).
+@ v5: the store takes the stock's inner record {u8 type, 3 pad, u32 value at +4} (0x281439b4 makes it from the outer
+@ {type, value at +1} that GET_PARAM / SET_VALUE use); v4 passed the outer one: the Floor stored 0.0 and Model 128.
 @ v4: a knob turn's own store (0x2814ad70: the id lookup 0x2813d05c, then 0x28120ea4 into engine + 0x505c with the
 @ new record), then its announcement (SET_VALUE, as 0x2814b134 does after it). v3 called only the announcement: on the
 @ Floor it returned 0 and the value stayed (T 25 stage 4, T 26 unchanged).
-@ T 09 p=index (engine, id, the lookup's result); T 0C p=index (the store's result, the announcement's, the value).
+@ T 09 p=index (engine, id, the lookup's result); T 0C p=index (the store's result, the announcement's, the value as
+@ stored: the inner record's word at +4).
 @ frame: [sp], [sp+4], [sp+8] the store's 5th..7th arguments, sp+0x10 resolved (8 B), sp+0x18 the id, sp+0x1c the
-@ lookup's buffer (0x50 B)
+@ lookup's buffer (0x50 B), sp+0x6c the inner record (8 B)
 vk_set:
     push {r4-r11, lr}
     sub sp, #0x6c + 8
@@ -1013,13 +1019,31 @@ vk_set:
     movs r11, #5
     cmp r9, #0
     blt 2f
-    ldrb r0, [r6, #8]               @ the store, as the turn's: (engine + 0x505c, id, 0, index; byte 8 == 0, &record, 1)
+    mov r0, r7                      @ v5: the store's record is the stock's own form {u8 type, 3 pad, u32 value at +4},
+    add r1, sp, #0x6c               @ made from the saved {type, value at +1} by the stock's own converter (0x2814ad70
+    ldr r12, =REC_IN                @ does the same with the number now)
+    blx r12
+    movs r11, #7                    @ the guard: never a Model number above MODEL_MAX (slot 128 is never a version)
+    movs r9, #0
+    subs r9, #1
+    movs r10, #0
+    ldrb r0, [sp, #0x6c]
+    cmp r0, #2
+    bne 4f
+    ldr r0, [r6, #4]
+    cmp r0, #0
+    bne 4f
+    ldr r0, [sp, #0x70]
+    cmp r0, #MODEL_MAX
+    bhi 3f
+4:  ldrb r0, [r6, #8]               @ the store, as the turn's: (engine + 0x505c, id, 0, index; byte 8 == 0, &record, 1)
     cmp r0, #0
     ite eq
     moveq r0, #1
     movne r0, #0
     str r0, [sp]
-    str r7, [sp, #4]
+    add r0, sp, #0x6c
+    str r0, [sp, #4]
     movs r0, #1
     str r0, [sp, #8]
     add r0, r8, #0x5000
@@ -1042,9 +1066,7 @@ vk_set:
     blx r12
     mov r10, r0
     movs r11, #4
-3:  mov r0, r7                      @ T 0C
-    bl rec_tv
-    mov r3, r2
+3:  ldr r3, [sp, #0x70]             @ T 0C: the value as stored (the record's word at +4)
     mov r1, r9
     mov r2, r10
     ldr r0, [r6, #4]
@@ -1062,7 +1084,7 @@ vk_set:
     pop {r4-r11, pc}
 
 @ ---- trial only: the stock store's calls logged (version_knob_live.py puts a b.w here in 0x28120ea4's first word, its
-@ push.w; the build does not). T 30 p=index (store, id, r2); T 31 p=[sp] (the record's type, its value, [sp+8]).
+@ push.w; the build does not). T 30 p=index (store, id, r2); T 31 p=[sp] (the record's raw words 0 and 1, [sp+8]).
 @ Then the push.w it replaced, and on into 0x28120ea8.
 vk_logset:
     push {r0-r3, lr}
@@ -1076,12 +1098,10 @@ vk_logset:
     ldr r0, [sp, #20]               @ the caller's [sp] (the flag), [sp+4] (&record), [sp+8]
     lsls r0, r0, #8
     orr r0, r0, #0x31
-    ldr r12, [sp, #24]
+    ldr r12, [sp, #24]              @ the record's raw 8 bytes, as two words
+    ldr r1, [r12]
+    ldr r2, [r12, #4]
     ldr r3, [sp, #28]
-    push {r0}
-    mov r0, r12
-    bl rec_tv
-    pop {r0}
     bl vk_tr
     pop {r0-r3, lr}
     push.w {r4, r5, r6, r7, r8, r9, lr}

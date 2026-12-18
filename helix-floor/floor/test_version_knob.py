@@ -45,6 +45,7 @@ STUBS = {
     0x2813AAB8: "get", 0x28148A8C: "change", 0x28134ED0: "model", 0x2813C554: "engine", 0x28137AF0: "one",
     0x2813C454: "one", 0x2813E18C: "resolve", 0x2813E63C: "lock", 0x2813E654: "unlock", 0x2814A238: "default",
     0x2813BA7C: "set", OLD & ~1: "old", 0x2813D05C: "idof", 0x28120EA4: "store",
+    0x281439B4: "recin",
 }
 
 _SEGS = None
@@ -182,11 +183,16 @@ class Floor:
         elif kind == "store":                               # (eng + 0x505c, id, 0, index; flag, &record, 1): THE set
             flag, recp, last = struct.unpack("<3I", u.mem_read(sp, 12))
             assert (r[0], r[1], r[2], flag, last) == (0x505C, 0x700, 0, 1, 1), (r, flag, last)
-            rec = bytes(u.mem_read(recp, 5))
+            rec = bytes(u.mem_read(recp, 8))                # the inner form: {u8 type, 3 pad, u32 value at +4}
             ps = self.params[self.resolved]
             assert 1 <= rec[0] <= 5 and rec[0] == ps[r[3]][0], rec
-            ps[r[3]] = (rec[0], struct.unpack_from("<I", rec, 1)[0])
+            ps[r[3]] = (rec[0], struct.unpack_from("<I", rec, 4)[0])
             self.calls.append(("set", r[3], ps[r[3]]))
+        elif kind == "recin":                               # 0x281439b4 (outer, inner out): the stock's converter
+            o = bytes(u.mem_read(r[0], 5))
+            v = o[1] if o[0] == 1 else struct.unpack_from("<I", o, 1)[0] if o[0] in (2, 3) else 0
+            u.mem_write(r[1], bytes([o[0], 0x11, 0x22, 0x33]) + struct.pack("<I", v))
+            u.reg_write(UC_ARM_REG_R0, 0)
         elif kind == "set":                                 # (eng, block, query {-2, i, 0}, record): an announcement
             w0, i, w2 = struct.unpack("<iIi", u.mem_read(r[2], 12))   # only (on the Floor it stores nothing)
             rec = bytes(u.mem_read(r[3], 5))
@@ -682,12 +688,25 @@ class TestVersionStep(unittest.TestCase):
         rc = [r for r in t if r[1] == 0x0C]
         self.assertEqual(len(rc), len(r9))
 
+    def test_set_never_stores_a_model_above_127_stubbed_body(self):
+        f = self.version(380)
+        f.later = True
+        f.turn(delta=1)
+        f.finish()
+        f.params[5][0] = (2, 3)
+        f.u.mem_write(BASE + f.syms["vk_pend"] + 8 + 4 + 1, struct.pack("<I", 128))   # the saved Model: 128
+        f.draw(0, 516)
+        self.assertNotIn(0, [c[1] for c in f.calls if c[0] == "set"], "Model 128 never stored")
+        self.assertEqual(f.params[5][0], (2, 3))
+        r = [x for x in f.trace() if x[1] == 0x25 and x[2] == 0]
+        self.assertTrue(r and r[-1][5] == 7, r)
+
     def test_logset_logs_and_replays(self):
         """vk_logset (trial only): T 30 / T 31 with the stock store's arguments, then its first 8 bytes replayed."""
         f = Floor()
         u = f.u
         rec = 0x20006000
-        u.mem_write(rec, bytes([3]) + struct.pack("<I", 0x3EC28F5C))
+        u.mem_write(rec, bytes([3, 0x11, 0x22, 0x33]) + struct.pack("<I", 0x3EC28F5C))
         sp = STACK - 0x40
         u.mem_write(sp, struct.pack("<3I", 1, rec, 1))
         for reg, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (0x505C, 0x700, 0, 2)):
@@ -699,7 +718,8 @@ class TestVersionStep(unittest.TestCase):
         self.assertEqual(u.reg_read(UC_ARM_REG_SP), sp - 28, "push.w {r4-r9, lr}")
         self.assertEqual([u.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)],
                          [0x505C, 0x700, 0, 2])
-        self.assertEqual(f.trace()[-2:], [(0, 0x30, 2, 0x505C, 0x700, 0), (1, 0x31, 1, 3, 0x3EC28F5C, 1)])
+        self.assertEqual(f.trace()[-2:], [(0, 0x30, 2, 0x505C, 0x700, 0), (1, 0x31, 1, 0x33221103, 0x3EC28F5C, 1)],
+                         "T 31: the record's raw words")
 
     def test_full_and_pedal_never_version(self):
         for pid in (383, 768):

@@ -43,7 +43,7 @@ across a restart (the trial is gone then); the settings row (unchanged since v2:
 
 Reads first (floor_peek): the seven words as the image has them (clean) or as this trial writes them (on); anything else
 (another module, half of each): `on` refuses, `off` puts back only those that are the image's or this trial's. The
-trial range as the image has it, or this trial's module left there (from an earlier `on`) or v3's (LEFT); the trace ring never
+trial range as the image has it, or this trial's module left there (from an earlier `on`) or v3's / v4's (LEFT); the trace ring never
 written or the ring's magic; the home view shown (0x2818c21c = 1), no knob pressed (the panel's armed bytes
 0x281852d4..db) and no key held (0x281852e4).
 
@@ -77,7 +77,8 @@ STORE = 0x28120EA4
 STORE_WORD = bytes.fromhex("2de9f043")
 # A module an earlier trial left at TBASE that the reads accept (`on` writes it over): (what, its fixed part's length
 # (to vk_bound), its size, sha256 of the fixed part as built with the v2 image's words)
-LEFT = (("v3 (commit 099b1fa)", 2712, 2936, "5832455b7ac3aa05dcb54d1ce4850f9b1c0b397f7bc0f259f3e20c7965ce24b1"),)
+LEFT = (("v3 (commit 099b1fa)", 2712, 2936, "5832455b7ac3aa05dcb54d1ce4850f9b1c0b397f7bc0f259f3e20c7965ce24b1"),
+        ("v4 (commit 80294ab)", 2928, 3152, "2b4a85d1641aaea49fa7391a535f2e9ec92336269d6fe9a4f811425819aa4703"))
 
 
 def bw(at, to):

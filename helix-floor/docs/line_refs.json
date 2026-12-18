@@ -707,7 +707,7 @@
   "helix-floor/floor/m4/unbound_info.s:45": ["97dc42bd58", ".equ MFBUF, 0x29904000              @ free SDRAM between Foc"],
   "helix-floor/floor/m4/unbound_info.s:45-47": ["b75805577d", ".equ MFBUF, 0x29904000              @ free SDRAM between Foc"],
   "helix-floor/floor/m4/unbound_info.s:96-182": ["027f41e6c9", "ui_cmd:                             @ r0 the editor's stream"],
-  "helix-floor/floor/m4/version_knob.s:77": ["a94452eee4", ".equ TRACE, 0x29f04000              @ the trace ring (1 KB t"],
+  "helix-floor/floor/m4/version_knob.s:79": ["a94452eee4", ".equ TRACE, 0x29f04000              @ the trace ring (1 KB t"],
   "helix-floor/floor/nam_afb.py:52": ["3f7fe103fe", "ENABLED = os.environ.get(\"NAM_AFB\") == \"1\""],
   "helix-floor/floor/nam_afb.py:53": ["1576d04762", "NAM_FULL_DIR = os.environ.get(\"NAM_FULL_RAW_DIR\") or HERE   "],
   "helix-floor/floor/nam_afb.py:60": ["c2c52133cc", "RESERVE_OFFSET, RESERVE_WORDS = 0x3FCB00, 0x3500"],
