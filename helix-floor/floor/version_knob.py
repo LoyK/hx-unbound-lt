@@ -49,7 +49,8 @@ LOCK = version_knob_settings.SETTINGS[0]     # Global Settings > Unbound "Model 
 SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk_assign", "vk_keep", "vk_step",
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
            "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
-           "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb")
+           "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
+           "vk_erun", "vk_emask", "vk_ents")
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 VNAMES = (b"A2 Lite", b"Lite 16", b"Lite 14")
@@ -77,7 +78,11 @@ now (base 0x10) and late (base 0x20): b+4 i read (type, value, result), b+5 i se
 1 not ready, 2 ctx not ok, 3 resolve failed, 4 set called), b+6 i read back (type, value, result), b+7 the number
 settled (the adjust's result, the number after); 08 a late look from knob 1's draw (preset id drawn, looks so far,
 the target); 0A the pending restore ended (0 all in place, 1 32 looks, 2 another block selected); 0B a selection
-store (block, path, pending)."""
+store (block, path, pending). v7, the controller entries: 30 saved (rows kept, block, rows left out); 31 i left
+out (controller, slot, the word); 36 a draw waited for the step's drop (draws, the row still there); 32 i re-created
+(controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
+35 done (entries, rows found); 37 gave up (1 more than 6 rows, 2 another block selected, 3 the late restore ran out
+of looks, 4 the block's rows still there after 16 draws, 5 the type change failed; then the entries, the block)."""
 
 
 def decode_trace(b):

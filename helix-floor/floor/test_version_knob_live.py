@@ -112,7 +112,7 @@ class TestTrial(unittest.TestCase):
         f.turn(delta=1)
         self.assertEqual(f.blocks[5], 516)
         t = vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))
-        self.assertEqual([r[1] for r in t[:10]], [1] + [2] * 8 + [3])
+        self.assertEqual([r[1] for r in t[:11]], [1] + [2] * 8 + [0x30, 3], "v7: the save (T 30) before the change")
         self.assertTrue(any("T01" in x for x in live.trace(u.read)))
         # off: the image's words again, the other way round; the module's bytes stay
         u.log.clear()
@@ -212,6 +212,67 @@ class TestTrial(unittest.TestCase):
         out = live.off(self.plan, u.read, u)
         self.assertIn("nothing written", out[-1])
         self.assertTrue(all(k == "read" for k, *_ in u.log))
+
+
+
+V6 = r"E:\Dev\HelixNam\firmware-tests\version-knob-20261218\v6\Helix_Floor_v3.80.0_UNBOUND_SMNLFIV_NAMVIOLET_VERSIONKNOB.hxf"
+NEED6 = unittest.skipUnless(T.HAVE and os.path.isfile(V6), "HX_FLOOR_HXF and the v6 image not here")
+
+
+@NEED6
+class TestTrialOverV6(TestTrial):
+    """The same trial over the v6 image (the Floor's since 2026-12-18): its module found from its hook words, a cb_log
+    module left in the range accepted only while every cb_log word is off, v7's save running in a step."""
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = live.Plan(V6)
+
+    def test_dry_run_connects_nothing(self):
+        out = io.StringIO()
+        sys.modules.pop("floor_poke", None)
+        sys.argv = ["version_knob_live.py", V6, "--emask", "0x106"]
+        with contextlib.redirect_stdout(out):
+            live.main()
+        self.assertIn("dry run: nothing connected", out.getvalue())
+        self.assertNotIn("floor_poke", sys.modules)
+        self.assertIn("0x280ab064  turn: c9a30110 (image)", out.getvalue())
+        self.assertIn("vk_emask 0x106", out.getvalue())
+
+    def test_the_image_found(self):
+        self.assertEqual((self.plan.base, self.plan.image_module), (0x1001A320, "v6 (commit 8db891d)"))
+        self.assertEqual([b.hex()[:4] for _, _, b in self.plan.v2], ["3da4", "83a4", "87a4", "ffa4", "21a3", "c9a3"])
+
+    def test_reads_on_step_off(self):
+        f, u = self.unit()
+        self.assertTrue(live.reads(self.plan, u.read)[0])
+        live.on(self.plan, u.read, u)
+        self.assertEqual(live.state(self.plan, u.read)[0], "this")
+        self.version(f, live.TBASE, self.plan.syms)
+        f.turn(delta=1)
+        self.assertEqual(f.blocks[5], 516)
+        codes = [r[1] for r in vk.decode_trace(u.read(vk.TRACE, vk.TRACE_SIZE))]
+        self.assertEqual(codes[:11], [1] + [2] * 8 + [0x30, 3], "v7: the save (T 30; no rows of this block in the rig)")
+        live.off(self.plan, u.read, u)
+        self.assertEqual(live.state(self.plan, u.read)[0], "clean")
+        for _, a, b in self.plan.v2:
+            self.assertEqual(u.read(a, 4), b)
+
+    def test_cb_log_module_left(self):
+        import cb_log_live as cb
+        f, u = self.unit()
+        cbp = self.plan.cb_plan()
+        u.write_bulk(cb.TBASE, cbp.codes["E"][1])
+        e = struct.unpack("<I", u.read(cb.ENGINE_PTR, 4))[0]
+        if not (e % 4 == 0 and 0x28000000 <= e < 0x29F00000):
+            u.write_bulk(cb.ENGINE_PTR, struct.pack("<I", 0x28400000))
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        self.assertIn("cb_log: this tool's set E module", "\n".join(lines))
+        site = cbp.codes["E"][0][0]
+        u.patch_atomic(site, cbp.trials["E"][site])                   # a cb_log word still on: refused
+        ok, lines = live.reads(self.plan, u.read)
+        self.assertFalse(ok, lines)
+        self.assertIn("cb_log_live.py off", "\n".join(lines))
 
 
 if __name__ == "__main__":

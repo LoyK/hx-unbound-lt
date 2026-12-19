@@ -1,11 +1,14 @@
 """RAM trial of the version knob module (version_knob.s, as committed) on a Floor that runs a version knob image
-(the v2 test image: SMNLFIV + NAM_VIOLET + NAM_VERSION_KNOB, its module in the tables' hole). Nothing is installed:
+(the v2 test image, or the v6 one: SMNLFIV + NAM_VIOLET + NAM_VERSION_KNOB, its module in the tables' hole; IMAGE_SYMS
+names both, and the plan finds which from the image's own hook words). Nothing is installed:
 A RESTART UNDOES ALL OF IT (the hook words come back from the image, the SDRAM copy is never run again). Dry run by
 default: without --go it opens no connection and prints the reads it would make and the writes it would do.
 
   version_knob_live.py plan  IMAGE.hxf          (default) the plan for this image, no connection
   version_knob_live.py state IMAGE.hxf --go     the reads only: the hook words, the trial's range, the trace ring
-  version_knob_live.py on    IMAGE.hxf --go     the reads, then the module (bulk) and the hook words, one at a time
+  version_knob_live.py on    IMAGE.hxf --go [--emask MASK]   the reads, then the module (bulk) and the hook words,
+                                                one at a time; MASK the v7 controllers kept (bit c: controller c;
+                                                default the module's, 0x6 = EXP 1 + EXP 2; 0 the v7 part off)
   version_knob_live.py off   IMAGE.hxf --go     the hook words as the image has them (the module's bytes stay)
   version_knob_live.py trace IMAGE.hxf --go     read the trace ring (0x29f04000, 1 KB) and decode it
 
@@ -67,6 +70,11 @@ TBASE, TEND = 0x28064000, 0x28065000            # the trial's module (e2-copy; a
 HOME_VIEW = 0x2818C21C
 V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text7": 340, "vk_name": 460,
            "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
+V6_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 478,
+           "vk_on": 2896, "vk_old": 2900, "vk_anc": 2904, "vk_fld": 2924, "vk_buf": 3112}
+# The image modules the trial runs over: (what, its symbol map). The v6 image (commit 8db891d, md5 a73c417e...) is the
+# one on the Floor from 2026-12-18.
+IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
@@ -113,18 +121,22 @@ class Plan:
         self.hxf_md5 = hashlib.md5(open(hxf, "rb").read()).hexdigest()
         self.im = im = sm.Image(sm.pa.get_entry_swapped(data, 0))
         w = lambda a: struct.unpack("<I", im.rd(a, 4))[0]
-        self.base = base = w(vk.KEY_WORD) - 1 - V2_SYMS["vk_key"]
+        self.base = base = w(vk.KEY_WORD) - 1
         assert base % 4 == 0 and 0x10000000 <= base < 0x10020000, f"no version knob module in this image ({base:#x})"
-        for what, a, sym in HOOKS:
-            assert w(a) == (base + V2_SYMS[sym]) | 1, f"{what} at {a:#x}: {w(a):#x}, not the v2 module's {sym}"
+        for what, a, _ in HOOKS:
             if a != vk.KEY_WORD:
                 assert im.rd(a - 4, 4) == bytes.fromhex("dff800f0"), f"{what}: no ldr.w pc, [pc] at {a - 4:#x}"
-        old = im.rd(base, V2_SIZE)
-        on_w, old_w = struct.unpack_from("<2I", old, V2_SYMS["vk_on"])
-        anc = list(struct.unpack_from("<3I", old, V2_SYMS["vk_anc"]))
+        found = [(n, m) for n, m in IMAGE_SYMS if m["vk_key"] == 0 and
+                 all(w(a) == (base + m[sym]) | 1 for _, a, sym in HOOKS)]
+        assert len(found) == 1, "the image's hook words are none of IMAGE_SYMS' modules: " + \
+            " ".join(f"{a:#x}={w(a):#x}" for _, a, _ in HOOKS)
+        self.image_module, isyms = found[0]
+        old = im.rd(base, isyms["vk_buf"] + 32)
+        on_w, old_w = struct.unpack_from("<2I", old, isyms["vk_on"])
+        anc = list(struct.unpack_from("<3I", old, isyms["vk_anc"]))
         code, syms = vk.build(anc, old_w)
         assert struct.unpack_from("<I", code, syms["vk_on"])[0] == on_w and \
-            code[syms["vk_fld"]:syms["vk_fld"] + 6] == old[V2_SYMS["vk_fld"]:V2_SYMS["vk_fld"] + 6], \
+            code[syms["vk_fld"]:syms["vk_fld"] + 6] == old[isyms["vk_fld"]:isyms["vk_fld"] + 6], \
             "the lock setting's words differ from the image's (another registry)"
         assert TBASE + len(code) <= TEND
         self.module, self.syms, self.anc, self.old = code, syms, anc, old_w
@@ -136,14 +148,32 @@ class Plan:
         self.v3 = ([("stock store (log only)", STORE, bw(STORE, TBASE + syms["vk_logset"]))] if log else []) + \
             [(what, a, struct.pack("<I", (TBASE + syms[sym]) | 1)) for what, a, sym in HOOKS]
         self.range = im.rd(TBASE, TEND - TBASE)
+        self.hxf = hxf
+        self.cb = None                                  # cb_log_live's plan: its modules may be left at TBASE
+
+    def cb_plan(self):
+        if self.cb is None:
+            import cb_log_live
+            self.cb = cb_log_live.Plan(self.hxf)
+        return self.cb
+
+    def with_emask(self, mask):
+        """The module with vk_emask = mask (v7: the controllers kept)."""
+        c = bytearray(self.module)
+        struct.pack_into("<I", c, self.syms["vk_emask"], mask)
+        self.module = bytes(c)
 
     def print(self):
-        print(f"image md5 {self.hxf_md5}; its module at {self.base:#x} ({V2_SIZE} B); the trial's {len(self.module)} B "
+        print(f"image md5 {self.hxf_md5}; its module ({self.image_module}) at {self.base:#x}; the trial's "
+              f"{len(self.module)} B "
               f"at {TBASE:#x}; anchors {[hex(a) for a in self.anc]}, old assign {self.old:#x}")
         print("READS (floor_peek):")
         for (what, a, b), (_, _, n) in zip(self.v2, self.v3):
             print(f"  {a:#010x}  {what}: {b.hex()} (image) or {n.hex()} (trial)")
-        print(f"  {TBASE:#010x} {TEND - TBASE} B  the trial's range: the image's bytes, or this trial's module left")
+        print(f"  {TBASE:#010x} {TEND - TBASE} B  the trial's range: the image's bytes, this trial's module left, "
+              f"or a cb_log module left (its words all off: cb_log_live's state clean)")
+        print(f"  v7: vk_emask {struct.unpack_from('<I', self.module, self.syms['vk_emask'])[0]:#x} "
+              f"(bit c: controller c kept across a version step)")
         print(f"  {vk.TRACE:#010x} {vk.TRACE_SIZE} B  the trace ring: never written, or its magic")
         print(f"  {HOME_VIEW:#x} = 1 (home view), {vk.PANEL + 0x80:#x}..+8 = 0 (no knob pressed), "
               f"{vk.PANEL + 0x90:#x} = 0 (no key held)")
@@ -199,13 +229,27 @@ def state(plan, rd):
     return st, lines
 
 def left_by(plan, got):
-    """-> which trial left a module in `got` (the range's bytes): this one, an earlier one (LEFT), or None."""
+    """-> which trial left a module in `got` (the range's bytes): this one, an earlier one (LEFT), a cb_log module
+    (cb_log_live's own recognition: its sets and its LEFT), or None."""
     if got[:plan.fixed] == plan.module[:plan.fixed] and got[len(plan.module):] == plan.range[len(plan.module):]:
         return "this trial's module"
     for what, fixed, size, sha in LEFT:
         if hashlib.sha256(got[:fixed]).hexdigest() == sha and got[size:] == plan.range[size:]:
             return f"the {what} trial's module"
+    import cb_log_live
+    cb = cb_log_live.left_by(plan.cb_plan(), got)
+    if cb:
+        return "cb_log: " + cb.replace("this module", "cb_log_live's set A module")
     return None
+
+
+def cb_clean(plan, rd):
+    """-> (ok, line): no cb_log word points into the range (its ten callback words and every set's store sites as the
+    image has them), so writing over a cb_log module there is safe."""
+    import cb_log_live
+    st, _, lines = cb_log_live.state(plan.cb_plan(), rd)
+    return st == "clean", f"{'ok ' if st == 'clean' else 'BAD'} cb_log words: {st}" + \
+        ("" if st == "clean" else " (`cb_log_live.py off` first)")
 
 
 def reads(plan, rd):
@@ -219,6 +263,10 @@ def reads(plan, rd):
     good = got == plan.range or left is not None
     ok &= good
     lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (f" ({left}, left)" if left else ""))
+    if left and left.startswith("cb_log"):
+        good, line = cb_clean(plan, rd)
+        ok &= good
+        lines.append(line)
     ring = rd(vk.TRACE, vk.TRACE_SIZE)
     good = never_written(ring) or ring[:4] == struct.pack("<I", vk.TR_MAGIC)
     ok &= good
@@ -285,12 +333,20 @@ def main():
     a = sys.argv[1:]
     go = "--go" in a
     a = [x for x in a if x != "--go"]
+    emask = None
+    if "--emask" in a:
+        i = a.index("--emask")
+        emask = int(a[i + 1], 0)
+        assert 0 <= emask < 1 << 32 and not emask & (1 << 0x13), "snapshot (0x13) is never kept"
+        del a[i:i + 2]
     if len(a) == 1:
         a = ["plan"] + a
     if len(a) != 2 or a[0] not in ("plan", "state", "on", "off", "trace"):
         sys.exit(__doc__)
     cmd, hxf = a
     plan = Plan(hxf)
+    if emask is not None:
+        plan.with_emask(emask)
     plan.print()
     if cmd == "plan" or not go:
         print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")

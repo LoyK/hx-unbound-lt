@@ -306,6 +306,7 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1
     ldrb r0, [r1, #P_PAGE]
     cmp r0, #0
     bne 0f
+    bl vk_erun                      @ v7: armed controller entries re-created (a draw after the late restore ended)
     bl vk_late                      @ a pending restore, once the new type shows
     ldr r0, [r5]                    @ the block's preset id: bytes 1..4
     lsrs r0, r0, #8
@@ -558,10 +559,9 @@ vk_present:                         @ -> r0 the versions with a folder item (vk_
 @ 0 through the knob's own path): with the IR/NAM slot filter On a version that cannot play it takes the first number
 @ it can, and stepping back brings the remembered number again. (Once vk_versions asks the store, a version without a
 @ capture for the number is not offered at all.)
-@ NOT kept yet (the stock change drops them): the block's controller entries (EXP, footswitch, MIDI, snapshot) and its
-@ snapshot values. Their save and restore go at VK_SAVE_ASSIGN / VK_RESTORE_ASSIGN once the edit buffer's own copy is
-@ mapped: the Floor dumps show only the UI's mirror (controller entries at 0x2818089c, 0x48 each; snapshot rows of 7
-@ bytes at 0x2818df0c + 0x2d4 per snapshot), not where the per-snapshot values live.
+@ v7: the block's controller entries (EXP 1 / EXP 2 by default: vk_emask) are saved before the type change
+@ (vk_esave) and re-created after the late restore (vk_earm, vk_erun): see "v7" below. NOT kept: snapshot control
+@ (its re-creation would overwrite every snapshot's value) and other controllers (MIDI, footswitches: untried).
 @ frame: sp+0 8 x 8 B saved records (bytes 0..4 the record, byte 7 1 = read), sp+64 the query (12 B), sp+76 out (12 B)
 @ v3: the restore runs twice. Right after the assignment (as v2: on the Floor nothing it wrote survived) and again,
 @ late, from knob 1's next draws (vk_late) once the block's descriptor shows the new type: the pending record (vk_pend)
@@ -618,7 +618,8 @@ vk_keep:
 2:  add r9, #1
     cmp r9, #NPARAM
     blo 1b
-    @ VK_SAVE_ASSIGN: the block's controller entries and snapshot values would be saved here (not built)
+    mov r0, r5                      @ v7: the block's controller entries (T 30 / 31 / 37)
+    bl vk_esave
     adr r0, vk_busy                 @ the version step: the number memory's number instead of the number now
     ldrb r0, [r0]
     cbz r0, 4f
@@ -645,8 +646,11 @@ vk_keep:
     movs r0, #3
     bl vk_tr
     cmp r10, #0
-    blt keep_ret
-    adr r0, vk_pend                 @ pending: block, target, the saved records; byte 2: the late restore may end
+    bge 6f
+    movs r0, #5                     @ v7: the type change failed, the saved entries are dropped (T 37 5)
+    bl vk_earm
+    b keep_ret
+6:  adr r0, vk_pend                 @ pending: block, target, the saved records; byte 2: the late restore may end
     movs r1, #0                     @ when all is in place (the new type showed at once; else only after it wrote)
     strb r1, [r0, #1]
     adr r1, vk_tgt
@@ -674,7 +678,6 @@ vk_keep:
     mov r2, sp
     movs r3, #0x10
     bl vk_restore
-    @ VK_RESTORE_ASSIGN: the saved controller entries and snapshot values would be written back here (not built)
 keep_ret:
     adr r0, vk_lockb
     movs r1, #0
@@ -916,7 +919,11 @@ vk_late:
     cmp r2, #32
     blo 8f
     movs r1, #1                     @ too many looks (T 0A 1)
-7:  movs r0, #0
+7:  push {r1}                       @ v7: the saved entries armed (0) or dropped
+    mov r0, r1
+    bl vk_earm
+    pop {r1}
+    movs r0, #0
     strb r0, [r6]
     ldrb r2, [r6, #1]
     movs r3, #0
@@ -926,6 +933,309 @@ vk_late:
     movs r1, #0
     strb r1, [r0]
 9:  pop {r4-r8, pc}
+
+@ ---- v7: the stepped block's controller entries (EXP, footswitch), kept across a version step ----------------------
+@ The stock type change drops a block's controller entries. The Floor's UI keeps every entry of the preset as a row
+@ of a 64-row table (UI model + 0x14c, 0x48 B a row; filled on preset load, emptied of the block's rows by the step):
+@ +0x10 the controller, +0x14 a word the entry carries (0 or 4), +0x18 {3, min} and +0x20 {3, max} (8 B each, the
+@ store's record form), +0x28 the kind (0: a parameter of a block), +0x2c the block, +0x30 the reference word (-2),
+@ +0x34 the parameter slot, +0x38 the reference byte, +0x3c the word that picks -2 / -3, +0x44 the row's mark (0x40
+@ free), +0x46 0. vk_esave copies the stepped block's rows (vk_keep, before the type change); once the late restore
+@ found all in place (vk_late, T 0A 0) the copy is armed, and knob 1's next draw (vk_erun, before vk_late) re-creates
+@ each entry as the Controller Assign screen does: 0x280a8d68(model, controller, the word, block; [sp] -2, [sp+4]
+@ slot, [sp+8] the byte, [sp+12] the +0x3c word) makes the row (min 0, max 1, the word as passed), then the saved
+@ {min} {max} and the word go into the row and 0x280a8c10(model, row) sends it (the Min / Max handlers' own send).
+@ Only controllers whose bit is set in vk_emask (the build: EXP 1 and EXP 2) are kept; snapshot (0x13) never (its
+@ re-creation writes the value of the moment into every snapshot). vk_emask 0: the part is off.
+@ Trace: T 30 saved (rows kept, block, rows left out); T 31 i left out (controller, slot, the word); T 37 gave up
+@ (1 more than ENT_N (6) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
+@ there after ENT_WAIT draws, 5 the type change failed); T 36 a draw waited (draws so far, the row still there);
+@ T 32 i re-created (controller | slot << 8, 0x280a8d68's result, the row or 0); T 34 i bounds sent (min value, max
+@ value, the row); T 35 done (entries, rows found).
+
+.equ UI_MODEL, 0x280928ad           @ () -> the UI model (0x28180750 on 3.80)
+.equ ASSIGN_CTL, 0x280a8d69         @ the Controller knob's assignment
+.equ ROW_SEND, 0x280a8c11           @ (model, row): a row's entry sent
+.equ T_ROWS, 0x14c
+.equ T_STRIDE, 0x48
+.equ T_N, 64
+.equ ENT_N, 6
+.equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +4 the word, +8 {min}, +16 {max}, +24 slot, +28 the +0x3c word
+.equ ENT_WAIT, 16
+
+@ r0 the block. Keeps r4-r12.
+vk_esave:
+    push {r4-r11, lr}
+    adr r4, vk_ents
+    movs r1, #0
+    strb r1, [r4]                   @ state 0: none
+    strb r1, [r4, #1]
+    strb r1, [r4, #2]
+    adr r1, vk_emask
+    ldr r11, [r1]
+    cmp r11, #0
+    beq 9f
+    str r0, [r4, #4]                @ the block
+    mov r5, r0
+    ldr r3, =UI_MODEL
+    blx r3
+    add r6, r0, #T_ROWS
+    movs r7, #0                     @ kept
+    movs r8, #0                     @ left out
+    movs r9, #0                     @ the row
+    movs r10, #0                    @ 1: too many
+1:  bl erow_of                      @ r6 a row of block r5 -> Z
+    bne 5f
+    ldrb r1, [r6, #0x10]
+    cmp r1, #32
+    bhs 3f
+    lsr r0, r11, r1
+    tst r0, #1
+    bne 4f
+3:  movs r0, #0x31                  @ T 31 i: left out (controller, slot, the word)
+    orr r0, r0, r8, lsl #8
+    ldr r2, [r6, #0x34]
+    ldr r3, [r6, #0x14]
+    bl vk_tr
+    adds r8, #1
+    b 5f
+4:  cmp r7, #ENT_N
+    blo 6f
+    movs r10, #1
+    b 5f
+6:  bl ent_at                       @ r7 -> r0 the entry
+    ldrb r1, [r6, #0x10]
+    str r1, [r0]
+    ldr r1, [r6, #0x14]
+    str r1, [r0, #4]
+    add r1, r6, #0x18
+    add r2, r0, #8
+    movs r3, #16
+    bl ecopy
+    ldr r1, [r6, #0x34]
+    str r1, [r0, #24]
+    ldr r1, [r6, #0x3c]
+    str r1, [r0, #28]
+    ldrb r1, [r6, #0x38]
+    strb r1, [r0, #1]
+    adds r7, #1
+5:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+    cmp r10, #0
+    beq 2f
+    movs r0, #0x37                  @ T 37: gave up, 1 more rows than ENT_N
+    movs r1, #1
+    mov r2, r7
+    mov r3, r5
+    bl vk_tr
+    b 9f
+2:  strb r7, [r4, #2]
+    movs r0, #0x30                  @ T 30: saved (kept, block, left out)
+    mov r1, r7
+    mov r2, r5
+    mov r3, r8
+    bl vk_tr
+    cmp r7, #0
+    beq 9f
+    movs r0, #1                     @ state 1: saved; waits for the late restore
+    strb r0, [r4]
+9:  pop {r4-r11, pc}
+
+erow_of:                            @ r6 a row, r5 a block -> Z set when it is a used row of a block's parameter (r0)
+    ldrb r0, [r6, #0x44]
+    cmp r0, #0x40
+    beq 1f
+    ldrb r0, [r6, #0x28]
+    cmp r0, #0
+    bne 2f
+    ldrb r0, [r6, #0x46]
+    cmp r0, #0
+    bne 2f
+    ldr r0, [r6, #0x2c]
+    cmp r0, r5
+    bx lr
+1:  cmp r0, #0                      @ 0x40: Z clear
+2:  bx lr
+
+ent_at:                             @ r7 an entry's number -> r0 its address (r1)
+    movs r0, #ENT_SIZE
+    mul r0, r0, r7
+    adr r1, vk_ents + 8
+    add r0, r0, r1
+    bx lr
+
+ecopy:                              @ r3 bytes from r1 to r2 (r1-r3; keeps r0)
+    push {r4}
+1:  subs r3, #1
+    ldrb r4, [r1, r3]
+    strb r4, [r2, r3]
+    bne 1b
+    pop {r4}
+    bx lr
+
+@ r0 how the late restore ended: 0 all in place, 1 out of looks, 2 another block; 5 the type change failed. (r0-r3)
+vk_earm:
+    push {r4, lr}
+    adr r4, vk_ents
+    ldrb r1, [r4]
+    cmp r1, #1
+    bne 9f
+    cmp r0, #0
+    bne 1f
+    movs r0, #2                     @ state 2: armed; knob 1's next draw re-creates
+    strb r0, [r4]
+    movs r0, #0
+    strb r0, [r4, #1]
+    b 9f
+1:  cmp r0, #1
+    it eq
+    moveq r0, #3
+    mov r1, r0                      @ T 37: gave up (2 another block, 3 out of looks, 5 the type change failed)
+    movs r0, #0
+    strb r0, [r4]
+    movs r0, #0x37
+    ldrb r2, [r4, #2]
+    ldr r3, [r4, #4]
+    bl vk_tr
+9:  pop {r4, pc}
+
+@ From knob 1's draw (vk_drawstate), before vk_late. Keeps r4-r12.
+@ frame: sp+0..15 the assignment's stack arguments, sp+16 its result
+vk_erun:
+    push {r4-r11, lr}
+    sub sp, #28
+    adr r4, vk_ents
+    ldrb r0, [r4]
+    cmp r0, #2
+    bne 9f
+    adr r0, vk_lockb
+    ldrb r0, [r0]
+    cmp r0, #0
+    bne 9f
+    ldr r5, [r4, #4]                @ the block
+    ldr r0, =SEL_WORD
+    ldr r0, [r0]
+    cmp r0, r5
+    beq 1f
+    movs r1, #2                     @ another block selected
+    b 8f
+1:  ldr r3, =UI_MODEL
+    blx r3
+    mov r11, r0
+    add r6, r0, #T_ROWS             @ the drop: none of the block's rows left
+    movs r9, #0
+2:  bl erow_of
+    beq 3f
+    add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 2b
+    b 4f
+3:  ldrb r2, [r4, #1]               @ still there: wait (T 36), at most ENT_WAIT draws
+    adds r2, #1
+    strb r2, [r4, #1]
+    movs r0, #0x36
+    mov r1, r2
+    mov r3, r6
+    bl vk_tr
+    cmp r2, #ENT_WAIT
+    blo 9f
+    movs r1, #4
+    b 8f
+4:  movs r7, #0                     @ each entry
+    movs r10, #0                    @ rows found
+5:  bl ent_at
+    mov r8, r0
+    mvn r0, #1                      @ [sp] -2 (not read), [sp+4] slot, [sp+8] the byte, [sp+12] the +0x3c word
+    str r0, [sp]
+    ldr r0, [r8, #24]
+    str r0, [sp, #4]
+    ldrb r0, [r8, #1]
+    str r0, [sp, #8]
+    ldr r0, [r8, #28]
+    str r0, [sp, #12]
+    mov r0, r11
+    ldrb r1, [r8]
+    ldr r2, [r8, #4]
+    mov r3, r5
+    ldr r12, =ASSIGN_CTL
+    blx r12
+    str r0, [sp, #16]
+    bl efind                        @ r8 the entry, r5 block, r11 model -> r6 its row or 0
+    movs r0, #0x32                  @ T 32 i: re-created (controller | slot << 8, the result, the row)
+    orr r0, r0, r7, lsl #8
+    ldrb r1, [r8]
+    ldr r2, [r8, #24]
+    orr r1, r1, r2, lsl #8
+    ldr r2, [sp, #16]
+    mov r3, r6
+    bl vk_tr
+    cmp r6, #0
+    beq 6f
+    adds r10, #1
+    ldr r0, [r8, #4]                @ the word and both bounds into the row, then the row's send
+    str r0, [r6, #0x14]
+    add r1, r8, #8
+    add r2, r6, #0x18
+    movs r3, #16
+    bl ecopy
+    mov r0, r11
+    mov r1, r6
+    ldr r12, =ROW_SEND
+    blx r12
+    movs r0, #0x34                  @ T 34 i: bounds sent (min value, max value, the row)
+    orr r0, r0, r7, lsl #8
+    ldr r1, [r6, #0x1c]
+    ldr r2, [r6, #0x24]
+    mov r3, r6
+    bl vk_tr
+6:  adds r7, #1
+    ldrb r0, [r4, #2]
+    cmp r7, r0
+    blo 5b
+    movs r0, #0                     @ done (T 35: entries, rows found)
+    strb r0, [r4]
+    movs r0, #0x35
+    ldrb r1, [r4, #2]
+    mov r2, r10
+    movs r3, #0
+    bl vk_tr
+    b 9f
+8:  movs r0, #0                     @ gave up (T 37: r1 the reason)
+    strb r0, [r4]
+    movs r0, #0x37
+    ldrb r2, [r4, #2]
+    mov r3, r5
+    bl vk_tr
+9:  add sp, #28
+    pop {r4-r11, pc}
+
+efind:                              @ r8 an entry, r5 its block, r11 the model -> r6 its row (used, the block's, the same
+    push {r9, lr}                   @ slot, byte and +0x3c word) or 0 (r0-r3)
+    add r6, r11, #T_ROWS
+    movs r9, #0
+1:  bl erow_of
+    bne 2f
+    ldr r0, [r6, #0x34]
+    ldr r1, [r8, #24]
+    cmp r0, r1
+    bne 2f
+    ldrb r0, [r6, #0x38]
+    ldrb r1, [r8, #1]
+    cmp r0, r1
+    bne 2f
+    ldr r0, [r6, #0x3c]
+    ldr r1, [r8, #28]
+    cmp r0, r1
+    beq 3f
+2:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+    movs r6, #0
+3:  pop {r9, pc}
 
 @ ---- the trace ring (SDRAM, read with the peek): header {magic 'VKTR', count, 0, 0}, then TR_N records of 16 B ------
 @ {code | parameter << 8 | count << 16, a, b, c}; record k at TRACE + 16 + 16 * (k mod TR_N). Keeps every register.
@@ -1328,4 +1638,9 @@ vk_idx:     .word 0, 0                  @ the number as vk_restore left it
 vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the late looks, pad; the block; the target;
             .word 0, 0                  @ the saved records (8 x 8 B)
             .space 64
+    .align 2
+vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
+vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed), draws waited, entries, pad; the block
+            .word 0
+            .space ENT_N * ENT_SIZE
 vk_buf:     .space BUF
