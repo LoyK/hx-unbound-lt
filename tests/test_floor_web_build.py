@@ -157,8 +157,11 @@ def test_metronome_unknown_place_is_refused():
 
 @pytest.mark.slow
 def test_metronome_parts_are_a_fresh_compile():
-    """Every part compiled again == the committed file, its symbols and its inputs (needs zig)."""
+    """Every part compiled again == the committed file, its symbols and its inputs (needs the zig they were made with)."""
     pytest.importorskip("ziglang")
+    mp = metro_prebuilt()
+    if mp.zig_version() != mp.manifest()["zig"]:
+        pytest.skip(f"the metronome's parts were made with zig {mp.manifest()['zig']}, this is {mp.zig_version()}")
     r = subprocess.run([sys.executable, "metro_prebuilt.py", "--check"], cwd=ROOT / "helix-floor/floor",
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stdout + r.stderr

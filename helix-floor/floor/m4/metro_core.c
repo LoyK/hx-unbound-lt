@@ -37,7 +37,8 @@
  * the next Off -> On. Start: routing, restart + 1, on = 1. Stop: on = 0, routing back. Routing: Click To's output
  * (1/4" = 2, XLR = 3) while the click runs, if Click To != Multi and Sound != Off: dest_saved := original | written
  * << 2, then Destination := written; when it stops (or the wish goes), Destination := original if it still holds what
- * was written, then dest_saved := 0. An original outside 1..3 is never switched (counted in dest_skip).
+ * was written, then dest_saved := 0. An original outside 1..3 is never switched (counted in dest_skip). A backup made
+ * while the click ran brings both back: taken over as our own (dest_changed), so the original is put back.
  * Every address and value the build knows comes in as -D (metronome.py); the stock words are the image's own. */
 typedef unsigned int u32;
 typedef int s32;
@@ -112,6 +113,7 @@ struct core {
     u32 lsn[7];                    /* the listener (0x1c bytes) */
     char name[8];
     u32 dest;                      /* what dest_saved holds: written again should another task's write lose it */
+    u32 held;                      /* ticks a dest_saved that is not ours has waited for its Destination */
 };
 enum { ST_TAP_0, ST_TAP_1, ST_FSP_0, ST_FSP_1, ST_SEND_W, ST_POST_W, ST_TX_W };
 
@@ -119,8 +121,9 @@ __attribute__((used, section(".data"))) struct core mc_data = {
     0x3144434d, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u },
     { ST_TAP0, ST_TAP1, ST_FSP0, ST_FSP1, ST_SEND, ST_POST, ST_TX },
-    { CTL_BLOCK }, { TAP_TYPES }, { 0 }, "metro", 0 };
+    { CTL_BLOCK }, { TAP_TYPES }, { 0 }, "metro", 0, 0 };
 #define C mc_data
+#define HELD_TICKS 1000u                    /* about 10 s: an HX Edit restore is done by then */
 
 /* ---- boot ---- */
 
@@ -252,6 +255,23 @@ static void route(u32 w)
     dest_set(tag, w);
 }
 
+/* dest_saved holds v, not what we wrote. An HX Edit restore of a backup made while the click ran gives v and, at once or
+ * some ticks later, the Destination v says the click wrote: both are ours from then on, so the original goes back now,
+ * or when the running click stops. Anything else is another task's write of the word: ours again. */
+static void dest_changed(u32 v)
+{
+    u32 cur;
+    if (v >> 2 >= 2 && v & 3) {
+        if (dest_get(&cur) && cur == v >> 2) {
+            C.dest = v;
+            if (!C.started) route(0);
+            return;
+        }
+        if (C.held++ < HELD_TICKS) return;
+    }
+    dest_save(C.dest);
+}
+
 static void power_on(void)                    /* the power-cut restore */
 {
     u32 tag, cur, ds = C.dest = setting(DEST);
@@ -314,7 +334,8 @@ static void apply(void)
         if ((v = MM(MM_SOUND)) != C.a[A_SOUND]) { C.a[A_SOUND] = v; edit(&e, SOUND, v); C.a[A_TAP] = ~0u; reroute = 1; }
         if (e.clear) save(&e);
     }
-    if (setting(DEST) != C.dest) dest_save(C.dest);     /* lost to another task's write of its word */
+    if ((v = setting(DEST)) != C.dest) dest_changed(v);
+    else C.held = 0;
     u32 redraw = 0;
     if ((v = setting(SOUND)) != C.a[A_SOUND]) {
         MM_SLOTS_F(v);

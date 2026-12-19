@@ -127,7 +127,8 @@ to add Look A when the appended modules run past `0x1008cd00` [emulator].
 55,912 bytes of the cave (`0x100119a4..0x1001f40c` in the full builder mix) [emulator]. Every builder mix has it on, and
 every builder mix with the store (C, or F) reuses the hole with the captures store in it (below for C). NAM Full
 (`build_floor2.py --full`) uses it through one allocator (`fullnam_route.fn_hole`, an `fn_hole.Hole`) that every step
-replays. From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and the route
+replays. The metronome's module starts on a 4 KB boundary there, so a part before it can grow without moving it
+(`fn_hole.ALIGN`). From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and the route
 block), then the engine lock (1,680 bytes) and the FN6c ARM tail. In the release (and the debug twin: both profiles take
 the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_ALL_BLOCKS`) the seg0 block is 2,280 bytes
 at `0x100119a4..0x1001228c` (PRE is 916 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 / 14 blocks), the
@@ -767,7 +768,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `nam-table2` | `0x10014044..0x1001cde4` | 35 KB | nam-core |  | New Table 2 (model -> short name, category, class, param counts), 44 B x rows: plain mix 36,256 B at 0x10014044 (range given); 4-model mix 36,388 B at 0x10014068. | code |
 | · · `nam-browser-lists` | `0x1001cde4..0x1001f1b4` | 9,168 B | nam-core |  | Relocated browser lists (11,0) and (11,2) (95 items x 48 B = 4,560 B each) and the new NAM folder (12,2) (48 B), plain mix at 0x1001cde4 / 0x1001dfb4 / 0x1001f184 (range … | code |
 | · · `nam-ir-title` | `0x1001f1b4..0x1001f208` | 84 B | nam-core |  | IR-name title caves A and B (ir_title.build): plain mix 84 B (1 pid), caveA 0x1001f1b4, caveB 0x1001f1d6 (range given); 4-model mix 120 B at 0x1001f40c / 0x1001f440; … | code |
-| · · `metro-m4-module` | (moves) |  | metronome | METRONOME=1 (every --mix and web build) | The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,428 B with Look A, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset … | code |
+| · · `metro-m4-module` | (moves) |  | metronome | METRONOME=1 (every --mix and web build) | The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its … | code |
 <!-- END TABLE -->
 
 ### Known overlaps between our own tools
@@ -2602,7 +2603,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_FULL_RAW_DIR` | tool | this folder | The folder of the generator nam_afb's run tables come from (a test override; builds remove it) |  | helix-floor/floor/nam_afb.py:53 | test_afb.py |  |
 | `NAM_STAGE_DIR` | tool | build/<NAME> | The stage directory of a build_floor2.py build (regression rebuilds with -o into scratch) |  | helix-floor/floor/build_floor2.py:961 | test_fn_release.py |  |
 | `METRONOME` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | The global metronome in the image (stage_metro.py: the click engine in segment 3, the sound bank in the power-on reset copy, the M4 module in the tables' hole; in every … |  | helix-floor/floor/build_floor2.py:873 | test_stage_metro.py, test_metro_core.py, test_metro_boot.py | ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and … |
-| `METRO_COMPILE` | tool | off | Compile the metronome's code fresh (zig) instead of taking the prebuilt parts m4/metronome.json lists | METRONOME | helix-floor/floor/metro_prebuilt.py:41 | tests/test_floor_web_build.py | none |
+| `METRO_COMPILE` | tool | off | Compile the metronome's code fresh (zig) instead of taking the prebuilt parts m4/metronome.json lists | METRONOME | helix-floor/floor/metro_prebuilt.py:45 | tests/test_floor_web_build.py | none |
 | `METRO_BANK` | experimental | full | small: the sound bank with CLICK's and OFF's samples only, every entry in its place (the others play CLICK's); a smaller segment 2, for the fallback image | METRONOME | helix-floor/floor/stage_metro.py:229 | test_stage_metro.py | none |
 <!-- END TABLE -->
 
@@ -2677,18 +2678,18 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| (none) | `e5bf033d899e454f95e0ed901b88e96e` | no |
-| M | `43d7142448d5e2f7df4a952e7e796a0e` | no |
-| SPMN | `2b28c7f075819497445e1380f276552e` | no |
-| C | `fa7fa27fde780d1547cb5825ec24b312` | no |
-| SPMC | `cef5fc0013db62c1a210ac7cafa7b9b1` | no |
-| F | `dd07db51f0df0841ba4b11bbe50655fc` | no |
-| SMNLF | `2c71c0aca746e6a130572c1aa9285353` | no |
-| SPMLI | `96822b0cca899c08b3999bd35c9cba3c` | no |
-| MNLFI | `5112ab7a231f74e97a6ccd404cccf9b6` | no |
-| SPMNLV | `d04bdf4fc1c28b2f1f059f8b5c0e07fc` | no |
-| PMNLCIV | `2a7315061fc31c3dc2414dd5d4cd9d36` | no |
-| SMNLFIV | `e40718503fc90bafbaf1a59e59950aaa` | no |
+| (none) | `df99e48ec8557a234d7f0f8b2630becf` | no |
+| M | `fa29acaabe2df60be91a6ffe27c80537` | no |
+| SPMN | `c302e7d010a9a253d5d0e0a3ccc63c02` | no |
+| C | `146c9dba1479610b55ad374e340fb61c` | no |
+| SPMC | `3a508248d468c9da10f85954152c27bc` | no |
+| F | `499cb0df3f81cbcdf58e0b829a60fec3` | no |
+| SMNLF | `fc08f0b3b58306a5666ae3583301155b` | no |
+| SPMLI | `82924b68cc632497d2f44c26a3bcf0ac` | no |
+| MNLFI | `aa2d625baba412499638377c46826340` | no |
+| SPMNLV | `f295032660c12fc62eca928f01214db8` | no |
+| PMNLCIV | `a581178ebb47cb0a66f94b521580b895` | no |
+| SMNLFIV | `3f80699bb05074d9421b6d9e5e7b1bf5` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

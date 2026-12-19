@@ -3868,7 +3868,7 @@
    "owner": "metronome",
    "kind": "floating",
    "within": "seg0-cave",
-   "what": "The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,428 B with Look A, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x100167f0..0x1001904c in MNLFI (19,696 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) right after the store's modules (0x10014e10 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
+   "what": "The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x10017000..0x1001997c in MNLFI (19,696 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) after the store's modules (0x10015000 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
    "when": "METRONOME=1 (every --mix and web build)",
    "persist": "image",
    "source": "helix-floor/floor/stage_full.py:612-649; helix-floor/floor/metronome.py:40; helix-floor/floor/stage_main.py; helix-floor/floor/stage_metro.py",
@@ -6856,7 +6856,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:161",
+   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "5e4d879cc9fed025"
@@ -6872,7 +6872,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:161",
+   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "6eadd760d7c0b2c1"
@@ -6888,7 +6888,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:161",
+   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "5361cc231c728e33"
@@ -6925,7 +6925,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:161",
+   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "shares_site_with": [
@@ -6948,7 +6948,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/m0_click.py:21-22; helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:161",
+   "source": "helix-floor/floor/m0_click.py:21-22; helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
   }
@@ -17313,7 +17313,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/metro_prebuilt.py:41",
+   "read_at": "helix-floor/floor/metro_prebuilt.py:45",
    "offline_evidence": "tests/test_floor_web_build.py",
    "floor_evidence": "none",
    "set_by": "the shell; read as os.environ.get(\"METRO_COMPILE\") in metro_prebuilt.py"
@@ -17768,62 +17768,62 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "e5bf033d899e454f95e0ed901b88e96e",
+   "reference_md5": "df99e48ec8557a234d7f0f8b2630becf",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "43d7142448d5e2f7df4a952e7e796a0e",
+   "reference_md5": "fa29acaabe2df60be91a6ffe27c80537",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "2b28c7f075819497445e1380f276552e",
+   "reference_md5": "c302e7d010a9a253d5d0e0a3ccc63c02",
    "tested_mark": false
   },
   {
    "mix": "C",
-   "reference_md5": "fa7fa27fde780d1547cb5825ec24b312",
+   "reference_md5": "146c9dba1479610b55ad374e340fb61c",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "cef5fc0013db62c1a210ac7cafa7b9b1",
+   "reference_md5": "3a508248d468c9da10f85954152c27bc",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "dd07db51f0df0841ba4b11bbe50655fc",
+   "reference_md5": "499cb0df3f81cbcdf58e0b829a60fec3",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "2c71c0aca746e6a130572c1aa9285353",
+   "reference_md5": "fc08f0b3b58306a5666ae3583301155b",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "96822b0cca899c08b3999bd35c9cba3c",
+   "reference_md5": "82924b68cc632497d2f44c26a3bcf0ac",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "5112ab7a231f74e97a6ccd404cccf9b6",
+   "reference_md5": "aa2d625baba412499638377c46826340",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "d04bdf4fc1c28b2f1f059f8b5c0e07fc",
+   "reference_md5": "f295032660c12fc62eca928f01214db8",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "2a7315061fc31c3dc2414dd5d4cd9d36",
+   "reference_md5": "a581178ebb47cb0a66f94b521580b895",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "e40718503fc90bafbaf1a59e59950aaa",
+   "reference_md5": "3f80699bb05074d9421b6d9e5e7b1bf5",
    "tested_mark": false
   }
  ],

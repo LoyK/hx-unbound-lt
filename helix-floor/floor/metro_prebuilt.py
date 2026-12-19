@@ -2,8 +2,11 @@
 """The metronome's code, compiled ahead of time (m4/metronome.json lists it) so that a build needs no compiler: the
 browser builder has none.
 
-  python metro_prebuilt.py --prebuild     compile every part again into m4/ (needs zig: pip install ziglang)
+  python metro_prebuilt.py --prebuild     compile every part again into m4/ (needs zig: pip install ziglang==0.17.1)
   python metro_prebuilt.py --check        compile every part again and compare it with m4/ (writes nothing)
+
+Another zig makes other bytes from the same source: m4/metronome.json records the version the files were made with, and
+--check needs that one.
 
 Two kinds of parts: the audio core's click engine (m4/m0_click.s at m0_click.GAP) and the M4 module (metronome._compile).
 The module is linked at its address and carries the event post's target it chains behind, so there is one file per pair
@@ -29,11 +32,12 @@ MANIFEST = os.path.join(HERE, "m4", "metronome.json")
 LOOK = None                                                 # (with Look A: its own run-time target, metronome._compile)
 # (the module's address, the post target): without a store, with the store (C), with NAM Full (F); with Look A, with the
 # DSP meter but no Look A (its trampoline's target without and with NAM Pedal / Lite; NAM Full has those blocks), and
-# without the meter (the replay in the module's own tail, stage_metro.thunk)
+# without the meter (the replay in the module's own tail, stage_metro.thunk). The store's and NAM Full's places are on a
+# 4 KB boundary (fn_hole.ALIGN): a part before the module that grows stays below it, up to the boundary
 PLACES = tuple((at, target) for at, targets in (
-    (0x100119A4, (LOOK, 0x1001FD7F, 0x1001F9D7, 0x100142A1)),
-    (0x10014E10, (LOOK, 0x1001FD7F, 0x1001F9D7, 0x1001770D)),
-    (0x100167F0, (LOOK, 0x1001F9D7, 0x100190ED))) for target in targets)
+    (0x100119A4, (LOOK, 0x1001FD7F, 0x1001F9D7, 0x10014361)),
+    (0x10015000, (LOOK, 0x1001FD7F, 0x1001F9D7, 0x100179BD)),
+    (0x10017000, (LOOK, 0x1001F9D7, 0x100199BD))) for target in targets)
 _MAN = {}
 
 
@@ -88,6 +92,13 @@ def module(at, target=LOOK):
 
 
 # ---- making and checking the files (none of this runs in a build)
+
+def zig_version():
+    """The installed zig's version."""
+    import subprocess
+    return subprocess.run([sys.executable, "-m", "ziglang", "version"], check=True, capture_output=True, text=True,
+                          timeout=60).stdout.strip()
+
 
 def _recorder(calls, compile_):
     """look_boot.compile_ with each call's inputs noted: the source (git's line endings), the flags, the address, the
@@ -177,7 +188,7 @@ def compile_all(n=12):
 
 def prebuild():
     parts = compile_all()
-    man = {"size": len(parts[PLACES[0]][0]), "engine": None, "modules": {}}
+    man = {"zig": zig_version(), "size": len(parts[PLACES[0]][0]), "engine": None, "modules": {}}
     for place, (code, syms, h) in parts.items():
         with open(os.path.join(M4, file_of(place)), "wb") as f:
             f.write(code)
@@ -194,7 +205,10 @@ def prebuild():
 
 def check():
     """Every part compiled again == the committed file; returns the names that differ."""
-    man, bad = manifest(), []
+    man, bad, zig = manifest(), [], zig_version()
+    if zig != man["zig"]:
+        raise SystemExit(f"m4/metronome.json's parts were made with zig {man['zig']}, this is {zig}: the same source gives "
+                         f"other bytes. For --check: pip install ziglang=={man['zig']}")
     for place, (code, syms, h) in compile_all().items():
         e = man["engine"] if place is None else man["modules"][key(*place)]
         if code != _load(e) or h != e["inputs"] or (place and syms != module(*place)[1]):

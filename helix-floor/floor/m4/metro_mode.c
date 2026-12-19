@@ -196,7 +196,8 @@ __attribute__((naked, used, section(".text.entry"))) void mm_filter(void)
 #define STR(x) STR_(x)
 
 /* 0x280b6238's first 8 bytes jump here. */
-__attribute__((naked, used)) void mm_fsp(void)
+/* (.text.entry on what metronome.py asks the addresses of and nothing here calls: the linker keeps that section) */
+__attribute__((naked, used, section(".text.entry"))) void mm_fsp(void)
 {
     __asm__("ldr.w r12, 1f\n ldr.w r12, [r12]\n cmp.w r12, #0\n it ne\n bxne lr\n"
             " .hword " STR(FSP_H0) ", " STR(FSP_H1) ", " STR(FSP_H2) ", " STR(FSP_H3) "\n ldr.w pc, 2f\n"
@@ -204,7 +205,7 @@ __attribute__((naked, used)) void mm_fsp(void)
 }
 
 /* 0x28156a40 (the strip/ring send veneer) jumps here through its literal: r0 device, r1 the packet, r2 its length. */
-__attribute__((naked, used)) void mm_send(void)
+__attribute__((naked, used, section(".text.entry"))) void mm_send(void)
 {
     __asm__("push {r0, r1, r2, r3, r12, lr}\n bl mm_pkt\n pop {r0, r1, r2, r3, r12, lr}\n"
             " ldr.w r12, 1f\n ldr.w pc, [r12]\n .p2align 2\n 1: .word mm_data + 60\n");
@@ -633,7 +634,7 @@ static void mark_tick(void)
 
 /* metro_core's Off (or a Footswitch change), in the scan task: the mode closed as EXIT does, TAP given back, MK
  * re-sent as stock drew it (no marker), the filter disabled (it passes everything from now on). */
-__attribute__((used)) void mm_off(void)
+__attribute__((used, section(".text.entry"))) void mm_off(void)
 {
     if (D.mode) leave();
     D.enabled = 0;
@@ -645,7 +646,7 @@ __attribute__((used)) void mm_off(void)
 }
 
 /* metro_core's On with switch k: every gesture's owner reset, the marker drawn at the next tick */
-__attribute__((used)) void mm_on(u32 k)
+__attribute__((used, section(".text.entry"))) void mm_on(u32 k)
 {
     for (u32 i = 0; i < 16; i++) D.owner[i] = D.touch[i] = 0;
     D.k = k;
@@ -666,7 +667,7 @@ static int pending(void)                    /* MK's press held back, its release
 }
 
 /* metro_core's tick (the scan task) */
-__attribute__((used)) void mm_tick(void)
+__attribute__((used, section(".text.entry"))) void mm_tick(void)
 {
     if (!D.enabled) return;
     if (!D.mode && pending() && gate() && CLOCK() - D.p_time >= D.hold_us) {

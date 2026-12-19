@@ -229,13 +229,16 @@ settle. The class table keeps updating either way, so turning the switch back On
 
 Every `--mix` and web build has it (`METRONOME=1` in their environment; `METRONOME=0` with `--mix` leaves it out, to
 compare builds). Its code is compiled ahead of time: after changing one of its sources or settings, or the registry's
-fields they use, run `floor/metro_prebuilt.py --prebuild` (needs `ziglang`).
+fields they use, run `floor/metro_prebuilt.py --prebuild`
+(needs `ziglang` 0.17.1, the version `m4/metronome.json` records: another one gives other bytes).
 
 `metro_settings.py` declares eleven settings, ten on two "Unbound: Metronome" pages and one hidden. `metronome.py` gives
 `m4/metro_core.c` each one's word, lsb, mask, highest value and default from the registry; its 10 ms tick loads the word
 and decodes the field without a lock, and applies a value that changed. While Metronome is Off the tick loads word 58
 once and nothing else. Values changed in metronome mode are written as above. A "Restore Global Settings", or a backup
-whose words have no magic, puts Metronome at its default, Off, at the next tick.
+whose words have no magic, puts Metronome at its default, Off, at the next tick. A backup made while the click ran holds
+the click's output as USB In 1/2 Destination and the original in `metronome.dest_saved`: the tick puts the original back
+(while Metronome is Off: when it is turned on, or at the next power-on).
 
 ## Tests
 

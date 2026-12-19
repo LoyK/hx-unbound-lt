@@ -459,6 +459,77 @@ def test_dest_restore_after_power_cut(now, want):
     assert len(f.dest_sets) == n
 
 
+def restored_backup(f, orders=("word", "dest"), gap=0):
+    """HX Edit restores a backup made while the click ran to XLR: USB In 1/2 Destination holds the click's output and
+    dest_saved the original, Multi; gap: ticks between the two."""
+    f.set("click_to", 2)
+    for i, what in enumerate(orders):
+        if i:
+            f.tick(gap)
+        if what == "word":
+            f.set("dest_saved", 1 | 3 << 2)
+        else:
+            f.put(E.DEST_REC + 8, 3)
+
+
+@need_image
+@pytest.mark.parametrize("gap", [0, 1, 300])
+@pytest.mark.parametrize("orders", [("word", "dest"), ("dest", "word")])
+def test_backup_made_while_the_click_ran_restored(orders, gap):
+    """The click stopped, or the metronome Off until the backup turns it on: Destination goes back to the original,
+    also when the restore applies its values a second time."""
+    for on_first in (True, False):
+        f = E.Floor()
+        if on_first:
+            f.on(MK)
+        f.tick(2)
+        restored_backup(f, orders, gap)
+        if not on_first:
+            f.on(MK)
+        f.tick(3)
+        assert (f.dest(), f.value("dest_saved")) == (1, 0), on_first
+        restored_backup(f, orders, gap)
+        f.tick(2)
+        assert (f.dest(), f.value("dest_saved")) == (1, 0), on_first
+        click(f, 1)
+        f.tick()
+        assert (f.dest(), f.value("dest_saved")) == (3, 1 | 3 << 2)
+        click(f, 0)
+        f.tick()
+        assert (f.dest(), f.value("dest_saved")) == (1, 0)
+
+
+@need_image
+@pytest.mark.parametrize("click_to", [0, 1, 2])
+def test_backup_restored_while_the_click_runs(click_to):
+    """Whatever the running click's own output is: it plays on to the backup's, and stopping it gives the original."""
+    f = E.Floor()
+    f.set("click_to", click_to)
+    f.on(MK)
+    click(f, 1)
+    f.tick()
+    restored_backup(f)
+    f.tick(2)
+    assert (f.dest(), f.value("dest_saved")) == (3, 1 | 3 << 2) and f.get(CTL) == 1
+    click(f, 0)
+    f.tick()
+    assert (f.dest(), f.value("dest_saved")) == (1, 0)
+
+
+@need_image
+def test_foreign_dest_saved_without_its_destination_is_cleared():
+    """dest_saved with a Destination that is not the click's output: nothing to put back, cleared after a while, and a
+    Destination chosen after that stays."""
+    f = E.Floor()
+    f.on(MK)
+    f.set("dest_saved", 1 | 3 << 2)
+    f.tick(1100)
+    assert (f.dest(), f.value("dest_saved")) == (1, 0)
+    f.put(E.DEST_REC + 8, 3)
+    f.tick(3)
+    assert (f.dest(), f.value("dest_saved")) == (3, 0)
+
+
 @need_image
 def test_dest_restore_waits_for_app_started():
     f = E.Floor(app=False)
