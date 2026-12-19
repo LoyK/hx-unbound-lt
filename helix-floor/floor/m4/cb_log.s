@@ -10,7 +10,9 @@
 @ b.w in their first word to thunk k (st_thunks, 24 B each), which counts the call (st_calls[k]), logs it when bit k of
 @ st_mask is set (three records T50..T52: r0 r1 r2 / r3 and the caller's stack words 0 1 / 2 3 and the return address)
 @ and then runs the function's first four bytes (copied into the thunk; cb_log_live.py takes only sites whose first
-@ four bytes are whole instructions that use neither pc nor a branch) and goes on at the function + 4.
+@ four bytes are whole instructions that use neither pc nor a branch) and goes on at the function + 4. A logged site
+@ with st_dump[k] = n also logs the 48 B its r(n - 1) points at (four records T58..T5B), when that is an aligned SRAM /
+@ SDRAM address.
 @
 @ The ring at the module + RING: header {'CBLG', count, 0, 0}, then N records of 16 B, record i at RING + 16 +
 @ 16 (i mod N), word 0 = i << 16 | k << 8 | kind + j. Interrupts are off while a thunk counts and logs (PRIMASK kept).
@@ -19,8 +21,8 @@
     .thumb
     .text
 
-.equ RING, 0x600
-.equ N, 159                         @ (4096 - RING - 16) / 16
+.equ RING, 0x640
+.equ N, 155                         @ (4096 - RING - 16) / 16
 .equ MAGIC, 0x474c4243              @ 'CBLG'
 .equ NSKIP, 4
 .equ NSITE, 32
@@ -106,6 +108,24 @@ st_common:                          @ r4 the site's k; the thunk's r0-r4, lr on 
     adds r2, #0x50
     movs r3, #3
     bl put
+    adr r2, st_dump                 @ st_dump[k] = n (1..4): also log 48 B at r(n - 1), when it is a word-aligned
+    ldrb r2, [r2, r4]               @ address in SRAM (0x20000000..0x20070000) or SDRAM (0x28000000..0x29f00000)
+    cbz r2, 9f
+    add r0, sp, #12                 @ the thunk's r0 at sp + 16
+    ldr r0, [r0, r2, lsl #2]
+    tst r0, #3
+    bne 9f
+    sub r1, r0, #0x20000000
+    cmp r1, #0x70000
+    blo 1f
+    sub r1, r0, #0x28000000
+    cmp r1, #0x1f00000
+    bhs 9f
+1:  adr r1, dump_offs
+    lsls r2, r4, #8
+    adds r2, #0x58
+    movs r3, #4
+    bl put
 9:  msr primask, r5
     pop {r5-r7, pc}
 
@@ -167,5 +187,9 @@ cb_offs:                            @ from the message: +4 (its code) .. +36, th
     .byte 4, 8, 12, 16, 20, 24, 28, 32, 36, 0xb0, 0xb4, 0xb8, 0xbc, 0xc0, 0
 st_offs:                            @ from st_common's sp: r0 r1 r2, r3 and the caller's [sp] [sp+4], [sp+8] [sp+12], lr
     .byte 16, 20, 24, 28, 40, 44, 48, 52, 36
+dump_offs:                          @ a dump: the 48 B at the register (four records T58..T5B)
+    .byte 0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44
+st_dump:                            @ per site: 0, or n: dump at r(n - 1) (cb_log_live.py writes it)
+    .space NSITE
     .p2align 2
 cb_end:

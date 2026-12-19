@@ -6,14 +6,17 @@ opens no connection and prints its reads and writes.
 
   cb_log_live.py plan  IMAGE.hxf [--set A|B] [--hooks notify,store] [--log SITE,...|set|all]
   cb_log_live.py state IMAGE.hxf --go     the reads only: the engine, its ten callback words, the store sites, the range
-  cb_log_live.py on    IMAGE.hxf --go [--set A|B] [--hooks notify,store] [--log SITE,...|set|all]
+  cb_log_live.py on    IMAGE.hxf --go [--set A|B|C] [--hooks notify,store] [--log SITE,...|set|all]
+                                          [--dump SITE:rN,...|set]
                                           the reads, then the module (bulk) and the chosen groups' words, one at a time,
                                           each read back (default --hooks notify; --log: the store sites whose calls are
                                           logged, all of them are counted; set: the set's less HOT; default none)
+  cb_log_live.py log   IMAGE.hxf --go --set X --log ... [--dump ...]
+                                          while on: change which sites are logged / dumped (no new `on`)
   cb_log_live.py clear IMAGE.hxf --go     the ring's count and every call count to 0 (the next action's alone)
   cb_log_live.py trace IMAGE.hxf --go     read the counts and the ring and decode them
   cb_log_live.py off   IMAGE.hxf --go     every word this trial moved back, the other way round
---set A|B: which 32 store sites (SETS; default A). state, clear, trace and off work whichever set is on.
+--set A|B|C: which 32 store sites (SETS; default A). --dump: also log the 48 B a logged site's rN points at. state, clear, trace and off work whichever set is on.
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). The notifiers' code
 (0x2813b488..0x2813bf30) must be the stock's (NOTIFY_SHA256), and each store site's first word the image's.
@@ -32,7 +35,7 @@ resume in the b.w's second half: the sites with a 32-bit first instruction canno
 image module's hook or comes within 8 bytes of the version knob's six (V6_HOOKS).
 
 Where: the module at TBASE (0x28064000, 4 KB to 0x28065000, the version knob trial's range: FIRMWARE_MAP e2-copy,
-nothing writes it at run time), its ring from TBASE + 0x600. The reads refuse a range holding anything but the image's
+nothing writes it at run time), its ring from TBASE + 0x640. The reads refuse a range holding anything but the image's
 bytes or this module (another trial's module there may be hooked).
 
 Reads first (floor_peek): the engine word (SDRAM, word aligned); the ten words (clean: 0 or an odd address outside the
@@ -55,9 +58,9 @@ sys.path.insert(0, FLOOR)
 
 SRC = os.path.join(FLOOR, "m4", "cb_log.s")
 SYMBOLS = ("cb_thunks", "st_thunks", "cb_common", "st_common", "cb_orig", "cb_mask", "cb_calls", "cb_skipped", "cb_skip",
-           "st_mask", "st_calls", "st_entry", "cb_offs", "st_offs", "cb_end")
+           "st_mask", "st_calls", "st_entry", "cb_offs", "st_offs", "dump_offs", "st_dump", "cb_end")
 TBASE, TEND = 0x28064000, 0x28065000
-RING, N, MAGIC = 0x600, 159, 0x474C4243
+RING, N, MAGIC = 0x640, 155, 0x474C4243
 ENGINE_PTR = 0x284E5758
 SLOT0, NSLOT, NSKIP, NSITE, ST_SIZE = 0x42B0, 10, 4, 32, 24
 SKIP = (0x280C, 0x290C, 0x2B0E)                              # the level meters (0x2814bd60 / bf28): counted, not logged
@@ -65,6 +68,7 @@ NOTIFY = (0x2813B488, 0x2813BF30)
 NOTIFY_SHA256 = "45a101997e82140f839a7c7856151435c05335c4af03d60f171d2cdd88977019"
 OFFS = (4, 8, 12, 16, 20, 24, 28, 32, 36, 0xB0, 0xB4, 0xB8, 0xBC, 0xC0, 0)
 ST_OFFS = (16, 20, 24, 28, 40, 44, 48, 52, 36)
+DUMP_OFFS = tuple(range(0, 48, 4))
 # (entry, callback word offset, message code (None: built otherwise), push count, sub sp, the functions calling it)
 NOTIFIERS = (
     (0x2813B488, 0x42B0, 0x0704, 4, 0xA8, "0x281388c8 0x28138aa4 0x28138cd0 0x28138f94 0x28139144 0x281392f4"),
@@ -123,7 +127,19 @@ SETS = {
                  0x28122A48, 0x28139A24, 0x281410F4),
     "B": CORE + (0x28143C40, 0x2813D720, 0x28144F50, 0x281411F4, 0x2813B778, 0x280A5B28, 0x281426A8, 0x280A8184,
                  0x2813F3F4, 0x2813EFF0, 0x2814E8B4),
+    # C (third recording): the records. 0x2807da4c the Controller knob (creates an entry: 0x28148088 then 0x2813ad64
+    # with the record it built), 0x2807e0a4 / 0x2807e400 Min / Max (0x2814b360 -> 0x2814b238 -> 0x28122a48), the
+    # Version step's drop (0x2813ec30, 0x28143c40, 0x2813b778) and the callees of 0x2813ad64 / 0x28143c40 / 0x28148088 /
+    # 0x2814b360 not seen yet.
+    "C": (0x28148088, 0x2813AD64, 0x2814B360, 0x2814B238, 0x28122A48, 0x28143C40, 0x2813EC30, 0x2813B778, 0x2807DA4C,
+          0x2807E0A4, 0x2807E400, 0x28120EA4, 0x281242A0, 0x2811F20C, 0x2811ECDC, 0x2813CEE0, 0x2813E7C4, 0x2813DC5C,
+          0x2813EBB4, 0x2813E990, 0x28140654, 0x28143B30, 0x2813C5E0, 0x28140D94, 0x2813EFF0, 0x2814714C, 0x2813EE40,
+          0x28143A48, 0x28137944, 0x28125AF4, 0x28141758, 0x281418E0),
 }
+# `--dump set`: per set, the sites whose argument register points at a record (site: register 0..3); 48 B logged.
+DUMPS = {"A": {}, "B": {},
+         "C": {0x28148088: 2, 0x2813AD64: 2, 0x2814B360: 2, 0x2814B238: 2, 0x28122A48: 2, 0x28143C40: 2,
+               0x2813EC30: 2}}
 # `--log set`: the set's sites less those called hundreds of times an action (counted only).
 HOT = (0x28109CE8, 0x2811D4EC, 0x2811D630, 0x2811DC08, 0x2811EE40, 0x2811FCCC, 0x281245C8)
 # The installed version knob v6's hooks (each word and the ldr.w pc,[pc] before it): no site within 8 bytes of one.
@@ -132,7 +148,8 @@ LDR_PC = bytes.fromhex("dff800f0")                         # ldr.w pc, [pc, #0]:
 TRACE_DOC = """cb_log trace. Counts since `on` or `clear`: per callback word, the skipped meter codes, per store site.
 notify (T40..T44 a call): the word, the message code (0x1406 a value, ...), message words +8..+36, `ret` the routine
 that called the notifier, `from` the notifiers that send that code on that word.
-store (T50..T52 a call, only the sites `on --log` named): the site, r0 r1 r2 r3, the caller's stack words 0..3, `ret`."""
+store (T50..T52 a call, only the sites `on --log` named): the site, r0 r1 r2 r3, the caller's stack words 0..3, `ret`.
+dump (T58..T5B, after its call's T50, only the sites `on --dump` named): the 48 B at the named register, as words."""
 
 
 def assemble():
@@ -172,6 +189,9 @@ def check_layout(code, syms):
     assert s["st_entry"] == s["st_calls"] + 4 * NSITE and s["cb_offs"] == s["st_entry"] + 4 * NSITE
     assert tuple(code[s["cb_offs"]:s["cb_offs"] + len(OFFS)]) == OFFS
     assert tuple(code[s["st_offs"]:s["st_offs"] + len(ST_OFFS)]) == ST_OFFS
+    assert s["dump_offs"] == s["st_offs"] + len(ST_OFFS) and s["st_dump"] == s["dump_offs"] + len(DUMP_OFFS)
+    assert tuple(code[s["dump_offs"]:s["dump_offs"] + len(DUMP_OFFS)]) == DUMP_OFFS
+    assert code[s["st_dump"]:s["st_dump"] + NSITE] == bytes(NSITE) and s["st_dump"] % 4 == 0 and s["st_mask"] % 4 == 0
     assert struct.unpack_from(f"<{NSKIP}H", code, s["cb_skip"]) == SKIP + (0xFFFF,) * (NSKIP - len(SKIP))
     assert len(code) == s["cb_end"] <= RING and RING + 16 + 16 * N <= TEND - TBASE
     for k in range(NSLOT):                      # push {r0-r4, lr}; movs r4, #k; b.n cb_common; nop
@@ -253,13 +273,17 @@ class Plan:
             return False
         return all(a + 4 <= h - 4 - 8 or a >= h + 4 + 8 for h in V6_HOOKS)
 
-    def module(self, origs, log=()):
+    def module(self, origs, log=(), dump=None):
+        """dump: {site: register 0..3} (logged sites only): the 48 B that register points at are logged too."""
         c = bytearray(self.code)
         struct.pack_into(f"<{NSLOT}I", c, self.syms["cb_orig"], *origs)
         struct.pack_into("<I", c, self.syms["st_mask"], sum(1 << self.sites.index(a) for a in log))
+        for a, r in (dump or {}).items():
+            assert a in log and 0 <= r <= 3, (hex(a), r)
+            c[self.syms["st_dump"] + self.sites.index(a)] = r + 1
         return bytes(c)
 
-    def print(self, hooks=("notify",), log=()):
+    def print(self, hooks=("notify",), log=(), dump=None):
         print(f"image md5 {self.hxf_md5}; the notifiers' code is the stock's; module {len(self.code)} B at {TBASE:#x}, "
               f"ring {TBASE + RING:#x} ({N} records); set {self.set}: {len(self.sites)} store sites"
               + (f" (left out: {' '.join(hex(a) for a in self.dropped)})" if self.dropped else ""))
@@ -270,7 +294,8 @@ class Plan:
         print(f"  the {len(self.sites)} store sites' first words: the image's (clean), the b.w to thunk k (on)")
         print(f"  {TBASE:#010x} {TEND - TBASE} B  the image's bytes, or this module left")
         print(f"WRITES (floor_poke), each read back; hooks {','.join(hooks)}; store sites logged: "
-              f"{' '.join(hex(a) for a in log) or 'none (counted only)'}")
+              f"{' '.join(hex(a) for a in log) or 'none (counted only)'}" +
+              (f"; dumps (48 B at): {' '.join(f'{a:#x}:r{r}' for a, r in dump.items())}" if dump else ""))
         print(f"  {TBASE:#010x} module {len(self.code)} B (bulk; cb_orig = the callback words as read), the ring's header 0")
         if "notify" in hooks:
             for k in range(NSLOT):
@@ -353,7 +378,9 @@ def reads(plan, rd):
 # it, its old ring included): (what, its code's length (to cb_orig), sha256 of that code)
 LEFT = (("cb_log 025876f", 0xE8, "725820440098b9f6937ca50e1fcef7b193ed9fb4c60b2ee1868c7fa1c3380cb5"),
         ("cb_log cb52793 (as built for the v6 image)", 0x450,
-         "724fcec9798d489ee1b89e527014f8641c9b6a65c8bb90244f5b24d7b03e6583"))
+         "724fcec9798d489ee1b89e527014f8641c9b6a65c8bb90244f5b24d7b03e6583"),
+        ("cb_log b195304 set A (v6 image)", 0x450, "88cdcb47f2a948a831bcf86372fb2ff2fadcaaab134d880074dc85831a9a9cdc"),
+        ("cb_log b195304 set B (v6 image)", 0x450, "58a998cfc5b7533a6d76519c319d96ccee1f26c2482196cc605eb15f6ef49cd7"))
 
 
 def left_by(plan, got):
@@ -368,9 +395,9 @@ def left_by(plan, got):
     return None
 
 
-def on(plan, rd, poke, ss, hooks=("notify",), log=()):
+def on(plan, rd, poke, ss, hooks=("notify",), log=(), dump=None):
     """ss: the callback words as `reads` found them (clean). The module, then the chosen groups' words."""
-    mod = plan.module([w for _, _, w, _ in ss], log)
+    mod = plan.module([w for _, _, w, _ in ss], log, dump)
     poke.write_bulk(TBASE, mod)
     poke.write_bulk(TBASE + RING, bytes(16))
     if rd(TBASE, len(mod)) != mod or rd(TBASE + RING, 16) != bytes(16):
@@ -431,6 +458,22 @@ def off(plan, rd, poke):
     return out
 
 
+def relog(plan, rd, poke, log=(), dump=None):
+    """Which sites are logged (st_mask) and dumped (st_dump), changed on the unit while the trial is on: one aligned
+    word, then the 32 dump bytes 16 at a time, each read back. Only this set's module."""
+    got = rd(TBASE, len(plan.code))
+    if set_on_unit(plan, got) != plan.set:
+        return [f"no set {plan.set} module at the trial's range (--set as for `on`): nothing written"]
+    mod = plan.module(struct.unpack_from(f"<{NSLOT}I", got, plan.syms["cb_orig"]), log, dump)
+    out = []
+    for o, n in ((plan.syms["st_mask"], 4), (plan.syms["st_dump"], 16), (plan.syms["st_dump"] + 16, 16)):
+        poke.patch_atomic(TBASE + o, mod[o:o + n])
+        if rd(TBASE + o, n) != mod[o:o + n]:
+            return out + [f"STOP: {TBASE + o:#x} reads {rd(TBASE + o, n).hex()}"]
+    return out + [f"logged now: {' '.join(hex(a) for a in log) or 'none'}; dumps: "
+                  f"{' '.join(f'{a:#x}:r{r}' for a, r in (dump or {}).items()) or 'none'}"]
+
+
 def clear(plan, rd, poke):
     """The ring's count and every count to 0, 16 B (or less) at a time."""
     if set_on_unit(plan, rd(TBASE, plan.fixed)) is None:
@@ -470,7 +513,7 @@ def decode(plan, rd):
     for i in sorted(recs):
         w = recs[i]
         kind, k = w[0] & 0xFF, (w[0] >> 8) & 0xFF
-        n = 5 if kind == 0x40 else 3 if kind == 0x50 else 0
+        n = 5 if kind == 0x40 else 3 if kind == 0x50 else 4 if kind == 0x58 else 0
         if not n or any(i + j not in recs or recs[i + j][0] & 0xFFFF != (w[0] & 0xFFFF) + j for j in range(n)):
             continue
         words = [x for j in range(n) for x in recs[i + j][1:]]
@@ -480,8 +523,10 @@ def decode(plan, rd):
             senders = [x for x in NOTIFIERS if x[1] == SLOT0 + 4 * k and (x[2] == code or x[2] is None)]
             lrs = sorted({vals[x[4] + 4 * x[3] - 4] for x in senders})
             out.append(("notify", i, k, code, [vals[o] for o in OFFS[1:9]], lrs, senders))
-        else:
+        elif kind == 0x50:
             out.append(("store", i, cs[3][k], words[:8], words[8]))
+        else:
+            out.append(("dump", i, cs[3][k], words))
     return cs, out
 
 
@@ -496,6 +541,9 @@ def trace(plan, rd):
             lines.append(f"{i:5d} T40 word {SLOT0 + 4 * k:#x} code {code:#06x}  " + " ".join(f"{x:08x}" for x in words) +
                          "  ret " + " ".join(f"{x:#x}" for x in lrs) +
                          "  from " + "; ".join(f"{x[0]:#x} <- {x[5]}" for x in senders))
+        elif r[0] == "dump":
+            _, i, site, words = r
+            lines.append(f"{i:5d} T58 dump  {site:#x}  " + " ".join(f"{x:08x}" for x in words))
         else:
             _, i, site, words, lr = r
             lines.append(f"{i:5d} T50 store {site:#x}  r0-r3 " + " ".join(f"{x:08x}" for x in words[:4]) +
@@ -513,34 +561,39 @@ def options(a):
     if "--set" in a:
         set_ = a[a.index("--set") + 1]
         assert set_ in SETS, f"--set: one of {' '.join(SETS)}"
-    return hooks, log, set_
+    dump = a[a.index("--dump") + 1] if "--dump" in a else ""
+    return hooks, log, set_, dump
 
 
 def main():
     a = sys.argv[1:]
     go = "--go" in a
-    hooks, log, set_ = options(a)
+    hooks, log, set_, dump = options(a)
     pos = []
     skip = False
     for x in a:
         if skip:
             skip = False
-        elif x in ("--hooks", "--log", "--set"):
+        elif x in ("--hooks", "--log", "--set", "--dump"):
             skip = True
         elif x != "--go":
             pos.append(x)
     if len(pos) == 1:
         pos = ["plan"] + pos
-    if len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace"):
+    if len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace", "log"):
         sys.exit(__doc__)
     cmd, hxf = pos
     plan = Plan(hxf, set_)
     log = tuple(plan.sites) if log == "all" else tuple(a for a in plan.sites if a not in HOT) if log == "set" else \
-        tuple(int(x, 16) for x in log.split(",")) if log else ()
+        tuple(int(x, 16) for x in log.split(",")) if log and log != "none" else ()
     assert set(log) <= set(plan.sites), f"--log: not store sites: {set(log) - set(plan.sites)}"
-    if log and "store" not in hooks:
+    if log and "store" not in hooks and cmd != "log":
         sys.exit("--log needs --hooks ...,store")
-    plan.print(hooks, log)
+    dump = dict(DUMPS[set_]) if dump == "set" else \
+        {int(x.split(":")[0], 16): int(x.split(":")[1].lstrip("r")) for x in dump.split(",")} if dump else {}
+    if not set(dump) <= set(log):
+        sys.exit(f"--dump: not logged: {' '.join(hex(a) for a in set(dump) - set(log))}")
+    plan.print(hooks, log, dump)
     if cmd == "plan" or not go:
         print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")
         return
@@ -558,6 +611,8 @@ def main():
                 print("\n".join(clear(plan, pk.read, poke)))
             elif cmd == "off":
                 print("\n".join(off(plan, pk.read, poke)))
+            elif cmd == "log":
+                print("\n".join(relog(plan, pk.read, poke, log, dump)))
             else:
                 ok, ss, lines = reads(plan, pk.read)
                 print("\n".join(lines))
@@ -565,7 +620,7 @@ def main():
                     if not ok:
                         sys.exit("the unit is not clean: nothing written")
                     poke.enable_bulk()
-                    print("\n".join(on(plan, pk.read, poke, ss, hooks, log)))
+                    print("\n".join(on(plan, pk.read, poke, ss, hooks, log, dump)))
         finally:
             pk.close()
 

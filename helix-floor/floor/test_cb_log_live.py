@@ -27,6 +27,7 @@ from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_A
 V6 = r"E:\Dev\HelixNam\firmware-tests\version-knob-20261218\v6\Helix_Floor_v3.80.0_UNBOUND_SMNLFIV_NAMVIOLET_VERSIONKNOB.hxf"
 IMAGE = os.environ.get("HX_CB_IMAGE") or (V6 if os.path.isfile(V6) else "")
 NEED = unittest.skipUnless(T.HAVE and IMAGE, "HX_FLOOR_HXF and the image (HX_CB_IMAGE) not set")
+MODULES = r"E:\Dev\HelixNam\firmware-tests\version-knob-20261218\cb_log_modules"
 ENGINE, CBS, STACK, RET = 0x29000000, 0x20000300, 0x20008000, 0x20000100
 QUERY, REC = 0x20001000, 0x20001100
 REGS = (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)
@@ -122,26 +123,66 @@ class TestCbLog(unittest.TestCase):
             for a in range(h - 12, h + 12, 4):
                 self.assertFalse(self.plan.hookable(a), f"{a:#x} beside {h:#x}")
 
-    def test_the_first_recordings_module_is_known(self):
-        """cb52793's module as built for this image (the same cb_log.s, its 31 sites) hashes to its LEFT entry."""
-        if self.plan.hxf_md5 != "a73c417efb5be91f17b1202bc629294f":
-            self.skipTest("LEFT holds the hash for the v6 image")
-        im, c = self.plan.im, bytearray(cb.assemble()[0])
-        st = self.plan.syms["st_thunks"]
-        old = [a for a in cb.OLD_SITES if cb.replayable(a, im.rd(a, 4))]
-        self.assertEqual(len(old), 31)
-        for k, a in enumerate(old):
-            c[st + cb.ST_SIZE * k + 12:st + cb.ST_SIZE * k + 16] = im.rd(a, 4)
-            struct.pack_into("<I", c, st + cb.ST_SIZE * k + 20, (a + 4) | 1)
-        fixed = self.plan.fixed
-        self.assertEqual(cb.LEFT[1][1:], (fixed, __import__("hashlib").sha256(bytes(c[:fixed])).hexdigest()))
-        m = Machine(self.plan)
+    def test_earlier_modules_left_are_known(self):
+        """The modules the earlier recordings left (cb52793; b195304 sets A and B), as built for the v6 image and kept
+        in MODULES: each hashes to its LEFT entry, and with it in the range the reads accept it and `on` writes over it."""
+        if self.plan.hxf_md5 != "a73c417efb5be91f17b1202bc629294f" or not os.path.isdir(MODULES):
+            self.skipTest("LEFT holds the hashes for the v6 image; the modules' copies are not here")
+        for name, what in (("cb52793", "cb52793"), ("b195304-A", "b195304 set A"), ("b195304-B", "b195304 set B")):
+            code = open(os.path.join(MODULES, name + ".bin"), "rb").read()
+            left = [x for x in cb.LEFT if what in x[0]]
+            self.assertEqual(len(left), 1, name)
+            self.assertEqual(__import__("hashlib").sha256(code[:left[0][1]]).hexdigest(), left[0][2], name)
+            m = Machine(self.plan)
+            u = Unit(m)
+            u.write_bulk(cb.TBASE, code + bytes(0x600 - len(code)) + b"CBLG")
+            ok, ss, lines = cb.reads(self.plan, u.read)
+            self.assertTrue(ok, lines)
+            self.assertIn(what, "\n".join(lines))
+            self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss, ("notify", "store"))))
+
+    def test_dump_logs_the_record_at_a_register(self):
+        """Set C: 0x28120ea4 logged with a dump of r2: the 48 B there follow its T50 records; an r2 that is not an
+        aligned SRAM / SDRAM address logs no dump; `log` turns the dump off on the unit without a new `on`."""
+        c = cb.Plan(IMAGE, "C")
+        self.assertEqual(c.dropped, [])
+        m, u = Machine(c), None
         u = Unit(m)
-        u.write_bulk(cb.TBASE, bytes(c) + bytes(cb.RING - len(c)) + b"CBLG")
-        ok, ss, lines = cb.reads(self.plan, u.read)
+        ok, ss, lines = cb.reads(c, u.read)
         self.assertTrue(ok, lines)
-        self.assertIn("cb52793", "\n".join(lines))
-        self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss, ("notify", "store"))))
+        self.assertNotIn("STOP", "\n".join(cb.on(c, u.read, u, ss, ("store",), (0x28120EA4,), {0x28120EA4: 2})))
+        rec = bytes(range(0x30, 0x60))
+        m.u.mem_write(0x20002000, rec)
+
+        def run(r2):
+            mu = m.u
+            sp = STACK - 0x40
+            for reg, v in zip(REGS, (0x505C, 0x700, r2, 2)):
+                mu.reg_write(reg, v)
+            mu.reg_write(UC_ARM_REG_SP, sp)
+            mu.reg_write(UC_ARM_REG_LR, RET | 1)
+            mu.emu_start(0x28120EA4 | 1, 0x28120EA8, count=10_000)
+            self.assertEqual(mu.reg_read(UC_ARM_REG_PC), 0x28120EA8)
+            self.assertEqual([mu.reg_read(x) for x in REGS], [0x505C, 0x700, r2, 2])
+        run(0x20002000)
+        out = cb.decode(c, u.read)[1]
+        self.assertEqual([r[0] for r in out], ["store", "dump"])
+        self.assertEqual(out[1][2], 0x28120EA4)
+        self.assertEqual(out[1][3], list(struct.unpack("<12I", rec)))
+        self.assertTrue(any(" T58 dump  0x28120ea4  33323130" in x for x in cb.trace(c, u.read)))
+        for bad in (0x20002002, 0x12345678, 0x29F00000):
+            cb.clear(c, u.read, u)
+            run(bad)
+            self.assertEqual([r[0] for r in cb.decode(c, u.read)[1]], ["store"], hex(bad))
+        before = u.read(cb.TBASE, c.fixed)
+        self.assertIn("logged now: 0x28120ea4; dumps: none", cb.relog(c, u.read, u, (0x28120EA4,), {})[-1])
+        self.assertEqual(u.read(cb.TBASE, c.fixed), before, "relog: the code untouched")
+        cb.clear(c, u.read, u)
+        run(0x20002000)
+        self.assertEqual([r[0] for r in cb.decode(c, u.read)[1]], ["store"])
+        self.assertIn("nothing written", cb.relog(self.plan, u.read, u, (), {})[0], "another set's plan: refused")
+        cb.off(c, u.read, u)
+        self.assertEqual(cb.state(c, u.read)[0], "clean")
 
     def test_set_b_on_then_off_and_state_with_set_a(self):
         """state, clear, trace and off work whichever set is on; `on` with the other set refuses while one is on and
