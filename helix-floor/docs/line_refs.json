@@ -753,7 +753,7 @@
   "helix-floor/floor/screen_mirror.py:49": ["bfbcda357a", "(0x280f0528, \"034b044a\", \"the registrations' first call\"),"],
   "helix-floor/floor/screen_mirror.py:50": ["43029ec3cf", "(0x280f01a4, \"10b584b0\", \"the registrations' second call\"),"],
   "helix-floor/floor/screen_mirror.py:51": ["3c6e98fd1d", "(0x280ee59e, \"01f013fe\", \"where the registrations go on afte"],
-  "helix-floor/floor/settings.py:98": ["2b59cd372d", "Place(\"version_knob.lock\", \"version_knob\", 58, 6, 1, 0xD1, 0"],
+  "helix-floor/floor/settings.py:105": ["be3b90ad18", "TABLES = {\"Ins/Outs\": 0x280C3E2C, \"Preferences\": 0x280C3E8C,"],
   "helix-floor/floor/stage_art.py:100": ["bb657814ee", "assert first == 1093, f\"Entry 9 has {first} items, not stock"],
   "helix-floor/floor/stage_art.py:154": ["a38a7706d5", "sizes = [int(x) for x in os.environ[\"NAM_ART_SIZES\"].split(\""],
   "helix-floor/floor/stage_art.py:188": ["459e8e6ff2", "inplace = os.environ.get(\"NAM_ART_INPLACE\")"],

@@ -34,7 +34,9 @@ KEEP_REST, READ_FILE, BOOT_LO = 0x280FA760, 0x280FA8E8, 0x28151320
 LOCK, UNLOCK, SLOT_PAINT = 0x2808EE38, 0x2808EE44, 0x280C2DA4
 PANEL = 0x281887FC                  # the knob panel: +0xa the category, +0xb the page
 PREFS_SLOTS = 0x280C3E8C            # Preferences' page table (Look A's switches: page 2, slots 3 and 4)
-V = {p.key: p.vid for p in S.REGISTRY}
+# the lines these builds have: the version knob's group is only in a NAM_VERSION_KNOB=1 build (its vid reads -3 here)
+BUILT = [p for p in S.REGISTRY if p.group != "version_knob"]
+V = {p.key: p.vid for p in BUILT}
 OLD_MAIN = {57: S.MAGIC << 20 | sum(1 << S.POOL.index(i) for i in (61, 74, 122)), 61: 0, 74: 0, 122: 2, 118: 0, 119: 0}
 
 
@@ -439,7 +441,7 @@ def test_old_backup_on_the_new_build(images):
     mi = fw(images, "MI")
     mi.boot(install=True)
     mi.boot({**OLD_MAIN, 58: 1023, 59: 0, 60: 1023})
-    assert [mi.get(p.vid) for p in S.REGISTRY] == [1] * len(S.REGISTRY)     # (every default is 1)
+    assert [mi.get(p.vid) for p in BUILT] == [1] * len(BUILT)               # (every default is 1)
 
 
 def test_old_backup_then_knob_then_install(images):

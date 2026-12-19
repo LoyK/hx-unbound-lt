@@ -18,7 +18,7 @@ LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1,
          ("ir_filter.enabled", 58, 3, 1, 0xCE, 0, 61),
          ("look_a.model_list_view", 58, 4, 1, 0xCF, ("Preferences", PREFS + 20), 118),
          ("look_a.name_entry", 58, 5, 1, 0xD0, ("Preferences", PREFS + 22), 119),
-         ("version_knob.lock", 58, 6, 1, 0xD1, 0, 0)]
+         ("version_knob.lock", 59, 11, 1, 0xDC, 0, 0)]
 
 
 class FakeImage:
@@ -107,16 +107,16 @@ def test_registry_lines():
     assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
     assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
-    assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1]
-    assert S.next_place(2) == (58, 7, 0xD2), "a new setting: the next free bits and vid"
-    assert S.next_place(22) == (59, 0, 0xD2), "the next word when it does not fit"
+    assert [S.vid(k) for k, *_ in LINES] == [0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xDC]
+    assert S.next_place(2) == (58, 6, 0xD1), "a new setting: the next free bits and vid"
+    assert S.next_place(22) == (62, 0, 0xD1), "the next word when it does not fit (59 has bit 11 taken)"
     assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
     full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 7 if w == 58 else 0, 20 if w == 58 else 27, 0x180 + w, None)
                                  for w in S.PACK_WORDS)
-    assert S.next_place(1, full_up[:len(S.REGISTRY) + 2]) == (62, 0, 0xD2), "past word 59: the next ID in the storage order"
+    assert S.next_place(1, full_up[:len(S.REGISTRY) + 2]) == (62, 0, 0xD1), "past word 59: the next ID in the storage order"
     assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
     no129 = tuple(p for p in full_up if p.word not in (129, 130))
-    assert S.next_place(1, no129) == (130, 0, 0xD2), "HX Edit's restore writes over 129: passed over"
+    assert S.next_place(1, no129) == (130, 0, 0xD1), "HX Edit's restore writes over 129: passed over"
     assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, 0xD1, None),)))
 
 

@@ -95,7 +95,9 @@ REGISTRY = (
           legacy_any=True, boot_placed=True),
     Place("look_a.name_entry", "look_a", 58, 5, 1, 0xD0, ("Preferences", RESERVED_SLOTS[1]), legacy=119,
           legacy_any=True, boot_placed=True),
-    Place("version_knob.lock", "version_knob", 58, 6, 1, 0xD1, 0),
+    # word 59 bit 11 / vid 0xDC, agreed on PR 86: the metronome takes 58 bit 6 / 0xD1 on, Browsing (PR 90) 59 bits
+    # 12..26 / 0xDD..0xE0
+    Place("version_knob.lock", "version_knob", 59, 11, 1, 0xDC, 0),
 )
 
 RECORDS, RECORD, VALUE = 0x284E80AC, 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc

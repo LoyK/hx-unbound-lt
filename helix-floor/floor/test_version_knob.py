@@ -781,7 +781,7 @@ class TestModule(unittest.TestCase):
         self.assertEqual(code[syms["vk_fld"]:syms["vk_fld"] + 6], bytes([PLACE.lsb, 1, 1, 0, 1, 1]))
 
     def test_registry_line(self):
-        self.assertEqual((PLACE.word, PLACE.lsb, PLACE.width, PLACE.vid), (58, 6, 1, 0xD1))
+        self.assertEqual((PLACE.word, PLACE.lsb, PLACE.width, PLACE.vid), (59, 11, 1, 0xDC))
         settings.check_registry()
         self.assertNotIn(PLACE.word, settings.NO_SETTINGS_IN)
 
