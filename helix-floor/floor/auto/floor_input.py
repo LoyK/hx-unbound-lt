@@ -12,6 +12,12 @@ The event travels in the request's seq: bit 15 set, class bits 14..12, code bits
 Key codes 64..255 (the encoder and joystick presses) go as class 0, 3 or 4 (fm_input adds 64, 128 or 192); tap/hold take them as plain numbers.
 The firmware posts {class, code, 0, 0, value} to the UI as its own producers do and replies 0. Key values: 1 press,
 2 release, 3 release before a hold, 5 hold. Knob values: the turn, -32..31 counts an event (longer turns are split).
+
+Key codes seen on a Floor (3.80.0): 0 Save (opens the Save Preset screen: a second Save there writes the preset, so
+never tap 0 or scan across it with unsaved work that must stay unsaved), 1 Menu, 2 Home, 3 Amp, 4 Bypass, 5 Action,
+6 Page <, 7 Page >, 8..11 joystick up, down, left, right, 12..17 a press of knobs 1..6 (in Menu, 17 is Global
+Settings), 19 the joystick's press. A choice knob on a settings page can need more than 4 counts for its first step.
+MIDI CC 49..58 are not footswitch presses in the Floor's footswitch mode (CC 50 loaded a preset).
 """
 import argparse
 import os
