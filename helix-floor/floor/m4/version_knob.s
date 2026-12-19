@@ -946,9 +946,11 @@ vk_late:
 @ slot, [sp+8] the byte, [sp+12] the +0x3c word) makes the row (min 0, max 1, the word as passed), then the saved
 @ {min} {max} and the word go into the row and 0x280a8c10(model, row) sends it (the Min / Max handlers' own send).
 @ Only controllers whose bit is set in vk_emask (the build: EXP 1 and EXP 2) are kept; snapshot (0x13) never (its
-@ re-creation writes the value of the moment into every snapshot). vk_emask 0: the part is off.
+@ re-creation writes the value of the moment into every snapshot). vk_emask 0: the part is off. v7.1: footswitches
+@ (controllers 6..17, bits 0x3ffc0) go the same way (0x280a8d68's own footswitch branch registers the switch); the
+@ row's +0x40 byte (sent by 0x280a8c10, cleared by 0x280a8d68) is kept as well.
 @ Trace: T 30 saved (rows kept, block, rows left out); T 31 i left out (controller, slot, the word); T 37 gave up
-@ (1 more than ENT_N (6) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
+@ (1 more than ENT_N (5) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
 @ there after ENT_WAIT draws, 5 the type change failed); T 36 a draw waited (draws so far, the row still there);
 @ T 32 i re-created (controller | slot << 8, 0x280a8d68's result, the row or 0); T 34 i bounds sent (min value, max
 @ value, the row); T 35 done (entries, rows found).
@@ -959,8 +961,9 @@ vk_late:
 .equ T_ROWS, 0x14c
 .equ T_STRIDE, 0x48
 .equ T_N, 64
-.equ ENT_N, 6
-.equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +4 the word, +8 {min}, +16 {max}, +24 slot, +28 the +0x3c word
+.equ ENT_N, 5                       @ v7.1: 5 (was 6), room in the 4 KB trial range
+.equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +2 the row's +0x40 byte, +4 the word, +8 {min},
+                                    @ +16 {max}, +24 slot, +28 the +0x3c word
 .equ ENT_WAIT, 16
 
 @ r0 the block. Keeps r4-r12.
@@ -1018,6 +1021,8 @@ vk_esave:
     str r1, [r0, #28]
     ldrb r1, [r6, #0x38]
     strb r1, [r0, #1]
+    ldrb r1, [r6, #0x40]            @ v7.1: the byte the row's send carries at +0x40 (a footswitch's switch type?)
+    strb r1, [r0, #2]
     adds r7, #1
 5:  add r6, #T_STRIDE
     adds r9, #1
@@ -1175,8 +1180,10 @@ vk_erun:
     cmp r6, #0
     beq 6f
     adds r10, #1
-    ldr r0, [r8, #4]                @ the word and both bounds into the row, then the row's send
+    ldr r0, [r8, #4]                @ the word, the +0x40 byte and both bounds into the row, then the row's send
     str r0, [r6, #0x14]
+    ldrb r0, [r8, #2]
+    strb r0, [r6, #0x40]
     add r1, r8, #8
     add r2, r6, #0x18
     movs r3, #16
