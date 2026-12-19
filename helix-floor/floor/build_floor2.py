@@ -40,7 +40,8 @@ included, no manifest: the LT's manifest sector is not proven) from the stock LT
 stages (the LT's relinked addresses in stage_slots / nam_floor* / stage_kernel / stage_main / arm_guards / ir_title /
 focus_emmc / unbound_info, the LT .hxf pack without the final pad). Refuses --mix/--full/test images and the
 Floor-addressed feature variables (meter, Focus View, clock-stop, IR filter, block look, tables in SDRAM,
-store, NAM Full, bridge port, names, splash, art); NAM_SCREEN_MIRROR (the LT mirror variant, the poke channel the
+store, NAM Full, bridge port, names, splash, art, METRONOME, BROWSE: the browsing-settings/metronome modules are
+mix-only upstream and have no LT twins); NAM_SCREEN_MIRROR (the LT mirror variant, the poke channel the
 LT eMMC probe uses), NAM_PEDAL / NAM_LAYERS / NAM_PAIR / NAM_NOSENT / NAM_DSP_COST (the Phase 2 kernel variants)
 stay allowed. Default output build/Helix_LT_v3.80.0_NAM2_PERSONAL.hxf.
 
@@ -900,7 +901,7 @@ def _main():
                                 "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
         bad = [k for k in ("NAM_DSP_METER", "NAM_EMMC_ART", "NAM_CLK_STOP", "NAM_IR_FILTER",
                            "NAM_BLOCK_LOOK", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_FULL", "NAM_BRIDGE_PORT",
-                           "NAM_NAMES", "NAM_SPLASH", "NAM_ART") if os.environ.get(k) not in (None, "", "0")]
+                           "NAM_NAMES", "NAM_SPLASH", "NAM_ART", "METRONOME", "BROWSE") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
         os.environ["NAM_LT"] = "1"
         print("build_floor2: --lt (Helix LT target: NAM_LT=1; plain NAM A2 Lite + editor command 0x4f, no manifest)")
