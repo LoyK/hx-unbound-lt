@@ -270,7 +270,8 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(g[0][3], 5)
 
     def test_footswitch_only_when_its_bit_is_set_stubbed_body(self):
-        f = version([(8, 0, 5, 3)])                         # a footswitch: outside the build's mask
+        f = version([(8, 0, 5, 3)])                         # a footswitch: outside an EXP-only mask
+        f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", 0x6))
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
@@ -286,6 +287,26 @@ class TestEntries(unittest.TestCase):
         code, syms = vk.load()
         self.assertLessEqual(len(code), 4096, "the RAM trial's range is 4 KB")
         self.assertEqual(code[syms["vk_emask"]:syms["vk_emask"] + 4], struct.pack("<I", 6), "EXP 1 and EXP 2")
+
+    def test_build_mask(self):
+        """The build writes vk_emask: EXP 1 / 2 and the footswitches by default, NAM_VERSION_KNOB_KEEP narrows it,
+        anything outside KEEP_ALL (the snapshot controller 0x13 among them) is refused."""
+        self.assertEqual(vk.keep_mask({}), 0x3FFC6)
+        self.assertEqual(vk.keep_mask({vk.KEEP_ENV: "0x6"}), 0x6)
+        self.assertEqual(vk.keep_mask({vk.KEEP_ENV: "0"}), 0)
+        for bad in ("0x80000", "0x1", "0x38"):
+            with self.assertRaises(AssertionError):
+                vk.keep_mask({vk.KEEP_ENV: bad})
+        code, syms = vk.load()
+        mod, _ = vk.build((0, 0, 0), 1, code, syms, mask=0x46)
+        self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
+
+    def test_live_tool_knows_this_module(self):
+        """version_knob_live's V7_SYMS is this module's map (a v7 image's hooks and words are found by it)."""
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
+        import version_knob_live as vkl
+        _, syms = vk.load()
+        self.assertEqual(vkl.V7_SYMS, {k: syms[k] for k in vkl.V7_SYMS})
 
 
 if __name__ == "__main__":

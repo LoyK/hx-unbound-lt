@@ -12,8 +12,11 @@ Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp); Off Amp <-> Version (Full / Pe
 Every block selection (a preset load's too) starts again in Locked (On) or Amp (Off). The block-type cards NAM A2 Lite /
 Lite 16 / Lite 14 picked from the browser on a block of that family keep the number and values the same way.
 
-NOT kept by a version change (the stock type change drops them): the block's controller assignments and snapshot
-values. vk_keep marks where their save and restore go.
+Kept by a version change (v7.2; the stock type change drops them, vk_esave / vk_erun make them again): the block's
+EXP 1 / EXP 2 and footswitch controller entries, at most 4 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
+their Min / Max and a footswitch's Momentary type. NOT kept: snapshot controller entries, a footswitch's own label and
+colour (it comes back with the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of
+a block with more than 4.
 
 m4/version_knob.s (position independent; bytes and symbols checked in) holds the code. Patches:
 - the word 0x280b0170 of the knob panel key listener's release table (code 12, knob 1; stock 0x280b01a3) -> vk_key;
@@ -192,15 +195,30 @@ def switch_words(c, syms):
     struct.pack_into("<6B", c, syms["vk_fld"], p.lsb, (1 << p.width) - 1, s.default - s.min, s.min, s.max, s.default)
 
 
-def build(anc, old, code=None, syms=None):
+# The controller entries a version step keeps (vk_emask, bit c: controller c): EXP 1 and EXP 2 (bits 1, 2) and the
+# twelve footswitches (controllers 6..17, bits 0x3ffc0). Env NAM_VERSION_KNOB_KEEP (a number, 0x.. or decimal) narrows
+# it for a build: only bits of KEEP_ALL, 0 the part off. Never the snapshot controller (0x13).
+KEEP_ALL = 0x3FFC6
+KEEP_ENV = "NAM_VERSION_KNOB_KEEP"
+
+
+def keep_mask(env=None):
+    v = (os.environ if env is None else env).get(KEEP_ENV, "")
+    mask = int(v, 0) if v.strip() else KEEP_ALL
+    assert mask & ~KEEP_ALL == 0, f"version knob: {KEEP_ENV}={v}: only bits of {KEEP_ALL:#x} (EXP 1/2, footswitches)"
+    return mask
+
+
+def build(anc, old, code=None, syms=None, mask=None):
     """The module's bytes with its words written: anc the folder's NAM A2 Lite / Lite 16 / Lite 14 items (0: none), old
-    the amp list's old assign target. -> (code, syms)."""
+    the amp list's old assign target, mask vk_emask (None: keep_mask()). -> (code, syms)."""
     if code is None:
         code, syms = load()
     check_layout(code, syms)
     assert len(anc) == 3 and old & 1
     c = bytearray(code)
     switch_words(c, syms)
+    struct.pack_into("<I", c, syms["vk_emask"], keep_mask() if mask is None else mask)
     struct.pack_into("<I", c, syms["vk_old"], old)
     struct.pack_into("<3I", c, syms["vk_anc"], *anc)
     return bytes(c), syms
@@ -325,7 +343,8 @@ def apply_e0(e0, e4=None):
     log = [f"Version knob: module {len(code)} B at {base:#x} (below the amp list's NAMES {names:#x}); release table "
            f"{KEY_WORD:#x} -> vk_key, turn {TURN:#x}, selection store {SEL_STORE:#x}, value text {TEXT8:#x} / {TEXT7:#x}, "
            f"name {NAME:#x}; al_data old assign {old_word:#x}: {old:#x} -> vk_assign; lock setting "
-           f"{LOCK.key} (vid {settings.vid(LOCK.key):#x})"]
+           f"{LOCK.key} (vid {settings.vid(LOCK.key):#x}); entries kept across a version step: controllers "
+           f"{struct.unpack_from('<I', mod, syms['vk_emask'])[0]:#x} ({KEEP_ENV})"]
     if e4 is not None:
         log.append(f"Version knob: NAM A2 Lite / Lite 16 / Lite 14 parameters {check_params(e4)}")
     out = l6ia.fix_internal_crcs(bytes(im.b))

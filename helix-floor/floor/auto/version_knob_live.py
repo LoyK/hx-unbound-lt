@@ -8,7 +8,8 @@ default: without --go it opens no connection and prints the reads it would make 
   version_knob_live.py state IMAGE.hxf --go     the reads only: the hook words, the trial's range, the trace ring
   version_knob_live.py on    IMAGE.hxf --go [--emask MASK]   the reads, then the module (bulk) and the hook words,
                                                 one at a time; MASK the v7 controllers kept (bit c: controller c;
-                                                default the module's, 0x6 = EXP 1 + EXP 2; 0 the v7 part off)
+                                                default a v7 image's own, else 0x6 = EXP 1 + EXP 2; 0x3ffc6
+                                                with the footswitches; 0 the v7 part off)
   version_knob_live.py off   IMAGE.hxf --go     the hook words as the image has them (the module's bytes stay)
   version_knob_live.py trace IMAGE.hxf --go     read the trace ring (0x29f04000, 1 KB) and decode it
 
@@ -25,8 +26,9 @@ local SRAM 0x1001...., it cannot). The trace ring stays where the module writes 
 
 The trial module carries its own state (Locked / Amp / Version, the drawn mark, the number memory, the pending
 restore); it is built with the image module's words (vk_on: the lock setting's pack word in the settings table,
-vk_fld, vk_anc: the folder's three items, vk_old: the amp list's old assign target), each read from the image and
-checked against what version_knob.build makes for this registry.
+vk_fld, vk_anc: the folder's three items, vk_old: the amp list's old assign target), each read from the image (the
+lock's words as the image has them: the v6 image keeps it at pack word 58 bit 6, the v7 registry at 59 bit 11), and
+vk_emask the image module's (a v7 image) or 0x6 (EXP 1 + EXP 2), unless --emask.
 
 What it changes: six hook words, each an aligned word (patch_atomic): the release table word for code 12
 (0x280b0170) and the second word of each of the five `ldr.w pc, [pc]` jumps the image put at 0x280ab060 (turn),
@@ -72,9 +74,12 @@ V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text
            "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
 V6_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 478,
            "vk_on": 2896, "vk_old": 2900, "vk_anc": 2904, "vk_fld": 2924, "vk_buf": 3112}
+# v7.2, the build's module from the test build of 2026-12-19 on (the keep in the image, vk_emask its own)
+V7_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 478,
+           "vk_on": 3708, "vk_old": 3712, "vk_anc": 3716, "vk_fld": 3736, "vk_buf": 4060, "vk_emask": 3920}
 # The image modules the trial runs over: (what, its symbol map). The v6 image (commit 8db891d, md5 a73c417e...) is the
-# one on the Floor from 2026-12-18.
-IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS))
+# one on the Floor from 2026-12-18; the v7 image (v7.2 in the build) the contributors' test build.
+IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
@@ -126,18 +131,30 @@ class Plan:
         for what, a, _ in HOOKS:
             if a != vk.KEY_WORD:
                 assert im.rd(a - 4, 4) == bytes.fromhex("dff800f0"), f"{what}: no ldr.w pc, [pc] at {a - 4:#x}"
+        import settings
+        records = (settings.RECORDS, settings.RECORDS + settings.RECORD * 137)
+        # the hook words (v6 and v7 share them) and the lock's pack word address at the map's vk_on
         found = [(n, m) for n, m in IMAGE_SYMS if m["vk_key"] == 0 and
-                 all(w(a) == (base + m[sym]) | 1 for _, a, sym in HOOKS)]
+                 all(w(a) == (base + m[sym]) | 1 for _, a, sym in HOOKS) and
+                 records[0] <= w(base + m["vk_on"]) < records[1]]
         assert len(found) == 1, "the image's hook words are none of IMAGE_SYMS' modules: " + \
             " ".join(f"{a:#x}={w(a):#x}" for _, a, _ in HOOKS)
         self.image_module, isyms = found[0]
         old = im.rd(base, isyms["vk_buf"] + 32)
         on_w, old_w = struct.unpack_from("<2I", old, isyms["vk_on"])
         anc = list(struct.unpack_from("<3I", old, isyms["vk_anc"]))
-        code, syms = vk.build(anc, old_w)
-        assert struct.unpack_from("<I", code, syms["vk_on"])[0] == on_w and \
-            code[syms["vk_fld"]:syms["vk_fld"] + 6] == old[isyms["vk_fld"]:isyms["vk_fld"] + 6], \
-            "the lock setting's words differ from the image's (another registry)"
+        # v7: the controllers kept as the image's module has them (a v7 image), else EXP 1 + EXP 2 (the v7 trials')
+        mask = struct.unpack_from("<I", old, isyms["vk_emask"])[0] if "vk_emask" in isyms else 0x6
+        code, syms = vk.build(anc, old_w, mask=mask)
+        # the lock setting where the image's settings code keeps it: the v6 image's registry had it at pack word 58
+        # bit 6 (vid 0xd1); the v7 registry moved it to word 59 bit 11 (vid 0xdc). The trial reads the image's.
+        fld = old[isyms["vk_fld"]:isyms["vk_fld"] + 6]
+        self.lock_moved = struct.unpack_from("<I", code, syms["vk_on"])[0] != on_w or \
+            code[syms["vk_fld"]:syms["vk_fld"] + 6] != fld
+        c = bytearray(code)
+        struct.pack_into("<I", c, syms["vk_on"], on_w)
+        c[syms["vk_fld"]:syms["vk_fld"] + 6] = fld
+        code = bytes(c)
         assert TBASE + len(code) <= TEND
         self.module, self.syms, self.anc, self.old = code, syms, anc, old_w
         self.fixed = syms["vk_bound"]                   # code and the build's words; from vk_bound on: its run-time state
@@ -174,6 +191,8 @@ class Plan:
               f"or a cb_log module left (its words all off: cb_log_live's state clean)")
         print(f"  v7: vk_emask {struct.unpack_from('<I', self.module, self.syms['vk_emask'])[0]:#x} "
               f"(bit c: controller c kept across a version step)")
+        if self.lock_moved:
+            print("  the lock setting: the image's words (its registry's place, not this build's: v6 word 58 bit 6)")
         print(f"  {vk.TRACE:#010x} {vk.TRACE_SIZE} B  the trace ring: never written, or its magic")
         print(f"  {HOME_VIEW:#x} = 1 (home view), {vk.PANEL + 0x80:#x}..+8 = 0 (no knob pressed), "
               f"{vk.PANEL + 0x90:#x} = 0 (no key held)")

@@ -227,7 +227,7 @@ MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell
 # what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
 # off by default and not one of the page's; with it on the image is not the page's REFERENCE)
 MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET",    # (NAM_FULL_NOTE: full_note.py, the same kind)
-            "NAM_VERSION_KNOB")                                                # (version_knob.py: the same kind)
+            "NAM_VERSION_KNOB", "NAM_VERSION_KNOB_KEEP")                       # (version_knob.py: the same kind)
 
 
 def needs_store(mix):
