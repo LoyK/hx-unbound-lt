@@ -105,7 +105,7 @@
     "data_sector": "0x4004",
     "size_sectors": "0x4001"
    },
-   "changed_by": "nothing: stage_main asserts it stays stock (stage_main.py:892, 913)"
+   "changed_by": "nothing: stage_main asserts it stays stock (stage_main.py:918, 939)"
   },
   {
    "entry": 2,
@@ -2756,7 +2756,7 @@
    "what": "DSP meter + Focus View toggle, 1988 B; e.g. 0x1001f484 in the lite16_14 / Look A SPMNL mix (others 0x1001f82c, 0x1001f2dc, 0x1001f3b0); holds RAM state dm_imgs +1592 (42 B), dm_seq +1634 (8), dm_cfg +1712 (4), dm_track +1716 (272)",
    "when": "NAM_DSP_METER=1",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:481-484",
+   "source": "helix-floor/floor/stage_main.py:482-485",
    "evidence": "CODE",
    "evidence_note": "m4/floor_dsp_meter.bin size; bases from project notes live.json"
   },
@@ -2948,7 +2948,7 @@
    "what": "screen mirror 1572 B (spy variant 1752 B); seg0 cave, or after seg1 when NAM_PEDAL: e.g. 0x1008c544 in pedal mixes (0x1001f208 in FOCUS15..27); RAM state fm_seq +992 .. fm_hash +1092 (480 B) to the end; spy fm_idx +1104, fm_ring +1108 (64 B)",
    "when": "NAM_SCREEN_MIRROR=1 (set in every browser-builder mix)",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:470-476, 493-501",
+   "source": "helix-floor/floor/stage_main.py:471-477, 494-502",
    "evidence": "FLOOR",
    "evidence_note": "0x1001f208 FOCUS15_LIVE poke on unit (FIND:929); size CODE"
   },
@@ -2961,9 +2961,22 @@
    "what": "two clock-stop wrappers, 176 B, after seg1 behind focus_emmc when present: e.g. 0x1008c494 in pedal/lite/Look A mixes (0x1008c0ac in FOCUS20); no RAM variables",
    "when": "NAM_CLK_STOP=1 (set in every browser-builder mix)",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:485-492",
+   "source": "helix-floor/floor/stage_main.py:486-493",
    "evidence": "FLOOR",
    "evidence_note": "FOCUS20 at 0x1008c0ac (FIND:990)"
+  },
+  {
+   "id": "tuner-trails-module",
+   "space": "arm",
+   "owner": "tuner-trails",
+   "kind": "floating",
+   "within": "seg1-tail",
+   "what": "the tuner trails wrapper, 100 B, position independent, word aligned: the seg0 cave when it has room, else after segment 1 behind every other module there (above Look A's place, in the reserve, when it would run into it); no RAM variables",
+   "when": "NAM_TUNER_TRAILS=1 (set in every browser-builder mix and the release)",
+   "persist": "image",
+   "source": "helix-floor/floor/stage_main.py:599-608",
+   "evidence": "CODE",
+   "evidence_note": "the first, 92-byte wrapper live-tested in RAM at 0x1001e000 on a Floor 2026-12-19 (FIND tuner trails); the Trails and null checks added after review are emulator-tested"
   },
   {
    "id": "unbound-info-module",
@@ -2974,7 +2987,7 @@
    "what": "unbound info (cmd 0x4f): code + table, 348 to 416 B without the settings module and 472 to 496 B with it (whose settings table the reply carries). In the store's builds in the tables' hole; without the store after segment 1, below Look A's header at 0x1008cd00 when it fits, else in the reserve at 0x10091000 with the settings module right after it (the meter mixes among the +tables rows). With NAM Full (--full) not here: in its room in the tables' hole below the IR filter's room (fullnam_route.info_place, info_room). With the settings module that room is 508 B at 0x1001edc4..0x1001efc0 in the release (six blocks; the lite filter's 804 B room above it) and 484 B at 0x1001edf0..0x1001efd4 in the Full-only fallback; without it 428 and 404 B (filter rooms 752 and 728 B)",
    "when": "NAM_UNBOUND_INFO unset or != 0 (default on)",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:505-523",
+   "source": "helix-floor/floor/stage_main.py:506-524",
    "evidence": "CODE",
    "evidence_note": "tests/test_floor_emulator.py:145-151"
   },
@@ -2998,7 +3011,7 @@
    "what": "IR / NAM slot filter, the form without NAM_STORE_LITE: 784 B (if_cls class table 128 B at +656; if_on, the value address of the switch's pack word, at +620 and its field, if_fld, at +624; if_full / if_sb, the Full's id and the store's state block, at +634 / +652: 0 unless the FN6c step writes them); seg0 cave if it fits, else after seg1 behind unbound info; with NAM Full (--full) the NAM A2 Lite's id only, in the last 784 B of the tables' cave hole (0x1001efd4..0x1001f2e4 in --full's hole, 0x100119a4..0x1001f2e4, its tables' three models), never after seg1; with the store title too the FN6c step writes if_full / if_sb (stage_full.filter_full_words): the Full's Model knob steps only through the store numbers whose name cache entry holds a capture; the switch (vid 0xCE) Off leaves that knob stock too. With NAM_STORE_LITE (both FN6c profiles; not the Full-only fallback) the lite form (m4/ir_filter_lite.bin, 804 B, the same place; stage_full.lite_filter_build): if_ktab (+640, up to 7 entries of {pid, kind, class mask}: the Full, the A2 Lite, Lite 16 / 14, Pedal; the FN6c step writes it with if_sb at +672, if_on is at +628 and if_cls at +676) replaces if_full / if_pids, and every NAM block the store serves steps only through the numbers of its own kind and layer class, read lock-free from the state byte of the name cache (bits 2..5), so the Full's knob no longer steps onto Lite numbers",
    "when": "NAM_IR_FILTER=1 (the builder's IR/NAM filter option, letter I)",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:527-545",
+   "source": "helix-floor/floor/stage_main.py:528-546",
    "evidence": "CODE",
    "evidence_note": "m4/ir_filter.bin"
   },
@@ -3046,7 +3059,7 @@
    "alt_group": "nam-tables-sdram-home",
    "when": "NAM_TABLES_SDRAM=1",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:372-388",
+   "source": "helix-floor/floor/stage_main.py:373-389",
    "evidence": "CODE",
    "evidence_note": "layout S6 and tests/test_floor_tables_sdram.py:46-48; the flag itself ran on the unit 2026-12-03 (FLOOR, FINDINGS.md:72) but which mix that build was is not recorded",
    "code_check": {
@@ -3067,7 +3080,7 @@
    "alt_group": "nam-tables-sdram-home",
    "when": "NAM_TABLES_SDRAM=1 NAM_PEDAL=1 NAM_LAYERS=1",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:372-388",
+   "source": "helix-floor/floor/stage_main.py:373-389",
    "evidence": "CODE",
    "evidence_note": "S6 build webSPM_1 (stage_main on s2p); not recorded on a unit",
    "code_check": {
@@ -3107,7 +3120,7 @@
    "within": "seg0-cave",
    "when": "",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:441-445",
+   "source": "helix-floor/floor/stage_main.py:442-446",
    "evidence": "CODE",
    "evidence_note": "S6 plain_0 layout (stage_main on s2)"
   },
@@ -3122,7 +3135,7 @@
    "within": "seg0-cave",
    "when": "",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:441-445",
+   "source": "helix-floor/floor/stage_main.py:442-446",
    "evidence": "CODE",
    "evidence_note": "S6 plain_0 / webSPM layouts"
   },
@@ -3137,7 +3150,7 @@
    "within": "seg0-cave",
    "when": "",
    "persist": "image",
-   "source": "helix-floor/floor/stage_main.py:244-291",
+   "source": "helix-floor/floor/stage_main.py:245-292",
    "evidence": "CODE",
    "evidence_note": "S6 plain_0 / webSPM layouts"
   },
@@ -5487,6 +5500,22 @@
    "stock_sha": "51b5a96201073b0c"
   },
   {
+   "id": "tuner-trails-entry-281474e0",
+   "space": "arm",
+   "addr": "0x281474e0",
+   "len": 8,
+   "stock": "first 8 B of the Trails-on tuner input mute 0x281474e0(ctx, dsp, 1): push {r4-r7,lr}; sub sp,#12; mov r4,r0; mov r7,r1",
+   "becomes": "ldr.w pc,[pc,#0]; .word wrapper|1 (the wrapper returns 0 for DSP 1 when the tuner opens with Trails on and path 1 feeds path 2 with no input on path 2, else replays the 8 B and rejoins at 0x281474e8)",
+   "owner": "tuner-trails",
+   "when": "NAM_TUNER_TRAILS=1 (set in every browser-builder mix and the release)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/tuner_trails.py:37-41",
+   "evidence": "FLOOR",
+   "evidence_note": "stock bytes asserted (STOCK); RAM trial on a Floor 2026-12-19: trails kept on path-1-into-path-2 presets, notes while tuning muted, stock mute with an input on path 2 (FIND tuner trails)",
+   "stock_sha": "e8434ace067b6eb5"
+  },
+  {
    "id": "ir-filter-dsp-send-veneer",
    "space": "arm",
    "addr": "0x281567b4",
@@ -5998,7 +6027,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:50, :154",
+   "source": "helix-floor/floor/stage_main.py:51, :154",
    "evidence": "STOCK",
    "evidence_note": "S3: all 5 = 0x2813520c; S7 diff",
    "stock_sha": "35077652260e58c4"
@@ -6014,7 +6043,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:50, :154",
+   "source": "helix-floor/floor/stage_main.py:51, :154",
    "evidence": "STOCK",
    "evidence_note": "S3: all 5 = 0x2813520c; S7 diff",
    "stock_sha": "35077652260e58c4"
@@ -6030,7 +6059,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:50, :154",
+   "source": "helix-floor/floor/stage_main.py:51, :154",
    "evidence": "STOCK",
    "evidence_note": "S3: all 5 = 0x2813520c; S7 diff",
    "stock_sha": "35077652260e58c4"
@@ -6046,7 +6075,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:50, :154",
+   "source": "helix-floor/floor/stage_main.py:51, :154",
    "evidence": "STOCK",
    "evidence_note": "S3: all 5 = 0x2813520c; S7 diff",
    "stock_sha": "35077652260e58c4"
@@ -6062,7 +6091,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:50, :154",
+   "source": "helix-floor/floor/stage_main.py:51, :154",
    "evidence": "STOCK",
    "evidence_note": "S3: all 5 = 0x2813520c; S7 diff",
    "stock_sha": "35077652260e58c4"
@@ -6078,7 +6107,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:51, :156",
+   "source": "helix-floor/floor/stage_main.py:52, :156",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "57663afb8d8ca761"
@@ -6094,7 +6123,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:52, :155-156",
+   "source": "helix-floor/floor/stage_main.py:53, :155-156",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "a8abde65e4ebfa80"
@@ -6110,7 +6139,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:53, :157-158",
+   "source": "helix-floor/floor/stage_main.py:54, :157-158",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "f902a21b2e42d80a"
@@ -6126,7 +6155,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:53, :157-158",
+   "source": "helix-floor/floor/stage_main.py:54, :157-158",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "4f3b33e4db97753d"
@@ -6142,7 +6171,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:53, :157-158",
+   "source": "helix-floor/floor/stage_main.py:54, :157-158",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "4f3b33e4db97753d"
@@ -6158,7 +6187,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:54",
+   "source": "helix-floor/floor/stage_main.py:55",
    "evidence": "STOCK",
    "evidence_note": "S3 (read, no value assert); S7 diff",
    "stock_sha": "d4c7ea3c1bc82572"
@@ -6174,7 +6203,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:54, :183-184",
+   "source": "helix-floor/floor/stage_main.py:55, :183-184",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "2845911c9bc77861"
@@ -6190,7 +6219,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:55, :208",
+   "source": "helix-floor/floor/stage_main.py:56, :208",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff; read only, no assert",
    "stock_sha": "dc452ee23c073a73"
@@ -6206,7 +6235,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:55, :208",
+   "source": "helix-floor/floor/stage_main.py:56, :208",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff; read only, no assert",
    "stock_sha": "0eacba1cc72a2312"
@@ -6222,7 +6251,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:55, :208",
+   "source": "helix-floor/floor/stage_main.py:56, :208",
    "evidence": "STOCK",
    "evidence_note": "S3; S7 diff",
    "stock_sha": "df3f619804a92fdb"
@@ -6238,7 +6267,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:55",
+   "source": "helix-floor/floor/stage_main.py:56",
    "evidence": "CODE",
    "evidence_note": "S7 diff only (no stock value assert)",
    "stock_sha": "3c3351dc1dedcd62"
@@ -6254,7 +6283,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:55",
+   "source": "helix-floor/floor/stage_main.py:56",
    "evidence": "CODE",
    "evidence_note": "S7 diff only (no stock value assert)",
    "stock_sha": "3c3351dc1dedcd62"
@@ -6270,7 +6299,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": false,
-   "source": "helix-floor/floor/stage_main.py:55",
+   "source": "helix-floor/floor/stage_main.py:56",
    "evidence": "CODE",
    "evidence_note": "S7 diff only (no stock value assert)",
    "stock_sha": "df3f619804a92fdb"
@@ -6286,7 +6315,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:56, :250",
+   "source": "helix-floor/floor/stage_main.py:57, :250",
    "evidence": "STOCK",
    "evidence_note": "S3 (cat 12 = 2); S7 diff; asserted < 4",
    "stock_sha": "26b25d457597a7b0"
@@ -6302,7 +6331,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_main.py:56, :253",
+   "source": "helix-floor/floor/stage_main.py:57, :253",
    "evidence": "CODE",
    "evidence_note": "S7 diff; asserted all zero",
    "stock_sha": "659d36ca563ba462"
@@ -6318,7 +6347,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/arm_guards.py:5-8, 33; helix-floor/floor/stage_main.py:629",
+   "source": "helix-floor/floor/arm_guards.py:5-8, 33; helix-floor/floor/stage_main.py:641",
    "evidence": "EMU",
    "evidence_note": "site STOCK (S3); behaviour EMU test_arm_guards; only the first 4 B are asserted",
    "stock_sha": "9fbaf819e7cfcc7d"
@@ -6350,7 +6379,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/ir_title.py:37, 214; helix-floor/floor/stage_main.py:636",
+   "source": "helix-floor/floor/ir_title.py:37, 214; helix-floor/floor/stage_main.py:648",
    "evidence": "EMU",
    "evidence_note": "site STOCK (S3); EMU test_ir_title; all 8 B asserted",
    "stock_sha": "500cbe6c53529c63"
@@ -6366,7 +6395,7 @@
    "when": "",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/ir_title.py:33; helix-floor/floor/stage_main.py:634-635",
+   "source": "helix-floor/floor/ir_title.py:33; helix-floor/floor/stage_main.py:646-647",
    "evidence": "EMU",
    "evidence_note": "site STOCK (S3); EMU test_ir_title",
    "stock_sha": "b81e9403414f2d6e"
@@ -11193,7 +11222,8 @@
    "what": "pointer to the DSP model; blocks at m + i*0x54 + 0x14 (handle); nodes at *(m+0x5060) + h*4 + 0x24; node +5 = 1 active, +0x44 cost",
    "used_by": [
     "dsp-meter",
-    "look-a"
+    "look-a",
+    "tuner-trails"
    ],
    "source": "helix-floor/floor/m4/look_header.c:47-48,397-417",
    "evidence": "CODE",
@@ -12430,7 +12460,7 @@
    "used_by": [
     "nam-core"
    ],
-   "source": "helix-floor/floor/stage_main.py:191",
+   "source": "helix-floor/floor/stage_main.py:192",
    "evidence": "STOCK",
    "also_called": [
     "table1_models"
@@ -12444,7 +12474,7 @@
    "used_by": [
     "nam-core"
    ],
-   "source": "helix-floor/floor/stage_main.py:221",
+   "source": "helix-floor/floor/stage_main.py:222",
    "evidence": "STOCK",
    "also_called": [
     "table2_models"
@@ -12502,7 +12532,7 @@
    "used_by": [
     "nam-core"
    ],
-   "source": "helix-floor/floor/stage_main.py:265-266, 286-288",
+   "source": "helix-floor/floor/stage_main.py:266-267, 287-289",
    "evidence": "STOCK"
   },
   {
@@ -13735,6 +13765,42 @@
     "bridge-port"
    ],
    "source": "helix-floor/floor/bridge_port.py; helix-floor/docs/BRIDGE_PORT.md (The reply lock)",
+   "evidence": "STOCK"
+  },
+  {
+   "addr": "0x281474e0",
+   "name": "TUNER_MUTE_TRAILS",
+   "kind": "function",
+   "signature": "(ctx, dsp, 1) -> int",
+   "what": "mutes one DSP's input and lets its blocks ring out (the tuner calls it for both DSPs whatever Trails is; six other callers)",
+   "used_by": [
+    "tuner-trails"
+   ],
+   "source": "helix-floor/floor/tuner_trails.py:4-9",
+   "evidence": "STOCK"
+  },
+  {
+   "addr": "0x28147590",
+   "name": "TUNER_MUTE_ALL",
+   "kind": "function",
+   "signature": "(ctx, dsp, 1) -> int",
+   "what": "the tuner's extra mute of one DSP with Trails off, after 0x281474e0 (same shape, the other DSP parameter)",
+   "used_by": [
+    "tuner-trails"
+   ],
+   "source": "helix-floor/floor/tuner_trails.py:4-9",
+   "evidence": "STOCK"
+  },
+  {
+   "addr": "0x280dfd30",
+   "name": "TUNER_OPEN_TRAILS_READ",
+   "kind": "code",
+   "signature": "-",
+   "what": "the tuner's open: reads setting 133 (Trails) into [sp,#8] (value word [sp,#0xc]), then for DSP 0 and 1 always calls 0x281474e0 (0x280dfd3e, returns to 0x280dfd42) and, with Trails off, also 0x28147590 (0x280dfe2a)",
+   "used_by": [
+    "tuner-trails"
+   ],
+   "source": "helix-floor/floor/tuner_trails.py:39",
    "evidence": "STOCK"
   }
  ],
@@ -18526,7 +18592,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:73",
+   "read_at": "helix-floor/floor/stage_main.py:74",
    "offline_evidence": "tests/test_floor_tables_sdram.py",
    "floor_evidence": "3250 installed 2026-11-12 (FINDINGS.md:881); 0x4f [380,3250] on the test Floor 2026-11-28"
   },
@@ -18578,13 +18644,24 @@
    "floor_evidence": "FOCUS20_CLKSTOP installed 2026-11-15 (FINDINGS.md:995)"
   },
   {
+   "name": "NAM_TUNER_TRAILS",
+   "default": "off (builder and release on)",
+   "what": "Tuner Trails also when path 1 feeds path 2 (stock cuts them there)",
+   "needs": [],
+   "excludes": [],
+   "group": "everyday",
+   "read_at": "helix-floor/floor/tuner_trails.py:35",
+   "offline_evidence": "test_tuner_trails.py",
+   "floor_evidence": "RAM trial 2026-12-19 of the first, 92-byte wrapper (FINDINGS.md tuner trails); not installed yet"
+  },
+  {
    "name": "NAM_DSP_OPT",
    "default": "off on PC; builder runs the stage for every mix",
    "what": "nocaseguy's DSP rewrites (24 groups) in Entry 2",
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1147",
+   "read_at": "helix-floor/floor/build_floor2.py:1149",
    "offline_evidence": "test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults)",
    "floor_evidence": "24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08"
   },
@@ -18606,7 +18683,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1158",
+   "read_at": "helix-floor/floor/build_floor2.py:1160",
    "offline_evidence": "test_stage_splash.py",
    "floor_evidence": "boot screen on the test Floor 2026-11-27 (git 09c84fe)"
   },
@@ -18636,9 +18713,9 @@
    ],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:100",
+   "read_at": "helix-floor/floor/stage_main.py:101",
    "offline_evidence": "",
-   "floor_evidence": "measured 2026-11-18 (stage_main.py:97-98)"
+   "floor_evidence": "measured 2026-11-18 (stage_main.py:98-99)"
   },
   {
    "name": "NAM_LAYERS",
@@ -18652,7 +18729,7 @@
     "NAM_555"
    ],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:111",
+   "read_at": "helix-floor/floor/stage_main.py:112",
    "offline_evidence": "test_nam_layers.py",
    "floor_evidence": "39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor"
   },
@@ -18665,7 +18742,7 @@
    ],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:112",
+   "read_at": "helix-floor/floor/stage_main.py:113",
    "offline_evidence": "",
    "floor_evidence": "measured with meter image 88762000; c4cdd52b flashed 2026-11-29"
   },
@@ -18678,7 +18755,7 @@
    ],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:113",
+   "read_at": "helix-floor/floor/stage_main.py:114",
    "offline_evidence": "",
    "floor_evidence": "as NAM_LITE16_COST"
   },
@@ -18726,7 +18803,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:895",
+   "read_at": "helix-floor/floor/stage_main.py:921",
    "offline_evidence": "test_draft_names.py; tests/test_floor_tables_sdram.py",
    "floor_evidence": "PAIR_NAMES 2026-11-11 (FINDINGS.md:857); c4cdd52b on the test Floor 2026-11-29"
   },
@@ -18750,7 +18827,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/stage_main.py:66",
+   "read_at": "helix-floor/floor/stage_main.py:67",
    "offline_evidence": "tests/test_floor_tables_sdram.py",
    "floor_evidence": "checked on the unit 2026-12-03, without Look A (git c204993)"
   },
@@ -18761,7 +18838,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1142",
+   "read_at": "helix-floor/floor/build_floor2.py:1144",
    "offline_evidence": "",
    "floor_evidence": "FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27"
   },
@@ -18774,7 +18851,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1149",
+   "read_at": "helix-floor/floor/build_floor2.py:1151",
    "offline_evidence": "",
    "floor_evidence": "44 in FOCUS26/27"
   },
@@ -18922,7 +18999,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_main.py:425",
+   "read_at": "helix-floor/floor/stage_main.py:426",
    "offline_evidence": "",
    "floor_evidence": "catalog titles broken, removed 2026-11-11 (FINDINGS.md:857)"
   },
@@ -18951,9 +19028,9 @@
     "NAM_IR_FILTER"
    ],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_main.py:118",
+   "read_at": "helix-floor/floor/stage_main.py:119",
    "offline_evidence": "",
-   "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:120-121); amp/fx no record"
+   "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:121-122); amp/fx no record"
   },
   {
    "name": "NAM_555_VARIANT",
@@ -18964,9 +19041,9 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_main.py:124",
+   "read_at": "helix-floor/floor/stage_main.py:125",
    "offline_evidence": "",
-   "floor_evidence": "hybrid failed (stage_main.py:120-121)"
+   "floor_evidence": "hybrid failed (stage_main.py:121-122)"
   },
   {
    "name": "NAM_MIRROR_SPY",
@@ -18990,10 +19067,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1149-1151",
+   "read_at": "helix-floor/floor/build_floor2.py:1151-1153",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1149-1151"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1151-1153"
   },
   {
    "name": "NAM_DSP_OPT_WITHOUT",
@@ -19004,10 +19081,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1149-1151",
+   "read_at": "helix-floor/floor/build_floor2.py:1151-1153",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1149-1151"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1151-1153"
   },
   {
    "name": "NAM_MAX_STEADY",
@@ -19085,7 +19162,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1036",
+   "read_at": "helix-floor/floor/build_floor2.py:1038",
    "offline_evidence": "",
    "floor_evidence": "meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19097,7 +19174,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:953",
+   "read_at": "helix-floor/floor/build_floor2.py:955",
    "offline_evidence": "fn_meter_proof.py (simulator: same work, exact frames, window = release + 4)",
    "floor_evidence": "",
    "set_by": "build_floor2.py --meter with F sets it for the images stages (images_stage_env); read in fn6_relink.py and fn6b_f0l.py"
@@ -19109,7 +19186,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1035",
+   "read_at": "helix-floor/floor/build_floor2.py:1037",
    "offline_evidence": "",
    "floor_evidence": "diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19121,7 +19198,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1037",
+   "read_at": "helix-floor/floor/build_floor2.py:1039",
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19133,7 +19210,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1038",
+   "read_at": "helix-floor/floor/build_floor2.py:1040",
    "offline_evidence": "",
    "floor_evidence": "PROFILE PAIR 2026-11-11 (FINDINGS.md:826)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19145,7 +19222,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1039",
+   "read_at": "helix-floor/floor/build_floor2.py:1041",
    "offline_evidence": "",
    "floor_evidence": "PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19157,7 +19234,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1040",
+   "read_at": "helix-floor/floor/build_floor2.py:1042",
    "offline_evidence": "",
    "floor_evidence": "2026-11-10 (FINDINGS.md:801)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19169,7 +19246,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1041",
+   "read_at": "helix-floor/floor/build_floor2.py:1043",
    "offline_evidence": "",
    "floor_evidence": "CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19181,9 +19258,9 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:1021",
+   "read_at": "helix-floor/floor/build_floor2.py:1023",
    "offline_evidence": "",
-   "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:120-121)",
+   "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:121-122)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
   },
   {
@@ -19195,7 +19272,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1154",
+   "read_at": "helix-floor/floor/build_floor2.py:1156",
    "offline_evidence": "test_fn_release.py (test_store_dsp_opt)",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19540,7 +19617,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_main.py:77",
+   "read_at": "helix-floor/floor/stage_main.py:78",
    "offline_evidence": "test_fn6c_main.py, test_fn_release.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor"
   },
@@ -19690,7 +19767,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_main.py:137 (without NAM Full); helix-floor/floor/stage_full.py:471",
+   "read_at": "helix-floor/floor/stage_main.py:138 (without NAM Full); helix-floor/floor/stage_full.py:471",
    "offline_evidence": "test_store_cmd.py, test_store_tick.py, tests/test_floor_store_builds.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor",
    "set_by": "read as env.get(k) over stage_full.FN6C_SWITCHES at stage_full.py:471 (NAM Full) and nam_store.switches"
@@ -19906,7 +19983,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1030",
+   "read_at": "helix-floor/floor/build_floor2.py:1032",
    "offline_evidence": "test_fn_release.py",
    "floor_evidence": ""
   },
@@ -19917,7 +19994,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:937",
+   "read_at": "helix-floor/floor/build_floor2.py:939",
    "offline_evidence": "test_stage_metro.py, test_metro_core.py, test_metro_boot.py",
    "floor_evidence": "ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and Click To, a power cut, HX Edit backup and restore, and Restore Global Settings)",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); METRONOME=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"METRONOME\") in build_floor2.py, stage_full.py, stage_main.py and metro_settings.py"
@@ -19957,7 +20034,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:906",
+   "read_at": "helix-floor/floor/build_floor2.py:908",
    "offline_evidence": "test_stage_browse.py, test_browse_boot.py, test_browse_core.py, test_browse_presets.py, test_browse_draw.py, tests/test_floor_settings_browse.py",
    "floor_evidence": "none",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); BROWSE=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"BROWSE\") in build_floor2.py, browse_settings.py (wanted, which the stages ask)"
@@ -20015,7 +20092,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1168",
+   "read_at": "helix-floor/floor/build_floor2.py:1170",
    "offline_evidence": "test_amp_list.py, test_amp_list_live.py, test_nam_rail.py",
    "floor_evidence": "the kinds, tab filter and same-type pick on a Floor with NAM_VIOLET (2026-12-17/18, image c2eff10d)",
    "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
@@ -20038,7 +20115,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1184",
+   "read_at": "helix-floor/floor/build_floor2.py:1186",
    "offline_evidence": "test_full_note.py",
    "floor_evidence": "none yet",
    "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
@@ -20050,7 +20127,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1167",
+   "read_at": "helix-floor/floor/build_floor2.py:1169",
    "offline_evidence": "test_nam_violet.py, test_nam_rail.py",
    "floor_evidence": "on a Floor 2026-12-17 (image eb75e2d1) and with the tab filter 2026-12-18 (c2eff10d)",
    "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
@@ -20062,7 +20139,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1192",
+   "read_at": "helix-floor/floor/build_floor2.py:1194",
    "offline_evidence": "test_version_knob.py",
    "floor_evidence": "none yet",
    "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
@@ -20114,7 +20191,7 @@
    "order": 1,
    "script": "build_floor2.py flag gates",
    "entry_changed": [],
-   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:943-948)",
+   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:945-950)",
    "self_checks": "sys.exit",
    "in_builder": false
   },
@@ -20167,7 +20244,7 @@
     0
    ],
    "what": "Seg0 cave: guards, Tables 1/2, browser lists, optional modules (mirror, meter, clk stop, info, IR filter, Focus View, names, TABLES_SDRAM); writes live.json",
-   "self_checks": "verify() read-back (stage_main.py:740-850); stock bytes at hooked sites; Entry 1 stock (stage_main.py:913)",
+   "self_checks": "verify() read-back (stage_main.py:765-878); stock bytes at hooked sites; Entry 1 stock (stage_main.py:939)",
    "in_builder": true
   },
   {
@@ -20546,62 +20623,62 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "a3bcb4f5bab9d5a6e8e2d03ef41b3ecd",
+   "reference_md5": "359efba80b8fadbfc9c8f522477b0ae1",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "fd73c5eb8574739cdadb075a2ff761f7",
+   "reference_md5": "3db1476deeb6fd6e90d792fee6ab10f6",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "9bdbf2a82f59eb5db1c6597a6b78fa9f",
+   "reference_md5": "3f02d6c01cdf02b54669bd0e33e9373f",
    "tested_mark": false
   },
   {
    "mix": "C",
-   "reference_md5": "c8e937b9c4c7adc0150bbcda2db288f0",
+   "reference_md5": "108ea26bc8a1b76c5828eec0fd478117",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "50d5ca55c58f41b6ce156d734c08ae7b",
+   "reference_md5": "6c47adcf9113b0681ff57563156739c9",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "d3ae7754bec7837dcc6a5deaac852462",
+   "reference_md5": "69cc5892d25a213dafb370c1a771af39",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "021da50dc5b349fa9cc16892c4b817ab",
+   "reference_md5": "b6e0a8914485ac4979e16be7c81450ac",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "7a9ce974d3fa857f30f3c3ed0a0512f5",
+   "reference_md5": "e01d4c0cb6e37c6f3eec2f7d1ca323cd",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "e0f72579843663f8c05467c2a4105ce4",
+   "reference_md5": "e8ebaa420a6dc3424a2ee3c7a1eeb67c",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "a29d4718a7488c74360a7519f782d369",
+   "reference_md5": "cc64e7938fe65806a1065e7c69d3cb00",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "694245d67daa9a6a700a07c051e439c4",
+   "reference_md5": "80c3632f058175b163a112889d46fd08",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "3e53917ab09ac8cb4a0e5db0e5951472",
+   "reference_md5": "036aa53e0e3ddcb61034cbe12e514c47",
    "tested_mark": false
   }
  ],
@@ -20682,13 +20759,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
      [
       "0x10000000",
-      "0x1f820"
+      "0x1f884"
      ],
      [
       "0x10088a30",
@@ -20750,6 +20828,11 @@
       "end": "0x1001f820"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001f820",
+      "end": "0x1001f884"
+     },
+     {
       "module": "clk-stop",
       "start": "0x1008ba38",
       "end": "0x1008bae8"
@@ -20760,7 +20843,7 @@
       "end": "0x2800e810"
      }
     ],
-    "cave_free": 2016,
+    "cave_free": 1916,
     "before_look_a": 4632,
     "look_a_fits": true,
     "hole_free": 40748,
@@ -20785,13 +20868,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
      [
       "0x10000000",
-      "0x1f454"
+      "0x1f4b8"
      ],
      [
       "0x10088a30",
@@ -20848,6 +20932,11 @@
       "end": "0x1001f454"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001f454",
+      "end": "0x1001f4b8"
+     },
+     {
       "module": "clk-stop",
       "start": "0x1008ba38",
       "end": "0x1008bae8"
@@ -20863,7 +20952,7 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 2988,
+    "cave_free": 2888,
     "before_look_a": 3060,
     "look_a_fits": true,
     "hole_free": 41324,
@@ -20889,7 +20978,8 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
@@ -20899,7 +20989,7 @@
      ],
      [
       "0x10088a30",
-      "0x3b14"
+      "0x3b78"
      ],
      [
       "0x28000000",
@@ -20977,13 +21067,18 @@
       "end": "0x1008c544"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c544",
+      "end": "0x1008c5a8"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1980,
+    "before_look_a": 1880,
     "look_a_fits": true,
     "hole_free": 37692,
     "note": "builder: DSP meter + Focus View"
@@ -21010,13 +21105,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21083,6 +21179,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -21103,7 +21204,7 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38268,
@@ -21132,13 +21233,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21205,6 +21307,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -21225,7 +21332,7 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38268,
@@ -21251,7 +21358,8 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
@@ -21261,7 +21369,7 @@
      ],
      [
       "0x10088a30",
-      "0x3b14"
+      "0x3b78"
      ],
      [
       "0x28000000",
@@ -21339,13 +21447,18 @@
       "end": "0x1008c544"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c544",
+      "end": "0x1008c5a8"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1980,
+    "before_look_a": 1880,
     "look_a_fits": true,
     "hole_free": 37692,
     "segments_with_look_a": [
@@ -21391,13 +21504,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21464,6 +21578,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -21484,14 +21603,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38268,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21525,13 +21644,14 @@
      "NAM_FOCUS_VIEW": "1",
      "NAM_EMMC_ART": "1",
      "NAM_NAMES": "real_names.csv",
-     "NAM_TABLES_SDRAM": "1"
+     "NAM_TABLES_SDRAM": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21568,6 +21688,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -21598,14 +21723,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "seg1_end_below_reserve": "0x1008cb68",
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21643,7 +21768,8 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
@@ -21653,7 +21779,7 @@
      ],
      [
       "0x10088a30",
-      "0x3b14"
+      "0x3b78"
      ],
      [
       "0x28000000",
@@ -21736,13 +21862,18 @@
       "end": "0x1008c544"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c544",
+      "end": "0x1008c5a8"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1980,
+    "before_look_a": 1880,
     "look_a_fits": true,
     "hole_free": 37628,
     "segments_with_look_a": [
@@ -21789,13 +21920,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21867,6 +21999,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -21887,14 +22024,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38204,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -21934,13 +22071,14 @@
      "NAM_STORE_LITE": "1",
      "NAM_STORE_TITLE": "1",
      "NAM_LITE_POOL": "1",
-     "NAM_RELEASE": "1"
+     "NAM_RELEASE": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -22012,6 +22150,11 @@
       "end": "0x1001fc48"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fc48",
+      "end": "0x1001fcac"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -22032,14 +22175,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 952,
+    "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38204,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fc48"
+      "0x1fcac"
      ],
      [
       "0x10088a30",
@@ -22078,7 +22221,8 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
@@ -22088,7 +22232,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c38"
+      "0x3c9c"
      ],
      [
       "0x28000000",
@@ -22171,13 +22315,18 @@
       "end": "0x1008c668"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c668",
+      "end": "0x1008c6cc"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1688,
+    "before_look_a": 1588,
     "look_a_fits": true,
     "hole_free": 37692,
     "note": "builder: meter + live look"
@@ -22206,13 +22355,14 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": false,
     "segments": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22284,6 +22434,11 @@
       "end": "0x1001fd6c"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fd6c",
+      "end": "0x1001fdd0"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -22304,7 +22459,7 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 660,
+    "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38268,
@@ -22332,7 +22487,8 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
@@ -22342,7 +22498,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c38"
+      "0x3c9c"
      ],
      [
       "0x28000000",
@@ -22425,13 +22581,18 @@
       "end": "0x1008c668"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c668",
+      "end": "0x1008c6cc"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1688,
+    "before_look_a": 1588,
     "look_a_fits": true,
     "hole_free": 37692,
     "segments_with_look_a": [
@@ -22479,13 +22640,14 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22557,6 +22719,11 @@
       "end": "0x1001fd6c"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fd6c",
+      "end": "0x1001fdd0"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -22577,14 +22744,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 660,
+    "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38268,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22620,13 +22787,14 @@
      "NAM_NAMES": "real_names.csv",
      "NAM_TABLES_SDRAM": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22668,6 +22836,11 @@
       "end": "0x1001fd6c"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fd6c",
+      "end": "0x1001fdd0"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -22698,14 +22871,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 660,
+    "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
     "seg1_end_below_reserve": "0x1008cb68",
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22745,7 +22918,8 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
@@ -22755,7 +22929,7 @@
      ],
      [
       "0x10088a30",
-      "0x3c38"
+      "0x3c9c"
      ],
      [
       "0x28000000",
@@ -22843,13 +23017,18 @@
       "end": "0x1008c668"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1008c668",
+      "end": "0x1008c6cc"
+     },
+     {
       "module": "model-tables",
       "start": "0x28001000",
       "end": "0x2800e810"
      }
     ],
     "cave_free": 16,
-    "before_look_a": 1688,
+    "before_look_a": 1588,
     "look_a_fits": true,
     "hole_free": 37628,
     "segments_with_look_a": [
@@ -22898,13 +23077,14 @@
      "NAM_LITE_POOL": "1",
      "NAM_RELEASE": "1",
      "NAM_BRIDGE_PORT": "1",
-     "NAM_BLOCK_LOOK": "1"
+     "NAM_BLOCK_LOOK": "1",
+     "NAM_TUNER_TRAILS": "1"
     },
     "look_a": true,
     "segments": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
@@ -22981,6 +23161,11 @@
       "end": "0x1001fd6c"
      },
      {
+      "module": "tuner-trails",
+      "start": "0x1001fd6c",
+      "end": "0x1001fdd0"
+     },
+     {
       "module": "focus-view-reader",
       "start": "0x1008ba38",
       "end": "0x1008c494"
@@ -23001,14 +23186,14 @@
       "end": "0x2800ea68"
      }
     ],
-    "cave_free": 660,
+    "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
     "hole_free": 38204,
     "segments_with_look_a": [
      [
       "0x10000000",
-      "0x1fd6c"
+      "0x1fdd0"
      ],
      [
       "0x10088a30",
