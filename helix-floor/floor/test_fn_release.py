@@ -50,7 +50,7 @@ same-length fills without NAM_FN_OVERLAY, and come from the overlay folder with 
 - test_diag_does_not_change_bytes: that build (NAM_DIAG=1: no simulator check) and the CLI release build (NAM_DIAG
   unset: image L's KernelCheck runs, its log says PASS) give the same .hxf MD5.
 - test_two_builds_one_process: in that same process after it, a Lite-only build (the web builder's stage sequence of
-  the store mix with no other option, C, without the metronome) == MAIN_LITE_MD5, then the --full build again ==
+  the store mix with no other option, C, without the metronome and browsing settings) == MAIN_LITE_MD5, then the --full build again ==
   RELEASE_S4_MD5 and the first .hxf: no module state, environment or stream left over in either direction.
 - test_worker_mix_no_subprocess: then, in that same process, the web builder's NAM Full build (build_floor2.py --mix
   WORKER_MIX): no process start, and the .hxf is the worker's REFERENCE for that mix.
@@ -218,7 +218,7 @@ POST_S4_KNOWN = None
 
 def base_env():
     """This process's environment without NAM_* and FN6* (NAM_FULL_A2 too: the release's blank table)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "FN6", "METRO")) and k != JOBS_ENV}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "FN6", "METRO", "BROWSE")) and k != JOBS_ENV}
     env["PYTHONUTF8"] = "1"
     return env
 
@@ -1268,8 +1268,8 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's store mix with no other option, without the metronome
-                                                     # (METRONOME=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
+MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's store mix with no other option, without the metronome and
+                                                     # browsing settings (METRONOME=0 BROWSE=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
 # "WORKER <json>": per build its error, the process starts attempted, s4 / .hxf MD5s, the simulator line, wall time and
@@ -1386,13 +1386,13 @@ print("WORKER " + json.dumps(res))
 
 
 def worker_env():
-    """floor-worker.js's BASE_ENV with its store toggle, without the metronome (which only a --mix build can have): the
-    Lite builds' environment, the mix C with METRONOME=0."""
+    """floor-worker.js's BASE_ENV with its store toggle, without the metronome and browsing settings (which only a --mix
+    build can have): the Lite builds' environment, the mix C with METRONOME=0 and BROWSE=0."""
     src = open(os.path.join(WORKTREE, "floor-web", "floor-worker.js"), encoding="utf-8").read()
     body = re.search(r"var BASE_ENV = \{(.*?)\};", src, re.S)[1]
     store = re.search(r"var TOGGLE_ENV = \{.*?\n  store: \{([^}]*)\}", src, re.S)[1]
     env = dict(re.findall(r'(\w+): "([^"]*)"', body) + re.findall(r'(\w+): "([^"]*)"', store))
-    assert env.pop("METRONOME") == "1"
+    assert env.pop("METRONOME") == env.pop("BROWSE") == "1"
     return env
 
 

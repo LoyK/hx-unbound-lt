@@ -662,6 +662,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · · `arm-sdram-tables` | `0x28001000..0x28010a68` | 62 KB | nam-core | NAM_TABLES_SDRAM=1 | Table 1, Table 2 and relocated browser lists (55,912 B with NAM Pedal and Lite models; 55,312 B without) placed in the unused Entry 2 copy instead of the seg0 cave. | Floor |
 | · · · · · `nam-tables-sdram-home-4models` | `0x28001000..0x2800ea68` | 54 KB | nam-core | NAM_TABLES_SDRAM=1 NAM_PEDAL=1 NAM_LAYERS=1 | NAM_TABLES_SDRAM=1 with NAM_PEDAL=1 NAM_LAYERS=1 (4 models): Table 1 0x28001000, Table 2 0x280036c4, lists 0x2800c4e8 / 0x2800d748 / folder 0x2800e9a8 (192 B); cave hole … | code |
 | · · · · · · `nam-tables-sdram-home-plain` | `0x28001000..0x2800e810` | 54 KB | nam-core | NAM_TABLES_SDRAM=1 | NAM_TABLES_SDRAM=1, one-model (plain) mix: Table 1 0x28001000, Table 2 0x280036a0, lists 0x2800c440 / 0x2800d610 / folder 0x2800e7e0, copied from the cave (whose 55,312 … | code |
+| · · · · `browse-module` | `0x28050000..0x28060000` | 64 KB | browse | BROWSE=1 (every --mix and web build) | Browsing settings' module (m4/browse*.c, one compile: a head word, the marks the drawing code reads at +0x10, code, then its variables, which are in the image's bytes as … | emulator |
 | · · · · `bridge-port` | `0x28078000..0x2807a800` | 10 KB | bridge-port | NAM_BRIDGE_PORT=1 | NAM_BRIDGE_PORT's module: bp_init and the reply lock's code (632 B) at 0x28078000, then its data, zeros in the image: the service-table copy (+0x400), service 0's buffer … | emulator |
 | · · `stock-sdram-code` | `0x2807bdc0..0x28156d20` | 875 KB | stock |  | Main M4 code, rodata and veneers (rest of seg2). | stock |
 | · · · `stock-settings-long-labels` | `0x28097c58..0x28098acb` | 3,699 B | stock |  | Long setting labels, 27 bytes x IDs 0..0x88 (end computed) | code |
@@ -888,6 +889,8 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x28083618` | 24 | settings | cell positions u32[6] (x) | positions for the 4x2 grid | build | code | hash |
 | `0x28083630` | 24 | settings | cell positions u32[6] (icon y) | positions for the 4x2 grid | build | code | hash |
 | `0x28083648` | 24 | settings | cell positions u32[6] (label y) | positions for the 4x2 grid | build | code | hash |
+| `0x28089ee0` | 4 | browse | `bl 0x28156980` | bl br_chain_before: the render task, before a frame's paints: the last frame's highlight is taken back | build | emulator | hash |
+| `0x28089f32` | 4 | browse | `bl 0x281569b0` | bl br_chain_after: the render task, after the paints: draws the chain's highlight | build | emulator | hash |
 | `0x2808b668` | 8 | dsp-meter | UI event post (event*): calls every listener of the event's class under list mutex 0x28175a08 | trampoline to dm_event (Focus View Home toggle). ALTERNATIVE to screen-mirror-spy-event-post at the same site: both assert stock bytes here, so a build with both stops … | build | Floor | hash |
 | `0x2808b668` | 8 | screen-mirror | UI event post (event*) | ldr.w pc,...; fm_spy (logs events to the spy ring, then the stock post). ALTERNATIVE to dsp-meter-event-post (Focus View): the spy trampoline is written first and … | build | Floor | hash |
 | `0x2808b668` | 8 | metronome | UI event post (event*): calls every listener of the event's class under list mutex 0x28175a08 | ldr.w pc, [pc, #-0]; .word thunk: a 32-B replay of the post's first 8 bytes in the metronome module's tail, which goes on at 0x2808b670. | build | emulator | hash |
@@ -912,13 +915,51 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x28090c28` | 12 | clk-stop | 12-B window in clock-stop listener B (0x28090b08): [movs r1][bl 0x2813ae68][ldrb r3,[r4]][cmp r3,#4][bne ...] | ldr.w pc,[pc,#4]; nop; nop; .word wrapB\|1 (wrapper brackets the tempo revert with 0x28148154 like tap tempo) | build | Floor | hash |
 | `0x28090c3c` | 12 | live-tools | tempo-send call sequence (bl ...; ldrb/cmp/bne) | ldr.w pc to clk_fix W2 | runtime | code | hash |
 | `0x28090c3c` | 12 | clk-stop | 12-B window in clock-stop listener B (0x28090b08): [movs r1][bl 0x2813ae68][ldrb r3,[r4]][cmp r3,#4][bne ...] | keeps the first 2 B (movs r1,#imm), then ldr.w pc,[pc,#4]; nop; .word wrapB\|1 (wrapper brackets the tempo revert with 0x28148154 like tap tempo) | build | Floor | hash |
+| `0x28091bf2` | 4 | browse | `bl 0x28156b00` | bl br_home_press: the preset knob's press, which opens the list: a press that loads what waits opens nothing | build | emulator | hash |
+| `0x28091f96` | 4 | browse | `bl 0x28139a24` | bl br_wheel_byte_in: the step reads the block's input: the waiting one while a model waits | build | emulator | hash |
+| `0x28092000` | 4 | browse | `bl 0x280d1ae4` | bl br_wheel_full: the step asks whether the block fits: answered for the waiting model | build | emulator | hash |
+| `0x28092010` | 4 | browse | `bl 0x280b2a38` | bl br_wheel_favorite_of: the step reads the favorite: the waiting one | build | emulator | hash |
+| `0x280920c8` | 4 | browse | `bl 0x280d1ae4` | bl br_wheel_full: the step asks whether the block fits: answered for the waiting model | build | emulator | hash |
+| `0x280920da` | 4 | browse | `bl 0x280b2a38` | bl br_wheel_favorite_of: the step reads the favorite: the waiting one | build | emulator | hash |
+| `0x28092170` | 4 | browse | `bl 0x28139bb0` | bl br_wheel_byte_out: the step reads the block's output: likewise | build | emulator | hash |
+| `0x280921ca` | 4 | browse | `bl 0x28139c4c` | bl br_wheel_set_output: the step loads an output: noted to wait instead | build | emulator | hash |
+| `0x28092202` | 4 | browse | `bl 0x28148ccc` | bl br_wheel_desc_of: the step reads the block's description: the waiting one | build | emulator | hash |
+| `0x28092216` | 4 | browse | `bl 0x281392f4` | bl br_wheel_clear: the step clears the block: noted | build | emulator | hash |
+| `0x2809223c` | 4 | browse | `bl 0x281043ec` | bl br_wheel_select: the select call that ends a load: the half is noted | build | emulator | hash |
+| `0x28092264` | 4 | browse | `bl 0x28148a8c` | bl br_wheel_assign: the step assigns a model: noted to wait instead | build | emulator | hash |
+| `0x2809226e` | 4 | browse | `bl 0x281043ec` | bl br_wheel_select: the select call that ends a load: the half is noted | build | emulator | hash |
+| `0x280922b6` | 4 | browse | `bl 0x28139bb0` | bl br_wheel_byte_out: the step reads the block's output: likewise | build | emulator | hash |
+| `0x28092316` | 4 | browse | `bl 0x28139a24` | bl br_wheel_byte_in: the step reads the block's input: the waiting one while a model waits | build | emulator | hash |
+| `0x28092362` | 4 | browse | `bl 0x28139ac0` | bl br_wheel_set_input: the step loads an input: noted to wait instead | build | emulator | hash |
+| `0x28092376` | 4 | browse | `bl 0x28147e94` | bl br_wheel_place_looper: the step places a looper: skipped | build | emulator | hash |
+| `0x28092382` | 4 | browse | `bl 0x28138c80` | bl br_wheel_mark: the step marks a favorite: noted | build | emulator | hash |
+| `0x2809238a` | 4 | browse | `bl 0x281043ec` | bl br_wheel_select: the select call that ends a load: the half is noted | build | emulator | hash |
+| `0x280923a2` | 4 | browse | `bl 0x28139f28` | bl br_wheel_split_of: the step reads the split's type: likewise | build | emulator | hash |
+| `0x280923d4` | 4 | browse | `bl 0x28139f28` | bl br_wheel_split_of: the step reads the split's type: likewise | build | emulator | hash |
+| `0x280923fa` | 4 | browse | `bl 0x28139f94` | bl br_wheel_set_split: the step loads a split type: noted to wait instead | build | emulator | hash |
+| `0x28092414` | 4 | browse | `bl 0x2813a134` | bl br_wheel_split_on: the step turns the split on: skipped while the model waits | build | emulator | hash |
+| `0x28092466` | 4 | browse | `bl 0x280bd660` | bl br_wheel_unassign_switch: the step clears switch assignments: skipped | build | emulator | hash |
+| `0x2809246e` | 4 | browse | `bl 0x280a94b4` | bl br_wheel_unassign: the step clears controller assignments: skipped | build | emulator | hash |
+| `0x2809247a` | 4 | browse | `bl 0x280a9530` | bl br_wheel_unassign_bypass: the step clears bypass assignments: skipped | build | emulator | hash |
+| `0x280924d6` | 4 | browse | `bl 0x28139c4c` | bl br_wheel_set_output: the step loads an output: noted to wait instead | build | emulator | hash |
+| `0x2809256c` | 4 | browse | `bl 0x28147e94` | bl br_wheel_place_looper: the step places a looper: skipped | build | emulator | hash |
+| `0x28092578` | 4 | browse | `bl 0x28138c80` | bl br_wheel_mark: the step marks a favorite: noted | build | emulator | hash |
+| `0x28092580` | 4 | browse | `bl 0x281043ec` | bl br_wheel_select: the select call that ends a load: the half is noted | build | emulator | hash |
+| `0x2809259a` | 4 | browse | `bl 0x28147dc8` | bl br_wheel_place: the step places the block: skipped | build | emulator | hash |
+| `0x280925a6` | 4 | browse | `bl 0x28138c80` | bl br_wheel_mark: the step marks a favorite: noted | build | emulator | hash |
+| `0x280925c0` | 4 | browse | `bl 0x28147dc8` | bl br_wheel_place: the step places the block: skipped | build | emulator | hash |
+| `0x280925cc` | 4 | browse | `bl 0x28138c80` | bl br_wheel_mark: the step marks a favorite: noted | build | emulator | hash |
 | `0x2809372c` | 4 | dsp-meter | literal 0x280d6be9 = home view paint pointer, loaded by ldr r0 at 0x28093590 and passed to the view registrar at 0x28093592 | (meter base + dm_paint) \| 1 | build | Floor | hash |
 | `0x28094020` | 8 | settings | entry of a stock per-ID settings function (value, limits, class, long label, step or reset) | ldr.w pc, [pc] trampoline to fs_lab (a vid: its pack-word field) | build | code | hash |
 | `0x280941c0` | 8 | settings | value-text function entry (id, value*, out, size) | ldr.w pc, [pc] trampoline to fs_text | build | code | hash |
 | `0x280941c4` | 4 | look-a | literal of the value-text trampoline at 0x280941C0, the settings module's fs_text (stock prologue 2de9f0432ded028b); check 13 requires a trampoline to local code | lp_text (its two vids); the old target kept and called for other IDs | runtime | stock | hash |
+| `0x280abe2c` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}` | b.w br_wheel_title: a block's title in the panel's texts: the waiting model's while one waits | build | emulator | hash |
 | `0x280ac164` | 8 | nam-core | SITE_A block title: ldrb r3,[r6,#12]; cmp r3,#15; beq.w 0x280ac374 | ldr.w pc, [pc, #0]; .word caveA\|1 | build | emulator | hash |
 | `0x280ad37c` | 6 | nam-core | SITE_B knob changed: ldrb r3,[r5,#12]; cmp r3,#15; beq 0x280ad38e | b.w 0x28135078 (relay) + nop | build | emulator | hash |
 | `0x280ad38e` |  | nam-core | redraw path of the block title | IR-title hook (redraws only for knob 0, or knob 6 of subcategory 1); length and current presence not given in these sources | build | code |  |
+| `0x280ae6d8` | 4 | browse | `push.w {r4, r5, r6, r7, r8, lr}` | b.w br_pick_panel_knob: the block inspector's knobs: likewise | build | emulator | hash |
+| `0x280ae91c` | 4 | browse | `bl 0x28091f38` | bl br_wheel: home, the joystick's wheel turned: the model waits instead of loading | build | emulator | hash |
+| `0x280afffc` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}` | b.w br_pick_panel_key: the block inspector's keys: no editing of a favorite that waits | build | emulator | hash |
 | `0x280b6238` | 8 | metronome | the performance view's full redraw, first 8 bytes | ldr.w pc, [pc]; .word mm_fsp: written by mc_init at boot with PRIMASK set; mm_fsp replays the 8 bytes and rejoins (inert while Off) | runtime | code | hash |
 | `0x280c2d54` | 8 | settings | stock Global Settings category screen code | fs_slot (Unbound category) | build | code | hash |
 | `0x280c2f54` | 8 | settings | stock Global Settings category screen code | fs_title (Unbound category) | build | code | hash |
@@ -938,7 +979,104 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x280c41f0` | 8 | settings | stock Global Settings category screen code | fs_show7 (Unbound category) | build | code | hash |
 | `0x280c4420` | 8 | settings | stock Global Settings category screen code | fs_init7 (Unbound category) | build | code | hash |
 | `0x280c4450` | 8 | settings | grid map, u8 per cell | 4x2 grid map | build | code | hash |
+| `0x280c9d78` | 4 | browse | `push {r4, r5, r6, r7, lr}`; `sub sp, #0xc` | b.w br_pick_notice: the core's notices to the picker, not followed while something waits | build | emulator | hash |
+| `0x280ca004` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}` | b.w br_pick_enter: the picker opens a column: what waits is set up | build | emulator | hash |
+| `0x280ca386` | 4 | browse | `bl 0x280c9190` | bl br_hold_favorite: a favorite's load: held likewise | build | emulator | hash |
+| `0x280ca494` | 4 | browse | `bl 0x28148a84` | bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default | build | emulator | hash |
+| `0x280caa00` | 4 | browse | `push.w {r4, r5, r6, r7, r8, lr}` | b.w br_pick_model: a step in the models | build | emulator | hash |
+| `0x280caaae` | 4 | browse | `bl 0x28148a84` | bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default | build | emulator | hash |
+| `0x280cab8a` | 4 | browse | `bl 0x28148a84` | bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default | build | emulator | hash |
+| `0x280cabf8` | 4 | browse | `bl 0x281388c8` | bl br_hold_models: a dual block's half, its model's load: held likewise | build | emulator | hash |
+| `0x280cac56` | 4 | browse | `bl 0x281388c8` | bl br_hold_models: a dual block's half, its model's load: held likewise | build | emulator | hash |
+| `0x280cace8` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, sl, lr}` | b.w br_pick_favorite: a step in the favorites | build | emulator | hash |
+| `0x280cae4a` | 4 | browse | `bl 0x280c9190` | bl br_hold_favorite: a favorite's load: held likewise | build | emulator | hash |
+| `0x280cae5e` | 4 | browse | `bl 0x280c9190` | bl br_hold_favorite: a favorite's load: held likewise | build | emulator | hash |
+| `0x280caeb4` | 4 | browse | `bl 0x28139f94` | bl br_hold_split: a split type's load: held likewise | build | emulator | hash |
+| `0x280caeea` | 4 | browse | `bl 0x28139f94` | bl br_hold_split: a split type's load: held likewise | build | emulator | hash |
+| `0x280caf38` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, lr}` | b.w br_pick_input: a step in the inputs | build | emulator | hash |
+| `0x280cb00a` | 4 | browse | `bl 0x28139ac0` | bl br_hold_input: an input's load: held likewise | build | emulator | hash |
+| `0x280cb044` | 4 | browse | `bl 0x28139ac0` | bl br_hold_input: an input's load: held likewise | build | emulator | hash |
+| `0x280cb054` | 4 | browse | `push.w {r4, r5, r6, r7, r8, lr}` | b.w br_pick_output: a step in the outputs | build | emulator | hash |
+| `0x280cb0de` | 4 | browse | `bl 0x28139c4c` | bl br_hold_output: an output's load: held likewise | build | emulator | hash |
+| `0x280cb218` | 4 | browse | `bl 0x28139c4c` | bl br_hold_output: an output's load: held likewise | build | emulator | hash |
+| `0x280cb396` | 4 | browse | `strb.w r4, [r6, #0x4a]` | b.w br_pick_own: right opened the models: the store it replaces marks the next notice as the picker's own | build | emulator | hash |
+| `0x280cb3b8` | 4 | browse | `bne.w 0x280cb676` | b.w br_pick_press: a press's branch by column: a press that loads what waits doesn't close the picker | build | emulator | hash |
+| `0x280cb4a0` | 4 | browse | `bl 0x28139f94` | bl br_hold_split: a split type's load: held likewise | build | emulator | hash |
+| `0x280cb554` | 4 | browse | `bl 0x28139f94` | bl br_hold_split: a split type's load: held likewise | build | emulator | hash |
+| `0x280cb85a` | 4 | browse | `bl 0x2808ee38` | bl br_draw_picker: the block picker's paint: the fade on what is not loaded | build | emulator | hash |
+| `0x280cba0c` | 4 | browse | `push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}` | b.w br_pick_show: the picker shown or hidden | build | emulator | hash |
+| `0x280d02ac` | 4 | browse | `push {r4, r5, lr}`; `sub sp, #0x1c` | b.w br_move_preset: the side panel's Move Preset and snapshot knobs: held while the highlighted preset is not the loaded one | build | emulator | hash |
+| `0x280d08ae` | 4 | browse | `bl 0x2809286c` | bl br_rename_preset: Rename Preset: held likewise | build | emulator | hash |
 | `0x280d0c78` | 8 | look-a | preset list routine that sets the first preset shown (view+0x5C) and fills the eight, first 8 B 2de9f04700f59756 | ldr.w pc,[pc]; .word 0x1008E5ED (lp_window, screen module VA+172, thumb) | runtime | stock | hash |
+| `0x280d0ebc` | 4 | browse | `bl 0x281043c0` | bl br_list_marks: the preset list drawn anew or shown: the loaded and the highlighted preset are told apart | build | emulator | hash |
+| `0x280d0fd8` | 4 | browse | `ldrb.w r5, [r1, #0x6c]` | bl br_list_press: preset list, a press of the knob or the joystick: loads what waits | build | emulator | hash |
+| `0x280d100e` | 4 | browse | `bl 0x28104484` | bl br_list_enter: a setlist opened in the list: its first preset waits instead of loading | build | emulator | hash |
+| `0x280d1044` | 4 | browse | `strb.w r2, [r1, #0x6d]` | bl br_list_move: preset list, down or up: starts the countdown | build | emulator | hash |
+| `0x280d1066` | 4 | browse | `strb.w r2, [r1, #0x6d]` | bl br_list_move: preset list, down or up: starts the countdown | build | emulator | hash |
+| `0x280d10d0` | 4 | browse | `bl 0x280d0c78` | bl br_list_knob: preset list, the knob: draws the rows, then starts the countdown | build | emulator | hash |
+| `0x280d10d6` | 4 | browse | `strb.w r3, [r5, #0x6d]` | bl br_list_count: preset list, the knob: keeps the countdown br_list_knob started | build | emulator | hash |
+| `0x280d12cc` | 4 | browse | `bl 0x2808ee38` | bl br_draw_presets: the preset list's paint: the fade on what is not loaded | build | emulator | hash |
+| `0x280d1532` | 4 | browse | `bl 0x281043c0` | bl br_list_marks: the preset list drawn anew or shown: the loaded and the highlighted preset are told apart | build | emulator | hash |
+| `0x280d286c` | 4 | browse | `bl 0x281043e8` | bl br_chain_at: where a move on the chain starts: the highlighted block | build | emulator | hash |
+| `0x280d2874` | 4 | browse | `bl 0x281043e8` | bl br_chain_at: where a move on the chain starts: the highlighted block | build | emulator | hash |
+| `0x280d2966` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d29d2` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2a48` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2aa8` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2ac2` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2ade` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b00` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b14` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b22` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b40` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b4c` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b74` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2b9a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2bb2` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2bda` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2bf2` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2bfe` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c0a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c28` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c3c` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c4e` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c7a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2c90` | 4 | browse | `bl 0x281043e8` | bl br_chain_at: where a move on the chain starts: the highlighted block | build | emulator | hash |
+| `0x280d2d56` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2e10` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2ee6` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2f48` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d2f96` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3000` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d301a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d30a8` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d30c2` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d30ec` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3118` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d313a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3158` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d317a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3208` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d328e` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d32be` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d32e4` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d330a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d331a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3328` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d333a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d339a` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d33d0` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d33da` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3400` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d3418` | 4 | browse | `bl 0x281043ec` | bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits | build | emulator | hash |
+| `0x280d5222` | 4 | browse | `bl 0x281043e8` | bl br_chain_key: the home key listener reads the selected block: the highlighted one while one waits | build | emulator | hash |
+| `0x280d522e` | 4 | browse | `bl 0x280928a4` | bl br_wheel_key: a key on the home screen: is the joystick pressed while a model waits | build | emulator | hash |
+| `0x280d5300` | 4 | browse | `bl 0x28092874` | bl br_chain_press: the joystick let go on the chain: a press that selects what waits opens nothing | build | emulator | hash |
+| `0x280d532a` | 4 | browse | `bl 0x2809303c` | bl br_wheel_press: the joystick let go: a press that loads what waits is used up | build | emulator | hash |
+| `0x280d5b9e` | 4 | browse | `ldrb.w r3, [r2, #0x9a1]` | bl br_home_pending: home's title: is another preset waiting (two ways in) | build | emulator | hash |
+| `0x280d5bbe` | 4 | browse | `ldrb.w r3, [r2, #0x9a1]` | bl br_home_pending: home's title: is another preset waiting (two ways in) | build | emulator | hash |
+| `0x280d5c6e` | 4 | browse | `bl 0x281043e8` | bl br_chain_at: where a move on the chain starts: the highlighted block | build | emulator | hash |
+| `0x280d5cc6` | 4 | browse | `strb.w r3, [r1, #0x9a1]` | bl br_home_move: home, the preset knob moved: starts the countdown of the chosen setting | build | emulator | hash |
 | `0x280dd7c8` | 8 | metronome | the tap-tempo handler's first 8 bytes (two replayable instructions, then a bl that mc_init decodes) | ldr.w pc, [pc]; .word metro_tap: written by mc_init at boot with PRIMASK set; metro_tap replays the 8 bytes and rejoins (inert while Metronome is Off) | runtime | code | hash |
 | `0x280e01dc` | 4 | nam-core | TAB2_CNT_INSN movw ip, #823 | movw ip, #824+n | build | stock | hash |
 | `0x280e027c` | 4 | nam-core | literal word TAB2_BASE_PTR = stock Table 2 base 0x280e0280 | new Table 2 address | build | stock | hash |
@@ -956,6 +1094,8 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x280f44d2` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
 | `0x280f44fe` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
 | `0x280fa758` | 8 | settings | Global Settings reset entry | ldr.w pc, [pc] trampoline to fs_keep | build | code | hash |
+| `0x28104484` | 4 | browse | `push {r4, r5, r6, r7, lr}`; `sub sp, #0x1c` | b.w br_at_load: counts every preset load, whoever asks, then runs the function's own first instructions | build | emulator | hash |
+| `0x28104584` | 4 | browse | `push {r4, r5, r6, lr}`; `mov r5, r0` | b.w br_at_edit_load: counts the editor's write of the whole edit buffer as a load, then runs the function's own first instructions | build | emulator | hash |
 | `0x2810be44` | 4 | bridge-port | MsgStreamPort's vtable (0x2810be38, set by its constructor 0x2810b7f4) +0xc: 0x2810b059, the port's "message complete" (every stream port's) | 0x280781cd (bp_flush): 0x2810b059, then the running task's reply-lock windows end (a load and a compare when it has none) | build | emulator | hash |
 | `0x28114368` | 8 | nam-store | the join after `bl app_init2` (0x28114362; `mov r4, r0` at 0x28114366) in the boot function 0x2811431c: mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc} (word aligned; … | ldr.w pc, [pc, #0]; .word target\|1. NAM Full: stage_full's boot stub (r4 < 0 -> the stock three instructions only; else the NAM folder's count word 0x28134418 := its … | build | emulator | hash |
 | `0x28114d8c` |  | dfu-probe | reset tail of 0x28114d88 (only internal branches reach it) | jump to the probe, which writes "BootIntoDfu!" to 0x1001ff00, then waits 2 s and resets as stock | build | Floor |  |
@@ -986,6 +1126,8 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x28147e94` | 8 | ir-filter | core assignment, block kind 7: push.w {r4-r8,lr}; sub sp,#0x20; movs r7,#0 | ldr.w pc -> if_core7 (rest at 0x28147e9c) | build | stock | hash |
 | `0x28148a84` | 8 | ir-filter | movs r3,#0; b.w 0x28148908; nop (model assignment stub) | ldr.w pc -> if_assign | build | stock | hash |
 | `0x28148a8c` | 8 | ir-filter | movs r3,#1; b.w 0x28148908; nop (joystick on selected block, editor set-model) | ldr.w pc -> if_assign1 | build | stock | hash |
+| `0x281495aa` | 4 | browse | `bl 0x281383bc` | bl br_wheel_ids_of: the next / previous model reads the block's models: the waiting ones | build | emulator | hash |
+| `0x28149b8c` | 4 | browse | `bl 0x2813cee0` | bl br_wheel_element_of: the next / previous model reads the block's element: the waiting one | build | emulator | hash |
 | `0x2814ae30` | 8 | ir-filter | add r1,sp,#0x4c; mov r0,sb; bl 0x28122a48 (parameter step inside 0x2814ad70) | ldr.w pc,[pc]; .word if_step\|1 (returns to 0x2814ae38) | build | stock | hash |
 | `0x2814ea2c` | 8 | settings | stock limits function entry | ldr.w pc, [pc] trampoline to fs_limits | build | code | hash |
 | `0x28150828` | 8 | settings | entry of a stock per-ID settings function (value, limits, class, long label, step or reset) | ldr.w pc, [pc] trampoline to fs_gv (a vid: its pack-word field) | build | code | hash |
@@ -1768,7 +1910,7 @@ defaults on savedadodo's Floor after installing Look A, though no source proves 
 | 61, 74, 118, 119, 122 | older builds' plain values, copied into the pack words once at an install; never a setting again | settings module |
 | 62, 63, 120, 121, 123..125, 129..132 | the next pack words, in this order: the magic and no setting yet | settings module |
 
-The settings themselves, fields of word 58 and, from 0xD8 on, of word 59:
+The settings themselves, fields of word 58 and, from 0xD8 on, of word 59 (whose bit 11, with vid 0xDC, is kept for the version knob, PR 87):
 
 | Vid | Setting | Feature | Lsb, width | Values (default) | Shown | Read by |
 |---|---|---|---|---|---|---|
@@ -1788,6 +1930,10 @@ The settings themselves, fields of word 58 and, from 0xD8 on, of word 59:
 | 0xD9 | `metronome.tuner` | Metronome | 4, 1 | Keep, Mute (Keep) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
 | 0xDA | `metronome.click_to` | Metronome | 5, 2 | Multi, 1/4", XLR (Multi) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
 | 0xDB | `metronome.dest_saved` | Metronome | 7, 4 | 0..15 (0) | on no page | the word, without the mutex (`metro_core.c`) |
+| 0xDD | `browse.presets` | Browsing | 12, 4 | Default, Click, 0.5 s .. 5 s (Default) | Unbound: Browsing | the word, without the mutex (`browse_core.c`) |
+| 0xDE | `browse.blocks` | Browsing | 16, 4 | Default, Click, 0.5 s .. 5 s (Default) | Unbound: Browsing | the word, without the mutex (`browse_core.c`) |
+| 0xDF | `browse.chain` | Browsing | 20, 4 | Default, Click, 0.5 s .. 5 s (Default) | Unbound: Browsing | the word, without the mutex (`browse_core.c`) |
+| 0xE0 | `browse.back` | Browsing | 24, 3 | Never, 3 .. 20 s (Never) | Unbound: Browsing | the word, without the mutex (`browse_core.c`) |
 
 The values' storage, limits, defaults, how they survive an install and the vids' rules: [SETTINGS.md](SETTINGS.md).
 
@@ -1807,7 +1953,7 @@ pack words, the other eleven, and keeps 61, 74, 118, 119 and 122 unused: none is
 | 59 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e89f0 | stock |
 | 59 | pack word 59 | settings | main | bit 31 0, bits 30..27 0xA (the magic), bits 26..0 the settings' fields, each (value - min) XOR (default - min); a word without the magic reads as all defaults. | main store, value u32 at 0x284e89f0 | code |
 | 60 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a18 | stock |
-| 60 | settings.marker2 | settings | main | 0x5E8 << 19 plus one bit per feature group a build has set up (dsp_meter, ir_filter, look_a, metronome); on no page | main store, value u32 at 0x284e8a18 | code |
+| 60 | settings.marker2 | settings | main | 0x5E8 << 19 plus one bit per feature group a build has set up (dsp_meter, ir_filter, look_a, metronome, browse); on no page | main store, value u32 at 0x284e8a18 | code |
 | 61 | (stock: unused; ours, the 'main' row below) | none | free | type 2, 0..1023 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS)) | main store, value u32 at 0x284e8a40 | stock |
 | 61 | (unused: older builds' ir_filter.enabled) | settings | main | an older build's plain value of ir_filter.enabled (vid 0xCE), copied into its pack word once at an install (fs_keep); never read otherwise, never reused as a setting | main store, value u32 at 0x284e8a40 | code |
 | 62 | pack word 62 | settings | main | as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is | main store, value u32 at 0x284e8a68 | code |
@@ -1852,6 +1998,10 @@ pack words, the other eleven, and keeps 61, 74, 118, 119 and 122 unused: none is
 | 217 | metronome.tuner (vid 0xD9) | metronome | main | Keep, Mute; default Keep | field of pack word 59: lsb 4, width 1; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 3 | code |
 | 218 | metronome.click_to (vid 0xDA) | metronome | main | Multi, 1/4", XLR; default Multi | field of pack word 59: lsb 5, width 2; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 4 | code |
 | 219 | metronome.dest_saved (vid 0xDB) | metronome | main | 0..15 (0 = none; the USB In 1/2 destination saved and written); default 0 | field of pack word 59: lsb 7, width 4; no store of its own; on no page (hidden) | code |
+| 221 | browse.presets (vid 0xDD) | browse | main | Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default | field of pack word 59: lsb 12, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 1 | code |
+| 222 | browse.blocks (vid 0xDE) | browse | main | Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default | field of pack word 59: lsb 16, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 2 | code |
+| 223 | browse.chain (vid 0xDF) | browse | main | Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default | field of pack word 59: lsb 20, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 3 | code |
+| 224 | browse.back (vid 0xE0) | browse | main | Never, 3 s, 5 s, 10 s, 20 s; default Never | field of pack word 59: lsb 24, width 3; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 4 | code |
 
 The other 278 rows (Line 6's own settings, IDs 0..136 and the label tables) are in `firmware_map.json` under `settings.ids`.
 
@@ -2442,7 +2592,7 @@ KernelCheck takes about 4-5 minutes, the browser's first load about a minute.
 | Order | Script | Entries changed | What | Self-checks | In the builder |
 |---|---|---|---|---|---|
 | 0 | build_floor2.py MD5 gate |  | Refuses any input but stock 3.80.0 (MD5 805caa03e8a30fd6ff7892f32ed5a9f4) | assert (build_floor.py:22) | yes |
-| 1 | build_floor2.py flag gates |  | NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:876-881) | sys.exit | no |
+| 1 | build_floor2.py flag gates |  | NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:886-891) | sys.exit | no |
 | 2 | tools/hxf.py unpack |  | Unpack .hxf to L6IA |  | yes |
 | 3 | helix-floor/floor/stage_slots2.py | 2, 5 | Normal slot sizes for each path graph's last big slot; heaps a/b shrink | heap ends match nam_floor2 regions (stage_slots2.py:32-33) | yes |
 | 4 | helix-floor/floor/stage_model.py | 2, 4, 5 | Add NAM model(s) to model DB and graph library; grow Blob 0, move Heap 6 | Blob 0 relocation check, models parse back, no stock model changed (stage_model.py:692-702) | yes |
@@ -2454,11 +2604,12 @@ KernelCheck takes about 4-5 minutes, the browser's first load about a minute.
 | 10 | helix-floor/floor/stage_art.py (NAM_ART) | 8, 9 | Add pictures to the image store (map mode: Entry 9 only) | 1093 items in map mode (stage_art.py:100) | no |
 | 11 | helix-floor/floor/stage_dsp_opt.py (NAM_DSP_OPT=1; builder: every mix) | 2 | nocaseguy's 24 DSP rewrite groups | stock bytes hashed per group; Entry 2 length unchanged | yes |
 | 12 | helix-floor/floor/stage_splash.py (NAM_SPLASH; builder S) | 9 | Overwrite boot image 372 | stock pixel MD5, read-back (stage_splash.py:51-54, 65-69) | yes |
-| 13 | helix-floor/floor/stage_look.py (builder L; build_floor2.py --mix ...L) | 0 | Look A: grows seg1 header module, SDRAM parts in seg2, hooks in seg3; needs M | other entries unchanged (stage_look.py:238-239); seg1 end <= 0x1008cd00 (:157-159); live.json hxf_md5 (:240-243) | yes |
+| 13 | helix-floor/floor/stage_look.py (builder L; build_floor2.py --mix ...L) | 0 | Look A: grows seg1 header module, SDRAM parts in seg2, hooks in seg3; needs M | other entries unchanged (stage_look.py:253-254); seg1 end <= 0x1008cd00 (:157-159); live.json hxf_md5 (:240-243) | yes |
 | 14 | helix-floor/floor/stage_metro.py (METRONOME=1: every --mix and web build) | 0 | The metronome: click engine appended to seg3 after Look A's audio hooks, the sound bank as one more part of Look A's reset-copy blob in seg2; without Look A the shared … | check_mix refuses a build without --mix (stage_metro.py:73-76); the placed module == m4(at, this image's stock bytes); the boot loader's segment checks; other entries … | yes |
-| 15 | build_floor2.py bf.report |  | CHANGES_NAM2.txt |  | no |
-| 16 | helix-floor/floor/floor_hxf.py pack |  | Pack the one-dinf .hxf with the stock file as donor | partition guard (floor_hxf.py:34-39) | yes |
-| 17 | build_floor2.py live.json |  | <out>.hxf.live.json (builder hands it out as the developer file) |  | yes |
+| 15 | helix-floor/floor/stage_browse.py (BROWSE=1: every --mix and web build) | 0 | Browsing settings: the module in the unused DSP-program copy and a branch at each hook's site, after Look A and the metronome | the module's place holds the stock bytes; every site holds its stock bytes, has no branch into it and is none the metronome writes at run time; the boot loader's segment … | yes |
+| 16 | build_floor2.py bf.report |  | CHANGES_NAM2.txt |  | no |
+| 17 | helix-floor/floor/floor_hxf.py pack |  | Pack the one-dinf .hxf with the stock file as donor | partition guard (floor_hxf.py:34-39) | yes |
+| 18 | build_floor2.py live.json |  | <out>.hxf.live.json (builder hands it out as the developer file) |  | yes |
 <!-- END TABLE -->
 
 The differences matter. The builder sets `NAM_DIAG=1` in its base, so no builder image has been checked by the SHARC
@@ -2497,9 +2648,9 @@ Memory section's table of measured sizes. Groups:
 | `NAM_PR1` | everyday | on unless '0' | DMA abort fix (PR #1); 0 rebuilds the old NOMASK_C3600 kernel |  | helix-floor/floor/nam_floor5.py:622 | tests/test_floor_web_build.py::test_dma_abort_fix_stays_on | PR1=0 807b4dbb dropped off USB after 75 min on savedadodo's Floor; PR1 on d7d321b2 2 h soak passed, installed on the test Floor 2026-11-27 (git 09c84fe) |
 | `NAM_SCREEN_MIRROR` | everyday | off (builder on) | Editor command 0x52: screen mirror, peek/poke |  | helix-floor/floor/screen_mirror.py:26 | test_screen_mirror.py, test_screen_mirror_host.py | 2026-11-13 boots, screenshots right (git 2c7454e); later repairs offline only (REVIEW-2026-11-12.md:36) |
 | `NAM_CLK_STOP` | everyday | off (builder on) | MIDI clock stop keeps Tap Tempo Pitch Transparent |  | helix-floor/floor/clk_stop.py:32 | test_clk_stop.py | FOCUS20_CLKSTOP installed 2026-11-15 (FINDINGS.md:995) |
-| `NAM_DSP_OPT` | everyday | off on PC; builder runs the stage for every mix | nocaseguy's DSP rewrites (24 groups) in Entry 2 |  | helix-floor/floor/build_floor2.py:1078 | test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults) | 24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08 |
+| `NAM_DSP_OPT` | everyday | off on PC; builder runs the stage for every mix | nocaseguy's DSP rewrites (24 groups) in Entry 2 |  | helix-floor/floor/build_floor2.py:1090 | test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults) | 24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08 |
 | `NAM_UNBOUND_INFO` | everyday | on unless '0' | Editor identify command 0x4f (blocks, feat, ver, mf) |  | helix-floor/floor/unbound_info.py:66 | test_unbound_info.py; test_floor_emulator.py::test_info_module_fits_before_look_a | 0x4f answered on the test Floor 2026-11-28; ver/mf form not run on a Floor (git 36fce8c) |
-| `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1089 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
+| `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1101 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
 | `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:184) |
 | `NAM_PEDAL_COST` | everyday | 750 | NAM Pedal Table 1 cost | NAM_PEDAL | helix-floor/floor/stage_main.py:99 |  | measured 2026-11-18 (stage_main.py:96-97) |
 | `NAM_LAYERS` | everyday | off (builder P) | Layer skipping + NAM Lite 16 (516) / Lite 14 (572) | NAM_PEDAL | helix-floor/floor/stage_main.py:110 | test_nam_layers.py | 39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor |
@@ -2511,8 +2662,8 @@ Memory section's table of measured sizes. Groups:
 | `NAM_NAMES` | everyday | unset (builder N: helix-floor/names/real_names.csv) | Real-gear names in Table 2 and browser items |  | helix-floor/floor/stage_main.py:894 | test_draft_names.py; tests/test_floor_tables_sdram.py | PAIR_NAMES 2026-11-11 (FINDINGS.md:857); c4cdd52b on the test Floor 2026-11-29 |
 | `NAM_IR_FILTER` | experimental | off | Knob 1 steps only through slots of the block's kind (with NAM Full and the store title, the Full's Model knob only through the store numbers that hold a capture) |  | helix-floor/floor/ir_filter.py:53 | test_ir_filter.py | RAM and installed first version on headnoodle's Floor (git 99a3439) |
 | `NAM_TABLES_SDRAM` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); --full sets it (NAM Full needs it); off in other PC builds | NAM tables to 0x28001000 in seg2's unused Entry 2 copy; the cave keeps their range as zeros (the tables' hole), which NAM Full's modules (stage_full) or, without NAM … |  | helix-floor/floor/stage_main.py:65 | tests/test_floor_tables_sdram.py | checked on the unit 2026-12-03, without Look A (git c204993) |
-| `NAM_ART` | experimental | unset | Folder of PNGs (or 'map') added to the image store |  | helix-floor/floor/build_floor2.py:1073 |  | FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27 |
-| `NAM_ART_SIZE` | experimental | 128 | Picture size for stage_art | NAM_ART | helix-floor/floor/build_floor2.py:1075 |  | 44 in FOCUS26/27 |
+| `NAM_ART` | experimental | unset | Folder of PNGs (or 'map') added to the image store |  | helix-floor/floor/build_floor2.py:1085 |  | FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27 |
+| `NAM_ART_SIZE` | experimental | 128 | Picture size for stage_art | NAM_ART | helix-floor/floor/build_floor2.py:1087 |  | 44 in FOCUS26/27 |
 | `NAM_ART_SIZES` | experimental | unset | Comma list of sizes per picture (folder mode) | NAM_ART | helix-floor/floor/stage_art.py:154 |  |  |
 | `NAM_ART_STORE` | experimental | unset | 'splash': pixels into unused LT/Rack splash images | NAM_ART | helix-floor/floor/stage_art.py:74 |  | FOCUS12/14/20/26/27 (FINDINGS.md:929-931,995) |
 | `NAM_ART_NORECORDS` | experimental | unset | Entry 8 untouched; picture index = item index | NAM_ART | helix-floor/floor/stage_art.py:189 |  |  |
@@ -2529,27 +2680,27 @@ Memory section's table of measured sizes. Groups:
 | `NAM_555` | experimental | off (--e555) | Preset id 555 experiment in build/EXPERIMENT-555 |  | helix-floor/floor/stage_main.py:117 |  | hybrid failed 2026-11-07 (stage_main.py:119-120); amp/fx no record |
 | `NAM_555_VARIANT` | experimental | hybrid (--variant=) | hybrid / amp / fx | NAM_555 | helix-floor/floor/stage_main.py:123 |  | hybrid failed (stage_main.py:119-120) |
 | `NAM_MIRROR_SPY` | experimental | off | Log UI events through the mirror | NAM_SCREEN_MIRROR | helix-floor/floor/screen_mirror.py:27 |  | key codes found with the spy (FINDINGS.md:914); whether as installed image unknown |
-| `NAM_DSP_OPT_ONLY` | experimental | unset | --only group list for stage_dsp_opt | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1080-1082 |  |  |
-| `NAM_DSP_OPT_WITHOUT` | experimental | unset | --without group list for stage_dsp_opt | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1080-1082 |  |  |
+| `NAM_DSP_OPT_ONLY` | experimental | unset | --only group list for stage_dsp_opt | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1092-1094 |  |  |
+| `NAM_DSP_OPT_WITHOUT` | experimental | unset | --without group list for stage_dsp_opt | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1092-1094 |  |  |
 | `NAM_MAX_STEADY` | diagnostic | unset (build_floor2 sets 60000) | KernelCheck steady-state limit (simulator) |  | helix-floor/floor/stage_kernel.py:258 | simulator |  |
 | `NAM_DIAG` | diagnostic | unset (builder 1; test images 1) | Skip KernelCheck (stage_kernel; with --full also image L's, as --no-check) |  | helix-floor/floor/stage_kernel.py:260 |  | every builder flash is a NAM_DIAG build |
 | `NAM_GR_TEST` | diagnostic | off | Ramp into DM(1) for the GR meter test | NAM_GR_METER | helix-floor/floor/nam_floor5.py:412 |  | GRTEST 9b4c1514 (FINDINGS.md:861) |
 | `NAM_CAL_NLOOP` | diagnostic | 1000 | Calibration kernel loop count |  | helix-floor/floor/nam_floor5c.py:32 |  | calibration on the unit 2026-11-10 (FINDINGS.md:801) |
 | `NAM_CAL_AUDIO` | diagnostic | off | Calibration kernel keeps audio |  | helix-floor/floor/nam_floor5c.py:33 |  |  |
 | `CH1_METER_SLOTS` | diagnostic | 2 | exp_ch1_meter slots |  | helix-floor/floor/exp_ch1_meter.py:12 |  | NAM2_CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687) |
-| `--meter` | test-image | off | build_floor2 test image (a --mix too: *_METER.hxf, no REFERENCE mix): the cycles meter; alone or in a mix without F the nam_floor5m kernel, with --full or a mix with F … |  | helix-floor/floor/build_floor2.py:967 |  | meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29 |
-| `NAM_FN_METER` | test-image | off | build_floor2 --meter test image with NAM Full (--full, or a mix with F): the nam_floor5m meter frame in image L's and F0L's Lite code (fn_meter.py: two CALLs, stubs in … |  | helix-floor/floor/build_floor2.py:886 | fn_meter_proof.py (simulator: same work, exact frames, window = release + 4) |  |
-| `--diag` | test-image | off | build_floor2 test image: nam_floor5d beep codes |  | helix-floor/floor/build_floor2.py:966 |  | diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586) |
-| `--probe` | test-image | off | build_floor2 test image: nam_floor5t tap-list probe |  | helix-floor/floor/build_floor2.py:968 |  |  |
-| `--profile` | test-image | off | build_floor2 test image: nam_floor5p |  | helix-floor/floor/build_floor2.py:969 |  | PROFILE PAIR 2026-11-11 (FINDINGS.md:826) |
-| `--profile2` | test-image | off | build_floor2 test image: nam_floor5q |  | helix-floor/floor/build_floor2.py:970 |  | PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757) |
-| `--cal` | test-image | off | build_floor2 test image: nam_floor5c |  | helix-floor/floor/build_floor2.py:971 |  | 2026-11-10 (FINDINGS.md:801) |
-| `--ch1` | test-image | off | build_floor2: weights on EP DMA channel 1 (exp_ch1_nomask / exp_ch1_meter) |  | helix-floor/floor/build_floor2.py:972 |  | CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687) |
-| `--e555` | test-image | off | build_floor2: 555 experiment (sets NAM_555, --variant=) |  | helix-floor/floor/build_floor2.py:952 |  | hybrid failed 2026-11-07 (stage_main.py:119-120) |
-| `--keep-preopt` | tool | off | build_floor2 --full with NAM_DSP_OPT=1: keep the s4 the DSP rewrites went on beside the output as <s4>.preopt (the tests read it; without it no second copy of s4 is … | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1085 | test_fn_release.py (test_store_dsp_opt) |  |
-| `LOOK_COMPILE` | tool | off | Compile Look A parts fresh (zig, LOOK_FONT) | LOOK_FONT | helix-floor/floor/stage_look.py:154 |  |  |
-| `LOOK_FONT` | tool | %LOCALAPPDATA% Roboto-Bold.ttf (look_header) | Font for Look A prebuild |  | helix-floor/floor/stage_look.py:93 | test_floor_web_build.py::test_look_a_parts_not_stale |  |
-| `HX_LIVE_JSON` | tool | <base>.live.json | The build's live.json for stage_look and the live tools |  | helix-floor/floor/stage_look.py:258 | test_look_boot.py |  |
+| `--meter` | test-image | off | build_floor2 test image (a --mix too: *_METER.hxf, no REFERENCE mix): the cycles meter; alone or in a mix without F the nam_floor5m kernel, with --full or a mix with F … |  | helix-floor/floor/build_floor2.py:979 |  | meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29 |
+| `NAM_FN_METER` | test-image | off | build_floor2 --meter test image with NAM Full (--full, or a mix with F): the nam_floor5m meter frame in image L's and F0L's Lite code (fn_meter.py: two CALLs, stubs in … |  | helix-floor/floor/build_floor2.py:896 | fn_meter_proof.py (simulator: same work, exact frames, window = release + 4) |  |
+| `--diag` | test-image | off | build_floor2 test image: nam_floor5d beep codes |  | helix-floor/floor/build_floor2.py:978 |  | diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586) |
+| `--probe` | test-image | off | build_floor2 test image: nam_floor5t tap-list probe |  | helix-floor/floor/build_floor2.py:980 |  |  |
+| `--profile` | test-image | off | build_floor2 test image: nam_floor5p |  | helix-floor/floor/build_floor2.py:981 |  | PROFILE PAIR 2026-11-11 (FINDINGS.md:826) |
+| `--profile2` | test-image | off | build_floor2 test image: nam_floor5q |  | helix-floor/floor/build_floor2.py:982 |  | PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757) |
+| `--cal` | test-image | off | build_floor2 test image: nam_floor5c |  | helix-floor/floor/build_floor2.py:983 |  | 2026-11-10 (FINDINGS.md:801) |
+| `--ch1` | test-image | off | build_floor2: weights on EP DMA channel 1 (exp_ch1_nomask / exp_ch1_meter) |  | helix-floor/floor/build_floor2.py:984 |  | CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687) |
+| `--e555` | test-image | off | build_floor2: 555 experiment (sets NAM_555, --variant=) |  | helix-floor/floor/build_floor2.py:964 |  | hybrid failed 2026-11-07 (stage_main.py:119-120) |
+| `--keep-preopt` | tool | off | build_floor2 --full with NAM_DSP_OPT=1: keep the s4 the DSP rewrites went on beside the output as <s4>.preopt (the tests read it; without it no second copy of s4 is … | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1097 | test_fn_release.py (test_store_dsp_opt) |  |
+| `LOOK_COMPILE` | tool | off | Compile Look A parts fresh (zig, LOOK_FONT) | LOOK_FONT | helix-floor/floor/stage_look.py:167 |  |  |
+| `LOOK_FONT` | tool | %LOCALAPPDATA% Roboto-Bold.ttf (look_header) | Font for Look A prebuild |  | helix-floor/floor/stage_look.py:95 | test_floor_web_build.py::test_look_a_parts_not_stale |  |
+| `HX_LIVE_JSON` | tool | <base>.live.json | The build's live.json for stage_look and the live tools |  | helix-floor/floor/stage_look.py:273 | test_look_boot.py |  |
 | `HX_EDIT_RES` | tool | C:\Program Files (x86)\Line6\HX Edit\res | HX Edit pictures for NAM_ART=map |  | helix-floor/floor/art_map.py:18 |  |  |
 | `HX_ART_DIR` | tool | unset | Replacement picture set for art_map |  | helix-floor/floor/art_map.py:28 |  |  |
 | `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:103 |  |  |
@@ -2601,10 +2752,14 @@ Memory section's table of measured sizes. Groups:
 | `NAM_EP_AUTOLAT` | experimental | off | DSP 0's endpoint with the automatic latency (the knobs included) |  | helix-floor/floor/fn2_ep.py:1012 | test_fn_release.py (the release kernel assembles with the endpoint); no endpoint test in the repo | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_EP_FIXB` | experimental | off | The automatic-latency endpoint's fix B (a NOT-VALID frame clears the under-run count) | NAM_EP_AUTOLAT | helix-floor/floor/fn2_ep.py:1014 | test_fn_release.py (the release kernel assembles with the endpoint); no endpoint test in the repo | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_FULL_RAW_DIR` | tool | this folder | The folder of the generator nam_afb's run tables come from (a test override; builds remove it) |  | helix-floor/floor/nam_afb.py:53 | test_afb.py |  |
-| `NAM_STAGE_DIR` | tool | build/<NAME> | The stage directory of a build_floor2.py build (regression rebuilds with -o into scratch) |  | helix-floor/floor/build_floor2.py:961 | test_fn_release.py |  |
-| `METRONOME` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | The global metronome in the image (stage_metro.py: the click engine in segment 3, the sound bank in the power-on reset copy, the M4 module in the tables' hole; in every … |  | helix-floor/floor/build_floor2.py:873 | test_stage_metro.py, test_metro_core.py, test_metro_boot.py | ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and … |
+| `NAM_STAGE_DIR` | tool | build/<NAME> | The stage directory of a build_floor2.py build (regression rebuilds with -o into scratch) |  | helix-floor/floor/build_floor2.py:973 | test_fn_release.py |  |
+| `METRONOME` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | The global metronome in the image (stage_metro.py: the click engine in segment 3, the sound bank in the power-on reset copy, the M4 module in the tables' hole; in every … |  | helix-floor/floor/build_floor2.py:880 | test_stage_metro.py, test_metro_core.py, test_metro_boot.py | ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and … |
 | `METRO_COMPILE` | tool | off | Compile the metronome's code fresh (zig) instead of taking the prebuilt parts m4/metronome.json lists | METRONOME | helix-floor/floor/metro_prebuilt.py:45 | tests/test_floor_web_build.py | none |
 | `METRO_BANK` | experimental | full | small: the sound bank with CLICK's and OFF's samples only, every entry in its place (the others play CLICK's); a smaller segment 2, for the fallback image | METRONOME | helix-floor/floor/stage_metro.py:229 | test_stage_metro.py | none |
+| `BROWSE` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | Browsing settings in the image (stage_browse.py: the module in the unused DSP-program copy and its hooks; the Global Settings page Unbound: Browsing; with Look A its … |  | helix-floor/floor/build_floor2.py:870 | test_stage_browse.py, test_browse_boot.py, test_browse_core.py, test_browse_presets.py, test_browse_draw.py, tests/test_floor_settings_browse.py | none |
+| `BROWSE_COMPILE` | tool | off | Compile browsing settings' code fresh (zig) instead of taking the prebuilt parts m4/browse.json lists | BROWSE | helix-floor/floor/browse_prebuilt.py:34 | tests/test_floor_web_build.py | none |
+| `BROWSE_PARTS` | experimental | all | Test only: the parts of the module that are in, such as presets,chain (presets, picker, wheel, chain; presets always is, the wheel needs the picker). | BROWSE | helix-floor/floor/browse.py:194 | test_stage_browse.py | none |
+| `BROWSE_PHASE` | experimental | 3 | Test only: a set of parts by number: 1 presets, 2 presets, picker and wheel, 3 all | BROWSE | helix-floor/floor/browse.py:194 | test_stage_browse.py | none |
 <!-- END TABLE -->
 
 Everyday flags. "Default" is the stage's own default; the builder's value follows in brackets.
@@ -2678,18 +2833,18 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| (none) | `df99e48ec8557a234d7f0f8b2630becf` | no |
-| M | `fa29acaabe2df60be91a6ffe27c80537` | no |
-| SPMN | `c302e7d010a9a253d5d0e0a3ccc63c02` | no |
-| C | `146c9dba1479610b55ad374e340fb61c` | no |
-| SPMC | `3a508248d468c9da10f85954152c27bc` | no |
-| F | `499cb0df3f81cbcdf58e0b829a60fec3` | no |
-| SMNLF | `fc08f0b3b58306a5666ae3583301155b` | no |
-| SPMLI | `82924b68cc632497d2f44c26a3bcf0ac` | no |
-| MNLFI | `aa2d625baba412499638377c46826340` | no |
-| SPMNLV | `f295032660c12fc62eca928f01214db8` | no |
-| PMNLCIV | `a581178ebb47cb0a66f94b521580b895` | no |
-| SMNLFIV | `3f80699bb05074d9421b6d9e5e7b1bf5` | no |
+| (none) | `e2e64cbce9460c4a06cf0350d3f0c34b` | no |
+| M | `a6ec2e8011e37091b92be8de116c5c54` | no |
+| SPMN | `4a7cc951d19412fa42b314e42350e710` | no |
+| C | `ce4960f5738928e0dfe79242d5f12f5c` | no |
+| SPMC | `94f04fc04585d689a41e0f8ee8cc4d04` | no |
+| F | `4f9430551f16dfebee558abcbc7dc32e` | no |
+| SMNLF | `b1aa99c9a70d403a45234136905865a5` | no |
+| SPMLI | `784ccf81ac63bf02a5764e4e4cf51569` | no |
+| MNLFI | `1b988b805629348722598fbdbb4c51e2` | no |
+| SPMNLV | `53b4c25d252fea6279e64fe536c2022a` | no |
+| PMNLCIV | `b5285210ddbcde72974d81624d82c338` | no |
+| SMNLFIV | `dc7ff8f2a6dcb6a64589577cb9c550c8` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

@@ -80,9 +80,9 @@ class Place:
 
 
 # The groups, in marker 2's bit order and the Unbound pages' order; the module that declares each one's SETTINGS.
-GROUPS = ("dsp_meter", "ir_filter", "look_a", "metronome")
+GROUPS = ("dsp_meter", "ir_filter", "look_a", "metronome", "browse")
 GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_settings",
-                 "metronome": "metro_settings"}
+                 "metronome": "metro_settings", "browse": "browse_settings"}
 # Groups whose settings every build with the module has (their feature switches itself on at boot: Look A)
 ALWAYS = ("look_a",)
 
@@ -107,7 +107,13 @@ REGISTRY = (
     Place("metronome.tuner", "metronome", 59, 4, 1, 0xD9, 8),
     Place("metronome.click_to", "metronome", 59, 5, 2, 0xDA, 9),
     Place("metronome.dest_saved", "metronome", 59, 7, 4, 0xDB, None),
+    # (word 59, bit 11, vid 0xDC: kept for the version knob, PR 87)
+    Place("browse.presets", "browse", 59, 12, 4, 0xDD, 0),
+    Place("browse.blocks", "browse", 59, 16, 4, 0xDE, 1),
+    Place("browse.chain", "browse", 59, 20, 4, 0xDF, 2),
+    Place("browse.back", "browse", 59, 24, 3, 0xE0, 3),
 )
+KEPT_VIDS = (0xDC,)                 # promised to a line that is not here yet: next_place passes over them
 
 RECORDS, RECORD, VALUE = 0x284E80AC, 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc
 TITLE_MAX = 63                      # the knob panel's title takes 64 bytes with its NUL
@@ -176,7 +182,7 @@ def next_place(width, places=REGISTRY):
     used = {w: 0 for w in PACK_WORDS}
     for p in places:
         used[p.word] = max(used[p.word], p.lsb + p.width)
-    taken = {p.vid for p in places}
+    taken = {p.vid for p in places} | set(KEPT_VIDS)
     v = next(x for x in vids() if x not in taken)
     for w in PACK_WORDS:
         if w not in NO_SETTINGS_IN and used[w] + width <= DATA_BITS:

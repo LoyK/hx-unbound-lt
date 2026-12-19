@@ -3,8 +3,8 @@
 The stage's own steps run here on a built MNLFI image (flag off) with a small stand-in for the M4 module wherever
 metronome.py lacks build() or SITES (the stand-in's SITES are the five patch sites; its mc_init writes MARKER to mc_data). The images
 are built beforehand (heavy: take build slots), into METRO_STAGE_OUT (default: a folder in TEMP):
-  Helix_Floor_v3.80.0_UNBOUND_MNLFI.hxf        METRONOME=0 build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
-  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf  the page's build: the same without METRONOME=0 (its .log beside it)
+  Helix_Floor_v3.80.0_UNBOUND_MNLFI.hxf        METRONOME=0 BROWSE=0 build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
+  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf  the same without METRONOME=0 (its .log beside it)
 A test whose image is missing is skipped, naming it.
 
 - check_mix refuses a build without --mix (any page mix is accepted);
@@ -14,7 +14,7 @@ A test whose image is missing is skipped, naming it.
 - Look A's reset-copy blob gets one more part, the bank at metro_bank.BANK, and Look A's reset copy (its code as the
   image carries it, in the emulator) puts the bank and Look A's parts in place;
 - entries 1..15 are unchanged; the flag-off MNLFI is the lite release (test_fn_release.py's LITE_RELEASE_MD5) and
-  the flag-on one its REFERENCE MD5 (floor-web/floor-worker.js);
+  the flag-on one METRO_MD5 (the page's MNLFI but for browsing settings);
 - the flag-on build's boot stub calls nc_init, afb_init, then mc_init, and returns;
 - the shared base, on a flag-off `none` image (OFF_NONE, built as OFF with --mix none) with METRO_MIX "": the audio
   core's keep-alive and its three branches, then the engine; the module, its tail and its own boot stub in the
@@ -49,7 +49,7 @@ HXF = os.environ.get("HX_FLOOR_HXF")
 OUT = os.environ.get("METRO_STAGE_OUT") or os.path.join(tempfile.gettempdir(), "metro_stage_builds")
 OFF = os.path.join(OUT, "Helix_Floor_v3.80.0_UNBOUND_MNLFI.hxf")
 ON = os.path.join(OUT, "Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf")
-WORKER = os.path.join(HERE, "..", "..", "floor-web", "floor-worker.js")
+METRO_MD5 = "aa2d625baba412499638377c46826340"          # BROWSE=0 --mix MNLFI
 MARKER = 0x4F52544D
 
 
@@ -254,8 +254,7 @@ def test_flag_off_and_on_are_the_known_builds():
     need(OFF, ON)
     lite = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', open(os.path.join(HERE, "test_fn_release.py"),
                                                                   encoding="utf-8").read(), re.M).group(1)
-    ref = re.search(r'"MNLFI": "([0-9a-f]{32})"', open(WORKER, encoding="utf-8").read()).group(1)
-    assert [hashlib.md5(open(p, "rb").read()).hexdigest() for p in (OFF, ON)] == [lite, ref]
+    assert [hashlib.md5(open(p, "rb").read()).hexdigest() for p in (OFF, ON)] == [lite, METRO_MD5]
 
 
 def test_fn6c_stub_calls_mc_init():
