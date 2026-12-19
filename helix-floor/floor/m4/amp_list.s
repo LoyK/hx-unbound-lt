@@ -111,6 +111,10 @@
 .equ D_KMODE, 100                   @ 1: the table holds a kind (the groups by kind)
 .equ D_KINDS, 104                   @ 128 B: the kinds, 0..4, by store number - 1
 .equ D_RET4, 232                    @ the build's: a fourth caller's return address (Browsing's held pick), 0 none
+.equ D_OLDDESC, 236                 @ the build's: the block description's old target (0x28148ccc's jump word, or al_desc_rest)
+.equ BR_LO, 0x28050000              @ Browsing's module (stage_browse BASE .. END): al_desc's callers to answer
+.equ BR_HI, 0x28060000
+.equ DESC_CONT, 0x28148CD5          @ the description after its first four instructions
 
     .text
     .align 2
@@ -834,6 +838,131 @@ al_fillnow:                         @ (arg) -> the result: al_fill once, if not 
     str r0, [r4, #D_STATE]
 1:  pop {r4, pc}
 
+al_desc:                            @ (ctx, block, out), lr the caller's: the block description (0x28148ccc's jump word
+    push {r0, r1}                   @ names it); every caller but Browsing's module: the old target, lr as it came
+    ldr r0, =BR_LO
+    cmp lr, r0
+    blo 1f
+    ldr r0, =BR_HI
+    cmp lr, r0
+    blo 2f
+1:  pop {r0, r1}
+    adr.w r12, al_data
+    ldr.w pc, [r12, #D_OLDDESC]
+2:  pop {r0, r1}
+    push.w {r4, r5, r6, r7, r8, lr}
+    sub sp, #24                     @ sp+0 the query (12 B), sp+12 get_param's out (12 B)
+    mov r4, r0
+    mov r5, r1
+    mov r6, r2
+    adr.w r12, al_data
+    ldr r12, [r12, #D_OLDDESC]
+    blx r12
+    mov r7, r0
+    cmp r0, #0
+    blt d_ret
+    cmp r6, #0
+    beq d_ret
+    ldrb r0, [r6]                   @ one model (not a dual block), Amp > NAM's list
+    cmp r0, #0
+    bne d_ret
+    ldrb r0, [r6, #0xc]
+    cmp r0, #12
+    bne d_ret
+    ldrb r0, [r6, #0xd]
+    cmp r0, #2
+    bne d_ret
+    ldrb r0, [r6, #1]               @ its preset id (bytes 1..2: the entries' +0xc)
+    ldrb r1, [r6, #2]
+    orr r8, r0, r1, lsl #8
+    ldr r12, =FOLDER_PTR            @ the list ours (ITEMS or a part of it: a NAM tab)
+    ldr r0, [r12]
+    adr.w r1, al_data
+    ldr r1, [r1, #D_ITEMS]
+    subs r3, r0, r1
+    cmp r3, #(MAXN * ISIZE)
+    bhs d_ret
+    mvn r0, #1                      @ the block's Model: {-2, 0, 0}
+    str r0, [sp]
+    movs r0, #0
+    str r0, [sp, #4]
+    str r0, [sp, #8]
+    str r0, [sp, #12]
+    str r0, [sp, #16]
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    add r3, sp, #12
+    ldr r12, =GET_PARAM
+    blx r12
+    cmp r0, #0
+    blt d_ret
+    ldr r1, [sp, #12]               @ the value: bytes 1..4
+    lsrs r1, r1, #8
+    ldrb r0, [sp, #16]
+    orr r1, r1, r0, lsl #24
+    ldr r12, =FOLDER_PTR
+    ldr r0, [r12]
+    ldr r2, [r12, #CNT_OFF]
+    movs r3, #0
+    mov lr, #-1                     @ the plain block's entry (that preset id, not ours): none yet
+3:  cmp r3, r2
+    bhs 6f
+    ldrh r12, [r0, #0xc]
+    cmp r12, r8
+    bne 5f
+    ldrb r12, [r0, #0x2a]
+    cmp r12, #TAG0
+    bne 4f
+    ldrb r12, [r0, #0x2b]
+    cmp r12, #TAG1
+    bne 4f
+    ldrb r12, [r0, #0x29]
+    cmp r12, r1
+    bne 5f
+    str r3, [r6, #0x10]             @ the capture at the block's Model: its place in the list
+    b d_ret
+4:  cmp lr, #0
+    it lt
+    movlt lr, r3
+5:  adds r0, #ISIZE
+    adds r3, #1
+    b 3b
+6:  adr.w r12, al_data              @ not in this list: is it in the whole one (another tab shows it)?
+    ldr r0, [r12, #D_ITEMS]
+    ldr r2, [r12, #D_COUNT]
+7:  subs r2, #1
+    bmi 9f
+    ldrh r12, [r0, #0xc]
+    cmp r12, r8
+    bne 8f
+    ldrb r12, [r0, #0x2a]
+    cmp r12, #TAG0
+    bne 8f
+    ldrb r12, [r0, #0x2b]
+    cmp r12, #TAG1
+    bne 8f
+    ldrb r12, [r0, #0x29]
+    cmp r12, r1
+    beq 10f                         @ yes: none of this list's places is the loaded one
+8:  adds r0, #ISIZE
+    b 7b
+9:  cmp lr, #0                      @ no capture at that Model: the plain block's entry, as Look A's list opens
+    bge 11f                         @ (nam_open); not in this list either: none of its places
+10: mov lr, #0xff
+11: str lr, [r6, #0x10]
+d_ret:
+    mov r0, r7
+    add sp, #24
+    pop.w {r4, r5, r6, r7, r8, pc}
+
+al_desc_rest:                       @ the old target where the entry had its stock bytes: those four instructions, on
+    push {r4, r5, r6, r7, lr}
+    mov r6, r0
+    sub sp, #0x5c
+    mov r0, r1
+    ldr pc, =DESC_CONT
+
     .ltorg
     .align 2
 al_lname:
@@ -843,6 +972,6 @@ al_cap:
 al_trim:
     .asciz " -_,/("
     .align 2
-al_data:                            @ the build writes D_ITEMS .. D_ANC + 12, D_NAMES .. D_PON and D_RET4; the rest run time
-    .space 48 + 0x1c + 16 + 12 + MAXN + 4
+al_data:                            @ the build writes D_ITEMS .. D_ANC + 12, D_NAMES .. D_PON, D_RET4 and D_OLDDESC; the rest run time
+    .space 48 + 0x1c + 16 + 12 + MAXN + 8
 al_end:

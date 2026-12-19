@@ -47,10 +47,10 @@ BIN = os.path.join(HERE, "m4", "amp_list.bin")
 SYMS = os.path.join(HERE, "m4", "amp_list.json")
 SYMBOLS = ("al_init", "al_tick", "al_fill", "al_kinds", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
            "al_cutlen", "al_putname", "al_rowitem", "al_row", "al_pname",
-           "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
-CODE_SYMBOLS = 15                       # the first 15: code (Thumb, even offsets)
+           "al_fillnow", "al_desc", "al_desc_rest", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
+CODE_SYMBOLS = 17                       # the first 17: code (Thumb, even offsets)
 D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76,
-         NAMED=80, PICTURED=84, PON=88, KSTATE=92, KBUSY=96, KMODE=100, KINDS=104, RET4=232)
+         NAMED=80, PICTURED=84, PON=88, KSTATE=92, KBUSY=96, KMODE=100, KINDS=104, RET4=232, OLDDESC=236)
 # the kind table (m4/amp_list.s al_kinds): the icon store header's sectors 0..4 read into KBUF (free SDRAM between the
 # editor info manifest's buffer, 0x29904000..0x29905000, and Focus View's picture cache at 0x29910000)
 ICON_STORE, KSECS, NAM_MARK, KIND_TAB, KBUF, KBOUND, KIND_AT = 0x440000, 5, 1912, 2176, 0x29905000, 500, 0x27
@@ -74,6 +74,10 @@ FOLDER = (12, 2)
 FOLDER_PTR = 0x28134220 + 4 * (4 * FOLDER[0] + FOLDER[1])      # 0x281342e8
 FOLDER_CNT = 0x28134350 + 4 * (4 * FOLDER[0] + FOLDER[1])      # 0x28134418
 ASSIGN_STUB, ASSIGN_WORD = 0x28148A84, 0x28148A88
+# The block description (ctx, block, out): with Browsing's picker in the build, al_desc answers Browsing's module's calls
+# of it (its NAM entry the capture at the block's Model, as Look A's list opens on it), every other call as it came. Its
+# entry is fullnam_lock's 8-byte jump already (G3) or the stock's first four instructions (al_desc_rest replays them).
+DESC_SITE, DESC_WORD, DESC_STOCK = 0x28148CCC, 0x28148CD0, bytes.fromhex("f0b5064697b00846")
 ASSIGN_STOCK = bytes.fromhex("0023fff73fbf00bf")              # movs r3, #0; b.w 0x28148908 (the body); nop
 TRAMP = bytes.fromhex("dff800f0")                              # ldr.w pc, [pc]
 RETS = (0x280CA499, 0x280CAAB3, 0x280CAB8F)                    # the browser's three calls of the stub return here
@@ -207,7 +211,7 @@ def group(kinds, number, pedal):
 
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["RET4"] + 4
+    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["OLDDESC"] + 4
     assert D["KINDS"] + MAXN == D["RET4"]
     assert not any(code[syms["al_data"]:]), "al_data is zeros in the binary"
     assert code[syms["al_lname"]:syms["al_lname"] + 10] == b"nam_alist\0"
@@ -230,7 +234,8 @@ def nam_looks():
     return out
 
 
-def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None, ret4=0):
+def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None, ret4=0,
+              olddesc=0):
     """The module's bytes with al_data's build words written. look: Look A's far part's places (LOOK_PLAIN, or a
     NAM_AMP_LIST far part's, look_a_nam.json)."""
     check_layout(code, syms)
@@ -240,7 +245,7 @@ def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic,
     struct.pack_into("<6I", c, o, items, anchor, ntypes, oldinit, oldassign, spic)
     struct.pack_into("<4I", c, o + D["ANC"], *anc)
     struct.pack_into("<4I", c, o + D["NAMES"], names, look["named"], look["pictured"], look["picture_of_name"] | 1)
-    struct.pack_into("<I", c, o + D["RET4"], ret4)
+    struct.pack_into("<2I", c, o + D["RET4"], ret4, olddesc)
     return bytes(c)
 
 
@@ -504,8 +509,19 @@ def apply_e0(e0, code=None, syms=None):
         far = far[0]
     spic = (look["stored_picture"] | 1) if far else 0
     ret4, ret4_from = picker_return()
-    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look, ret4)
-    patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch,
+    desc_patch, olddesc = {}, 0
+    if ret4:                                     # Browsing's picker: its calls of the block description through al_desc
+        w = im.rd(DESC_SITE, 8)
+        if w[:4] == TRAMP:
+            olddesc = struct.unpack_from("<I", w, 4)[0]
+            desc_patch = {DESC_WORD: struct.pack("<I", (base + syms["al_desc"]) | 1)}
+        else:
+            assert w == DESC_STOCK, f"amp list: the block description's entry {w.hex()}"
+            olddesc = (base + syms["al_desc_rest"]) | 1
+            desc_patch = {DESC_SITE: TRAMP + struct.pack("<I", (base + syms["al_desc"]) | 1)}
+    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look, ret4,
+                    olddesc)
+    patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch, **desc_patch,
                items: bytes(MAXN * ISIZE), names: bytes(MAXN * (ROOM + 1))}      # (the lists start as zeros)
     for va, b in patches.items():
         im.wr(va, b)
@@ -515,7 +531,9 @@ def apply_e0(e0, code=None, syms=None):
            f"boot init word {pool_word:#x}: "
            f"{inits[-1][1]:#x} -> al_init; assign {ASSIGN_STUB:#x} -> al_assign (then {oldassign:#x}); "
            f"anchors {', '.join(f'{p}@{a:#x}' for p, a in zip(ANCHOR_PIDS, anc))}; folder {arr:#x}, {hide[1]} types; "
-           f"a fourth caller of the stub: {ret4:#x} ({ret4_from})"]
+           f"a fourth caller of the stub: {ret4:#x} ({ret4_from}); "
+           + (f"the block description {DESC_SITE:#x} -> al_desc for Browsing's calls (then {olddesc:#x})" if ret4
+              else "the block description as it is (no Browsing picker)")]
     segdata = [bytearray(im.b[p:p + l]) for _, p, l, _, _ in im.segs]
     if far:
         a, wn, q = far
@@ -541,7 +559,8 @@ def apply_e0(e0, code=None, syms=None):
     out = l6ia.fix_internal_crcs(rebuild(bytes(im.b), segdata))
     info = dict(base=base, items=items, names=names, syms=syms, pool_word=pool_word, assign=assign_patch, far=bool(far),
                 nam_rail=look is not LOOK_PLAIN,
-                anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code), ret4=ret4)
+                anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code), ret4=ret4,
+                desc=desc_patch, olddesc=olddesc)
     return out, info, log
 
 
@@ -551,7 +570,8 @@ def verify_e0(new, old, info):
     import stage_main as sm
     a, b = sm.Image(new), sm.Image(old)
     allowed = [(info["base"], info["size"]), (info["pool_word"], 4), (info["items"], MAXN * ISIZE),
-               (info["names"], MAXN * (ROOM + 1))] + [(va, len(p)) for va, p in info["assign"].items()]
+               (info["names"], MAXN * (ROOM + 1))] + [(va, len(p)) for va, p in info["assign"].items()] \
+        + [(va, len(p)) for va, p in info.get("desc", {}).items()]
     if info["far"]:
         blob = look_blob(b)
         _, p2, _, d2, _ = b.segs[2]
