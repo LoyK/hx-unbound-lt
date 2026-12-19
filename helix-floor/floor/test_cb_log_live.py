@@ -153,6 +153,23 @@ class TestCbLog(unittest.TestCase):
         with self.assertRaises(AssertionError):
             cb.peek(u.read, 0x29F04000, 4)
 
+    def test_scan_and_save_read_only(self):
+        """scan finds floats (within 2e-6) anywhere in its range; save copies bytes; neither writes."""
+        import tempfile
+        m = Machine(self.plan)
+        u = Unit(m)
+        m.u.mem_write(0x28400010, struct.pack("<3f", 0.12, 0.5, 0.83))
+        m.u.mem_write(0x28500004, struct.pack("<f", 0.8300001))
+        u.log.clear()
+        got = cb.scan(u.read, [0.12, 0.83], 0x28400000, 0x28600000)
+        self.assertEqual([x.split()[0] for x in got], ["0x28400010", "0x28400018", "0x28500004"])
+        self.assertIn("@0x28400000 ", got[0])
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "x.bin")
+            cb.save(u.read, 0x28400000, 0x20, f)
+            self.assertEqual(open(f, "rb").read()[16:28], struct.pack("<3f", 0.12, 0.5, 0.83))
+        self.assertEqual([x for x in u.log if x[0] != "read"], [])
+
     def test_dump_logs_the_record_at_a_register(self):
         """Set C: 0x28120ea4 logged with a dump of r2: the 48 B there follow its T50 records; an r2 that is not an
         aligned SRAM / SDRAM address logs no dump; `log` turns the dump off on the unit without a new `on`."""

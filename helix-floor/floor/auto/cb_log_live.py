@@ -14,6 +14,8 @@ opens no connection and prints its reads and writes.
   cb_log_live.py log   IMAGE.hxf --go --set X --log ... [--dump ...]
                                           while on: change which sites are logged / dumped (no new `on`)
   cb_log_live.py peek  IMAGE.hxf ADDR LEN --go   read only: LEN bytes at ADDR (SDRAM), as words
+  cb_log_live.py scan  IMAGE.hxf V1,V2,... [FROM TO] --go   read only: the words holding those floats (all SDRAM)
+  cb_log_live.py save  IMAGE.hxf ADDR LEN FILE --go         read only: LEN bytes at ADDR into FILE
   cb_log_live.py clear IMAGE.hxf --go     the ring's count and every call count to 0 (the next action's alone)
   cb_log_live.py trace IMAGE.hxf --go     read the counts and the ring and decode them
   cb_log_live.py off   IMAGE.hxf --go     every word this trial moved back, the other way round
@@ -493,6 +495,38 @@ def peek(rd, at, n):
             for o in range(0, n, 32)]
 
 
+SCAN_LO, SCAN_HI, SCAN_STEP = 0x28000000, 0x29F04000, 0xA0000
+
+
+def scan(rd, values, lo=SCAN_LO, hi=SCAN_HI, tol=2e-6):
+    """Read-only: every aligned word in lo..hi that is a float within tol of one of `values` -> lines
+    "address value  the 64 B around it". Reads 640 KB at a time."""
+    assert SCAN_LO <= lo < hi <= SCAN_HI and lo % 4 == 0 and hi % 4 == 0
+    out = []
+    a = lo
+    while a < hi:
+        n = min(SCAN_STEP, hi - a)
+        b = rd(a, n)
+        fl = struct.unpack(f"<{n // 4}f", b)
+        for i, f in enumerate(fl):
+            if f == f and any(abs(f - v) <= tol for v in values):
+                o = max(0, 4 * i - 32)
+                ctx = b[o:o + 64]
+                out.append(f"{a + 4 * i:#010x} {f:.6f}  @{a + o:#010x} " +
+                           " ".join(f"{w:08x}" for w in struct.unpack_from(f"<{len(ctx) // 4}I", ctx)))
+        a += n
+    return out
+
+
+def save(rd, at, n, path):
+    """Read-only: n bytes from `at` into the file `path` (raw), 640 KB at a time."""
+    assert SCAN_LO <= at and at + n <= SCAN_HI and at % 4 == 0 and 0 < n <= 0x2000000
+    with open(path, "wb") as f:
+        for o in range(0, n, SCAN_STEP):
+            f.write(rd(at + o, min(SCAN_STEP, n - o)))
+    return [f"saved {n:#x} B from {at:#x} to {path}"]
+
+
 def clear(plan, rd, poke):
     """The ring's count and every count to 0, 16 B (or less) at a time."""
     if set_on_unit(plan, rd(TBASE, plan.fixed)) is None:
@@ -599,7 +633,8 @@ def main():
             pos.append(x)
     if len(pos) == 1:
         pos = ["plan"] + pos
-    if pos and pos[0] == "peek" and len(pos) == 4:
+    if pos and (pos[0] == "peek" and len(pos) == 4 or pos[0] == "scan" and len(pos) in (3, 5)
+                or pos[0] == "save" and len(pos) == 5):
         cmd, hxf = pos[:2]
     elif len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace", "log"):
         sys.exit(__doc__)
@@ -633,6 +668,11 @@ def main():
                 print("\n".join(clear(plan, pk.read, poke)))
             elif cmd == "off":
                 print("\n".join(off(plan, pk.read, poke)))
+            elif cmd == "scan":
+                lo, hi = (int(pos[3], 16), int(pos[4], 16)) if len(pos) == 5 else (SCAN_LO, SCAN_HI)
+                print("\n".join(scan(pk.read, [float(x) for x in pos[2].split(",")], lo, hi)) or "no match")
+            elif cmd == "save":
+                print("\n".join(save(pk.read, int(pos[2], 16), int(pos[3], 0), pos[4])))
             elif cmd == "peek":
                 print("\n".join(peek(pk.read, int(pos[2], 16), int(pos[3], 0))))
             elif cmd == "log":
