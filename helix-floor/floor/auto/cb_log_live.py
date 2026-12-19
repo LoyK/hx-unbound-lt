@@ -286,12 +286,28 @@ def reads(plan, rd):
     if st == "on":
         lines.append("the trial is on (or half): `off` first (or a restart)")
     got = rd(TBASE, TEND - TBASE)
-    left = got[:plan.fixed] == plan.code[:plan.fixed]
-    good = got == plan.range or left
+    left = left_by(plan, got)
+    good = got == plan.range or left is not None
     ok &= good
     lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" +
-                 (" (this module, left)" if left else "" if good else " (another module: a restart)"))
+                 (f" ({left}, left)" if left else "" if good else " (another module: a restart)"))
     return ok, ss, lines
+
+
+# An earlier cb_log module `off` left at TBASE (no word points into it once the state is clean, so `on` may write over
+# it, its old ring included): (what, its code's length (to cb_orig), sha256 of that code)
+LEFT = (("cb_log 025876f", 0xE8, "725820440098b9f6937ca50e1fcef7b193ed9fb4c60b2ee1868c7fa1c3380cb5"),)
+
+
+def left_by(plan, got):
+    """-> which module `got` (the range's bytes) holds: this one (whatever its words and ring hold), an earlier cb_log
+    one (LEFT), or None."""
+    if got[:plan.fixed] == plan.code[:plan.fixed]:
+        return "this module"
+    for what, fixed, sha in LEFT:
+        if hashlib.sha256(got[:fixed]).hexdigest() == sha:
+            return f"the {what} module"
+    return None
 
 
 def on(plan, rd, poke, ss, hooks=("notify",), log=()):

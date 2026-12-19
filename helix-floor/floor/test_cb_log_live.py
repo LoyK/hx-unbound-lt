@@ -217,6 +217,27 @@ class TestCbLog(unittest.TestCase):
         ok, _, lines = cb.reads(self.plan, u.read)
         self.assertTrue(ok, lines)                                    # the module left: on again is fine
 
+    def test_an_earlier_module_left_is_accepted(self):
+        """With every word clean, an earlier cb_log module (LEFT, by its code's hash; its ring whatever it holds) may be
+        written over; an unknown one may not."""
+        m = Machine(self.plan)
+        u = Unit(m)
+        old = bytes(range(1, 0xE9)) + bytes(0x200 - 0xE8) + b"CBLG" + bytes(range(200))
+        u.write_bulk(cb.TBASE, old)
+        self.assertFalse(cb.reads(self.plan, u.read)[0], "unknown: refused")
+        keep = cb.LEFT
+        cb.LEFT = (("cb_log 025876f", 0xE8, __import__("hashlib").sha256(old[:0xE8]).hexdigest()),)
+        try:
+            ok, ss, lines = cb.reads(self.plan, u.read)
+            self.assertTrue(ok, lines)
+            self.assertIn("025876f module, left", "\n".join(lines))
+            self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss)))
+        finally:
+            cb.LEFT = keep
+        cb.off(self.plan, u.read, u)
+        u.write_bulk(cb.TBASE + cb.RING + 16, bytes(range(256)))          # this module's ring: anything
+        self.assertTrue(cb.reads(self.plan, u.read)[0])
+
     def test_refusals(self):
         spoil = (lambda m: m.u.mem_write(cb.TBASE + 8, b"\x01"),                      # another module there
                  lambda m: m.u.mem_write(cb.ENGINE_PTR, b"\x02\0\0\0"),               # no engine
