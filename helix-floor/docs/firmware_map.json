@@ -3814,7 +3814,7 @@
    "what": "NAM amp list: 2,144 B (code, al_data: the list's and NAMES' addresses, the build's folder array and its anchors, the init it chains to, the assign stub's old target, Look A's stored_picture, named[], pictured[] and picture_of_name (the pinned far part's, or the NAM_RAIL far part's from m4/look_a_nam*.json), the run-time state and the UI tick listener); added after Look A in the tables' hole, 1,024 B below the lowest module at the hole's top (room kept for the parked knob lock)",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "persist": "image",
-   "source": "helix-floor/floor/amp_list.py:324",
+   "source": "helix-floor/floor/amp_list.py:327",
    "evidence": "EMU",
    "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py, test_nam_rail.py); on a Floor in the NAM_VIOLET images (2026-12-17/18)"
   },
@@ -3826,7 +3826,7 @@
    "what": "NAM amp list: the folder's entries, 128 x 48 B (6,144 B, zeros in the image), right below the module: 0x1001c258..0x1001da58 in the SMNLFIV NAM_VIOLET image (it moves with the module). al_fill writes them once (+0xe the name cut to 16, which is what the stock's rows copy; +0x27 the entry's kind group with the kind table; +0x29 the store number, +0x2a/+0x2b the tag 0xa1 0x5e), then the NAM folder's pointer word 0x281342e8 and its count word 0x28134418 last; the build's own folder array (the boot scan's anchors) is never written. With NAM_AMP_LIST's Look A tabs, while the joystick is on NAM's models in the grid, Look A sets those two words to one tab's part of ITEMS (count first, then pointer; the whole list's pointer, count and the part's first entry kept in its far data, nam_win_e / nam_win_n / nam_win_first) and puts them back when the joystick leaves the models or the list closes; al_assign and al_row take an entry within ITEMS from the pointer as it is. In local SRAM below 0x10100000, which Look A's grid takes as a list address",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "persist": "image",
-   "source": "helix-floor/floor/amp_list.py:324; helix-floor/floor/m4/look_panel.c:1640-1650,1855-1877,2003-2022",
+   "source": "helix-floor/floor/amp_list.py:327; helix-floor/floor/m4/look_panel.c:1640-1650,1855-1877,2003-2022",
    "evidence": "EMU",
    "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py, test_nam_rail.py: the tabs' parts); the first version (25-character names) ran as a RAM trial on a Floor 2026-12-16; the tab windows on a Floor 2026-12-18 (snapshot and preset changes with a tab open)"
   },
@@ -3838,7 +3838,7 @@
    "what": "NAM amp list: NAMES, 128 x 26 B (3,328 B, zeros in the image), right below ITEMS: each entry's name cut to 25 for Look A (the grid's cards, the preview), written by al_fill before the folder's words",
    "when": "NAM_AMP_LIST=1 (never set by the builder)",
    "persist": "image",
-   "source": "helix-floor/floor/amp_list.py:324",
+   "source": "helix-floor/floor/amp_list.py:327",
    "evidence": "EMU",
    "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py)"
   },
@@ -16572,6 +16572,17 @@
    "excludes": [],
    "group": "tool",
    "read_at": "helix-floor/floor/test_version_knob_live.py:25",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
+   "name": "HX_VK_IMAGE",
+   "default": "",
+   "what": "The version knob test image the emulator runs (test_version_knob_image.py; docs/TESTING-VERSION-KNOB.md's build)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_version_knob_image.py:27",
    "offline_evidence": "",
    "floor_evidence": ""
   },
