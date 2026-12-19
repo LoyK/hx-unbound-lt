@@ -128,14 +128,15 @@ class TestCbLog(unittest.TestCase):
         in MODULES: each hashes to its LEFT entry, and with it in the range the reads accept it and `on` writes over it."""
         if self.plan.hxf_md5 != "a73c417efb5be91f17b1202bc629294f" or not os.path.isdir(MODULES):
             self.skipTest("LEFT holds the hashes for the v6 image; the modules' copies are not here")
-        for name, what in (("cb52793", "cb52793"), ("b195304-A", "b195304 set A"), ("b195304-B", "b195304 set B")):
+        for name, what in (("cb52793", "cb52793"), ("b195304-A", "b195304 set A"), ("b195304-B", "b195304 set B"),
+                           ("dd37c41-C", "dd37c41 set C"), ("dd37c41-D", "dd37c41 set D")):
             code = open(os.path.join(MODULES, name + ".bin"), "rb").read()
             left = [x for x in cb.LEFT if what in x[0]]
             self.assertEqual(len(left), 1, name)
             self.assertEqual(__import__("hashlib").sha256(code[:left[0][1]]).hexdigest(), left[0][2], name)
             m = Machine(self.plan)
             u = Unit(m)
-            u.write_bulk(cb.TBASE, code + bytes(0x600 - len(code)) + b"CBLG")
+            u.write_bulk(cb.TBASE, code + bytes(0x800 - len(code)) + b"CBLG")
             ok, ss, lines = cb.reads(self.plan, u.read)
             self.assertTrue(ok, lines)
             self.assertIn(what, "\n".join(lines))
@@ -152,6 +153,58 @@ class TestCbLog(unittest.TestCase):
         self.assertEqual([x for x in u.log if x[0] != "read"], [], "peek writes nothing")
         with self.assertRaises(AssertionError):
             cb.peek(u.read, 0x29F04000, 4)
+
+    def test_return_dump(self):
+        """A site followed to its return (a test set with the leaf 0x28125f90, whose b.w goes on to 0x28116818; there a
+        stand-in writes the 'query result' into the structures r1 / r2 point at and returns 0x77): the caller gets the
+        result and its own lr back, the trace holds the entry dumps, then at return the 96 B at the entry's r1, the 48 B
+        at its r2 and r0; a second call while one is out is not followed; bad pointers are not read."""
+        site, info, aux = 0x28125F90, 0x20002000, 0x20002100
+        keep = dict(cb.SETS)
+        cb.SETS["T"] = (site,)
+        try:
+            p = cb.Plan(IMAGE, "T")
+        finally:
+            cb.SETS.clear()
+            cb.SETS.update(keep)
+        m = Machine(p)
+        u = Unit(m)
+        ok, ss, lines = cb.reads(p, u.read)
+        self.assertTrue(ok, lines)
+        self.assertNotIn("STOP", "\n".join(cb.on(p, u.read, u, ss, ("store",), (site,), {site: (1, 2)}, {site: (1, 2)})))
+
+        def query(mu, a, size, _):
+            mu.mem_write(info + 0x40, struct.pack("<2f", 0.12, 0.84))
+            mu.mem_write(aux + 4, struct.pack("<I", 0x13))
+            mu.reg_write(UC_ARM_REG_R0, 0x77)
+            mu.reg_write(UC_ARM_REG_PC, mu.reg_read(UC_ARM_REG_LR))
+        m.u.hook_add(UC_HOOK_CODE, query, begin=0x28116818, end=0x28116818)
+        m.u.mem_write(0x20003000 + 0xC, struct.pack("<I", 0x20003800))
+        m.u.mem_write(info, bytes(range(96)))
+        m.u.mem_write(aux, bytes(48))
+        m.call(site, 0x20003000, info, aux, 0x33)
+        self.assertEqual(m.u.reg_read(UC_ARM_REG_R0), 0x77, "the result reaches the caller")
+        out = cb.decode(p, u.read)[1]
+        self.assertEqual([r[0] for r in out], ["store", "dump", "dump2", "ret", "ret2", "res"])
+        self.assertEqual(out[1][3], list(struct.unpack("<12I", bytes(range(48)))))
+        ret = struct.pack("<24I", *out[3][3])
+        self.assertEqual(ret[:0x40], bytes(range(64)))
+        self.assertEqual(struct.unpack_from("<2f", ret, 0x40), struct.unpack("<2f", struct.pack("<2f", 0.12, 0.84)))
+        self.assertEqual(out[4][3][1], 0x13)
+        self.assertEqual(out[5][3][0], 0x77)
+        self.assertIn(" T60 ret   0x28125f90  03020100", "\n".join(cb.trace(p, u.read)))
+        rlr = p.syms["st_rlr"]
+        self.assertEqual(u.read(cb.TBASE + rlr, 4), bytes(4), "nothing out any more")
+        u.patch_atomic(cb.TBASE + rlr, struct.pack("<I", 0x12345679))        # as if a call were out
+        cb.clear(p, u.read, u)
+        m.call(site, 0x20003000, info, aux, 0x33)
+        self.assertEqual([r[0] for r in cb.decode(p, u.read)[1]], ["store", "dump", "dump2"])
+        u.patch_atomic(cb.TBASE + rlr, bytes(4))
+        cb.clear(p, u.read, u)
+        m.call(site, 0x20003000, 0x20002002, 0x12345678, 0x33)               # neither pointer is read
+        self.assertEqual([r[0] for r in cb.decode(p, u.read)[1]], ["store", "res"])
+        cb.off(p, u.read, u)
+        self.assertEqual(cb.state(p, u.read)[0], "clean")
 
     def test_scan_and_save_read_only(self):
         """scan finds floats (within 2e-6) anywhere in its range; save copies bytes; neither writes."""
