@@ -1,33 +1,42 @@
-"""RAM trial: log the engine's change notifiers (m4/cb_log.s) on a Floor running 3.80.0 or an image built from it (the
-version knob v6 image included), to find the stock routines behind a controller assignment and a snapshot value.
-Nothing is installed: A RESTART UNDOES ALL OF IT (the callback words are RAM the firmware sets at start; the module's
-SDRAM copy is never run again). Dry run by default: without --go it opens no connection and prints its reads and writes.
+"""RAM trial: log the engine's change notifiers and the store object's API (m4/cb_log.s) on a Floor running 3.80.0 or an
+image built from it (the version knob v6 image included), to find the stock routines behind a controller assignment
+and a snapshot value. Nothing is installed: A RESTART UNDOES ALL OF IT (the callback words are RAM the firmware sets at
+start, the store sites are the SDRAM copy of the program, rewritten at start). Dry run by default: without --go it
+opens no connection and prints its reads and writes.
 
-  cb_log_live.py plan  IMAGE.hxf          (default) the plan for this image, no connection
-  cb_log_live.py state IMAGE.hxf --go     the reads only: the engine, its ten callback words, the trial's range
-  cb_log_live.py on    IMAGE.hxf --go     the reads, then the module (bulk, the words' originals in it) and the ten
-                                          words, one at a time, each read back
-  cb_log_live.py clear IMAGE.hxf --go     the ring's count to 0 (the next action's calls alone)
-  cb_log_live.py trace IMAGE.hxf --go     read the ring and the per-word call counts and decode them
-  cb_log_live.py off   IMAGE.hxf --go     the ten words back (the other way round), from the originals in the module
+  cb_log_live.py plan  IMAGE.hxf [--hooks notify,store] [--log SITE,...|all]
+  cb_log_live.py state IMAGE.hxf --go     the reads only: the engine, its ten callback words, the store sites, the range
+  cb_log_live.py on    IMAGE.hxf --go [--hooks notify,store] [--log SITE,...|all]
+                                          the reads, then the module (bulk) and the chosen groups' words, one at a time,
+                                          each read back (default --hooks notify; --log: the store sites whose calls are
+                                          logged, all of them are counted; default none)
+  cb_log_live.py clear IMAGE.hxf --go     the ring's count and every call count to 0 (the next action's alone)
+  cb_log_live.py trace IMAGE.hxf --go     read the counts and the ring and decode them
+  cb_log_live.py off   IMAGE.hxf --go     every word this trial moved back, the other way round
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). The notifiers' code
-(0x2813b488..0x2813bf30) must be the stock's (NOTIFY_SHA256): every image the builder makes leaves it alone.
+(0x2813b488..0x2813bf30) must be the stock's (NOTIFY_SHA256), and each store site's first word the image's.
 
-What is logged: the notifiers load callback word k from engine + 0x42b0 + 4 k and call it with r0 = the message they
-built on their stack (NOTIFIERS: entry, word, message code, their callers). The engine is the word at 0x284e5758 (what
-0x2813c554 returns). Thunk k logs the call (cb_log.s: five records of message words and the notifier's frame) and goes
-on to the original callback with the registers as they were: the call itself is unchanged. A word that is 0 (no
-listener) is left as it is.
+notify: the notifiers load callback word k from engine + 0x42b0 + 4 k (engine: the word at 0x284e5758) and call it
+with r0 = the message on their stack (NOTIFIERS). Thunk k counts the call, skips the level meters' codes 0x280c,
+0x290c, 0x2b0e (counted apart, not logged), logs the rest, and goes on to the original callback with the registers as
+they were. A word that is 0 is left. On the Floor every word holds one routine (0x2808f709 / 0x2808f6fd).
+
+store: SITES, the functions called with r0 = engine + 0x505c (the parameter store: 0x28120ea4 stores a knob turn),
+those whose first four bytes are whole instructions using neither pc nor a branch (checked here): their first word
+becomes a b.w to thunk k, which counts the call, logs r0-r3, the caller's first four stack words and its return address
+when --log names the site, then runs the four bytes and goes on at the function + 4. A site is moved by one aligned
+word write (patch_atomic); a task stopped between two 16-bit instructions of those four bytes at that moment would
+resume in the b.w's second half: the sites with a 32-bit first instruction cannot be caught so.
 
 Where: the module at TBASE (0x28064000, 4 KB to 0x28065000, the version knob trial's range: FIRMWARE_MAP e2-copy,
-nothing writes it at run time), its ring from TBASE + 0x200. The reads refuse a range holding anything but the image's
-bytes or this module (a version knob trial's module there is refused: `on` would overwrite code that may be hooked).
+nothing writes it at run time), its ring from TBASE + 0x600. The reads refuse a range holding anything but the image's
+bytes or this module (another trial's module there may be hooked).
 
-Reads first (floor_peek): the engine word (SDRAM, word aligned); the ten words as the unit runs them (clean: each 0 or
-an odd address outside the trial's range; on: each thunk k); the range. `on` refuses unless clean; `off` puts back
-only words that hold this trial's thunk, from cb_orig in the module as read from the unit, each checked to be the word
-`on` read (an odd address outside the range, or 0 is never written by `on`).
+Reads first (floor_peek): the engine word (SDRAM, word aligned); the ten words (clean: 0 or an odd address outside the
+range; on: thunk k); each store site's word (clean: the image's; on: the b.w to thunk k); the range. `on` refuses
+unless all is clean; `off` puts back only the words that hold this trial's: the store sites the image's, the callback
+words cb_orig as read from the module on the unit (each an odd address outside the range).
 """
 import hashlib
 import json
@@ -43,14 +52,17 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, FLOOR)
 
 SRC = os.path.join(FLOOR, "m4", "cb_log.s")
-SYMBOLS = ("cb_thunks", "cb_common", "cb_orig", "cb_mask", "cb_calls", "cb_offs", "cb_end")
+SYMBOLS = ("cb_thunks", "st_thunks", "cb_common", "st_common", "cb_orig", "cb_mask", "cb_calls", "cb_skipped", "cb_skip",
+           "st_mask", "st_calls", "st_entry", "cb_offs", "st_offs", "cb_end")
 TBASE, TEND = 0x28064000, 0x28065000
-RING, N, MAGIC = 0x200, 223, 0x474C4243
+RING, N, MAGIC = 0x600, 159, 0x474C4243
 ENGINE_PTR = 0x284E5758
-SLOT0, NSLOT = 0x42B0, 10
+SLOT0, NSLOT, NSKIP, NSITE, ST_SIZE = 0x42B0, 10, 4, 32, 24
+SKIP = (0x280C, 0x290C, 0x2B0E)                              # the level meters (0x2814bd60 / bf28): counted, not logged
 NOTIFY = (0x2813B488, 0x2813BF30)
 NOTIFY_SHA256 = "45a101997e82140f839a7c7856151435c05335c4af03d60f171d2cdd88977019"
 OFFS = (4, 8, 12, 16, 20, 24, 28, 32, 36, 0xB0, 0xB4, 0xB8, 0xBC, 0xC0, 0)
+ST_OFFS = (16, 20, 24, 28, 40, 44, 48, 52, 36)
 # (entry, callback word offset, message code (None: built otherwise), push count, sub sp, the functions calling it)
 NOTIFIERS = (
     (0x2813B488, 0x42B0, 0x0704, 4, 0xA8, "0x281388c8 0x28138aa4 0x28138cd0 0x28138f94 0x28139144 0x281392f4"),
@@ -70,20 +82,28 @@ NOTIFIERS = (
     (0x2813BB14, 0x42C0, 0x1808, 5, 0xAC, "0x28139c4c"),
     (0x2813BB54, 0x42C4, 0x1909, 5, 0xAC, "0x2813ae68 0x2813b360"),
     (0x2813BB9C, 0x42C8, 0x1A0A, 4, 0xA8, "0x2813afbc"),
-    (0x2813BBD8, 0x42CC, 0x280C, 6, 0xA8, "0x2814bd60"),
-    (0x2813BC4C, 0x42CC, 0x290C, 6, 0xA8, "0x2814bd60"),
+    (0x2813BBD8, 0x42CC, 0x280C, 6, 0xA8, "0x2814bd60 (meters)"),
+    (0x2813BC4C, 0x42CC, 0x290C, 6, 0xA8, "0x2814bd60 (meters)"),
     (0x2813BCC0, 0x42D0, None, 6, 0xA8, "0x2814bf60"),
-    (0x2813BD20, 0x42D4, 0x2A0E, 6, 0xA8, "0x2814be90"),
-    (0x2813BD94, 0x42D4, 0x2B0E, 6, 0xA8, "0x2814bf28"),
+    (0x2813BD20, 0x42D4, 0x2A0E, 6, 0xA8, "0x2814be90 (meters)"),
+    (0x2813BD94, 0x42D4, 0x2B0E, 6, 0xA8, "0x2814bf28 (meters)"),
     (0x2813BE0C, 0x42C8, 0x1C0B, 4, 0xA8, "0x2813b250"),
     (0x2813BE48, 0x42C8, 0x1E0B, 4, 0xA8, "0x2813b2d8"),
     (0x2813BE84, 0x42C8, 0x200B, 4, 0xA8, "0x2813b0ac"),
     (0x2813BEBC, 0x42C8, 0x220B, 4, 0xA8, "0x2813b134"),
     (0x2813BEF8, 0x42C8, 0x230B, 5, 0xAC, "0x2813b1bc"),
 )
-TRACE_DOC = """cb_log trace: one call per group of five records (T40..T44), oldest first; per call: the callback word
-(engine + 0x42b0 + 4 k), the message code (low half of message +4: 0x1406 a value, ...), message words +8..+36, the
-notifier's return address (its caller) as its frame puts it, and the notifiers that send that code on that word."""
+# The store object's API: the functions the stock calls with r0 = engine + 0x505c (2026-12-19 scan of every
+# `add rX, rY, #0x5000; adds rX, #0x5c` and the calls after it), less those that cannot take a b.w (a branch or pc in
+# the first four bytes) and the generic ones (memcpy 0x281564a4, a compare, a veneer).
+SITES = (0x28109CE8, 0x28118168, 0x2811A3F4, 0x2811AA04, 0x2811D024, 0x2811D06C, 0x2811D4EC, 0x2811D630, 0x2811DC08,
+         0x2811DEAC, 0x2811ECDC, 0x2811EE40, 0x2811F078, 0x2811F20C, 0x2811FCCC, 0x281203D4, 0x28120EA4, 0x28120F0C,
+         0x28120FBC, 0x281242A0, 0x281245C0, 0x281245C8, 0x28124E24, 0x281252AC, 0x28125510, 0x281259D8, 0x28125AF4,
+         0x28125B88, 0x28125EA8, 0x28125F90, 0x2813A450, 0x2814C0F8)
+TRACE_DOC = """cb_log trace. Counts since `on` or `clear`: per callback word, the skipped meter codes, per store site.
+notify (T40..T44 a call): the word, the message code (0x1406 a value, ...), message words +8..+36, `ret` the routine
+that called the notifier, `from` the notifiers that send that code on that word.
+store (T50..T52 a call, only the sites `on --log` named): the site, r0 r1 r2 r3, the caller's stack words 0..3, `ret`."""
 
 
 def assemble():
@@ -105,25 +125,58 @@ def assemble():
         if s[1] == 2:
             st = secs[s[6]]
             for i in range(s[5] // 16):
-                nm, val = struct.unpack_from("<II", b, s[4] + 16 * i)
+                nm, val, _, info = struct.unpack_from("<IIIB", b, s[4] + 16 * i)
                 name = b[st[4] + nm:].split(b"\0")[0].decode()
                 if name in SYMBOLS:
-                    syms[name] = val & ~1
+                    syms[name] = val & ~1 if info & 0xF == 2 else val      # a function: its Thumb bit off
     check_layout(code, syms)
     return code, syms
 
 
 def check_layout(code, syms):
-    assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["cb_thunks"] == 0 and syms["cb_common"] >= 8 * NSLOT
-    assert syms["cb_orig"] % 4 == 0 and syms["cb_mask"] == syms["cb_orig"] + 4 * NSLOT
-    assert syms["cb_calls"] == syms["cb_mask"] + 4 and syms["cb_offs"] == syms["cb_calls"] + 4 * NSLOT
-    assert tuple(code[syms["cb_offs"]:syms["cb_offs"] + len(OFFS)]) == OFFS
-    assert len(code) == syms["cb_end"] <= RING
-    assert RING + 16 + 16 * N <= TEND - TBASE
-    for k in range(NSLOT):                      # each thunk: push {r0-r4, lr}; movs r4, #k; b cb_common; nop
+    s = syms
+    assert set(s) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(s))
+    assert s["cb_thunks"] == 0 and s["st_thunks"] == 8 * NSLOT and s["cb_common"] == s["st_thunks"] + ST_SIZE * NSITE
+    assert s["cb_orig"] % 4 == 0 and s["cb_mask"] == s["cb_orig"] + 4 * NSLOT and s["cb_calls"] == s["cb_mask"] + 4
+    assert s["cb_skipped"] == s["cb_calls"] + 4 * NSLOT and s["cb_skip"] == s["cb_skipped"] + 4 * NSKIP
+    assert s["st_mask"] == s["cb_skip"] + 2 * NSKIP and s["st_calls"] == s["st_mask"] + 4
+    assert s["st_entry"] == s["st_calls"] + 4 * NSITE and s["cb_offs"] == s["st_entry"] + 4 * NSITE
+    assert tuple(code[s["cb_offs"]:s["cb_offs"] + len(OFFS)]) == OFFS
+    assert tuple(code[s["st_offs"]:s["st_offs"] + len(ST_OFFS)]) == ST_OFFS
+    assert struct.unpack_from(f"<{NSKIP}H", code, s["cb_skip"]) == SKIP + (0xFFFF,) * (NSKIP - len(SKIP))
+    assert len(code) == s["cb_end"] <= RING and RING + 16 + 16 * N <= TEND - TBASE
+    for k in range(NSLOT):                      # push {r0-r4, lr}; movs r4, #k; b.n cb_common; nop
         t = code[8 * k:8 * k + 8]
         assert t[:2] == b"\x1f\xb5" and t[2:4] == bytes([k, 0x24]) and t[6:] == b"\x00\xbf", (k, t.hex())
+    for k in range(NSITE):                      # push; movs r4, #k; bl st_common; pop.w; (4 B); ldr.w pc, [pc]; (word)
+        t = code[s["st_thunks"] + ST_SIZE * k:s["st_thunks"] + ST_SIZE * (k + 1)]
+        assert t[:2] == b"\x1f\xb5" and t[2:4] == bytes([k, 0x24]) and t[8:12] == bytes.fromhex("bde81f40"), k
+        assert t[12:16] == bytes.fromhex("00bf00bf") and t[16:20] == bytes.fromhex("dff800f0") and t[20:] == bytes(4), k
+
+
+def bw(at, to):
+    """The Thumb-2 b.w at `at` to `to`, as the word in memory."""
+    off = to - (at + 4)
+    assert off % 2 == 0 and -(1 << 24) <= off < (1 << 24)
+    s, i1, i2 = (off >> 24) & 1, (off >> 23) & 1, (off >> 22) & 1
+    j1, j2 = 1 - (i1 ^ s), 1 - (i2 ^ s)
+    return struct.pack("<HH", 0xF000 | (s << 10) | ((off >> 12) & 0x3FF),
+                       0x9000 | (j1 << 13) | (j2 << 11) | ((off >> 1) & 0x7FF))
+
+
+def replayable(at, b):
+    """b, the first four bytes at `at`: whole instructions that use neither pc nor a branch (they run in the thunk)."""
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
+    ins = list(md.disasm(b, at))
+    if sum(i.size for i in ins) != 4:
+        return False
+    for i in ins:
+        m = i.mnemonic.split(".")[0]
+        if m in ("b", "bl", "blx", "bx", "cbz", "cbnz", "tbb", "tbh", "adr", "svc", "bkpt") or m.startswith("it") or \
+                m.startswith("b") and len(m) <= 3 and m not in ("bic", "bfi", "bfc") or "pc" in i.op_str:
+            return False
+    return True
 
 
 def thunk(syms, k):
@@ -131,7 +184,7 @@ def thunk(syms, k):
 
 
 class Plan:
-    """What the trial reads and writes for an image, worked out offline (the module has no words of the image's)."""
+    """What the trial reads and writes for an image, worked out offline."""
     def __init__(self, hxf):
         import stage_main as sm
         data, _ = sm.pa.load_l6ia_from_any(hxf)
@@ -139,29 +192,48 @@ class Plan:
         self.im = im = sm.Image(sm.pa.get_entry_swapped(data, 0))
         got = hashlib.sha256(im.rd(NOTIFY[0], NOTIFY[1] - NOTIFY[0])).hexdigest()
         assert got == NOTIFY_SHA256, "the notifiers' code is not the stock's in this image"
-        self.code, self.syms = assemble()
-        self.fixed = self.syms["cb_orig"]                    # the code; from cb_orig on: the words `on` writes, state
+        code, self.syms = assemble()
+        self.sites = [a for a in SITES if a % 4 == 0 and replayable(a, im.rd(a, 4))]
+        self.dropped = [a for a in SITES if a not in self.sites]
+        assert len(self.sites) <= NSITE
+        c = bytearray(code)
+        st = self.syms["st_thunks"]
+        for k, a in enumerate(self.sites):
+            c[st + ST_SIZE * k + 12:st + ST_SIZE * k + 16] = im.rd(a, 4)
+            struct.pack_into("<I", c, st + ST_SIZE * k + 20, (a + 4) | 1)
+            struct.pack_into("<I", c, self.syms["st_entry"] + 4 * k, a)
+        self.code = bytes(c)
+        self.fixed = self.syms["cb_orig"]                    # the code and the thunks; from cb_orig on: words and counts
         self.range = im.rd(TBASE, TEND - TBASE)
+        self.site_image = {a: im.rd(a, 4) for a in self.sites}
+        self.site_trial = {a: bw(a, TBASE + st + ST_SIZE * k) for k, a in enumerate(self.sites)}
 
-    def module(self, origs, mask=(1 << NSLOT) - 1):
+    def module(self, origs, log=()):
         c = bytearray(self.code)
         struct.pack_into(f"<{NSLOT}I", c, self.syms["cb_orig"], *origs)
-        struct.pack_into("<I", c, self.syms["cb_mask"], mask)
+        struct.pack_into("<I", c, self.syms["st_mask"], sum(1 << self.sites.index(a) for a in log))
         return bytes(c)
 
-    def print(self):
+    def print(self, hooks=("notify",), log=()):
         print(f"image md5 {self.hxf_md5}; the notifiers' code is the stock's; module {len(self.code)} B at {TBASE:#x}, "
-              f"ring {TBASE + RING:#x} ({N} records)")
+              f"ring {TBASE + RING:#x} ({N} records); {len(self.sites)} store sites"
+              + (f" (left out: {' '.join(hex(a) for a in self.dropped)})" if self.dropped else ""))
         print("READS (floor_peek):")
         print(f"  {ENGINE_PTR:#010x}  the engine (SDRAM, word aligned)")
         print(f"  engine + {SLOT0:#x} .. + {SLOT0 + 4 * NSLOT - 4:#x}  the ten callback words: 0 or an odd address "
               f"outside {TBASE:#x}..{TEND:#x} (clean), thunk k (on)")
+        print(f"  the {len(self.sites)} store sites' first words: the image's (clean), the b.w to thunk k (on)")
         print(f"  {TBASE:#010x} {TEND - TBASE} B  the image's bytes, or this module left")
-        print("WRITES (floor_poke), each read back:")
-        print(f"  {TBASE:#010x} module {len(self.code)} B (bulk; cb_orig = the words as read) and the ring's header 0")
-        for k in range(NSLOT):
-            print(f"  engine + {SLOT0 + 4 * k:#x}: {thunk(self.syms, k):#010x} (thunk {k}; a word that is 0 stays 0)")
-        print("OFF: each word that holds thunk k gets cb_orig[k] back, k 9 .. 0")
+        print(f"WRITES (floor_poke), each read back; hooks {','.join(hooks)}; store sites logged: "
+              f"{' '.join(hex(a) for a in log) or 'none (counted only)'}")
+        print(f"  {TBASE:#010x} module {len(self.code)} B (bulk; cb_orig = the callback words as read), the ring's header 0")
+        if "notify" in hooks:
+            for k in range(NSLOT):
+                print(f"  engine + {SLOT0 + 4 * k:#x}: {thunk(self.syms, k):#010x} (thunk {k}; a word of 0 stays 0)")
+        if "store" in hooks:
+            for a in self.sites:
+                print(f"  {a:#010x}: {self.site_image[a].hex()} -> {self.site_trial[a].hex()} (b.w to its thunk)")
+        print("OFF: the store sites the other way round, then the callback words (cb_orig[k]), k 9 .. 0")
 
 
 def engine(rd):
@@ -181,52 +253,76 @@ def slots(plan, rd, e):
     return out
 
 
+def sites(plan, rd):
+    """-> [(address, kind)]: "image", "trial" (the b.w to its thunk) or "other"."""
+    out = []
+    for a in plan.sites:
+        g = rd(a, 4)
+        out.append((a, "image" if g == plan.site_image[a] else "trial" if g == plan.site_trial[a] else "other"))
+    return out
+
+
 def state(plan, rd):
     e = engine(rd)
     if e is None:
         return "other", None, [f"BAD engine word at {ENGINE_PTR:#x}: not an SDRAM address"]
     ss = slots(plan, rd, e)
-    kinds = [s[3] for s in ss]
-    st = "other" if "other" in kinds else "clean" if set(kinds) == {"image"} else \
-        "this" if all(k == "trial" or w == 0 for _, _, w, k in ss) else "partial"
-    lines = [f"engine {e:#x}; words " + " ".join(f"{w:#x}" for _, _, w, _ in ss), f"state: {st}"]
+    st_ = sites(plan, rd)
+    kinds = [s[3] for s in ss] + [k for _, k in st_]
+    st = "other" if "other" in kinds else "clean" if set(kinds) == {"image"} else "on"
+    on_n = [k for k, _, w, kind in ss if kind == "trial"]
+    on_s = [a for a, kind in st_ if kind == "trial"]
+    lines = [f"engine {e:#x}; callback words " + " ".join(f"{w:#x}" for _, _, w, _ in ss),
+             f"notify hooks on: {len(on_n)} of {sum(1 for s in ss if s[2])}; store sites on: {len(on_s)} of "
+             f"{len(st_)}" + ("; other words: " + " ".join(f"{a:#x}" for a, k in st_ if k == "other")
+                              if any(k == "other" for _, k in st_) else ""),
+             f"state: {st}"]
     return st, ss, lines
 
 
 def reads(plan, rd):
     st, ss, lines = state(plan, rd)
     ok = st == "clean"
-    if st in ("this", "partial"):
+    if st == "on":
         lines.append("the trial is on (or half): `off` first (or a restart)")
     got = rd(TBASE, TEND - TBASE)
     left = got[:plan.fixed] == plan.code[:plan.fixed]
     good = got == plan.range or left
     ok &= good
-    lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (" (this module, left)" if left else
-                                                                                   "" if good else
-                                                                                   " (another module: a restart)"))
+    lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" +
+                 (" (this module, left)" if left else "" if good else " (another module: a restart)"))
     return ok, ss, lines
 
 
-def on(plan, rd, poke, ss):
-    """ss: the words as `reads` found them (clean). The module with them as cb_orig, then the words."""
-    mod = plan.module([w for _, _, w, _ in ss])
+def on(plan, rd, poke, ss, hooks=("notify",), log=()):
+    """ss: the callback words as `reads` found them (clean). The module, then the chosen groups' words."""
+    mod = plan.module([w for _, _, w, _ in ss], log)
     poke.write_bulk(TBASE, mod)
     poke.write_bulk(TBASE + RING, bytes(16))
     if rd(TBASE, len(mod)) != mod or rd(TBASE + RING, 16) != bytes(16):
         return [f"STOP: the module at {TBASE:#x} does not read back; no word moved"]
     out = [f"module at {TBASE:#x} ({len(mod)} B), read back"]
-    for k, a, w, _ in ss:
-        if w == 0:
-            out.append(f"word {k} at {a:#x} is 0 (no listener): left")
-            continue
-        b = struct.pack("<I", thunk(plan.syms, k))
-        if rd(a, 4) != struct.pack("<I", w):
-            return out + [f"STOP: word {k} at {a:#x} changed since the reads; the words above point at the trial: `off`"]
-        poke.patch_atomic(a, b)
-        if rd(a, 4) != b:
-            return out + [f"STOP: word {k} at {a:#x} reads {rd(a, 4).hex()}; the words above point at the trial: `off`"]
-        out.append(f"word {k} at {a:#x}: {w:#x} -> {thunk(plan.syms, k):#x}, read back")
+    if "notify" in hooks:
+        for k, a, w, _ in ss:
+            if w == 0:
+                out.append(f"word {k} at {a:#x} is 0 (no listener): left")
+                continue
+            b = struct.pack("<I", thunk(plan.syms, k))
+            if rd(a, 4) != struct.pack("<I", w):
+                return out + [f"STOP: word {k} at {a:#x} changed since the reads; the words above are the trial's: `off`"]
+            poke.patch_atomic(a, b)
+            if rd(a, 4) != b:
+                return out + [f"STOP: word {k} at {a:#x} reads {rd(a, 4).hex()}; the words above are the trial's: `off`"]
+            out.append(f"word {k} at {a:#x}: {w:#x} -> {thunk(plan.syms, k):#x}, read back")
+    if "store" in hooks:
+        for a in plan.sites:
+            b = plan.site_trial[a]
+            if rd(a, 4) != plan.site_image[a]:
+                return out + [f"STOP: store site {a:#x} is not the image's; the words above are the trial's: `off`"]
+            poke.patch_atomic(a, b)
+            if rd(a, 4) != b:
+                return out + [f"STOP: store site {a:#x} reads {rd(a, 4).hex()}; the words above are the trial's: `off`"]
+        out.append(f"{len(plan.sites)} store sites -> their thunks, read back")
     return out
 
 
@@ -236,45 +332,61 @@ def off(plan, rd, poke):
         return lines
     if st == "clean":
         return lines + ["the unit's own words already: nothing written"]
-    mod = rd(TBASE, len(plan.code))
-    if mod[:plan.fixed] != plan.code[:plan.fixed]:
-        return lines + [f"STOP: no cb_log module at {TBASE:#x} to take the originals from: restart the unit"]
-    origs = struct.unpack_from(f"<{NSLOT}I", mod, plan.syms["cb_orig"])
     out = lines
-    for k, a, w, kind in reversed(ss):
-        if kind != "trial":
-            continue
-        o = origs[k]
-        if not (o & 1 and not TBASE <= o - 1 < TEND):
-            out.append(f"STOP: cb_orig[{k}] = {o:#x} is not a callback: restart the unit")
-            return out
-        poke.patch_atomic(a, struct.pack("<I", o))
-        if struct.unpack("<I", rd(a, 4))[0] != o:
-            return out + [f"STOP: word {k} at {a:#x} reads {rd(a, 4).hex()}: restart the unit"]
-        out.append(f"back: word {k} at {a:#x} = {o:#x}")
+    for a, kind in reversed(sites(plan, rd)):
+        if kind == "trial":
+            poke.patch_atomic(a, plan.site_image[a])
+            if rd(a, 4) != plan.site_image[a]:
+                return out + [f"STOP: store site {a:#x} reads {rd(a, 4).hex()}: restart the unit"]
+            out.append(f"back: store site {a:#x}")
+    if any(kind == "trial" for *_, kind in ss):
+        mod = rd(TBASE, len(plan.code))
+        if mod[:plan.fixed] != plan.code[:plan.fixed]:
+            return out + [f"STOP: no cb_log module at {TBASE:#x} to take the originals from: restart the unit"]
+        origs = struct.unpack_from(f"<{NSLOT}I", mod, plan.syms["cb_orig"])
+        for k, a, w, kind in reversed(ss):
+            if kind != "trial":
+                continue
+            o = origs[k]
+            if not (o & 1 and not TBASE <= o - 1 < TEND):
+                return out + [f"STOP: cb_orig[{k}] = {o:#x} is not a callback: restart the unit"]
+            poke.patch_atomic(a, struct.pack("<I", o))
+            if struct.unpack("<I", rd(a, 4))[0] != o:
+                return out + [f"STOP: word {k} at {a:#x} reads {rd(a, 4).hex()}: restart the unit"]
+            out.append(f"back: word {k} at {a:#x} = {o:#x}")
     return out
 
 
 def clear(plan, rd, poke):
+    """The ring's count and every count to 0, 16 B (or less) at a time."""
     if rd(TBASE, plan.fixed) != plan.code[:plan.fixed]:
         return ["no cb_log module at the trial's range: nothing written"]
-    poke.patch_atomic(TBASE + RING + 4, bytes(4))
-    return [f"ring count 0 (read back: {struct.unpack('<I', rd(TBASE + RING + 4, 4))[0]})"]
+    s = plan.syms
+    for lo, n in ((s["cb_calls"], 4 * (NSLOT + NSKIP)), (s["st_calls"], 4 * NSITE), (RING + 4, 4)):
+        for o in range(0, n, 16):
+            poke.patch_atomic(TBASE + lo + o, bytes(min(16, n - o)))
+    calls, skipped, scalls, _ = counts(plan, rd)
+    return [f"ring and counts 0 (read back: ring {struct.unpack('<I', rd(TBASE + RING + 4, 4))[0]}, "
+            f"counts {sum(calls) + sum(skipped) + sum(scalls)})"]
 
 
-def frame_lr(code_entry):
-    for e, slot, code, pushn, sub, callers in NOTIFIERS:
-        if e == code_entry:
-            return sub + 4 * pushn - 4
+def counts(plan, rd):
+    s = plan.syms
+    calls = struct.unpack(f"<{NSLOT}I", rd(TBASE + s["cb_calls"], 4 * NSLOT))
+    skipped = struct.unpack(f"<{NSKIP}I", rd(TBASE + s["cb_skipped"], 4 * NSKIP))
+    scalls = struct.unpack(f"<{NSITE}I", rd(TBASE + s["st_calls"], 4 * NSITE))
+    entries = struct.unpack(f"<{NSITE}I", rd(TBASE + s["st_entry"], 4 * NSITE))
+    return calls, skipped, scalls, entries
 
 
 def decode(plan, rd):
-    """-> (calls per word, [(index, k, code, message words +8..+36, return addresses, notifiers)])."""
-    calls = struct.unpack(f"<{NSLOT}I", rd(TBASE + plan.syms["cb_calls"], 4 * NSLOT))
+    """-> (counts, [("notify", i, k, code, words +8..+36, return addresses, notifiers) |
+    ("store", i, site, r0-r3 and the caller's stack words 0..3, return address)])."""
+    cs = counts(plan, rd)
     ring = rd(TBASE + RING, 16 + 16 * N)
     magic, count = struct.unpack_from("<II", ring, 0)
     if magic != MAGIC:
-        return calls, []
+        return cs, []
     recs = {}
     for i in range(max(0, count - N), count):
         w = struct.unpack_from("<4I", ring, 16 + 16 * (i % N))
@@ -283,40 +395,74 @@ def decode(plan, rd):
     out = []
     for i in sorted(recs):
         w = recs[i]
-        if w[0] & 0xFF != 0x40 or any(i + j not in recs or recs[i + j][0] & 0xFF != 0x40 + j or
-                                      (recs[i + j][0] >> 8) & 0xFF != (w[0] >> 8) & 0xFF for j in range(5)):
+        kind, k = w[0] & 0xFF, (w[0] >> 8) & 0xFF
+        n = 5 if kind == 0x40 else 3 if kind == 0x50 else 0
+        if not n or any(i + j not in recs or recs[i + j][0] & 0xFFFF != (w[0] & 0xFFFF) + j for j in range(n)):
             continue
-        k = (w[0] >> 8) & 0xFF
-        words = [x for j in range(5) for x in recs[i + j][1:]]
-        vals = dict(zip(OFFS, words))
-        code = vals[4] & 0xFFFF
-        senders = [n for n in NOTIFIERS if n[1] == SLOT0 + 4 * k and (n[2] == code or n[2] is None)]
-        lrs = sorted({vals[n[4] + 4 * n[3] - 4] for n in senders}) if senders else []
-        out.append((i, k, code, [vals[o] for o in OFFS[1:9]], lrs, senders))
-    return calls, out
+        words = [x for j in range(n) for x in recs[i + j][1:]]
+        if kind == 0x40:
+            vals = dict(zip(OFFS, words))
+            code = vals[4] & 0xFFFF
+            senders = [x for x in NOTIFIERS if x[1] == SLOT0 + 4 * k and (x[2] == code or x[2] is None)]
+            lrs = sorted({vals[x[4] + 4 * x[3] - 4] for x in senders})
+            out.append(("notify", i, k, code, [vals[o] for o in OFFS[1:9]], lrs, senders))
+        else:
+            out.append(("store", i, cs[3][k], words[:8], words[8]))
+    return cs, out
 
 
 def trace(plan, rd):
-    calls, out = decode(plan, rd)
-    lines = [TRACE_DOC, "calls per word: " + " ".join(f"{SLOT0 + 4 * k:#x}:{c}" for k, c in enumerate(calls))]
-    for i, k, code, words, lrs, senders in out:
-        lines.append(f"{i:5d} word {SLOT0 + 4 * k:#x} code {code:#06x}  " + " ".join(f"{x:08x}" for x in words) +
-                     "  ret " + " ".join(f"{x:#x}" for x in lrs) +
-                     "  from " + "; ".join(f"{n[0]:#x} <- {n[5]}" for n in senders))
+    (calls, skipped, scalls, entries), out = decode(plan, rd)
+    lines = [TRACE_DOC, "notify calls per word: " + " ".join(f"{SLOT0 + 4 * k:#x}:{c}" for k, c in enumerate(calls)),
+             "skipped (meters): " + " ".join(f"{c:#06x}:{n}" for c, n in zip(SKIP, skipped)),
+             "store calls: " + (" ".join(f"{a:#x}:{n}" for a, n in zip(entries, scalls) if a and n) or "none")]
+    for r in out:
+        if r[0] == "notify":
+            _, i, k, code, words, lrs, senders = r
+            lines.append(f"{i:5d} T40 word {SLOT0 + 4 * k:#x} code {code:#06x}  " + " ".join(f"{x:08x}" for x in words) +
+                         "  ret " + " ".join(f"{x:#x}" for x in lrs) +
+                         "  from " + "; ".join(f"{x[0]:#x} <- {x[5]}" for x in senders))
+        else:
+            _, i, site, words, lr = r
+            lines.append(f"{i:5d} T50 store {site:#x}  r0-r3 " + " ".join(f"{x:08x}" for x in words[:4]) +
+                         "  stack " + " ".join(f"{x:08x}" for x in words[4:]) + f"  ret {lr:#x}")
     return lines
+
+
+def options(a):
+    hooks, log = ("notify",), ()
+    if "--hooks" in a:
+        hooks = tuple(a[a.index("--hooks") + 1].split(","))
+        assert set(hooks) <= {"notify", "store"}, hooks
+    if "--log" in a:
+        log = a[a.index("--log") + 1]
+    return hooks, log
 
 
 def main():
     a = sys.argv[1:]
     go = "--go" in a
-    a = [x for x in a if x != "--go"]
-    if len(a) == 1:
-        a = ["plan"] + a
-    if len(a) != 2 or a[0] not in ("plan", "state", "on", "off", "clear", "trace"):
+    hooks, log = options(a)
+    pos = []
+    skip = False
+    for x in a:
+        if skip:
+            skip = False
+        elif x in ("--hooks", "--log"):
+            skip = True
+        elif x != "--go":
+            pos.append(x)
+    if len(pos) == 1:
+        pos = ["plan"] + pos
+    if len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace"):
         sys.exit(__doc__)
-    cmd, hxf = a
+    cmd, hxf = pos
     plan = Plan(hxf)
-    plan.print()
+    log = tuple(plan.sites) if log == "all" else tuple(int(x, 16) for x in log.split(",")) if log else ()
+    assert set(log) <= set(plan.sites), f"--log: not store sites: {set(log) - set(plan.sites)}"
+    if log and "store" not in hooks:
+        sys.exit("--log needs --hooks ...,store")
+    plan.print(hooks, log)
     if cmd == "plan" or not go:
         print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")
         return
@@ -341,9 +487,10 @@ def main():
                     if not ok:
                         sys.exit("the unit is not clean: nothing written")
                     poke.enable_bulk()
-                    print("\n".join(on(plan, pk.read, poke, ss)))
+                    print("\n".join(on(plan, pk.read, poke, ss, hooks, log)))
         finally:
             pk.close()
+
 
 if __name__ == "__main__":
     main()

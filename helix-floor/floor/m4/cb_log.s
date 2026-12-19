@@ -1,27 +1,29 @@
-@ cb_log.s: a RAM trial's logger of the engine's change notifiers (auto/cb_log_live.py; never in a build).
+@ cb_log.s: a RAM trial's logger (auto/cb_log_live.py; never in a build). Two groups of hooks, each switchable:
 @
-@ The stock's change notifiers (0x2813b488..0x2813bf30: a value 0x1406, a controller, a snapshot ... change) each build
-@ a message on their own stack and call one of ten callback words, engine + 0x42b0 + 4 k (k 0..9), with r0 = the
-@ message (mov r0, sp; blx r4). The trial points callback word k at thunk k here, which logs the call and goes on to
-@ the word's original callback (cb_orig[k]) with r0-r3, sp and lr as the notifier left them: the call goes on as before.
+@ notify: the stock's change notifiers (0x2813b488..0x2813bf30) build a message on their own stack and call one of ten
+@ callback words, engine + 0x42b0 + 4 k (k 0..9), with r0 = the message. The trial points word k at thunk k (cb_thunks),
+@ which counts the call (cb_calls[k]), skips the codes in cb_skip (the level meters: counted in cb_skipped, not logged),
+@ logs the rest when bit k of cb_mask is set (five records: T40..T44, cb_offs) and goes on to the original callback
+@ (cb_orig[k]) with r0-r3, sp and lr as the notifier left them.
 @
-@ Per call (when bit k of cb_mask is set): cb_calls[k] + 1, and five records in the ring at the module + RING:
-@ header {'CBLG', count, 0, 0}, then N records of 16 B, record i at RING + 16 + 16 (i mod N):
-@   word 0 = i << 16 | k << 8 | 0x40 + j, then three words read from the message: j 0: +4 +8 +12 (+4: the code in
-@   its low half), j 1: +16 +20 +24, j 2: +28 +32 +36, j 3: +0xb0 +0xb4 +0xb8, j 4: +0xbc +0xc0 +0 (j 3 / 4: the
-@   notifier's own stack frame above the message, where its return address is: 0xb0..0xc0 by its push and sub).
-@ Interrupts are off while it writes (PRIMASK saved and put back).
+@ store: up to 32 stock functions (st_entry: the store object's API at engine + 0x505c, 0x28120ea4 among them) get a
+@ b.w in their first word to thunk k (st_thunks, 24 B each), which counts the call (st_calls[k]), logs it when bit k of
+@ st_mask is set (three records T50..T52: r0 r1 r2 / r3 and the caller's stack words 0 1 / 2 3 and the return address)
+@ and then runs the function's first four bytes (copied into the thunk; cb_log_live.py takes only sites whose first
+@ four bytes are whole instructions that use neither pc nor a branch) and goes on at the function + 4.
 @
-@ Layout (cb_log_live.py checks it): the thunks at 0 (8 B each), cb_orig, cb_mask, cb_calls, the offsets, all under
-@ RING (0x200); the ring to the end of the trial's 4 KB.
+@ The ring at the module + RING: header {'CBLG', count, 0, 0}, then N records of 16 B, record i at RING + 16 +
+@ 16 (i mod N), word 0 = i << 16 | k << 8 | kind + j. Interrupts are off while a thunk counts and logs (PRIMASK kept).
 
     .syntax unified
     .thumb
     .text
 
-.equ RING, 0x200
-.equ N, 223                         @ (4096 - RING - 16) / 16
+.equ RING, 0x600
+.equ N, 159                         @ (4096 - RING - 16) / 16
 .equ MAGIC, 0x474c4243              @ 'CBLG'
+.equ NSKIP, 4
+.equ NSITE, 32
 
     .p2align 2
 cb_thunks:
@@ -32,10 +34,22 @@ cb_thunks:
     nop
     .endr
 
+    .p2align 2
+st_thunks:                          @ 24 B each: the first four bytes at +12 and the function + 4 | 1 at +20 are
+    .irp k, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+    push {r0-r4, lr}                @ written by cb_log_live.py
+    movs r4, #\k
+    bl st_common
+    pop.w {r0-r4, lr}
+    .word 0xbf00bf00
+    ldr.w pc, [pc, #0]
+    .word 0
+    .endr
+
     .thumb_func
 cb_common:                          @ r4 the word's k; r0 the message; r0-r4, lr on the stack
-    push {r5-r7}
-    mrs r1, primask
+    push {r5-r7, lr}
+    mrs r5, primask
     cpsid i
     adr r2, cb_calls
     ldr r3, [r2, r4, lsl #2]
@@ -46,55 +60,112 @@ cb_common:                          @ r4 the word's k; r0 the message; r0-r4, lr
     lsrs r2, r4
     lsls r2, r2, #31
     beq 9f
-    adr r5, cb_thunks
-    add r5, r5, #RING
-    ldr r6, =MAGIC
-    str r6, [r5]
-    ldr r6, [r5, #4]                @ the count
-    movs r3, #0                     @ j
-1:  movw r12, #N
-    udiv r2, r6, r12
-    mls r2, r2, r12, r6
-    add r2, r5, r2, lsl #4
-    adds r2, #16                    @ the record
-    lsls r7, r6, #16
-    orr r7, r7, r4, lsl #8
-    add r7, r7, r3
-    adds r7, #0x40
-    str r7, [r2]
-    adr r7, cb_offs
-    add r7, r7, r3, lsl #1
-    add r7, r7, r3                  @ cb_offs + 3 j
-    ldrb lr, [r7]
-    ldr lr, [r0, lr]
-    str lr, [r2, #4]
-    ldrb lr, [r7, #1]
-    ldr lr, [r0, lr]
-    str lr, [r2, #8]
-    ldrb lr, [r7, #2]
-    ldr lr, [r0, lr]
-    str lr, [r2, #12]
+    ldrh r2, [r0, #4]               @ the message's code
+    adr r3, cb_skip
+    movs r6, #0
+2:  ldrh r7, [r3, r6, lsl #1]
+    cmp r7, r2
+    beq 3f
     adds r6, #1
-    adds r3, #1
-    cmp r3, #5
-    blo 1b
-    str r6, [r5, #4]
-9:  msr primask, r1
+    cmp r6, #NSKIP
+    blo 2b
+    adr r1, cb_offs
+    lsls r2, r4, #8
+    adds r2, #0x40
+    movs r3, #5
+    bl put
+    b 9f
+3:  adr r3, cb_skipped
+    ldr r7, [r3, r6, lsl #2]
+    adds r7, #1
+    str r7, [r3, r6, lsl #2]
+9:  msr primask, r5
     adr r2, cb_orig
     ldr r12, [r2, r4, lsl #2]
-    pop {r5-r7}
+    pop {r5-r7, lr}
     pop {r0-r4, lr}
     bx r12
 
+    .thumb_func
+st_common:                          @ r4 the site's k; the thunk's r0-r4, lr on the stack, then the caller's stack
+    push {r5-r7, lr}
+    mrs r5, primask
+    cpsid i
+    adr r2, st_calls
+    ldr r3, [r2, r4, lsl #2]
+    adds r3, #1
+    str r3, [r2, r4, lsl #2]
+    adr r2, st_mask
+    ldr r2, [r2]
+    lsrs r2, r4
+    lsls r2, r2, #31
+    beq 9f
+    mov r0, sp
+    adr r1, st_offs
+    lsls r2, r4, #8
+    adds r2, #0x50
+    movs r3, #3
+    bl put
+9:  msr primask, r5
+    pop {r5-r7, pc}
+
+    .thumb_func
+put:                                @ r0 a base, r1 its offsets (3 a record), r2 k << 8 | kind, r3 records
+    push {r4-r7, lr}
+    adr r4, cb_thunks
+    add r4, r4, #RING
+    ldr r5, =MAGIC
+    str r5, [r4]
+    ldr r5, [r4, #4]
+    movs r6, #0
+1:  movw r12, #N
+    udiv r7, r5, r12
+    mls r7, r7, r12, r5
+    add r7, r4, r7, lsl #4
+    adds r7, #16
+    lsls r12, r5, #16
+    orr r12, r12, r2
+    add r12, r12, r6
+    str r12, [r7]
+    add lr, r1, r6, lsl #1
+    add lr, lr, r6
+    ldrb r12, [lr]
+    ldr r12, [r0, r12]
+    str r12, [r7, #4]
+    ldrb r12, [lr, #1]
+    ldr r12, [r0, r12]
+    str r12, [r7, #8]
+    ldrb r12, [lr, #2]
+    ldr r12, [r0, r12]
+    str r12, [r7, #12]
+    adds r5, #1
+    adds r6, #1
+    cmp r6, r3
+    blo 1b
+    str r5, [r4, #4]
+    pop {r4-r7, pc}
+
     .ltorg
     .p2align 2
-cb_orig:                            @ the ten callback words as they were (cb_log_live.py writes them before `on`)
+cb_orig:                            @ the ten callback words as they were (written before `on`)
     .space 40
-cb_mask:                            @ bit k: log word k's calls (cb_calls counts them all)
+cb_mask:                            @ bit k: log word k's calls
     .word 0x3ff
 cb_calls:
     .space 40
-cb_offs:
+cb_skipped:                         @ the calls of cb_skip's codes (not logged)
+    .space 4 * NSKIP
+cb_skip:                            @ codes not logged (0xffff: none): the level meters
+    .hword 0x280c, 0x290c, 0x2b0e, 0xffff
+st_mask:                            @ bit k: log site k's calls (all are counted)
+    .word 0
+st_calls:
+    .space 4 * NSITE
+st_entry:                           @ the sites (cb_log_live.py writes them; 0: none)
+    .space 4 * NSITE
+cb_offs:                            @ from the message: +4 (its code) .. +36, then the notifier's frame +0xb0 .. +0xc0
     .byte 4, 8, 12, 16, 20, 24, 28, 32, 36, 0xb0, 0xb4, 0xb8, 0xbc, 0xc0, 0
+st_offs:                            @ from st_common's sp: r0 r1 r2, r3 and the caller's [sp] [sp+4], [sp+8] [sp+12], lr
+    .byte 16, 20, 24, 28, 40, 44, 48, 52, 36
     .p2align 2
 cb_end:
