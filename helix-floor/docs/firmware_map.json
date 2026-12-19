@@ -513,7 +513,7 @@
    "start": "0x28001000",
    "end": "0x2807bdc0",
    "owner": "nam-core",
-   "what": "Where NAM_TABLES_SDRAM=1 puts the NAM model tables: inside the unused DSP-program copy, clear of its first 4 KB. The tables take about 56 KB from 0x28001000; the remaining ~446 KB of the copy are unclaimed, except NAM_BRIDGE_PORT's 10 KB at 0x28078000.",
+   "what": "Where NAM_TABLES_SDRAM=1 puts the NAM model tables: inside the unused DSP-program copy, clear of its first 4 KB. The tables take about 56 KB from 0x28001000; the remaining ~446 KB of the copy are unclaimed, except NAM_BRIDGE_PORT's 10 KB at 0x28078000. With BROWSE=1 (every --mix and web build), browsing settings' module takes 64 KB at 0x28050000 (browse-module).",
    "kind": "zone",
    "within": "e2-copy",
    "persist": "image",
@@ -606,7 +606,7 @@
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
-   "source": "helix-floor/floor/m4/look_a.json:22; helix-floor/floor/stage_look.py:194",
+   "source": "helix-floor/floor/m4/look_a.json:22; helix-floor/floor/stage_look.py:209",
    "evidence": "CODE",
    "evidence_note": "prebuilt m4/look_header.bin size; stage_look appends with limit reset_va 0x1008E4E0 (look_header.py CODE_LIMIT would allow 0x1008E540, see unknowns)",
    "code_check": {
@@ -645,7 +645,7 @@
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
-   "source": "helix-floor/floor/look_panel.py:22-23; helix-floor/floor/stage_look.py:196",
+   "source": "helix-floor/floor/look_panel.py:25-26; helix-floor/floor/stage_look.py:211",
    "evidence": "CODE",
    "code_check": {
     "file": "helix-floor/floor/look_panel.py",
@@ -764,7 +764,7 @@
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
-   "source": "helix-floor/floor/look_panel.py:24-25,68-77,376-410; helix-floor/floor/m4/look_panel.c:99,1806-1811,3050,3076-3081",
+   "source": "helix-floor/floor/look_panel.py:27-28,71-80,426-461; helix-floor/floor/m4/look_panel.c:105,1941-1946,3206,3232-3237",
    "evidence": "CODE",
    "code_check": {
     "file": "helix-floor/floor/look_panel.py",
@@ -783,7 +783,7 @@
    "kind": "fixed",
    "when": "Look A",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1091,1180",
+   "source": "helix-floor/floor/m4/look_panel.c:1198,1287",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -2962,7 +2962,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:504-522",
    "evidence": "CODE",
-   "evidence_note": "tests/test_floor_emulator.py:131-137"
+   "evidence_note": "tests/test_floor_emulator.py:139-145"
   },
   {
    "id": "block-look-module",
@@ -3808,6 +3808,33 @@
    "evidence_note": "tests/test_bridge_port_firmware.py runs the built image's own init, port and session code with it (2026-12-06); bridge_port.apply checks the 10 KB still hold the stock copy (REGION_MD5); on a Floor 2026-12-07 the state word read 1 (port up), 21 free task slots; the reply lock (2026-12-07): tests/test_bridge_port_firmware.py runs Line 6's reply code from the built image as two tasks interleaved as the live mix (reproduced byte for byte with the flag off), not yet run on a Floor"
   },
   {
+   "id": "browse-module",
+   "space": "arm",
+   "owner": "browse",
+   "kind": "fixed",
+   "start": "0x28050000",
+   "end": "0x28060000",
+   "within": "tables-sdram-zone",
+   "what": "Browsing settings' module (m4/browse*.c, one compile: a head word, the marks the drawing code reads at +0x10, code, then its variables, which are in the image's bytes as nothing zeroes this place). The build checks that the 64 KB still hold the stock DSP-program copy before writing (stage_browse.PLACE_MD5).",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "persist": "image",
+   "source": "helix-floor/floor/browse.py:19; helix-floor/floor/stage_browse.py",
+   "code_check": [
+    {
+     "file": "helix-floor/floor/browse.py",
+     "regex": "^BASE, END = (0x[0-9A-Fa-f]+),",
+     "field": "start"
+    },
+    {
+     "file": "helix-floor/floor/browse.py",
+     "regex": "^BASE, END = 0x[0-9A-Fa-f]+, (0x[0-9A-Fa-f]+)",
+     "field": "end"
+    }
+   ],
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor"
+  },
+  {
    "id": "metro-status",
    "space": "arm",
    "start": "0x298ff000",
@@ -4058,7 +4085,7 @@
    "when": "Look A; METRONOME=1 without Look A (written by stage_metro)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_look.py:48,208; helix-floor/floor/m4/look_reset.s:3-6; helix-floor/floor/stage_metro.py",
+   "source": "helix-floor/floor/stage_look.py:50,223; helix-floor/floor/m4/look_reset.s:3-6; helix-floor/floor/stage_metro.py",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: bl at 0x10000118 targets 0x10000144; EMU test_look_boot.py reset()",
    "stock_sha": "cfc9e3aeb87cdf41"
@@ -4074,7 +4101,7 @@
    "when": "Look A",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_look.py:49,209",
+   "source": "helix-floor/floor/stage_look.py:51,224",
    "evidence": "STOCK",
    "shares_site_with": [
     "io-meter-live-delay"
@@ -4092,7 +4119,7 @@
    "when": "Look A; METRONOME=1 without Look A (written by stage_metro)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_look.py:51,210; helix-floor/floor/m4/m0_idle.s:5-8,15-33; helix-floor/floor/stage_metro.py",
+   "source": "helix-floor/floor/stage_look.py:53,225; helix-floor/floor/m4/m0_idle.s:5-8,15-33; helix-floor/floor/stage_metro.py",
    "evidence": "STOCK",
    "evidence_note": "EMU test_look_boot.py sound()",
    "stock_sha": "c67a6a04e9725449"
@@ -4108,7 +4135,7 @@
    "when": "Look A; METRONOME=1 without Look A (written by stage_metro)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_look.py:52,211; helix-floor/floor/stage_metro.py",
+   "source": "helix-floor/floor/stage_look.py:54,226; helix-floor/floor/stage_metro.py",
    "evidence": "STOCK",
    "stock_sha": "28c06b4b34ce9b52"
   },
@@ -4123,7 +4150,7 @@
    "when": "Look A; METRONOME=1 without Look A (written by stage_metro)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/stage_look.py:53,212; helix-floor/floor/m4/m0_idle.s:35-75; helix-floor/floor/stage_metro.py",
+   "source": "helix-floor/floor/stage_look.py:55,227; helix-floor/floor/m4/m0_idle.s:35-75; helix-floor/floor/stage_metro.py",
    "evidence": "STOCK",
    "evidence_note": "EMU test_look_boot.py sound()",
    "stock_sha": "21dc599ede2b67e6"
@@ -4220,7 +4247,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "5d8f54e41f70702d"
@@ -4236,7 +4263,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "5d8f54e41f70702d"
@@ -4252,7 +4279,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "5d8f54e41f70702d"
@@ -4268,7 +4295,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "5d8f54e41f70702d"
@@ -4284,7 +4311,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "72156d476c5cee9d"
@@ -4300,7 +4327,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "ae4be66beb9485db"
@@ -4316,7 +4343,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "b50fd9082450e51b"
@@ -4332,7 +4359,7 @@
    "when": "Look A",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/look_panel.py:35; helix-floor/floor/auto/look_panel_live.py:31-35",
+   "source": "helix-floor/floor/look_panel.py:38; helix-floor/floor/auto/look_panel_live.py:31-35",
    "evidence": "STOCK",
    "evidence_note": "stock_check.py: 8 B match; check 7 refuses if a hooked setter's first 8 B differ",
    "stock_sha": "1d65727733854ffe"
@@ -4637,7 +4664,7 @@
    "when": "Look A, model list shown and slot still stock",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/m4/look_panel.c:582-592",
+   "source": "helix-floor/floor/m4/look_panel.c:588-598",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4651,7 +4678,7 @@
    "owner": "look-a",
    "when": "Look A, home shown",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:582-592",
+   "source": "helix-floor/floor/m4/look_panel.c:588-598",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4665,7 +4692,7 @@
    "owner": "look-a",
    "when": "Look A, preset list shown",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:582-592",
+   "source": "helix-floor/floor/m4/look_panel.c:588-598",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4679,7 +4706,7 @@
    "owner": "look-a",
    "when": "Look A, name editor shown",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:582-592",
+   "source": "helix-floor/floor/m4/look_panel.c:588-598",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4692,7 +4719,7 @@
    "owner": "look-a",
    "when": "Look A, while as stock builds them",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1019-1029",
+   "source": "helix-floor/floor/m4/look_panel.c:1126-1136",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4705,7 +4732,7 @@
    "owner": "look-a",
    "when": "Look A, while as stock builds them",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1019-1029",
+   "source": "helix-floor/floor/m4/look_panel.c:1126-1136",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4718,7 +4745,7 @@
    "owner": "look-a",
    "when": "Look A, while as stock builds them",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1019-1029",
+   "source": "helix-floor/floor/m4/look_panel.c:1126-1136",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4731,7 +4758,7 @@
    "owner": "look-a",
    "when": "Look A, while as stock builds them",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1019-1029",
+   "source": "helix-floor/floor/m4/look_panel.c:1126-1136",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4744,7 +4771,7 @@
    "owner": "look-a",
    "when": "Look A, while as stock builds them",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:1019-1029",
+   "source": "helix-floor/floor/m4/look_panel.c:1126-1136",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4757,7 +4784,7 @@
    "owner": "look-a",
    "when": "Look A, Global Settings shown",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:353-365",
+   "source": "helix-floor/floor/m4/look_panel.c:359-371",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4770,7 +4797,7 @@
    "owner": "look-a",
    "when": "Look A, Global Settings shown",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:353-365",
+   "source": "helix-floor/floor/m4/look_panel.c:359-371",
    "evidence": "CODE",
    "not_in_stock_image": true
   },
@@ -4782,7 +4809,7 @@
    "owner": "look-a",
    "when": "Look A, keyboard on (vid 0xD0)",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:3084-3097,3177-3181",
+   "source": "helix-floor/floor/m4/look_panel.c:3240-3253,3333-3337",
    "evidence": "CODE",
    "where": "arm: name editor (EDIT_VIEW 0x2818A380) widget shown flags: 16 letter texts, 6 wheel "
   },
@@ -4794,7 +4821,7 @@
    "owner": "look-a",
    "when": "Look A",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:2520-2533",
+   "source": "helix-floor/floor/m4/look_panel.c:2676-2689",
    "evidence": "CODE",
    "where": "arm: picture widget surfaces (erase area) of preset list icons/arrow and model arrows"
   },
@@ -4807,7 +4834,7 @@
    "owner": "look-a",
    "when": "Look A",
    "installed": "runtime",
-   "source": "helix-floor/floor/m4/look_panel.c:3430-3441,2465-2474",
+   "source": "helix-floor/floor/m4/look_panel.c:3586-3597,2621-2630",
    "evidence": "CODE",
    "where": "DM_CFG + 2"
   },
@@ -6951,6 +6978,2262 @@
    "source": "helix-floor/floor/m0_click.py:21-22; helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
+  },
+  {
+   "id": "browse-at-load",
+   "space": "arm",
+   "addr": "0x28104484",
+   "len": 4,
+   "stock": "`push {r4, r5, r6, r7, lr}`; `sub sp, #0x1c`",
+   "becomes": "b.w br_at_load: counts every preset load, whoever asks, then runs the function's own first instructions",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:38; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "72290caf65055937"
+  },
+  {
+   "id": "browse-at-edit-load",
+   "space": "arm",
+   "addr": "0x28104584",
+   "len": 4,
+   "stock": "`push {r4, r5, r6, lr}`; `mov r5, r0`",
+   "becomes": "b.w br_at_edit_load: counts the editor's write of the whole edit buffer as a load, then runs the function's own first instructions",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:39; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "339502b32afed22e"
+  },
+  {
+   "id": "browse-home-move",
+   "space": "arm",
+   "addr": "0x280d5cc6",
+   "len": 4,
+   "stock": "`strb.w r3, [r1, #0x9a1]`",
+   "becomes": "bl br_home_move: home, the preset knob moved: starts the countdown of the chosen setting",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:40; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2363100abc686338"
+  },
+  {
+   "id": "browse-home-pending",
+   "space": "arm",
+   "addr": "0x280d5b9e",
+   "len": 4,
+   "stock": "`ldrb.w r3, [r2, #0x9a1]`",
+   "becomes": "bl br_home_pending: home's title: is another preset waiting (two ways in)",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:41; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "bd174fce71dfaee7"
+  },
+  {
+   "id": "browse-home-pending-2",
+   "space": "arm",
+   "addr": "0x280d5bbe",
+   "len": 4,
+   "stock": "`ldrb.w r3, [r2, #0x9a1]`",
+   "becomes": "bl br_home_pending: home's title: is another preset waiting (two ways in)",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:42; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "bd174fce71dfaee7"
+  },
+  {
+   "id": "browse-home-press",
+   "space": "arm",
+   "addr": "0x28091bf2",
+   "len": 4,
+   "stock": "`bl 0x28156b00`",
+   "becomes": "bl br_home_press: the preset knob's press, which opens the list: a press that loads what waits opens nothing",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:43; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "bb71e4521f7b958f"
+  },
+  {
+   "id": "browse-list-press",
+   "space": "arm",
+   "addr": "0x280d0fd8",
+   "len": 4,
+   "stock": "`ldrb.w r5, [r1, #0x6c]`",
+   "becomes": "bl br_list_press: preset list, a press of the knob or the joystick: loads what waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:44; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c39376f30c34c793"
+  },
+  {
+   "id": "browse-list-enter",
+   "space": "arm",
+   "addr": "0x280d100e",
+   "len": 4,
+   "stock": "`bl 0x28104484`",
+   "becomes": "bl br_list_enter: a setlist opened in the list: its first preset waits instead of loading",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:45; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c2c4890fe315004c"
+  },
+  {
+   "id": "browse-list-move",
+   "space": "arm",
+   "addr": "0x280d1044",
+   "len": 4,
+   "stock": "`strb.w r2, [r1, #0x6d]`",
+   "becomes": "bl br_list_move: preset list, down or up: starts the countdown",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:46; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f4a5dfc92b6fa500"
+  },
+  {
+   "id": "browse-list-move-2",
+   "space": "arm",
+   "addr": "0x280d1066",
+   "len": 4,
+   "stock": "`strb.w r2, [r1, #0x6d]`",
+   "becomes": "bl br_list_move: preset list, down or up: starts the countdown",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:47; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f4a5dfc92b6fa500"
+  },
+  {
+   "id": "browse-list-knob",
+   "space": "arm",
+   "addr": "0x280d10d0",
+   "len": 4,
+   "stock": "`bl 0x280d0c78`",
+   "becomes": "bl br_list_knob: preset list, the knob: draws the rows, then starts the countdown",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:48; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "26618f72f9d9bb41"
+  },
+  {
+   "id": "browse-list-count",
+   "space": "arm",
+   "addr": "0x280d10d6",
+   "len": 4,
+   "stock": "`strb.w r3, [r5, #0x6d]`",
+   "becomes": "bl br_list_count: preset list, the knob: keeps the countdown br_list_knob started",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:49; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "df5775aa119403ba"
+  },
+  {
+   "id": "browse-list-marks",
+   "space": "arm",
+   "addr": "0x280d0ebc",
+   "len": 4,
+   "stock": "`bl 0x281043c0`",
+   "becomes": "bl br_list_marks: the preset list drawn anew or shown: the loaded and the highlighted preset are told apart",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:50; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "6986c7e867a58b98"
+  },
+  {
+   "id": "browse-list-marks-2",
+   "space": "arm",
+   "addr": "0x280d1532",
+   "len": 4,
+   "stock": "`bl 0x281043c0`",
+   "becomes": "bl br_list_marks: the preset list drawn anew or shown: the loaded and the highlighted preset are told apart",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:51; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b3a23a6d798d0307"
+  },
+  {
+   "id": "browse-move-preset",
+   "space": "arm",
+   "addr": "0x280d02ac",
+   "len": 4,
+   "stock": "`push {r4, r5, lr}`; `sub sp, #0x1c`",
+   "becomes": "b.w br_move_preset: the side panel's Move Preset and snapshot knobs: held while the highlighted preset is not the loaded one",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:52; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b24d336d94480bc0"
+  },
+  {
+   "id": "browse-rename-preset",
+   "space": "arm",
+   "addr": "0x280d08ae",
+   "len": 4,
+   "stock": "`bl 0x2809286c`",
+   "becomes": "bl br_rename_preset: Rename Preset: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:53; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d5a3e06d6da7de30"
+  },
+  {
+   "id": "browse-draw-presets",
+   "space": "arm",
+   "addr": "0x280d12cc",
+   "len": 4,
+   "stock": "`bl 0x2808ee38`",
+   "becomes": "bl br_draw_presets: the preset list's paint: the fade on what is not loaded",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:56; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2c113aae58a1f41e"
+  },
+  {
+   "id": "browse-draw-picker",
+   "space": "arm",
+   "addr": "0x280cb85a",
+   "len": 4,
+   "stock": "`bl 0x2808ee38`",
+   "becomes": "bl br_draw_picker: the block picker's paint: the fade on what is not loaded",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:57; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f698c34b4f2e06c0"
+  },
+  {
+   "id": "browse-hold-assign",
+   "space": "arm",
+   "addr": "0x280ca494",
+   "len": 4,
+   "stock": "`bl 0x28148a84`",
+   "becomes": "bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:61; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5b5f0e772d66be6c"
+  },
+  {
+   "id": "browse-hold-assign-2",
+   "space": "arm",
+   "addr": "0x280caaae",
+   "len": 4,
+   "stock": "`bl 0x28148a84`",
+   "becomes": "bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:62; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "662a1b6b56797112"
+  },
+  {
+   "id": "browse-hold-assign-3",
+   "space": "arm",
+   "addr": "0x280cab8a",
+   "len": 4,
+   "stock": "`bl 0x28148a84`",
+   "becomes": "bl br_hold_assign: a model's load inside the picker: held while Blocks isn't Default",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:63; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e95978b77488b1c9"
+  },
+  {
+   "id": "browse-hold-models",
+   "space": "arm",
+   "addr": "0x280cabf8",
+   "len": 4,
+   "stock": "`bl 0x281388c8`",
+   "becomes": "bl br_hold_models: a dual block's half, its model's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:64; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d1bac7e8295c7602"
+  },
+  {
+   "id": "browse-hold-models-2",
+   "space": "arm",
+   "addr": "0x280cac56",
+   "len": 4,
+   "stock": "`bl 0x281388c8`",
+   "becomes": "bl br_hold_models: a dual block's half, its model's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:65; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "765d463d556b9642"
+  },
+  {
+   "id": "browse-hold-favorite",
+   "space": "arm",
+   "addr": "0x280ca386",
+   "len": 4,
+   "stock": "`bl 0x280c9190`",
+   "becomes": "bl br_hold_favorite: a favorite's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:66; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "7de51578059f4b2c"
+  },
+  {
+   "id": "browse-hold-favorite-2",
+   "space": "arm",
+   "addr": "0x280cae4a",
+   "len": 4,
+   "stock": "`bl 0x280c9190`",
+   "becomes": "bl br_hold_favorite: a favorite's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:67; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "8876f1eb9e8f1ce0"
+  },
+  {
+   "id": "browse-hold-favorite-3",
+   "space": "arm",
+   "addr": "0x280cae5e",
+   "len": 4,
+   "stock": "`bl 0x280c9190`",
+   "becomes": "bl br_hold_favorite: a favorite's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:68; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "405fa290e7910bd2"
+  },
+  {
+   "id": "browse-hold-split",
+   "space": "arm",
+   "addr": "0x280caeb4",
+   "len": 4,
+   "stock": "`bl 0x28139f94`",
+   "becomes": "bl br_hold_split: a split type's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:69; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "02f22d5e90fcbb68"
+  },
+  {
+   "id": "browse-hold-split-2",
+   "space": "arm",
+   "addr": "0x280caeea",
+   "len": 4,
+   "stock": "`bl 0x28139f94`",
+   "becomes": "bl br_hold_split: a split type's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:70; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5cb0f91a8a0a5c11"
+  },
+  {
+   "id": "browse-hold-split-3",
+   "space": "arm",
+   "addr": "0x280cb4a0",
+   "len": 4,
+   "stock": "`bl 0x28139f94`",
+   "becomes": "bl br_hold_split: a split type's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:71; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5c5cff312a15078e"
+  },
+  {
+   "id": "browse-hold-split-4",
+   "space": "arm",
+   "addr": "0x280cb554",
+   "len": 4,
+   "stock": "`bl 0x28139f94`",
+   "becomes": "bl br_hold_split: a split type's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:72; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "999b1f84b28aa311"
+  },
+  {
+   "id": "browse-hold-input",
+   "space": "arm",
+   "addr": "0x280cb00a",
+   "len": 4,
+   "stock": "`bl 0x28139ac0`",
+   "becomes": "bl br_hold_input: an input's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:73; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d8936e8ddf8462f0"
+  },
+  {
+   "id": "browse-hold-input-2",
+   "space": "arm",
+   "addr": "0x280cb044",
+   "len": 4,
+   "stock": "`bl 0x28139ac0`",
+   "becomes": "bl br_hold_input: an input's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:74; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "1fd7cba1a23a8b96"
+  },
+  {
+   "id": "browse-hold-output",
+   "space": "arm",
+   "addr": "0x280cb0de",
+   "len": 4,
+   "stock": "`bl 0x28139c4c`",
+   "becomes": "bl br_hold_output: an output's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:75; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d06f3cfc1535ce78"
+  },
+  {
+   "id": "browse-hold-output-2",
+   "space": "arm",
+   "addr": "0x280cb218",
+   "len": 4,
+   "stock": "`bl 0x28139c4c`",
+   "becomes": "bl br_hold_output: an output's load: held likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:76; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e27e827036ef8c6c"
+  },
+  {
+   "id": "browse-pick-enter",
+   "space": "arm",
+   "addr": "0x280ca004",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}`",
+   "becomes": "b.w br_pick_enter: the picker opens a column: what waits is set up",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:78; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "cfa045938b57940b"
+  },
+  {
+   "id": "browse-pick-model",
+   "space": "arm",
+   "addr": "0x280caa00",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, lr}`",
+   "becomes": "b.w br_pick_model: a step in the models",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:79; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "90d0f4dca8b9cfa1"
+  },
+  {
+   "id": "browse-pick-favorite",
+   "space": "arm",
+   "addr": "0x280cace8",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, sl, lr}`",
+   "becomes": "b.w br_pick_favorite: a step in the favorites",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:80; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f1231a43486723ba"
+  },
+  {
+   "id": "browse-pick-input",
+   "space": "arm",
+   "addr": "0x280caf38",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, lr}`",
+   "becomes": "b.w br_pick_input: a step in the inputs",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:81; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "0bf2f0f22f48d7b3"
+  },
+  {
+   "id": "browse-pick-output",
+   "space": "arm",
+   "addr": "0x280cb054",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, lr}`",
+   "becomes": "b.w br_pick_output: a step in the outputs",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:82; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "90d0f4dca8b9cfa1"
+  },
+  {
+   "id": "browse-pick-notice",
+   "space": "arm",
+   "addr": "0x280c9d78",
+   "len": 4,
+   "stock": "`push {r4, r5, r6, r7, lr}`; `sub sp, #0xc`",
+   "becomes": "b.w br_pick_notice: the core's notices to the picker, not followed while something waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:83; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "6e72aea194544e6a"
+  },
+  {
+   "id": "browse-pick-show",
+   "space": "arm",
+   "addr": "0x280cba0c",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}`",
+   "becomes": "b.w br_pick_show: the picker shown or hidden",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:84; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "cfa045938b57940b"
+  },
+  {
+   "id": "browse-pick-press",
+   "space": "arm",
+   "addr": "0x280cb3b8",
+   "len": 4,
+   "stock": "`bne.w 0x280cb676`",
+   "becomes": "b.w br_pick_press: a press's branch by column: a press that loads what waits doesn't close the picker",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:86; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "30b073b421e4c99c"
+  },
+  {
+   "id": "browse-pick-own",
+   "space": "arm",
+   "addr": "0x280cb396",
+   "len": 4,
+   "stock": "`strb.w r4, [r6, #0x4a]`",
+   "becomes": "b.w br_pick_own: right opened the models: the store it replaces marks the next notice as the picker's own",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:87; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e94eed3faa5494bf"
+  },
+  {
+   "id": "browse-pick-panel-key",
+   "space": "arm",
+   "addr": "0x280afffc",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}`",
+   "becomes": "b.w br_pick_panel_key: the block inspector's keys: no editing of a favorite that waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:89; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "cfa045938b57940b"
+  },
+  {
+   "id": "browse-pick-panel-knob",
+   "space": "arm",
+   "addr": "0x280ae6d8",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, lr}`",
+   "becomes": "b.w br_pick_panel_knob: the block inspector's knobs: likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:90; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "90d0f4dca8b9cfa1"
+  },
+  {
+   "id": "browse-wheel",
+   "space": "arm",
+   "addr": "0x280ae91c",
+   "len": 4,
+   "stock": "`bl 0x28091f38`",
+   "becomes": "bl br_wheel: home, the joystick's wheel turned: the model waits instead of loading",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:94; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5b4276bdbda3244a"
+  },
+  {
+   "id": "browse-wheel-key",
+   "space": "arm",
+   "addr": "0x280d522e",
+   "len": 4,
+   "stock": "`bl 0x280928a4`",
+   "becomes": "bl br_wheel_key: a key on the home screen: is the joystick pressed while a model waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:95; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b7d90bbaf0779657"
+  },
+  {
+   "id": "browse-wheel-press",
+   "space": "arm",
+   "addr": "0x280d532a",
+   "len": 4,
+   "stock": "`bl 0x2809303c`",
+   "becomes": "bl br_wheel_press: the joystick let go: a press that loads what waits is used up",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:96; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "30353af08bf36d31"
+  },
+  {
+   "id": "browse-wheel-title",
+   "space": "arm",
+   "addr": "0x280abe2c",
+   "len": 4,
+   "stock": "`push.w {r4, r5, r6, r7, r8, sb, sl, fp, lr}`",
+   "becomes": "b.w br_wheel_title: a block's title in the panel's texts: the waiting model's while one waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:97; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "cfa045938b57940b"
+  },
+  {
+   "id": "browse-wheel-byte-in",
+   "space": "arm",
+   "addr": "0x28091f96",
+   "len": 4,
+   "stock": "`bl 0x28139a24`",
+   "becomes": "bl br_wheel_byte_in: the step reads the block's input: the waiting one while a model waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:99; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "abe8795214e82570"
+  },
+  {
+   "id": "browse-wheel-byte-in-2",
+   "space": "arm",
+   "addr": "0x28092316",
+   "len": 4,
+   "stock": "`bl 0x28139a24`",
+   "becomes": "bl br_wheel_byte_in: the step reads the block's input: the waiting one while a model waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:100; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "34ac84d3e0cba9ec"
+  },
+  {
+   "id": "browse-wheel-byte-out",
+   "space": "arm",
+   "addr": "0x28092170",
+   "len": 4,
+   "stock": "`bl 0x28139bb0`",
+   "becomes": "bl br_wheel_byte_out: the step reads the block's output: likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:101; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2ce4151e65bbc40a"
+  },
+  {
+   "id": "browse-wheel-byte-out-2",
+   "space": "arm",
+   "addr": "0x280922b6",
+   "len": 4,
+   "stock": "`bl 0x28139bb0`",
+   "becomes": "bl br_wheel_byte_out: the step reads the block's output: likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:102; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2680b7c00034eeb8"
+  },
+  {
+   "id": "browse-wheel-split-of",
+   "space": "arm",
+   "addr": "0x280923a2",
+   "len": 4,
+   "stock": "`bl 0x28139f28`",
+   "becomes": "bl br_wheel_split_of: the step reads the split's type: likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:103; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "ef894c1822c82194"
+  },
+  {
+   "id": "browse-wheel-split-of-2",
+   "space": "arm",
+   "addr": "0x280923d4",
+   "len": 4,
+   "stock": "`bl 0x28139f28`",
+   "becomes": "bl br_wheel_split_of: the step reads the split's type: likewise",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:104; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "132bf9bf4b43af5e"
+  },
+  {
+   "id": "browse-wheel-full",
+   "space": "arm",
+   "addr": "0x28092000",
+   "len": 4,
+   "stock": "`bl 0x280d1ae4`",
+   "becomes": "bl br_wheel_full: the step asks whether the block fits: answered for the waiting model",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:105; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "19b42b88f4a5102c"
+  },
+  {
+   "id": "browse-wheel-full-2",
+   "space": "arm",
+   "addr": "0x280920c8",
+   "len": 4,
+   "stock": "`bl 0x280d1ae4`",
+   "becomes": "bl br_wheel_full: the step asks whether the block fits: answered for the waiting model",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:106; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "02d17d010b30e9b4"
+  },
+  {
+   "id": "browse-wheel-favorite-of",
+   "space": "arm",
+   "addr": "0x28092010",
+   "len": 4,
+   "stock": "`bl 0x280b2a38`",
+   "becomes": "bl br_wheel_favorite_of: the step reads the favorite: the waiting one",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:107; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "14377e0cb0d07b75"
+  },
+  {
+   "id": "browse-wheel-favorite-of-2",
+   "space": "arm",
+   "addr": "0x280920da",
+   "len": 4,
+   "stock": "`bl 0x280b2a38`",
+   "becomes": "bl br_wheel_favorite_of: the step reads the favorite: the waiting one",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:108; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "de6c52007b36b29d"
+  },
+  {
+   "id": "browse-wheel-desc-of",
+   "space": "arm",
+   "addr": "0x28092202",
+   "len": 4,
+   "stock": "`bl 0x28148ccc`",
+   "becomes": "bl br_wheel_desc_of: the step reads the block's description: the waiting one",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:109; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "8a40ee797f534778"
+  },
+  {
+   "id": "browse-wheel-ids-of",
+   "space": "arm",
+   "addr": "0x281495aa",
+   "len": 4,
+   "stock": "`bl 0x281383bc`",
+   "becomes": "bl br_wheel_ids_of: the next / previous model reads the block's models: the waiting ones",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:110; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "029a756ab8707388"
+  },
+  {
+   "id": "browse-wheel-element-of",
+   "space": "arm",
+   "addr": "0x28149b8c",
+   "len": 4,
+   "stock": "`bl 0x2813cee0`",
+   "becomes": "bl br_wheel_element_of: the next / previous model reads the block's element: the waiting one",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:111; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "3ee54e512c0f8418"
+  },
+  {
+   "id": "browse-wheel-set-input",
+   "space": "arm",
+   "addr": "0x28092362",
+   "len": 4,
+   "stock": "`bl 0x28139ac0`",
+   "becomes": "bl br_wheel_set_input: the step loads an input: noted to wait instead",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:113; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "11ac7361b5989b91"
+  },
+  {
+   "id": "browse-wheel-set-output",
+   "space": "arm",
+   "addr": "0x280921ca",
+   "len": 4,
+   "stock": "`bl 0x28139c4c`",
+   "becomes": "bl br_wheel_set_output: the step loads an output: noted to wait instead",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:114; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d3a9f52f251a05be"
+  },
+  {
+   "id": "browse-wheel-set-output-2",
+   "space": "arm",
+   "addr": "0x280924d6",
+   "len": 4,
+   "stock": "`bl 0x28139c4c`",
+   "becomes": "bl br_wheel_set_output: the step loads an output: noted to wait instead",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:115; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "66b96506c076adbc"
+  },
+  {
+   "id": "browse-wheel-set-split",
+   "space": "arm",
+   "addr": "0x280923fa",
+   "len": 4,
+   "stock": "`bl 0x28139f94`",
+   "becomes": "bl br_wheel_set_split: the step loads a split type: noted to wait instead",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:116; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "492a2e456e34883c"
+  },
+  {
+   "id": "browse-wheel-split-on",
+   "space": "arm",
+   "addr": "0x28092414",
+   "len": 4,
+   "stock": "`bl 0x2813a134`",
+   "becomes": "bl br_wheel_split_on: the step turns the split on: skipped while the model waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:117; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2407bec4e00fe931"
+  },
+  {
+   "id": "browse-wheel-place",
+   "space": "arm",
+   "addr": "0x2809259a",
+   "len": 4,
+   "stock": "`bl 0x28147dc8`",
+   "becomes": "bl br_wheel_place: the step places the block: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:118; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e5fda9ce72e50834"
+  },
+  {
+   "id": "browse-wheel-place-2",
+   "space": "arm",
+   "addr": "0x280925c0",
+   "len": 4,
+   "stock": "`bl 0x28147dc8`",
+   "becomes": "bl br_wheel_place: the step places the block: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:119; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "0e134a5c744052e2"
+  },
+  {
+   "id": "browse-wheel-place-looper",
+   "space": "arm",
+   "addr": "0x28092376",
+   "len": 4,
+   "stock": "`bl 0x28147e94`",
+   "becomes": "bl br_wheel_place_looper: the step places a looper: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:120; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "cc1cffca966902d5"
+  },
+  {
+   "id": "browse-wheel-place-looper-2",
+   "space": "arm",
+   "addr": "0x2809256c",
+   "len": 4,
+   "stock": "`bl 0x28147e94`",
+   "becomes": "bl br_wheel_place_looper: the step places a looper: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:121; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "15b8c3e8b01f0cc5"
+  },
+  {
+   "id": "browse-wheel-mark",
+   "space": "arm",
+   "addr": "0x28092382",
+   "len": 4,
+   "stock": "`bl 0x28138c80`",
+   "becomes": "bl br_wheel_mark: the step marks a favorite: noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:122; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "37d50cc447ac3c7d"
+  },
+  {
+   "id": "browse-wheel-mark-2",
+   "space": "arm",
+   "addr": "0x28092578",
+   "len": 4,
+   "stock": "`bl 0x28138c80`",
+   "becomes": "bl br_wheel_mark: the step marks a favorite: noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:123; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "7dd6b6f3fab80449"
+  },
+  {
+   "id": "browse-wheel-mark-3",
+   "space": "arm",
+   "addr": "0x280925a6",
+   "len": 4,
+   "stock": "`bl 0x28138c80`",
+   "becomes": "bl br_wheel_mark: the step marks a favorite: noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:124; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "8a3bd7884eac191b"
+  },
+  {
+   "id": "browse-wheel-mark-4",
+   "space": "arm",
+   "addr": "0x280925cc",
+   "len": 4,
+   "stock": "`bl 0x28138c80`",
+   "becomes": "bl br_wheel_mark: the step marks a favorite: noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:125; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e78e60e7446e6831"
+  },
+  {
+   "id": "browse-wheel-select",
+   "space": "arm",
+   "addr": "0x2809223c",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_wheel_select: the select call that ends a load: the half is noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:126; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "aacd4bc03bb803b4"
+  },
+  {
+   "id": "browse-wheel-select-2",
+   "space": "arm",
+   "addr": "0x2809226e",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_wheel_select: the select call that ends a load: the half is noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:127; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d9abff69fd3cd51f"
+  },
+  {
+   "id": "browse-wheel-select-3",
+   "space": "arm",
+   "addr": "0x2809238a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_wheel_select: the select call that ends a load: the half is noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:128; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2ee18ab081c5fb63"
+  },
+  {
+   "id": "browse-wheel-select-4",
+   "space": "arm",
+   "addr": "0x28092580",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_wheel_select: the select call that ends a load: the half is noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:129; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "80b6e7e6a67bca9a"
+  },
+  {
+   "id": "browse-wheel-clear",
+   "space": "arm",
+   "addr": "0x28092216",
+   "len": 4,
+   "stock": "`bl 0x281392f4`",
+   "becomes": "bl br_wheel_clear: the step clears the block: noted",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:130; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "bf1c3c7bfedab1b2"
+  },
+  {
+   "id": "browse-wheel-assign",
+   "space": "arm",
+   "addr": "0x28092264",
+   "len": 4,
+   "stock": "`bl 0x28148a8c`",
+   "becomes": "bl br_wheel_assign: the step assigns a model: noted to wait instead",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:131; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d4eb15d276ed9124"
+  },
+  {
+   "id": "browse-wheel-unassign-switch",
+   "space": "arm",
+   "addr": "0x28092466",
+   "len": 4,
+   "stock": "`bl 0x280bd660`",
+   "becomes": "bl br_wheel_unassign_switch: the step clears switch assignments: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:132; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "41882572750d8c1a"
+  },
+  {
+   "id": "browse-wheel-unassign",
+   "space": "arm",
+   "addr": "0x2809246e",
+   "len": 4,
+   "stock": "`bl 0x280a94b4`",
+   "becomes": "bl br_wheel_unassign: the step clears controller assignments: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:133; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c628b5e430c32ec2"
+  },
+  {
+   "id": "browse-wheel-unassign-bypass",
+   "space": "arm",
+   "addr": "0x2809247a",
+   "len": 4,
+   "stock": "`bl 0x280a9530`",
+   "becomes": "bl br_wheel_unassign_bypass: the step clears bypass assignments: skipped",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:134; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "ae1ba7a03e857702"
+  },
+  {
+   "id": "browse-chain-key",
+   "space": "arm",
+   "addr": "0x280d5222",
+   "len": 4,
+   "stock": "`bl 0x281043e8`",
+   "becomes": "bl br_chain_key: the home key listener reads the selected block: the highlighted one while one waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:155; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5d2330767c717a4a"
+  },
+  {
+   "id": "browse-chain-at",
+   "space": "arm",
+   "addr": "0x280d5c6e",
+   "len": 4,
+   "stock": "`bl 0x281043e8`",
+   "becomes": "bl br_chain_at: where a move on the chain starts: the highlighted block",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:156; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f309a1b6bd438c76"
+  },
+  {
+   "id": "browse-chain-at-2",
+   "space": "arm",
+   "addr": "0x280d286c",
+   "len": 4,
+   "stock": "`bl 0x281043e8`",
+   "becomes": "bl br_chain_at: where a move on the chain starts: the highlighted block",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:157; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "46ad8b5799498c8b"
+  },
+  {
+   "id": "browse-chain-at-3",
+   "space": "arm",
+   "addr": "0x280d2874",
+   "len": 4,
+   "stock": "`bl 0x281043e8`",
+   "becomes": "bl br_chain_at: where a move on the chain starts: the highlighted block",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:158; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "445e3a3e64b0776f"
+  },
+  {
+   "id": "browse-chain-at-4",
+   "space": "arm",
+   "addr": "0x280d2c90",
+   "len": 4,
+   "stock": "`bl 0x281043e8`",
+   "becomes": "bl br_chain_at: where a move on the chain starts: the highlighted block",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:159; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "760b01c7b1f5b5cd"
+  },
+  {
+   "id": "browse-chain-press",
+   "space": "arm",
+   "addr": "0x280d5300",
+   "len": 4,
+   "stock": "`bl 0x28092874`",
+   "becomes": "bl br_chain_press: the joystick let go on the chain: a press that selects what waits opens nothing",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:160; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "ee576ba0f61cbf49"
+  },
+  {
+   "id": "browse-chain-to",
+   "space": "arm",
+   "addr": "0x280d2966",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:139; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "ce8ed8d3c36bf0f3"
+  },
+  {
+   "id": "browse-chain-to-2",
+   "space": "arm",
+   "addr": "0x280d29d2",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:139; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2cfe966ab2dc425c"
+  },
+  {
+   "id": "browse-chain-to-3",
+   "space": "arm",
+   "addr": "0x280d2a48",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:139; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "89731d57a293f510"
+  },
+  {
+   "id": "browse-chain-to-4",
+   "space": "arm",
+   "addr": "0x280d2aa8",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:139; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "1076b0d127ab8335"
+  },
+  {
+   "id": "browse-chain-to-5",
+   "space": "arm",
+   "addr": "0x280d2ac2",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:140; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "ad284d9c7dcd8523"
+  },
+  {
+   "id": "browse-chain-to-6",
+   "space": "arm",
+   "addr": "0x280d2ade",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:140; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f8687d4834ec45fc"
+  },
+  {
+   "id": "browse-chain-to-7",
+   "space": "arm",
+   "addr": "0x280d2b00",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:140; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2bef7a79f3bc92a9"
+  },
+  {
+   "id": "browse-chain-to-8",
+   "space": "arm",
+   "addr": "0x280d2b14",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:140; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d48415b8b9ef5a1a"
+  },
+  {
+   "id": "browse-chain-to-9",
+   "space": "arm",
+   "addr": "0x280d2b22",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:141; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "80c2f14f0e41eeb7"
+  },
+  {
+   "id": "browse-chain-to-10",
+   "space": "arm",
+   "addr": "0x280d2b40",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:141; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "57328d9d951b300c"
+  },
+  {
+   "id": "browse-chain-to-11",
+   "space": "arm",
+   "addr": "0x280d2b4c",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:141; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "880feb22feccd9f3"
+  },
+  {
+   "id": "browse-chain-to-12",
+   "space": "arm",
+   "addr": "0x280d2b74",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:141; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "1ce271e43454de4c"
+  },
+  {
+   "id": "browse-chain-to-13",
+   "space": "arm",
+   "addr": "0x280d2b9a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:142; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f3799fb59f17f2f5"
+  },
+  {
+   "id": "browse-chain-to-14",
+   "space": "arm",
+   "addr": "0x280d2bb2",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:142; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "3372714f6d06fc37"
+  },
+  {
+   "id": "browse-chain-to-15",
+   "space": "arm",
+   "addr": "0x280d2bda",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:142; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "527eaa1031ad74b4"
+  },
+  {
+   "id": "browse-chain-to-16",
+   "space": "arm",
+   "addr": "0x280d2bf2",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:142; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c9f46b6ee21f4196"
+  },
+  {
+   "id": "browse-chain-to-17",
+   "space": "arm",
+   "addr": "0x280d2bfe",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:143; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "37b09d0da3d3bb92"
+  },
+  {
+   "id": "browse-chain-to-18",
+   "space": "arm",
+   "addr": "0x280d2c0a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:143; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "78cb85977b44fcd8"
+  },
+  {
+   "id": "browse-chain-to-19",
+   "space": "arm",
+   "addr": "0x280d2c28",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:143; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b8cf80ab7f0d579e"
+  },
+  {
+   "id": "browse-chain-to-20",
+   "space": "arm",
+   "addr": "0x280d2c3c",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:143; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b53e6fde0c5974e8"
+  },
+  {
+   "id": "browse-chain-to-21",
+   "space": "arm",
+   "addr": "0x280d2c4e",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:144; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "1214e42e799037ea"
+  },
+  {
+   "id": "browse-chain-to-22",
+   "space": "arm",
+   "addr": "0x280d2c7a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's left / right routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:144; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "e20b487ea28c24cb"
+  },
+  {
+   "id": "browse-chain-to-23",
+   "space": "arm",
+   "addr": "0x280d2d56",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:146; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "21f33763232db426"
+  },
+  {
+   "id": "browse-chain-to-24",
+   "space": "arm",
+   "addr": "0x280d2e10",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:146; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "90a7e95578b766db"
+  },
+  {
+   "id": "browse-chain-to-25",
+   "space": "arm",
+   "addr": "0x280d2ee6",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:146; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c87d661991f86a11"
+  },
+  {
+   "id": "browse-chain-to-26",
+   "space": "arm",
+   "addr": "0x280d2f48",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:146; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "55ab586cd8ef3167"
+  },
+  {
+   "id": "browse-chain-to-27",
+   "space": "arm",
+   "addr": "0x280d2f96",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:147; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d9f812c8857740ce"
+  },
+  {
+   "id": "browse-chain-to-28",
+   "space": "arm",
+   "addr": "0x280d3000",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:147; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "62ff31bb7d3d3553"
+  },
+  {
+   "id": "browse-chain-to-29",
+   "space": "arm",
+   "addr": "0x280d301a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:147; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "c590daa0a394196a"
+  },
+  {
+   "id": "browse-chain-to-30",
+   "space": "arm",
+   "addr": "0x280d30a8",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:147; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "28b678c7891ebfd0"
+  },
+  {
+   "id": "browse-chain-to-31",
+   "space": "arm",
+   "addr": "0x280d30c2",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:148; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "a85c1e78175de1d6"
+  },
+  {
+   "id": "browse-chain-to-32",
+   "space": "arm",
+   "addr": "0x280d30ec",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:148; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2acc64ab1f4b11fe"
+  },
+  {
+   "id": "browse-chain-to-33",
+   "space": "arm",
+   "addr": "0x280d3118",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:148; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "53e55895ce9e67a5"
+  },
+  {
+   "id": "browse-chain-to-34",
+   "space": "arm",
+   "addr": "0x280d313a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:148; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "de91ceaf80244bc5"
+  },
+  {
+   "id": "browse-chain-to-35",
+   "space": "arm",
+   "addr": "0x280d3158",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:149; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "03f659afd2fb5e05"
+  },
+  {
+   "id": "browse-chain-to-36",
+   "space": "arm",
+   "addr": "0x280d317a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:149; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "2d849f5f968e7dd4"
+  },
+  {
+   "id": "browse-chain-to-37",
+   "space": "arm",
+   "addr": "0x280d3208",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:149; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "d59a116f38915758"
+  },
+  {
+   "id": "browse-chain-to-38",
+   "space": "arm",
+   "addr": "0x280d328e",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:149; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f1ef1a8ee0041d4c"
+  },
+  {
+   "id": "browse-chain-to-39",
+   "space": "arm",
+   "addr": "0x280d32be",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:150; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "a85894f585e7a71d"
+  },
+  {
+   "id": "browse-chain-to-40",
+   "space": "arm",
+   "addr": "0x280d32e4",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:150; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5b2f5b8a40f2959b"
+  },
+  {
+   "id": "browse-chain-to-41",
+   "space": "arm",
+   "addr": "0x280d330a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:150; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "28f3d20f8eb28b7e"
+  },
+  {
+   "id": "browse-chain-to-42",
+   "space": "arm",
+   "addr": "0x280d331a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:150; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b8590042104d58a2"
+  },
+  {
+   "id": "browse-chain-to-43",
+   "space": "arm",
+   "addr": "0x280d3328",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:151; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "5a7982078c8a0ab4"
+  },
+  {
+   "id": "browse-chain-to-44",
+   "space": "arm",
+   "addr": "0x280d333a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:151; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "7a334bb1e9e7a7d2"
+  },
+  {
+   "id": "browse-chain-to-45",
+   "space": "arm",
+   "addr": "0x280d339a",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:151; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "b3ca8fbc5b1a4f74"
+  },
+  {
+   "id": "browse-chain-to-46",
+   "space": "arm",
+   "addr": "0x280d33d0",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:151; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "f158fffba100f76b"
+  },
+  {
+   "id": "browse-chain-to-47",
+   "space": "arm",
+   "addr": "0x280d33da",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:152; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "43d7ae9dc817a7e9"
+  },
+  {
+   "id": "browse-chain-to-48",
+   "space": "arm",
+   "addr": "0x280d3400",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:152; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "49ca61667cf4a336"
+  },
+  {
+   "id": "browse-chain-to-49",
+   "space": "arm",
+   "addr": "0x280d3418",
+   "len": 4,
+   "stock": "`bl 0x281043ec`",
+   "becomes": "bl br_chain_to: a select call of the cursor's up / down routine: the block is highlighted and waits",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:152; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "280de44072a05ce5"
+  },
+  {
+   "id": "browse-chain-before",
+   "space": "arm",
+   "addr": "0x28089ee0",
+   "len": 4,
+   "stock": "`bl 0x28156980`",
+   "becomes": "bl br_chain_before: the render task, before a frame's paints: the last frame's highlight is taken back",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:163; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "17e69ea60b30de3a"
+  },
+  {
+   "id": "browse-chain-after",
+   "space": "arm",
+   "addr": "0x28089f32",
+   "len": 4,
+   "stock": "`bl 0x281569b0`",
+   "becomes": "bl br_chain_after: the render task, after the paints: draws the chain's highlight",
+   "owner": "browse",
+   "when": "BROWSE=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/browse.py:164; helix-floor/floor/stage_browse.py",
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_browse_presets.py / test_browse_draw.py run the stock code with the hooks as a build writes them; test_browse_boot.py on built images; not run on a Floor",
+   "stock_sha": "73a3f210761fb435"
   }
  ],
  "stock_symbols": [
@@ -6963,7 +9246,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:177-178; helix-floor/floor/look_panel.py:35",
+   "source": "helix-floor/floor/m4/look_panel.c:183-184; helix-floor/floor/look_panel.py:38",
    "evidence": "EMU"
   },
   {
@@ -6975,7 +9258,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:177-178",
+   "source": "helix-floor/floor/m4/look_panel.c:183-184",
    "evidence": "EMU"
   },
   {
@@ -6987,7 +9270,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:177-178",
+   "source": "helix-floor/floor/m4/look_panel.c:183-184",
    "evidence": "EMU"
   },
   {
@@ -6999,7 +9282,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:270-275,658",
+   "source": "helix-floor/floor/m4/look_panel.c:276-281,664",
    "evidence": "EMU"
   },
   {
@@ -7011,7 +9294,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:177-178",
+   "source": "helix-floor/floor/m4/look_panel.c:183-184",
    "evidence": "EMU"
   },
   {
@@ -7023,7 +9306,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:18-19,771-816",
+   "source": "helix-floor/floor/m4/look_panel.c:18-19,825-870",
    "evidence": "EMU"
   },
   {
@@ -7037,7 +9320,7 @@
     "focus-view",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:2622-2626,2691-2715; helix-floor/floor/dsp_meter.py:58",
+   "source": "helix-floor/floor/m4/look_panel.c:2778-2782,2847-2871; helix-floor/floor/dsp_meter.py:58",
    "evidence": "EMU",
    "also_called_at": "0x2808e575",
    "also_called": [
@@ -7085,7 +9368,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1787",
+   "source": "helix-floor/floor/m4/look_panel.c:1922",
    "evidence": "CODE"
   },
   {
@@ -7097,7 +9380,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1788",
+   "source": "helix-floor/floor/m4/look_panel.c:1923",
    "evidence": "CODE"
   },
   {
@@ -7109,7 +9392,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1789",
+   "source": "helix-floor/floor/m4/look_panel.c:1924",
    "evidence": "CODE"
   },
   {
@@ -7121,7 +9404,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1790; helix-floor/floor/test_look_panel.py:1180-1182",
+   "source": "helix-floor/floor/m4/look_panel.c:1925; helix-floor/floor/test_look_panel.py:1180-1182",
    "evidence": "CODE"
   },
   {
@@ -7167,7 +9450,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:56; helix-floor/floor/m4/look_panel.c:1740,1845,2932",
+   "source": "helix-floor/floor/m4/look_header.c:56; helix-floor/floor/m4/look_panel.c:1875,1980,3088",
    "evidence": "CODE"
   },
   {
@@ -7191,7 +9474,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1832",
+   "source": "helix-floor/floor/m4/look_panel.c:1967",
    "evidence": "EMU",
    "also_called": [
     "invalidate_layer"
@@ -7210,7 +9493,7 @@
     "look-a",
     "screen-mirror"
    ],
-   "source": "helix-floor/floor/m4/look_boot.c:32; helix-floor/floor/m4/look_panel.c:2369-2373",
+   "source": "helix-floor/floor/m4/look_boot.c:32; helix-floor/floor/m4/look_panel.c:2525-2529",
    "evidence": "EMU",
    "also_called": [
     "UI_EVENT_POST",
@@ -7250,7 +9533,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:549-568",
+   "source": "helix-floor/floor/m4/look_panel.c:555-574",
    "evidence": "EMU",
    "also_called_at": "0x280d0c81"
   },
@@ -7263,7 +9546,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:3457-3461",
+   "source": "helix-floor/floor/m4/look_panel.c:3613-3617",
    "evidence": "STOCK"
   },
   {
@@ -7275,7 +9558,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:3457-3461",
+   "source": "helix-floor/floor/m4/look_panel.c:3613-3617",
    "evidence": "STOCK"
   },
   {
@@ -7403,7 +9686,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:406-414,579",
+   "source": "helix-floor/floor/m4/look_panel.c:412-420,585",
    "evidence": "EMU"
   },
   {
@@ -7415,7 +9698,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:406-414,579",
+   "source": "helix-floor/floor/m4/look_panel.c:412-420,585",
    "evidence": "EMU"
   },
   {
@@ -7427,7 +9710,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:406-414,579",
+   "source": "helix-floor/floor/m4/look_panel.c:412-420,585",
    "evidence": "EMU"
   },
   {
@@ -7439,7 +9722,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:406-414,579",
+   "source": "helix-floor/floor/m4/look_panel.c:412-420,585",
    "evidence": "EMU"
   },
   {
@@ -7451,7 +9734,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:3051",
+   "source": "helix-floor/floor/m4/look_panel.c:3207",
    "evidence": "CODE"
   },
   {
@@ -7463,7 +9746,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:3052",
+   "source": "helix-floor/floor/m4/look_panel.c:3208",
    "evidence": "CODE"
   },
   {
@@ -7516,7 +9799,7 @@
     "look-a",
     "screen-mirror"
    ],
-   "source": "helix-floor/floor/stage_look.py:49,209",
+   "source": "helix-floor/floor/stage_look.py:51,224",
    "evidence": "STOCK",
    "also_called": [
     "TASK_SLEEP",
@@ -7610,7 +9893,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:70; helix-floor/floor/m4/look_panel.c:417,474-475,1502",
+   "source": "helix-floor/floor/m4/look_header.c:70; helix-floor/floor/m4/look_panel.c:423,480-481,1631",
    "evidence": "CODE",
    "also_called": [
     "selected_block_id"
@@ -7686,7 +9969,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:419",
+   "source": "helix-floor/floor/m4/look_panel.c:425",
    "evidence": "CODE"
   },
   {
@@ -7698,7 +9981,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:420,1589",
+   "source": "helix-floor/floor/m4/look_panel.c:426,1718",
    "evidence": "CODE"
   },
   {
@@ -7710,7 +9993,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:420",
+   "source": "helix-floor/floor/m4/look_panel.c:426",
    "evidence": "CODE"
   },
   {
@@ -7722,7 +10005,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1526-1527",
+   "source": "helix-floor/floor/m4/look_panel.c:1655-1656",
    "evidence": "CODE"
   },
   {
@@ -7756,7 +10039,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/stage_look.py:48,208; helix-floor/floor/look_boot.py:39",
+   "source": "helix-floor/floor/stage_look.py:50,223; helix-floor/floor/look_boot.py:39",
    "evidence": "STOCK"
   },
   {
@@ -7811,7 +10094,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/stage_look.py:51,210",
+   "source": "helix-floor/floor/stage_look.py:53,225",
    "evidence": "STOCK"
   },
   {
@@ -7849,7 +10132,7 @@
     "look-a",
     "screen-mirror"
    ],
-   "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:124-125",
+   "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:130-131",
    "evidence": "CODE",
    "size": "0xbb800",
    "runtime": true,
@@ -7869,7 +10152,7 @@
     "look-a",
     "screen-mirror"
    ],
-   "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:124-125",
+   "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:130-131",
    "evidence": "CODE",
    "size": "0xbb800",
    "runtime": true,
@@ -7900,7 +10183,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:35-42,270-278,469,546-549; helix-floor/floor/m4/look_panel.c:113-115,1861; helix-floor/floor/auto/look_panel_live.py:69-71",
+   "source": "helix-floor/floor/m4/look_header.c:35-42,270-278,469,546-549; helix-floor/floor/m4/look_panel.c:119-121,1996; helix-floor/floor/auto/look_panel_live.py:69-71",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -7915,7 +10198,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:405-406",
+   "source": "helix-floor/floor/m4/look_panel.c:411-412",
    "evidence": "CODE",
    "runtime": true
   },
@@ -7975,7 +10258,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1819",
+   "source": "helix-floor/floor/m4/look_panel.c:1954",
    "evidence": "CODE",
    "runtime": true
   },
@@ -7987,7 +10270,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:118-119",
+   "source": "helix-floor/floor/m4/look_panel.c:124-125",
    "evidence": "CODE",
    "runtime": true
   },
@@ -7999,7 +10282,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:151",
+   "source": "helix-floor/floor/m4/look_panel.c:157",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8011,7 +10294,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:972",
+   "source": "helix-floor/floor/m4/look_panel.c:1079",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8023,7 +10306,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:120",
+   "source": "helix-floor/floor/m4/look_panel.c:126",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8035,7 +10318,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:121; helix-floor/floor/auto/look_panel_live.py:66",
+   "source": "helix-floor/floor/m4/look_panel.c:127; helix-floor/floor/auto/look_panel_live.py:66",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8047,7 +10330,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1798",
+   "source": "helix-floor/floor/m4/look_panel.c:1933",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8059,7 +10342,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:2567-2568",
+   "source": "helix-floor/floor/m4/look_panel.c:2723-2724",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8071,7 +10354,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:122",
+   "source": "helix-floor/floor/m4/look_panel.c:128",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8083,7 +10366,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:123",
+   "source": "helix-floor/floor/m4/look_panel.c:129",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8107,7 +10390,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:2566",
+   "source": "helix-floor/floor/m4/look_panel.c:2722",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8119,7 +10402,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:576,1013",
+   "source": "helix-floor/floor/m4/look_panel.c:582,1120",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8131,7 +10414,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1047",
+   "source": "helix-floor/floor/m4/look_panel.c:1154",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8143,7 +10426,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:570; helix-floor/floor/auto/look_panel_live.py:46-47",
+   "source": "helix-floor/floor/m4/look_panel.c:576; helix-floor/floor/auto/look_panel_live.py:46-47",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8155,7 +10438,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:571; helix-floor/floor/auto/look_panel_live.py:41,45",
+   "source": "helix-floor/floor/m4/look_panel.c:577; helix-floor/floor/auto/look_panel_live.py:41,45",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8167,7 +10450,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1011",
+   "source": "helix-floor/floor/m4/look_panel.c:1118",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8179,7 +10462,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1012",
+   "source": "helix-floor/floor/m4/look_panel.c:1119",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8191,7 +10474,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:141; helix-floor/floor/auto/look_panel_live.py:43-44",
+   "source": "helix-floor/floor/m4/look_panel.c:147; helix-floor/floor/auto/look_panel_live.py:43-44",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8203,7 +10486,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:143-144",
+   "source": "helix-floor/floor/m4/look_panel.c:149-150",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8215,7 +10498,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1090",
+   "source": "helix-floor/floor/m4/look_panel.c:1197",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8227,7 +10510,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1016",
+   "source": "helix-floor/floor/m4/look_panel.c:1123",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8239,7 +10522,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:326-327",
+   "source": "helix-floor/floor/m4/look_panel.c:332-333",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8251,7 +10534,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:326-327",
+   "source": "helix-floor/floor/m4/look_panel.c:332-333",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8263,7 +10546,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:328-329,665-666",
+   "source": "helix-floor/floor/m4/look_panel.c:334-335,694-695",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8275,7 +10558,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:328-329,665-666",
+   "source": "helix-floor/floor/m4/look_panel.c:334-335,694-695",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8288,7 +10571,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:412,447-450,1785",
+   "source": "helix-floor/floor/m4/look_panel.c:418,453-456,1920",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -8303,7 +10586,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:410-411",
+   "source": "helix-floor/floor/m4/look_panel.c:416-417",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8315,7 +10598,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1715",
+   "source": "helix-floor/floor/m4/look_panel.c:1850",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8327,7 +10610,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1714",
+   "source": "helix-floor/floor/m4/look_panel.c:1849",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8339,7 +10622,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1716",
+   "source": "helix-floor/floor/m4/look_panel.c:1851",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8351,7 +10634,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:688-690,1379",
+   "source": "helix-floor/floor/m4/look_panel.c:717-719,1508",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8363,7 +10646,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:688-690,1379",
+   "source": "helix-floor/floor/m4/look_panel.c:717-719,1508",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8375,7 +10658,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:688-690,1379",
+   "source": "helix-floor/floor/m4/look_panel.c:717-719,1508",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8387,7 +10670,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:577-579,3086",
+   "source": "helix-floor/floor/m4/look_panel.c:583-585,3242",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8399,7 +10682,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:577-592",
+   "source": "helix-floor/floor/m4/look_panel.c:583-598",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8411,7 +10694,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1016",
+   "source": "helix-floor/floor/m4/look_panel.c:1123",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8424,7 +10707,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:522-523,551-567",
+   "source": "helix-floor/floor/m4/look_panel.c:528-529,557-573",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -8439,7 +10722,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:413-414",
+   "source": "helix-floor/floor/m4/look_panel.c:419-420",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8451,7 +10734,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:627",
+   "source": "helix-floor/floor/m4/look_panel.c:633",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8463,7 +10746,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:611-626; helix-floor/floor/auto/look_panel_live.py:93-95",
+   "source": "helix-floor/floor/m4/look_panel.c:617-632; helix-floor/floor/auto/look_panel_live.py:93-95",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8475,7 +10758,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:611-626; helix-floor/floor/auto/look_panel_live.py:93-95",
+   "source": "helix-floor/floor/m4/look_panel.c:617-632; helix-floor/floor/auto/look_panel_live.py:93-95",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8487,7 +10770,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:611-626; helix-floor/floor/auto/look_panel_live.py:93-95",
+   "source": "helix-floor/floor/m4/look_panel.c:617-632; helix-floor/floor/auto/look_panel_live.py:93-95",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8499,7 +10782,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:611-626; helix-floor/floor/auto/look_panel_live.py:93-95",
+   "source": "helix-floor/floor/m4/look_panel.c:617-632; helix-floor/floor/auto/look_panel_live.py:93-95",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8511,7 +10794,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:628-630",
+   "source": "helix-floor/floor/m4/look_panel.c:634-636",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8523,7 +10806,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:628-630",
+   "source": "helix-floor/floor/m4/look_panel.c:634-636",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8535,7 +10818,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:628-630",
+   "source": "helix-floor/floor/m4/look_panel.c:634-636",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8547,7 +10830,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:631; helix-floor/floor/test_look_boot.py:155",
+   "source": "helix-floor/floor/m4/look_panel.c:637; helix-floor/floor/test_look_boot.py:155",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8559,7 +10842,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1016",
+   "source": "helix-floor/floor/m4/look_panel.c:1123",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8571,7 +10854,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1014",
+   "source": "helix-floor/floor/m4/look_panel.c:1121",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8583,7 +10866,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1048-1049",
+   "source": "helix-floor/floor/m4/look_panel.c:1155-1156",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8629,7 +10912,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+   "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8641,7 +10924,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1498",
+   "source": "helix-floor/floor/m4/look_panel.c:1627",
    "evidence": "CODE",
    "runtime": true
   },
@@ -8671,7 +10954,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1298-1299,1528",
+   "source": "helix-floor/floor/m4/look_panel.c:1405-1406,1657",
    "evidence": "CODE",
    "also_called": [
     "BLIST_PTR_TAB"
@@ -8686,7 +10969,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1298-1299,1528",
+   "source": "helix-floor/floor/m4/look_panel.c:1405-1406,1657",
    "evidence": "CODE",
    "also_called": [
     "BLIST_CNT_TAB"
@@ -8701,7 +10984,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1492-1493; helix-floor/floor/test_look_panel.py:1117-1118",
+   "source": "helix-floor/floor/m4/look_panel.c:1621-1622; helix-floor/floor/test_look_panel.py:1117-1118",
    "evidence": "EMU",
    "also_called": [
     "SUBCAT_NAMES"
@@ -8716,7 +10999,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1492-1493; helix-floor/floor/test_look_panel.py:1117-1118",
+   "source": "helix-floor/floor/m4/look_panel.c:1621-1622; helix-floor/floor/test_look_panel.py:1117-1118",
    "evidence": "EMU",
    "also_called": [
     "SUBCAT_CNT"
@@ -8730,7 +11013,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1796-1797",
+   "source": "helix-floor/floor/m4/look_panel.c:1931-1932",
    "evidence": "CODE"
   },
   {
@@ -8741,7 +11024,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1796-1797",
+   "source": "helix-floor/floor/m4/look_panel.c:1931-1932",
    "evidence": "CODE"
   },
   {
@@ -11219,10 +13502,10 @@
   "buffering": "double: two frames; modules keep per-frame state (header DRAWN bit 1/2, dials DRAWN 8 bits per frame, seen[2], carded[2], kb_drawn[2]); the stock paints only what it changed",
   "redraw_trigger": "each view's layer node has a paint (frame, ...) and show/hide handler; widgets carry a surface (+0..15 area to repaint w,h,x,y; +16..31 widget's area now; +0x24 byte to be drawn); setters grow the area; DIRTY(surface) marks it; the paint draws marked widgets; then the present (r0 = frame) shows it. Look A triggers with DIRTY(surface), REPAINT(1,0), HOME_VIEW+0x5F = 1 (everything), and posting Home press/release twice",
   "where_look_a_draws": "(a) inside wrapped paints (lh_paint after dm_paint; lp_models/presets/settings after the stock paint); (b) in lp_present on the finished frame before the stock present; (c) in the rectangle and picture hooks; (d) io_meter in the present chain and every 33 ms from the 1 ms tick",
-  "pixel_aspect": "1.07 (a pixel is wider than tall) - FLOOR, no date (look_panel.py:29)",
+  "pixel_aspect": "1.07 (a pixel is wider than tall) - FLOOR, no date (look_panel.py:32)",
   "timing": "title bar 5-6 ms a frame (worst 8.4), tiles 2-3 ms (worst 7.2) - FLOOR, RAM dev mode 2026-11-28 (commit 090dd5d)",
   "font_format": "LAF5 at 0x29F80000: +0 u32 magic 0x3546414C, +4 u32 size, +8 s8 digit[8], +16 u8 centre[8], +24 u32 at[9] (offsets of 8 atlases: preset 46px, snapshot 30, digit 34, label 17, small 18, IO name 14, IO tag 11, IO drawings; and the I/O name table); atlas: u16 height, u16 0, 95 x {u8 advance, u8 inked width, u8 first inked row, u8 inked rows, u32 pixel offset} for ASCII 32..126; pixels 4-bit alpha, 8 per little-endian word (low nibble first), each row starts a new word, uninked rows/columns left out, atlases may be PACKED; I/O table 31 x 10 B (drawing char J/M/U/R/D/X + name <= 8); drawn through a 16-entry LUT (bg->ink); the screen module adds a 23-px name_font atlas in the far part laid out the same way; stock font format not covered",
-  "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:124-125; helix-floor/floor/m4/look_header.c:78,90,103-109,332-380; helix-floor/floor/m4/focus_emmc.s:23; helix-floor/floor/look_header.py:5-9,153-183",
+  "source": "helix-floor/floor/m4/io_meter.c:25-26; helix-floor/floor/m4/look_panel.c:130-131; helix-floor/floor/m4/look_header.c:78,90,103-109,332-380; helix-floor/floor/m4/focus_emmc.s:23; helix-floor/floor/look_header.py:5-9,153-183",
   "evidence": "CODE",
   "evidence_note": "CODE for all facts except pixel aspect and timing (FLOOR as noted); pixel format also EMU (pixel compares)"
  },
@@ -11257,7 +13540,7 @@
    "hook": "5 setter hooks; lp_handler flips LIFTED on show/hide",
    "what_is_drawn": "dials (72x72) per shown slider in lp_present on home only; slider colour (^1); selected block's picture at (8, 303) over the title icon",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:1-17,170-254,2937-2955,3284-3400"
+   "source": "helix-floor/floor/m4/look_panel.c:1-17,176-260,3093-3111,3440-3556"
   },
   {
    "screen": "Colours",
@@ -11265,7 +13548,7 @@
    "hook": "hook_fill",
    "what_is_drawn": "separators dark, paths 0x4A4E59, slider purple",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:597-609"
+   "source": "helix-floor/floor/m4/look_panel.c:603-615"
   },
   {
    "screen": "Menu buttons",
@@ -11273,7 +13556,7 @@
    "hook": "lp_picture after stock picture",
    "what_is_drawn": "rounded dark card with border",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:2589-2620,2705-2714"
+   "source": "helix-floor/floor/m4/look_panel.c:2745-2776,2861-2870"
   },
   {
    "screen": "Path corners",
@@ -11281,7 +13564,7 @@
    "hook": "lp_picture",
    "what_is_drawn": "greys to the line colour",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:2708-2709"
+   "source": "helix-floor/floor/m4/look_panel.c:2864-2865"
   },
   {
    "screen": "Move mode",
@@ -11289,7 +13572,7 @@
    "hook": "lp_present (bridge)",
    "what_is_drawn": "lines under lifted block, outline sides, title-bar corners",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:2650-2687"
+   "source": "helix-floor/floor/m4/look_panel.c:2806-2843"
   },
   {
    "screen": "Model list (list)",
@@ -11297,7 +13580,7 @@
    "hook": "lp_models (paint), lp_ml (handler, ML_ON), hook_fill",
    "what_is_drawn": "pills for categories/types, cards for models, picture at left of each card (from ICONS by name lookup in MODEL_TABLE), names moved to x 524",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:56-65,1298-1489"
+   "source": "helix-floor/floor/m4/look_panel.c:56-65,1405-1618"
   },
   {
    "screen": "Model list (grid)",
@@ -11305,7 +13588,7 @@
    "hook": "same + lp_keys",
    "what_is_drawn": "title bar with mark, type buttons in the bar, categories rail, 8 cards (2x4) with picture x2 and name in the small face; joystick to on-screen neighbour; preview of a category's first eight when the stock removes models",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:447-519,1562-1776,2485-2517"
+   "source": "helix-floor/floor/m4/look_panel.c:453-525,1691-1911,2641-2673"
   },
   {
    "screen": "Split / Input / Output pickers",
@@ -11313,7 +13596,7 @@
    "hook": "lp_models, lp_post (knob mapping)",
    "what_is_drawn": "channel strips: type strip + 5 setting strips (fader / switch / arc / list), rows bar, \"Page n of m\"",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:1794-2356,2369-2440"
+   "source": "helix-floor/floor/m4/look_panel.c:1929-2512,2525-2596"
   },
   {
    "screen": "Merge",
@@ -11321,7 +13604,7 @@
    "hook": "lp_hkeys, lp_post, draw",
    "what_is_drawn": "the same strips over home (\"Mixer\") until another key / Home",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:2358-2367,2448-2481,3308-3328"
+   "source": "helix-floor/floor/m4/look_panel.c:2514-2523,2604-2637,3464-3484"
   },
   {
    "screen": "Preset list",
@@ -11329,7 +13612,7 @@
    "hook": "lp_pl, lp_presets, hook_fill, lp_window, lp_pkeys",
    "what_is_drawn": "header bar 40 rows with the panel title moved into it, setlists rail (pill for chosen), 8 preset cards in rows of two (chosen purple), folder icons hidden",
    "evidence": "EMU; FLOOR? (preset list in rows tried from RAM, commit fedd7b1 \"Tried on a Floor from RAM\", 2026-12-01)",
-   "source": "helix-floor/floor/m4/look_panel.c:31-37,611-663,2528-2564"
+   "source": "helix-floor/floor/m4/look_panel.c:31-37,617-691,2684-2720"
   },
   {
    "screen": "Global Settings",
@@ -11337,7 +13620,7 @@
    "hook": "lp_gs, lp_settings, hook_fill",
    "what_is_drawn": "six category cards 248x104 (radius 9, 2-px edge; CHOSEN with purple edge when the name's colour is 0xFFFFFF), black 68x56 picture box, picture at (16+260*(i%3)+46, 68+116*(i/3)+52), name at (+166, +40); title 30 px style 1 at (44,12), version 23 px at (788,16); 55-row title bar with chevron; \"Page n of m\" from MARKER at (660..788, row 319); stock clears inside a card get the card colour; widgets restored on hide (place_gs(0))",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:39-48,326-384,665-677,770-778,805-806,947-967"
+   "source": "helix-floor/floor/m4/look_panel.c:39-48,332-390,694-706,824-832,859-860,1054-1074"
   },
   {
    "screen": "Command Center",
@@ -11345,7 +13628,7 @@
    "hook": "draw -> titled",
    "what_is_drawn": "home header with \"Command Center\" in the preset's place (via LH+88), cards behind its 24 pictures (ids 347..356; pedals tall)",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:1031-1045,1231-1270"
+   "source": "helix-floor/floor/m4/look_panel.c:1138-1152,1338-1377"
   },
   {
    "screen": "Bypass / Controller Assign",
@@ -11353,7 +13636,7 @@
    "hook": "titled, draw",
    "what_is_drawn": "home header with their title; panel lifted, purple dials",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:67-68,3334-3336"
+   "source": "helix-floor/floor/m4/look_panel.c:67-68,3490-3492"
   },
   {
    "screen": "Global EQ, Rename",
@@ -11361,7 +13644,7 @@
    "hook": "titled",
    "what_is_drawn": "Global Settings-style title bar; GEQ: estimated curve 764 columns over the rack picture (hidden), dots per band",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:1086-1222"
+   "source": "helix-floor/floor/m4/look_panel.c:1193-1329"
   },
   {
    "screen": "Tuner",
@@ -11369,7 +13652,7 @@
    "hook": "titled",
    "what_is_drawn": "rounded bar segments, card behind the note",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:1047-1084"
+   "source": "helix-floor/floor/m4/look_panel.c:1154-1191"
   },
   {
    "screen": "Rename and Save keyboard",
@@ -11377,7 +13660,7 @@
    "hook": "draw (keyboard), lp_ekeys",
    "what_is_drawn": "name in 16 cells with cursor; 5 rows, 49 keys (QWERTY, Shift, Caps, Back, < space >); stock wheel/letters hidden",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_panel.c:3048-3282"
+   "source": "helix-floor/floor/m4/look_panel.c:3204-3438"
   },
   {
    "screen": "Focus View interplay",
@@ -11385,7 +13668,7 @@
    "hook": "header skips tiles; boot shortens Focus View; lp_home",
    "what_is_drawn": "header skips tiles; boot shortens Focus View to rows 52..299 (248) and centres the picture on row 177; lp_home turns Focus off for a paint with an empty block; merge leaves Focus as it was; tile underline row 43 to keep clear of fe_pre's row-180 probe",
    "evidence": "EMU (test_floor_look.py, test_look_boot.py)",
-   "source": "helix-floor/floor/m4/look_header.c:235-236,266; helix-floor/floor/auto/look_panel_live.py:74-87; helix-floor/floor/m4/look_panel.c:3427-3441"
+   "source": "helix-floor/floor/m4/look_header.c:235-236,266; helix-floor/floor/auto/look_panel_live.py:74-87; helix-floor/floor/m4/look_panel.c:3583-3597"
   },
   {
    "screen": "Level meters",
@@ -12183,7 +14466,7 @@
     "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
     "name": "pack word 59",
-    "values": "bit 31 0, bits 30..27 0xA (the magic), bits 26..0 the settings' fields, each (value - min) XOR (default - min); a word without the magic reads as all defaults. Fields (lsb, width): metronome.tap_light 0, 4; metronome.tuner 4, 1; metronome.click_to 5, 2; metronome.dest_saved 7, 4"
+    "values": "bit 31 0, bits 30..27 0xA (the magic), bits 26..0 the settings' fields, each (value - min) XOR (default - min); a word without the magic reads as all defaults. Fields (lsb, width): metronome.tap_light 0, 4; metronome.tuner 4, 1; metronome.click_to 5, 2; metronome.dest_saved 7, 4; browse.presets 11, 4; browse.blocks 15, 4; browse.chain 19, 4; browse.back 23, 3"
    },
    {
     "id": 60,
@@ -12205,7 +14488,7 @@
     "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
     "name": "settings.marker2",
-    "values": "0x5E8 << 19 plus one bit per feature group a build has set up (dsp_meter, ir_filter, look_a, metronome); on no page",
+    "values": "0x5E8 << 19 plus one bit per feature group a build has set up (dsp_meter, ir_filter, look_a, metronome, browse); on no page",
     "named_in": [
      "helix-floor/floor/settings.py"
     ]
@@ -13367,7 +15650,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13378,7 +15661,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13389,7 +15672,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13400,7 +15683,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13411,7 +15694,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13422,7 +15705,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13433,7 +15716,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13444,7 +15727,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13455,7 +15738,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13466,7 +15749,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13477,7 +15760,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13488,7 +15771,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13509,7 +15792,7 @@
     "read_only_by_look_a": true,
     "stored": "GEQ_VALUES 0x284E6998, 0x2C B per record, float at +8 (Look A indexes GEQ_VALUES + 0x2C*k)",
     "values": "float (0xCB: on)",
-    "source": "helix-floor/floor/m4/look_panel.c:1086-1089,1187",
+    "source": "helix-floor/floor/m4/look_panel.c:1193-1196,1294",
     "evidence": "CODE"
    },
    {
@@ -13681,6 +15964,50 @@
     "stored": "field of pack word 59: lsb 7, width 4; no store of its own; on no page (hidden)",
     "when": "METRONOME=1",
     "source": "helix-floor/floor/metro_settings.py:51",
+    "evidence": "CODE"
+   },
+   {
+    "id": 221,
+    "name": "browse.presets (vid 0xDD)",
+    "owner": "browse",
+    "status": "main",
+    "values": "Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default",
+    "stored": "field of pack word 59: lsb 12, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 1",
+    "when": "BROWSE=1 (every --mix and web build)",
+    "source": "helix-floor/floor/browse_settings.py:33",
+    "evidence": "CODE"
+   },
+   {
+    "id": 222,
+    "name": "browse.blocks (vid 0xDE)",
+    "owner": "browse",
+    "status": "main",
+    "values": "Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default",
+    "stored": "field of pack word 59: lsb 16, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 2",
+    "when": "BROWSE=1 (every --mix and web build)",
+    "source": "helix-floor/floor/browse_settings.py:34",
+    "evidence": "CODE"
+   },
+   {
+    "id": 223,
+    "name": "browse.chain (vid 0xDF)",
+    "owner": "browse",
+    "status": "main",
+    "values": "Default, Click, 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s; default Default",
+    "stored": "field of pack word 59: lsb 20, width 4; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 3",
+    "when": "BROWSE=1 (every --mix and web build)",
+    "source": "helix-floor/floor/browse_settings.py:35",
+    "evidence": "CODE"
+   },
+   {
+    "id": 224,
+    "name": "browse.back (vid 0xE0)",
+    "owner": "browse",
+    "status": "main",
+    "values": "Never, 3 s, 5 s, 10 s, 20 s; default Never",
+    "stored": "field of pack word 59: lsb 24, width 3; no store of its own; Global Settings > Unbound > Browsing, page 1, slot 4",
+    "when": "BROWSE=1 (every --mix and web build)",
+    "source": "helix-floor/floor/browse_settings.py:36",
     "evidence": "CODE"
    },
    {
@@ -15999,7 +18326,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1078",
+   "read_at": "helix-floor/floor/build_floor2.py:1090",
    "offline_evidence": "test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults)",
    "floor_evidence": "24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08"
   },
@@ -16021,7 +18348,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1089",
+   "read_at": "helix-floor/floor/build_floor2.py:1101",
    "offline_evidence": "test_stage_splash.py",
    "floor_evidence": "boot screen on the test Floor 2026-11-27 (git 09c84fe)"
   },
@@ -16176,7 +18503,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1073",
+   "read_at": "helix-floor/floor/build_floor2.py:1085",
    "offline_evidence": "",
    "floor_evidence": "FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27"
   },
@@ -16189,7 +18516,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1075",
+   "read_at": "helix-floor/floor/build_floor2.py:1087",
    "offline_evidence": "",
    "floor_evidence": "44 in FOCUS26/27"
   },
@@ -16405,10 +18732,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1080-1082",
+   "read_at": "helix-floor/floor/build_floor2.py:1092-1094",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1080-1082"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1092-1094"
   },
   {
    "name": "NAM_DSP_OPT_WITHOUT",
@@ -16419,10 +18746,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1080-1082",
+   "read_at": "helix-floor/floor/build_floor2.py:1092-1094",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1080-1082"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1092-1094"
   },
   {
    "name": "NAM_MAX_STEADY",
@@ -16500,7 +18827,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:967",
+   "read_at": "helix-floor/floor/build_floor2.py:979",
    "offline_evidence": "",
    "floor_evidence": "meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16512,7 +18839,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:886",
+   "read_at": "helix-floor/floor/build_floor2.py:896",
    "offline_evidence": "fn_meter_proof.py (simulator: same work, exact frames, window = release + 4)",
    "floor_evidence": "",
    "set_by": "build_floor2.py --meter with F sets it for the images stages (images_stage_env); read in fn6_relink.py and fn6b_f0l.py"
@@ -16524,7 +18851,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:966",
+   "read_at": "helix-floor/floor/build_floor2.py:978",
    "offline_evidence": "",
    "floor_evidence": "diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16536,7 +18863,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:968",
+   "read_at": "helix-floor/floor/build_floor2.py:980",
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16548,7 +18875,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:969",
+   "read_at": "helix-floor/floor/build_floor2.py:981",
    "offline_evidence": "",
    "floor_evidence": "PROFILE PAIR 2026-11-11 (FINDINGS.md:826)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16560,7 +18887,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:970",
+   "read_at": "helix-floor/floor/build_floor2.py:982",
    "offline_evidence": "",
    "floor_evidence": "PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16572,7 +18899,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:971",
+   "read_at": "helix-floor/floor/build_floor2.py:983",
    "offline_evidence": "",
    "floor_evidence": "2026-11-10 (FINDINGS.md:801)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16584,7 +18911,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:972",
+   "read_at": "helix-floor/floor/build_floor2.py:984",
    "offline_evidence": "",
    "floor_evidence": "CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16596,7 +18923,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:952",
+   "read_at": "helix-floor/floor/build_floor2.py:964",
    "offline_evidence": "",
    "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:119-120)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16610,7 +18937,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1085",
+   "read_at": "helix-floor/floor/build_floor2.py:1097",
    "offline_evidence": "test_fn_release.py (test_store_dsp_opt)",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -16624,7 +18951,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/stage_look.py:154",
+   "read_at": "helix-floor/floor/stage_look.py:167",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -16635,7 +18962,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/stage_look.py:93",
+   "read_at": "helix-floor/floor/stage_look.py:95",
    "offline_evidence": "test_floor_web_build.py::test_look_a_parts_not_stale",
    "floor_evidence": ""
   },
@@ -16646,7 +18973,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/stage_look.py:258",
+   "read_at": "helix-floor/floor/stage_look.py:273",
    "offline_evidence": "test_look_boot.py",
    "floor_evidence": ""
   },
@@ -17288,7 +19615,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:961",
+   "read_at": "helix-floor/floor/build_floor2.py:973",
    "offline_evidence": "test_fn_release.py",
    "floor_evidence": ""
   },
@@ -17299,7 +19626,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:873",
+   "read_at": "helix-floor/floor/build_floor2.py:880",
    "offline_evidence": "test_stage_metro.py, test_metro_core.py, test_metro_boot.py",
    "floor_evidence": "ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and Click To, a power cut, HX Edit backup and restore, and Restore Global Settings)",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); METRONOME=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"METRONOME\") in build_floor2.py, stage_full.py, stage_main.py and metro_settings.py"
@@ -17331,6 +19658,64 @@
    "offline_evidence": "test_stage_metro.py",
    "floor_evidence": "none",
    "set_by": "the shell; read as os.environ.get(\"METRO_BANK\") in stage_metro.py"
+  },
+  {
+   "name": "BROWSE",
+   "default": "on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it",
+   "what": "Browsing settings in the image (stage_browse.py: the module in the unused DSP-program copy and its hooks; the Global Settings page Unbound: Browsing; with Look A its screen module with the waiting card), in every --mix and web build. 0: the mix without any byte of it. Its code is compiled ahead of time (browse_prebuilt.py, m4/browse.json)",
+   "needs": [],
+   "excludes": [],
+   "group": "everyday",
+   "read_at": "helix-floor/floor/build_floor2.py:870",
+   "offline_evidence": "test_stage_browse.py, test_browse_boot.py, test_browse_core.py, test_browse_presets.py, test_browse_draw.py, tests/test_floor_settings_browse.py",
+   "floor_evidence": "none",
+   "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); BROWSE=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"BROWSE\") in build_floor2.py, browse_settings.py (wanted, which the stages ask)"
+  },
+  {
+   "name": "BROWSE_COMPILE",
+   "default": "off",
+   "what": "Compile browsing settings' code fresh (zig) instead of taking the prebuilt parts m4/browse.json lists",
+   "needs": [
+    "BROWSE"
+   ],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/browse_prebuilt.py:34",
+   "offline_evidence": "tests/test_floor_web_build.py",
+   "floor_evidence": "none",
+   "set_by": "the shell; read as os.environ.get(\"BROWSE_COMPILE\") in browse_prebuilt.py"
+  },
+  {
+   "name": "BROWSE_PARTS",
+   "default": "all",
+   "what": "Test only: the parts of the module that are in, such as presets,chain (presets, picker, wheel, chain; presets always is, the wheel needs the picker). A part left out is neither compiled nor hooked and behaves as with Default",
+   "needs": [
+    "BROWSE"
+   ],
+   "excludes": [
+    "BROWSE_PHASE"
+   ],
+   "group": "experimental",
+   "read_at": "helix-floor/floor/browse.py:194",
+   "offline_evidence": "test_stage_browse.py",
+   "floor_evidence": "none",
+   "set_by": "the shell, with browsing in the build; read as env.get(\"BROWSE_PARTS\") in browse.py (env_parts)"
+  },
+  {
+   "name": "BROWSE_PHASE",
+   "default": "3",
+   "what": "Test only: a set of parts by number: 1 presets, 2 presets, picker and wheel, 3 all",
+   "needs": [
+    "BROWSE"
+   ],
+   "excludes": [
+    "BROWSE_PARTS"
+   ],
+   "group": "experimental",
+   "read_at": "helix-floor/floor/browse.py:194",
+   "offline_evidence": "test_stage_browse.py",
+   "floor_evidence": "none",
+   "set_by": "the shell, with browsing in the build; read as env.get(\"BROWSE_PHASE\") in browse.py (env_parts)"
   }
  ],
  "stages": [
@@ -17346,7 +19731,7 @@
    "order": 1,
    "script": "build_floor2.py flag gates",
    "entry_changed": [],
-   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:876-881)",
+   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:886-891)",
    "self_checks": "sys.exit",
    "in_builder": false
   },
@@ -17464,7 +19849,7 @@
     0
    ],
    "what": "Look A: grows seg1 header module, SDRAM parts in seg2, hooks in seg3; needs M",
-   "self_checks": "other entries unchanged (stage_look.py:238-239); seg1 end <= 0x1008cd00 (:157-159); live.json hxf_md5 (:240-243)",
+   "self_checks": "other entries unchanged (stage_look.py:253-254); seg1 end <= 0x1008cd00 (:157-159); live.json hxf_md5 (:240-243)",
    "in_builder": true
   },
   {
@@ -17479,6 +19864,16 @@
   },
   {
    "order": 15,
+   "script": "helix-floor/floor/stage_browse.py (BROWSE=1: every --mix and web build)",
+   "entry_changed": [
+    0
+   ],
+   "what": "Browsing settings: the module in the unused DSP-program copy and a branch at each hook's site, after Look A and the metronome",
+   "self_checks": "the module's place holds the stock bytes; every site holds its stock bytes, has no branch into it and is none the metronome writes at run time; the boot loader's segment checks; other entries unchanged; check_mix refuses a build without --mix",
+   "in_builder": true
+  },
+  {
+   "order": 16,
    "script": "build_floor2.py bf.report",
    "entry_changed": [],
    "what": "CHANGES_NAM2.txt",
@@ -17486,7 +19881,7 @@
    "in_builder": false
   },
   {
-   "order": 16,
+   "order": 17,
    "script": "helix-floor/floor/floor_hxf.py pack",
    "entry_changed": [],
    "what": "Pack the one-dinf .hxf with the stock file as donor",
@@ -17494,7 +19889,7 @@
    "in_builder": true
   },
   {
-   "order": 17,
+   "order": 18,
    "script": "build_floor2.py live.json",
    "entry_changed": [],
    "what": "<out>.hxf.live.json (builder hands it out as the developer file)",
@@ -17768,62 +20163,62 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "df99e48ec8557a234d7f0f8b2630becf",
+   "reference_md5": "e2e64cbce9460c4a06cf0350d3f0c34b",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "fa29acaabe2df60be91a6ffe27c80537",
+   "reference_md5": "a6ec2e8011e37091b92be8de116c5c54",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "c302e7d010a9a253d5d0e0a3ccc63c02",
+   "reference_md5": "4a7cc951d19412fa42b314e42350e710",
    "tested_mark": false
   },
   {
    "mix": "C",
-   "reference_md5": "146c9dba1479610b55ad374e340fb61c",
+   "reference_md5": "ce4960f5738928e0dfe79242d5f12f5c",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "3a508248d468c9da10f85954152c27bc",
+   "reference_md5": "94f04fc04585d689a41e0f8ee8cc4d04",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "499cb0df3f81cbcdf58e0b829a60fec3",
+   "reference_md5": "4f9430551f16dfebee558abcbc7dc32e",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "fc08f0b3b58306a5666ae3583301155b",
+   "reference_md5": "b1aa99c9a70d403a45234136905865a5",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "82924b68cc632497d2f44c26a3bcf0ac",
+   "reference_md5": "784ccf81ac63bf02a5764e4e4cf51569",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "aa2d625baba412499638377c46826340",
+   "reference_md5": "1b988b805629348722598fbdbb4c51e2",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "f295032660c12fc62eca928f01214db8",
+   "reference_md5": "53b4c25d252fea6279e64fe536c2022a",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "a581178ebb47cb0a66f94b521580b895",
+   "reference_md5": "b5285210ddbcde72974d81624d82c338",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "3f80699bb05074d9421b6d9e5e7b1bf5",
+   "reference_md5": "dc7ff8f2a6dcb6a64589577cb9c550c8",
    "tested_mark": false
   }
  ],

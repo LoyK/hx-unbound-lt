@@ -107,6 +107,9 @@ them: P with F, C with F, L or V without M, and without the store L, P and I wit
 fit). Every mix has the model tables in SDRAM; C and F add the captures store (MIX_STORE; C: stage_store, F: NAM Full's).
 A mix with neither has no store: its NAM blocks play captures from User IR slots, and its info module, IR filter and
 settings module go in the seg0 cave or after segment 1 (the reserve above Look A's place for the settings module).
+Every mix has the metronome (stage_metro.py) and browsing settings (stage_browse.py: presets, models and chain blocks can
+load after a delay or on a press), both off until they are switched on at the Floor. METRONOME=0 or BROWSE=0 builds the
+mix without that one, to compare with (the default name ends in _NOMETRO / _NOBROWSE); another build refuses them.
 The web builder runs this same command for a NAM Full mix. Default output build/Helix_Floor_v3.80.0_UNBOUND_<mix>.hxf.
 --mix all (every mix the page builds) or --mix A,B,...: each built as above in a clean stage, into the -o folder
 (default build/mixes); prints the worker's REFERENCE table for them (all: the whole table, ready to paste).
@@ -216,7 +219,8 @@ MIX_STORE = ("NAM_STORE_CMD", "NAM_STORE_EMMC")
 MIX_BASE_ENV = {"NAM_KERNEL": "nam_floor5", "NAM_MAX_BLOCKS": "16", "NAM_DIAG": "1", "NAM_PAIR": "1", "NAM_NOSENT": "1",
                 "NAM_LB_B0": "2", "NAM_DSP_COST": "3250",
                 **{k: _STORE_ENV[k] for k in ("NAM_SCREEN_MIRROR", "NAM_CLK_STOP")}, "NAM_TABLES_SDRAM": "1",
-                "METRONOME": "1"}            # the metronome (stage_metro.py): in every mix, Off until it is switched on
+                "METRONOME": "1",            # the metronome (stage_metro.py): in every mix, Off until it is switched on
+                "BROWSE": "1"}               # browsing settings (stage_browse.py): likewise, each at Default until changed
 MIX_TOGGLE_ENV = {"P": {"NAM_PEDAL": "1", "NAM_LAYERS": "1"},
                   "M": {k: _STORE_ENV[k] for k in ("NAM_DSP_METER", "NAM_FOCUS_VIEW", "NAM_EMMC_ART")},
                   "N": {"NAM_NAMES": _STORE_ENV["NAM_NAMES"]},
@@ -863,16 +867,22 @@ def _main():
                        and not (twin and k == fn_overlay.ENV))
         for k in shell:
             del os.environ[k]
-        no_metro = os.environ.get("METRONOME") == "0"
+        no_metro, no_browse = (os.environ.get(k) == "0" for k in ("METRONOME", "BROWSE"))
         os.environ.update(mix_env(mix))
         if no_metro:                         # METRONOME=0: the mix without the metronome, to compare with (not a page build)
             os.environ["METRONOME"] = "0"
             print("build_floor2: METRONOME=0: this mix without the metronome")
+        if no_browse:                        # BROWSE=0: likewise without browsing settings
+            os.environ["BROWSE"] = "0"
+            print("build_floor2: BROWSE=0: this mix without browsing settings")
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
     if os.environ.get("METRONOME") == "1":   # the metronome (stage_metro.py) needs --mix: a build without it is refused
         import stage_metro
         stage_metro.check_mix(mix)
+    if os.environ.get("BROWSE") == "1":      # browsing settings (stage_browse.py): likewise (a BROWSE_PARTS / BROWSE_PHASE
+        import stage_browse                  # the module can't be built with stops here too)
+        stage_browse.check_mix(mix)
     # before the long stages: a cost below what the block measures (issue #21); a NAM Full build (--full, a mix with F)
     # is checked as the stages will see it (full_build_env: the Lite pool, so nam_cost's "full" layout)
     nam_cost.check(dict(os.environ, **full_build_env()) if FULL_FLAG in argv or "F" in (mix or "") else None)
@@ -938,6 +948,8 @@ def _main():
         out = out[:-4] + "_METER.hxf"          # (the personal build's NAM2_PERSONAL is renamed below)
     if mix is not None and os.environ.get("METRONOME") == "0" and "-o" not in argv:
         out = out[:-4] + "_NOMETRO.hxf"
+    if mix is not None and os.environ.get("BROWSE") == "0" and "-o" not in argv:
+        out = out[:-4] + "_NOBROWSE.hxf"
     b = os.path.join(ROOT, "build", FN6C_BUILDS[FULL_FLAG][2]) if fn6c else os.path.join(ROOT, "build")
     if fn6c:
         sys.stdout = _Tee(sys.stdout, open(out + ".log", "w", encoding="utf-8"))
@@ -1097,7 +1109,7 @@ def _main():
         os.replace(s4 + ".splash", s4)
     if "L" in (mix or ""):                   # Look A, as the web builder adds it: before packing, in its environment
         env_now = dict(os.environ)
-        os.environ.update(mix_env(mix))
+        os.environ.update(mix_env(mix), BROWSE=env_now["BROWSE"])        # (BROWSE=0: without its looks too)
         bf.run(os.path.join(HERE, "stage_look.py"), "--l6ia", s4, s4 + ".look", "--live", s4 + ".live.json")
         os.environ.clear()
         os.environ.update(env_now)
@@ -1105,6 +1117,9 @@ def _main():
     if os.environ.get("METRONOME") == "1":   # the metronome after Look A (stage_metro.py): NAM Full placed its module;
         import stage_metro                   # without it, the room stage_main reserved (s4's live.json)
         print(stage_metro.apply_l6ia(s4, s4, finfo if fn6c else None))
+    if os.environ.get("BROWSE") == "1":      # browsing settings (stage_browse.py), after the stages whose bytes its
+        import stage_browse                  # sites must still not have touched
+        print(stage_browse.apply_l6ia(s4, s4))
     # (the partition guard runs inside floor_hxf.pack below and prints its table into this log)
     rep = bf.report(s0, s4)
     print(rep)

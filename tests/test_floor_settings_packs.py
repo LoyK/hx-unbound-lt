@@ -35,7 +35,7 @@ LOCK, UNLOCK, SLOT_PAINT = 0x2808EE38, 0x2808EE44, 0x280C2DA4
 PANEL = 0x281887FC                  # the knob panel: +0xa the category, +0xb the page
 PREFS_SLOTS = 0x280C3E8C            # Preferences' page table (Look A's switches: page 2, slots 3 and 4)
 V = {p.key: p.vid for p in S.REGISTRY}
-HERE_KEYS = [p.key for p in S.REGISTRY if p.group != "metronome"]        # what `images` (no metronome) can show
+HERE_KEYS = [p.key for p in S.REGISTRY if p.group not in ("metronome", "browse")]   # what `images` (neither) can show
 OLD_MAIN = {57: S.MAGIC << 20 | sum(1 << S.POOL.index(i) for i in (61, 74, 122)), 61: 0, 74: 0, 122: 2, 118: 0, 119: 0}
 
 
@@ -393,7 +393,7 @@ def old_image(tmp_path_factory):
     env = dict(os.environ)
     env.update(__import__("re").findall(r'(\w+): "([^"]*)"', WORKER.split("var BASE_ENV")[1].split("};")[0]))
     env.update(NAM_DSP_OPT="1", NAM_DSP_METER="1", NAM_IR_FILTER="1", NAM_STAGE_DIR=str(tmp / "stage"))
-    for k in ("NAM_NAMES", "NAM_SPLASH", "METRONOME"):
+    for k in ("NAM_NAMES", "NAM_SPLASH", "METRONOME", "BROWSE"):
         env.pop(k, None)
     out = tmp / "old.hxf"
     r = subprocess.run([sys.executable, str(Path(root) / "helix-floor" / "floor" / "build_floor2.py"),

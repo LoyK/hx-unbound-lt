@@ -20,7 +20,8 @@ The parts are compiled ahead of time (--prebuild, listed in m4/look_a.json) so t
 browser builder has none. The boot code carries the DSP meter's address (dm_cfg) and the places of the build's own
 modules it changes (look_layout.py), so it is compiled once per layout the builder's mixes have (two: with and without
 NAM Pedal / Lite), and each build's layout is found again and checked against it. LOOK_COMPILE=1 compiles everything
-fresh instead (needs zig and the font, as --prebuild)."""
+fresh instead (needs zig and the font, as --prebuild). With browsing settings (BROWSE=1, browse.py) the screen module is
+the one that draws their waiting card (browse_prebuilt.looks()); every other part is the same."""
 import hashlib
 import json
 import os
@@ -38,6 +39,7 @@ import hxf  # noqa: E402,F401
 import stage_main  # noqa: E402
 import look_layout  # noqa: E402
 import settings  # noqa: E402
+import browse_settings  # noqa: E402
 
 M4 = os.path.join(HERE, "m4")
 MANIFEST = os.path.join(M4, "look_a.json")
@@ -147,11 +149,24 @@ def prebuilt(dm_cfg, layout):
             "magic": h(man["magic"]), "m0_at": h(man["m0"]["at"]), "m0_end": h(man["m0"]["end"])}
 
 
+def with_browsing(p):
+    """prebuilt()'s parts with the screen module that draws browsing settings' waiting card."""
+    import browse_prebuilt
+    built = dict(p["built"])
+    for name, (at, data) in browse_prebuilt.looks().items():
+        assert built[name][0] == at and built[name][1][:4] == data[:4], \
+            f"the {name} part's first word changed: the boot code checks it and would leave the screens stock"
+        built[name] = (at, data)
+    return dict(p, built=built)
+
+
 def add(e0, live, p=None):
     """Entry 0 with Look A -> (the new bytes, what went where). live: the build's live.json (meter, dm_cfg)."""
     dm_cfg = int(live["dm_cfg"], 16)
     layout = look_layout.find(e0, int(live["meter"], 16), dm_cfg)
     p = p or (compiled(dm_cfg, layout) if os.environ.get("LOOK_COMPILE") == "1" else prebuilt(dm_cfg, layout))
+    if browse_settings.wanted():
+        p = with_browsing(p)
     built = p["built"]
     segs = stage_main.segments(e0)
     layout = tuple((d, n) for _, _, n, d, _ in segs)

@@ -95,6 +95,12 @@
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
+#ifdef BROWSE
+#include "browse.h"                     /* browsing settings (BROWSE=1): their marks, at BR_MARKS */
+#define BR_ROWS __attribute__((section(".far"), noinline))
+#include "browse_rows.h"
+#define MARKS ((const volatile struct br_marks *)BR_MARKS)
+#endif
 
 #define FAR __attribute__((section(".far"), noinline))     /* in slow memory: menu screens and screen changes only */
 #define NEAR __attribute__((noinline))  /* a pixel loop FAR code calls: kept in the fast memory */
@@ -660,7 +666,30 @@ FAR static void place_presets(void)
 }
 
 static int chosen(int side, int i) { return R8((side ? PRESET_ROWS : SET_ROWS) + 0x30 * i + 0x18) == BOLD; }
+#ifdef BROWSE
+#define PL_VIEW 0x2818ad84u             /* the preset list: +0x59 the highlighted preset, +0x5c the first shown */
+
+/* preset card i: its colour and its edge's. With a preset waiting the loaded one is the chosen card; the highlighted one
+ * has a plain card's colour and the chosen one's edge, fainter, which list_card() draws in dashes */
+FAR static u16 preset_card(int i, u16 *edge)
+{
+    int look = chosen(1, i);
+    if (MARKS->magic == BR_MAGIC && MARKS->preset_faded) {
+        int number = (int)R32(PL_VIEW + 0x5c) + i;
+        look = number == MARKS->preset_row ? 1 : number == R8(PL_VIEW + 0x59) ? 2 : 0;
+    }
+    *edge = look == 2 ? br_faint(CARD, CHOSEN_EDGE) : look ? CHOSEN_EDGE : CARD;
+    return look == 1 ? CHOSEN : CARD;
+}
+
+FAR static u16 ground(int side, int i)
+{
+    u16 edge;
+    return side ? preset_card(i, &edge) : chosen(0, i) ? RAIL : 0;
+}
+#else
 static u16 ground(int side, int i) { return side ? chosen(1, i) ? CHOSEN : CARD : chosen(0, i) ? RAIL : 0; }
+#endif
 
 #define LABELS 0x28188b10u              /* its six category names, 0x30 apart: +0x1c colour, white for the chosen */
 #define PICTURES 0x28188948u            /* their pictures, 0x24 apart: +0xc centre x, +0x10 centre y, +0x14 w, +0x18 h */
@@ -689,8 +718,9 @@ FAR static u16 tab_ground(int i)
 #define TYPES 0x28189c14u               /* +0x2a shown, +0x2c surface */
 #define MODELS 0x28189ff4u
 
-static u16 tint[8] __attribute__((section(".data"))) = { 0 };   /* each category's dim and full colour, as last read */
-static u16 edge_of[8] __attribute__((section(".data"))) = { 0 };
+#define TINTS 8
+static u16 tint[TINTS] __attribute__((section(".data"))) = { 0 };   /* each category's dim and full colour, as last read */
+static u16 edge_of[TINTS] __attribute__((section(".data"))) = { 0 };
 
 static void colours(void)
 {
@@ -703,6 +733,10 @@ static void colours(void)
 }
 
 static u16 blend(u16 under, u16 over, int a);
+
+#ifdef BROWSE
+#define MODEL_WAITS (MARKS->magic == BR_MAGIC && MARKS->model_faded)
+#endif
 
 static int category(void)
 {
@@ -732,20 +766,40 @@ FAR static int cell(int side, int i, int *x, int *y, int *w, int *h)
     return 1;
 }
 
+#ifdef BROWSE
+/* row i of column side: 0 as the others, 1 the chosen card, 2 highlighted while another is loaded */
+FAR static int model_look(int side, int i)
+{
+    int column = R8(KEYS_VIEW + 0x43);
+    u32 list = KEYS_VIEW + (side ? 0x13fc : 0xbd4);
+    if (side != 1 && MODEL_WAITS && column >= COL_MODELS && list == PICKER_LIST(column))
+        return i == br_shown_row(column, MARKS->model_row) ? 1 : i == (int)R32(list + 4) ? 2 : 0;
+    return R8((side == 0 ? CATEGORIES : side == 1 ? TYPES : MODELS) + 0x30 * i + 0x18) == BOLD;
+}
+#endif
+
 /* row i of column side: its colour (0: none) and its edge's */
 FAR static u16 model_ground(int side, int i, u16 *edge)    /* a few reads: slow memory will do */
 {
     u32 widget = (side == 0 ? CATEGORIES : side == 1 ? TYPES : MODELS) + 0x30 * i;
+#ifdef BROWSE
+    int sel = model_look(side, i), cat = side || !MODEL_WAITS ? category() : i;     /* two on the left: each in its own */
+#else
     int sel = R8(widget + 0x18) == BOLD, cat = category();
+#endif
     u16 c = 0;
     if (R8(widget + 0x2a) == 1)
-        c = side == 1 ? (sel ? RAIL : 0) : sel ? tint[cat] : side == 2 ? CARD : 0;
+        c = side == 1 ? (sel ? RAIL : 0) : sel == 1 ? tint[cat] : sel || side == 2 ? CARD : 0;
     if (side == 2 && c) {
         u32 s = R32(widget);
         if (s - 0x28000000 >= 0x2000000 || !R8(s))     /* emptied (no name): the joystick is left of this column */
             c = 0;
     }
     *edge = sel && c && side != 1 ? edge_of[cat] : c;
+#ifdef BROWSE
+    if (sel == 2 && c)
+        *edge = br_faint(CARD, edge_of[cat]);
+#endif
     return c;
 }
 
@@ -819,7 +873,7 @@ static int ours(u16 c, int border)
 {
     if (!c || c == CARD || c == CHOSEN || c == CHOSEN_EDGE || c == RAIL || c == TOPBAR)
         return 1;
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < TINTS; i++)
         if (c == tint[i] || (border && c == edge_of[i]))
             return 1;
     return 0;
@@ -887,6 +941,53 @@ NEAR static void rounded(u16 *fb, int x, int y, int w, int h, u16 c, u16 edge, i
         }
 }
 
+#ifdef BROWSE
+FAR static void dashes(u16 *fb, int x, int y, int w, int h, int r, u16 colour, u16 under);
+
+static u8 dashed __attribute__((section(".data"))) = 0;      /* a card has had dashes: none is looked for before */
+
+/* An old card's dashes back to the plain card they were drawn on. Their colours are not ours() to take anywhere: a drawing's
+ * soft edge can have the same ones. So only a whole dash in the middle of a side, 12 pixels of one such colour, says that
+ * there are any, and only their places are put back */
+FAR static void undash(u16 *fb, int x, int y, int w, int h)
+{
+    for (int side = 0; side < 4; side++) {
+        int down = side & 1, step = down ? 800 : 1, n = 1;
+        volatile u16 *q = fb + (y + (down ? h / 2 - 6 : side ? h - 1 : 0)) * 800 + x + (!down ? w / 2 - 6 : side > 1 ? w - 1 : 0);
+        u16 v = *q;
+        while (n < 12 && q[n * step] == v)
+            n++;
+        for (int i = 0; n == 12 && i < 9; i++)
+            if (v == br_faint(CARD, i < 8 ? edge_of[i] : CHOSEN_EDGE)) {
+                dashes(fb, x, y, w, h, 9, CARD, v);
+                break;
+            }
+    }
+}
+
+/* rounded(), and the card highlighted while another is loaded: a plain one, its edge in dashes. Its corners are open: what
+ * rounded() leaves there of a loaded card's edge goes too */
+FAR static void list_card(u16 *fb, int x, int y, int w, int h, u16 c, u16 edge, int bar)
+{
+    int waits = c == CARD && edge != c;
+    if (dashed)
+        undash(fb, x, y, w, h);
+    rounded(fb, x, y, w, h, c, waits ? c : edge, bar);
+    if (!waits)
+        return;
+    for (int k = 0; k < 4 * 81; k++) {
+        int i = k % 18, j = k / 18;
+        volatile u16 *q = fb + (y + (j < 9 ? j : h - 18 + j)) * 800 + x + (i < 9 ? i : w - 18 + i);
+        if (*q && ours(*q, 1))
+            *q = c;
+    }
+    dashes(fb, x, y, w, h, 9, edge, c);
+    dashed = 1;
+}
+#else
+#define list_card rounded
+#endif
+
 /* a black pixel in n of a row: the stock draws every letter on a black box, which a card or the bar then fills */
 NEAR static int holes(const volatile u16 *p, int n)
 {
@@ -901,11 +1002,17 @@ FAR static void row_card(u16 *fb, int side, int i)
 {
     int x, y, w, h;
     box_of(side, i, &x, &y, &w, &h);
+#ifdef BROWSE
+    u16 c = ground(side, i), edge = c;
+    if (side)
+        c = preset_card(i, &edge);
+#else
     u16 c = ground(side, i), edge = side && chosen(1, i) ? CHOSEN_EDGE : c;
+#endif
     volatile u16 *p = fb + y * 800 + x;
     if (p[h / 2 * 800 + 2] != c || p[h / 2 * 800] != edge || p[2 * 800 + w / 2] != c ||
         (c && (holes(p + (side ? 10 : 16) * 800 + 2, w - 4) || (side && holes(p + 44 * 800 + 2, w - 4)))))
-        rounded(fb, x, y, w, h, c, edge, !side && c);
+        list_card(fb, x, y, w, h, c, edge, !side && c);
 }
 
 /* rows 0..rows-1 where black: the title bar's colour */
@@ -1367,6 +1474,28 @@ NEAR static void plain(u16 *p, int w, int h, u16 c)
 
 static u16 ink __attribute__((section(".data"))) = C5(31, 31, 31);     /* the grid's letters now */
 
+#ifdef BROWSE
+/* the 2 px border of a w x h box in dashes, 12 on and 8 off, the corners (r) open: from the middle of each side, so that
+ * pixel, by which a card is known, is always in one; no stump under 6. Only where the box's own colour is */
+FAR static void dashes(u16 *fb, int x, int y, int w, int h, int r, u16 colour, u16 under)
+{
+    for (int down = 0; down < 2; down++) {
+        int length = down ? h : w, end = length / 2 - r;
+        for (int i = r; i < length - r; i++) {
+            int d = i < length / 2 ? length / 2 - 1 - i : i - length / 2, in = (d + 14) % 20 - 8;   /* in: along its dash */
+            if (in < 0 || (d >= 6 && d - in + 6 > end))
+                continue;
+            for (int k = 0; k < 4; k++) {
+                int j = k < 2 ? k : (down ? w : h) - 4 + k;
+                volatile u16 *q = fb + (y + (down ? i : j)) * 800 + x + (down ? j : i);
+                if (SHOWN(q) && *q == under)
+                    *q = colour;
+            }
+        }
+    }
+}
+#endif
+
 /* a box faded half way to ground */
 NEAR static void fade(u16 *p, int w, int h, u16 ground)
 {
@@ -1614,11 +1743,17 @@ FAR static void model_grid(u16 *fb, int n)
             continue;
         }
         u32 now = (((hash * 31 + ground) * 31 + edge) * 31 + can) * 31 + picture + 1;
+#ifdef BROWSE
+        /* a plain card and one in dashes differ in the border alone, which the marks leave out, and the firmware copies each
+         * finished frame into the other. Before any dash, a name the stock wrote over the border is no reason to draw */
+        if (carded[n][i] == now && (!dashed || ground != CARD || p[h / 2 * 800] == edge) && inked[n][i] == marks(p, w, h))
+#else
         if (carded[n][i] == now && inked[n][i] == marks(p, w, h))
+#endif
             continue;
         carded[n][i] = now;
         plain(fb + (y - 2) * 800 + x - 4, w + ((i & 3) < 3 ? 4 : 6), h + 4, 0);     /* and the gaps round it */
-        rounded(fb, x, y, w, h, ground, edge, 0);
+        list_card(fb, x, y, w, h, ground, edge, 0);
         if (picture) {
             enlarge(fb + (y + PICTURE_Y) * 800 + x + 37, (const volatile u16 *)picture, ground);
             if (!can)
@@ -1771,7 +1906,7 @@ FAR static void model_pills(u16 *fb, int first)
             for (int k = 2; grid && !side && !col && !hole && k < w - 2; k++)  /* a part of an old pill: */
                 hole = p[2 * 800 + k] || p[(h - 3) * 800 + k];                  /* letters do not reach these rows */
             if (hole || p[18 * 800 + 3] != col || p[18 * 800] != e || p[2 * 800 + w / 2] != col)
-                rounded(fb, x, y, w, h, col, e, !grid && side == 1 && col);
+                list_card(fb, x, y, w, h, col, e, !grid && side == 1 && col);
         }
 }
 
@@ -2181,9 +2316,20 @@ FAR static void strip(u16 *fb, int n, int i, int at_column)
 }
 
 /* the first strip, like the others: what the block is, the one before and after, changed by the first knob. The merge
- * has the one kind */
+ * has the one kind. With one highlighted that is not the loaded one (browsing settings) its box has a border in dashes, its
+ * drawing and number are dimmed, and the loaded one's name stands out when it is the one before or after */
 FAR static void kind_strip(u16 *fb, int n, int column)
 {
+#ifdef BROWSE
+    int waiting = column != MERGED && MODEL_WAITS, loaded = MARKS->model_row;
+    u16 line = waiting ? blend(CARD, CHOSEN_EDGE, 9) : CHOSEN_EDGE, second = waiting ? blend(CARD, SECOND, 9) : SECOND;
+#define BESIDE(i) (waiting && loaded == (i) ? PALE : MUTED)
+#define PICKED(i, w) (waiting ? (i) == (int)R32(PICKER_LIST(COL_SPLIT) + 4) : R8((w) + 0x18) == BOLD)  /* two are bold then */
+#else
+    u16 line = CHOSEN_EDGE, second = SECOND;
+#define BESIDE(i) MUTED
+#define PICKED(i, w) (R8((w) + 0x18) == BOLD)
+#endif
     int x = STRIP_X(0), cx = x + 62, k = 0, count = 0, at = 0;
     u32 names = 0, s = 0, before = 0, after = 0;
     if (column == MERGED) {
@@ -2194,7 +2340,7 @@ FAR static void kind_strip(u16 *fb, int n, int column)
             if (R8(w + 0x2a) != 1 || t - 0x28000000 >= 0x2000000)
                 continue;
             count++;
-            if (R8(w + 0x18) == BOLD)
+            if (PICKED(i, w))
                 k = i, s = t;
         }
         at = k + 1;
@@ -2216,6 +2362,10 @@ FAR static void kind_strip(u16 *fb, int n, int column)
     for (int i = 0; s && i < 20 && R8(s + i); i++)
         hash = hash * 33 + R8(s + i);
     hash = (hash * 31 + (u32)k) * 31 + (u32)column + 7;
+#ifdef BROWSE
+    if (waiting)
+        hash = hash * 31 + (u32)loaded + 2;
+#endif
     volatile u16 *p = fb + STRIP_Y * 800 + x;
     int whole = strip_look[n][0] != hash || strip_up[n][0] != watched(p, LOW, 8);
     u32 mask = whole ? 0 : damaged(p, n, 0);
@@ -2233,19 +2383,25 @@ FAR static void kind_strip(u16 *fb, int n, int column)
         chevron(fb, cx, 394, 1, MUTED, CARD);
     }
     if (before)
-        label(fb, before + skip, -1, cx, 142, 112, MUTED, CARD);
-    slab(fb, x + 6, 160, 112, 196, 8, 2, DARK, CHOSEN_EDGE, CARD);
+        label(fb, before + skip, -1, cx, 142, 112, BESIDE(k - 1), CARD);
+#ifdef BROWSE
+    slab(fb, x + 6, 160, 112, 196, 8, 2, DARK, waiting ? DARK : line, CARD);
+    if (waiting)
+        dashes(fb, x + 6, 160, 112, 196, 8, br_faint(DARK, CHOSEN_EDGE), DARK);
+#else
+    slab(fb, x + 6, 160, 112, 196, 8, 2, DARK, line, CARD);
+#endif
     if (column == MERGED || (s && column == SPLITS)) {
         int shape = column == MERGED ? 0 : k, flip = column == MERGED;
-        art_draw(fb, ART_SPLIT + 2 * shape, cx - SPLIT_W / 2, 196, CHOSEN_EDGE, DARK, flip);
-        art_draw(fb, ART_SPLIT + 2 * shape + 1, cx - SPLIT_W / 2, 196, SECOND, DARK, flip);
+        art_draw(fb, ART_SPLIT + 2 * shape, cx - SPLIT_W / 2, 196, line, DARK, flip);
+        art_draw(fb, ART_SPLIT + 2 * shape + 1, cx - SPLIT_W / 2, 196, second, DARK, flip);
         label(fb, s + skip, -1, cx, 318, 106, PALE, DARK);
     } else if (s) {
-        art_draw(fb, icon_of(column == OUTPUTS, k), cx - ICON_PX / 2, 212, CHOSEN_EDGE, DARK, 0);
+        art_draw(fb, icon_of(column == OUTPUTS, k), cx - ICON_PX / 2, 212, line, DARK, 0);
         label(fb, s, -1, cx, 318, 106, PALE, DARK);
     }
     if (after)
-        label(fb, after + skip, -1, cx, 376, 112, MUTED, CARD);
+        label(fb, after + skip, -1, cx, 376, 112, BESIDE(k + 1), CARD);
     if (at && count) {
         char t[8] = { 0 };
         int j = 0;
@@ -2257,7 +2413,7 @@ FAR static void kind_strip(u16 *fb, int n, int column)
             t[j++] = (char)('0' + count / 10);
         t[j++] = (char)('0' + count % 10);
         slab(fb, x + 10, 426, 104, 36, 8, 0, DARK, DARK, CARD);
-        label(fb, (u32)t, j, cx, 444, 100, CHOSEN_EDGE, DARK);
+        label(fb, (u32)t, j, cx, 444, 100, line, DARK);
     }
     clip_to(fb, 0);
     remember(p, n, 0);

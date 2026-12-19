@@ -23,8 +23,10 @@ LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1,
          ("metronome.level", 58, 19, 3, 0xD5, 4, 0), ("metronome.beats", 58, 22, 4, 0xD6, 5, 0),
          ("metronome.accent", 58, 26, 1, 0xD7, 6, 0), ("metronome.tap_light", 59, 0, 4, 0xD8, 7, 0),
          ("metronome.tuner", 59, 4, 1, 0xD9, 8, 0), ("metronome.click_to", 59, 5, 2, 0xDA, 9, 0),
-         ("metronome.dest_saved", 59, 7, 4, 0xDB, None, 0)]
-NEXT = (59, 11, 0xDC)                                       # the next free bits and vid
+         ("metronome.dest_saved", 59, 7, 4, 0xDB, None, 0),
+         ("browse.presets", 59, 12, 4, 0xDD, 0, 0), ("browse.blocks", 59, 16, 4, 0xDE, 1, 0),
+         ("browse.chain", 59, 20, 4, 0xDF, 2, 0), ("browse.back", 59, 24, 3, 0xE0, 3, 0)]
+NEXT = (62, 0, 0xE1)                                        # the next free bit (59 is full but for bit 11) and vid
 
 
 class FakeImage:
@@ -113,17 +115,18 @@ def test_registry_lines():
     assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
     assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
-    assert [S.vid(k) for k, *_ in LINES] == list(range(0xCC, 0xDC))
-    assert S.next_place(2) == NEXT, "a new setting: the next free bits and vid"
+    assert [S.vid(k) for k, *_ in LINES] == [v for v in range(0xCC, 0xE1) if v != 0xDC]
+    assert not any(p.word == 59 and p.lsb <= 11 < p.lsb + p.width for p in S.REGISTRY), "bit 11 is the version knob's"
+    assert S.next_place(1, S.REGISTRY[:16]) == (59, 11, 0xDD), "and so is vid 0xDC: never given out"
+    assert S.next_place(1) == NEXT, "a new setting: the next free bits and vid"
     assert S.next_place(22, S.REGISTRY[:5]) == (59, 0, 0xD1), "the next word when it does not fit"
     assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
-    assert S.next_place(17) == (62, 0, 0xDC), "past word 59: the next ID in the storage order"
-    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 11 if w == 59 else 0, 16 if w == 59 else 27, 0x180 + w, None)
-                                 for w in S.PACK_WORDS[1:])
+    assert S.next_place(2) == (62, 0, 0xE1), "past word 59: the next ID in the storage order"
+    full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 0, 27, 0x180 + w, None) for w in S.PACK_WORDS[2:])
     assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
     no129 = tuple(p for p in full_up if p.word not in (129, 130))
-    assert S.next_place(1, no129) == (130, 0, 0xDC), "HX Edit's restore writes over 129: passed over"
-    assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, 0xDC, None),)))
+    assert S.next_place(1, no129) == (130, 0, 0xE1), "HX Edit's restore writes over 129: passed over"
+    assert raises(lambda: S.check_registry(S.REGISTRY + (S.Place("look_a.x", "look_a", 129, 0, 1, NEXT[2], None),)))
 
 
 def test_marker():
@@ -178,12 +181,12 @@ def test_collect_rules():
 
 def test_registry_rules():
     """The registry's own rules: only pack words, fields inside them and apart, one vid, key and slot each."""
-    base = S.Place("ir_filter.x", "ir_filter", 59, 12, 2, 0xDC, 1)
+    base = S.Place("ir_filter.x", "ir_filter", 62, 12, 2, NEXT[2], 1)
     S.check_registry(S.REGISTRY + (base,))
     for why, change in (("not a pack word", dict(word=56)), ("the marker", dict(word=57)),
                         ("the second marker", dict(word=60)), ("no spare ID", dict(word=64)),
                         ("a shipped ID", dict(word=74)), ("Look A's shipped ID", dict(word=118)),
-                        ("past bit 26", dict(lsb=26)), ("no bits", dict(width=0)), ("overlaps", dict(lsb=10)),
+                        ("past bit 26", dict(lsb=26)), ("no bits", dict(width=0)), ("overlaps", dict(word=59, lsb=10)),
                         ("a taken vid", dict(vid=0xCC)), ("not a vid", dict(vid=73)),
                         ("listed twice", dict(key="ir_filter.enabled")), ("unknown group", dict(group="nope", key="nope.x")),
                         ("not in its group", dict(key="dsp_meter.x")), ("a taken slot", dict(slot=0)),

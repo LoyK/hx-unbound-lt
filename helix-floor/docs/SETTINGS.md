@@ -56,6 +56,12 @@ stores a setting in the same bits, shows it under the same vid, on the same page
 | `metronome.tuner` | 0xD9 | 59 | 4 | 1 | Unbound: Metronome, page 2, slot 3 | - |
 | `metronome.click_to` | 0xDA | 59 | 5 | 2 | Unbound: Metronome, page 2, slot 4 | - |
 | `metronome.dest_saved` | 0xDB | 59 | 7 | 4 | hidden: on no page (the metronome's own record of USB In 1/2 Destination) | - |
+| `browse.presets` | 0xDD | 59 | 12 | 4 | Unbound: Browsing, slot 1 | - |
+| `browse.blocks` | 0xDE | 59 | 16 | 4 | Unbound: Browsing, slot 2 | - |
+| `browse.chain` | 0xDF | 59 | 20 | 4 | Unbound: Browsing, slot 3 | - |
+| `browse.back` | 0xE0 | 59 | 24 | 3 | Unbound: Browsing, slot 4 | - |
+
+Word 59's bit 11 and vid 0xDC are free: kept for the version knob (PR 87).
 
 Storage is taken in a fixed order: the pack words 58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131 and 132 (351
 bits), then the IDs settings were stored at before the packs (61, 74, 122, 118, 119). Every build with the module gives
@@ -77,12 +83,14 @@ feature leaves its page out (no blank page) and leaves its bits alone.
    to use (width: the bits for max - min, `settings.bits(max - min)`):
 
    ```python
-   Place("my_feature.mode", "my_feature", 59, 11, 2, 0xDC, 0),   # word, lsb, width, vid, slot on its page
+   Place("my_feature.mode", "my_feature", 62, 0, 2, 0xE1, 0),   # word, lsb, width, vid, slot on its page
    ```
 
    A new feature also gets a name in `GROUPS` (appended) and its module in `GROUP_MODULES`. That module is imported by
    every build, with or without the feature (the registry's check reads its declarations), so a feature whose code needs
    more than plain Python declares its settings in a small module of its own (`metro_settings.py`, `look_settings.py`).
+   `stage_main.py` imports it too (the build takes the features it has imported), and the web builder's `SOURCES`
+   list it.
 
 2. **Declare it** in the feature's module, next to its `ENABLED` flag:
 
@@ -188,7 +196,7 @@ small by reading right before each write, and reads back after it.
 
 ## Limits
 
-- **Bits:** 54 in the two pack words; 38 used. A field takes `bits(max - min)` bits.
+- **Bits:** 54 in the two pack words; 53 used. A field takes `bits(max - min)` bits.
 - **Vids:** about 32,000.
 - **Pages:** 6 settings a page; a feature with more gets more pages under the same title.
 - **Code room:** the module is about 2.5 KB plus its table (16 + 16 a setting, the strings, 16 + the title a page). It
@@ -201,7 +209,7 @@ small by reading right before each write, and reads back after it.
   its room is reserved from the hole's top, right below the editor info module's room.
   With the metronome (every `--mix` build; here without the store or NAM Full) a module the cave has no room for goes in the tables' hole, right
   behind the metronome's, and never after segment 1.
-- **Next setting:** word 58 is full; word 59 has 16 bits left, then 62 comes next (`next_place` gives the place).
+- **Next setting:** words 58 and 59 are full but for 59's bit 11, which is kept (above); 62 comes next (`next_place` gives the place).
 
 ## Worked example: the DSP meter (`NAM_DSP_METER=1`)
 
@@ -240,6 +248,18 @@ whose words have no magic, puts Metronome at its default, Off, at the next tick.
 the click's output as USB In 1/2 Destination and the original in `metronome.dest_saved`: the tick puts the original back
 (while Metronome is Off: when it is turned on, or at the next power-on).
 
+## Worked example: Browsing
+
+`browse_settings.py` declares four settings on one "Unbound: Browsing" page: Presets / Load, Blocks / Load and
+Chain / Select (Default, Click, or a delay of 0.5, 1, 1.5, 2, 3 or 5 s; Default unless changed) and Highlight / Goes Back
+(Never, 3, 5, 10 or 20 s; default Never). Its `DELAYS_MS` and `BACK_MS` give each value's time in milliseconds.
+
+Every `--mix` and web build has the page and the module behind it (`BROWSE=1` in their environment; `BROWSE=0` with
+`--mix` leaves them out, to compare builds). The module and Look A's screen module with the waiting card are compiled
+ahead of time: after changing one of their sources (`m4/browse*`, `m4/look_panel.c`, `look_panel.py`), these settings or
+the registry's fields they use, run `floor/browse_prebuilt.py --prebuild` (needs `ziglang` 0.17.1). Tested on a
+Floor with Look A; with the original screens in the emulator only.
+
 ## Tests
 
 - `floor/test_settings.py`: the declarations, the rules, the registry (fixed places, append only, `next_place`), the
@@ -252,6 +272,9 @@ the click's output as USB In 1/2 Destination and the original in `metronome.dest
   builds both ways, the same place in every build, HX Edit's write on a vid and on a word, Restore, and the editor's
   table. With `HX_FLOOR_OLD` (a checkout of the code before the packs: commit a30b12d) an older build's image too: installing it over
   this one, this build's backup restored on it, and its backup restored on this one.
+- `tests/test_floor_settings_browse.py`: Browsing's places and declarations, its page by switch beside the
+  metronome's, and (with `HX_FLOOR_HXF`) built images in unicorn: the page in every build but `BROWSE=0`'s, the
+  knobs, and values kept between builds with and without the feature.
 - `tests/test_floor_settings.py`: the plain build is still its reference MD5; with the DSP meter, the Global Settings
   grid and the Unbound page in unicorn.
 - `floor/test_look_panel.py BUILT.hxf`, `test_look_boot.py BASE.hxf BUILT.hxf`, `test_look_panel_live.py BUILT.hxf` (a
