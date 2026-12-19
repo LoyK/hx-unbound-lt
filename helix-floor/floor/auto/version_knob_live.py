@@ -140,6 +140,7 @@ class Plan:
         assert len(found) == 1, "the image's hook words are none of IMAGE_SYMS' modules: " + \
             " ".join(f"{a:#x}={w(a):#x}" for _, a, _ in HOOKS)
         self.image_module, isyms = found[0]
+        self.isyms = isyms
         old = im.rd(base, isyms["vk_buf"] + 32)
         on_w, old_w = struct.unpack_from("<2I", old, isyms["vk_on"])
         anc = list(struct.unpack_from("<3I", old, isyms["vk_anc"]))
