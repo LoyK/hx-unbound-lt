@@ -309,7 +309,7 @@ def boot_stub(im):
     tr = im.rd(stage_full.BOOT_SITE, 8)
     assert tr[:4] == TRAMP, "amp list: no boot stub (the list needs the store: C or F)"
     stub = struct.unpack_from("<I", tr, 4)[0] & ~1
-    for n in (2, 1):
+    for n in (3, 2, 1):                         # 3: the metronome's init after the store's and AFB's (PR 86)
         a, code = stage_full._boot_stub(stub, [(f"i{k}", 1) for k in range(n)], (FOLDER_CNT, 5))
         pool = a.labels["pool"] - stub
         words = struct.unpack("<%dI" % (n + 1), im.rd(stub + pool, 4 * (n + 1)))
