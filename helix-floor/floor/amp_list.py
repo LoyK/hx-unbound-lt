@@ -315,7 +315,10 @@ def boot_stub(im):
         words = struct.unpack("<%dI" % (n + 1), im.rd(stub + pool, 4 * (n + 1)))
         inits = [(f"i{k}", words[1 + k]) for k in range(n)]
         for c in range(1, 256):
-            _, code2 = stage_full._boot_stub(stub, inits, (words[0], c))
+            try:
+                _, code2 = stage_full._boot_stub(stub, inits, (words[0], c))
+            except AssertionError:              # (another n's words: fullnam_guard's self-check refuses c >= 10's
+                break                           # `movs #10` text; the stub's own n matches below that)
             if im.rd(stub, len(code2)) == code2:
                 return stub, inits, (words[0], c), stub + pool + 4 * n
     raise AssertionError("amp list: the boot stub is not stage_full's")
