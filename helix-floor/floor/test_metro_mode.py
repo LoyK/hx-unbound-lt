@@ -58,7 +58,7 @@ def go(f):
     return f.get(CTL)
 
 
-need_mnlfi = pytest.mark.skipif(not MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI)")
+need_mnlfi = pytest.mark.skipif(not MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI, METRONOME=0)")
 need_stock = pytest.mark.skipif(not STOCK, reason="set HX_FLOOR_HXF to the stock 3.80 .hxf")
 
 

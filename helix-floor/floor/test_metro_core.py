@@ -73,7 +73,7 @@ import metro_m4  # noqa: E402
 import metro_mode  # noqa: E402
 import m0_click  # noqa: E402
 
-need_image = pytest.mark.skipif(not E.MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI)")
+need_image = pytest.mark.skipif(not E.MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI, METRONOME=0)")
 MK = 4
 CTL = E.CTL
 LOOK_OLD = E.lp.VA + E.lp.OLD_POST_AT         # where Look A keeps the post target it found
@@ -102,7 +102,8 @@ def is_position_independent(b):
     return True
 
 
-def test_module_fits_and_sites():
+def test_module_fits_and_sites(monkeypatch):
+    monkeypatch.setenv("METRO_COMPILE", "1")                            # (no build puts it there: no prebuilt module)
     code, syms = metronome.build(E.AT, {})
     code2, _ = metronome.build(E.AT + 4, {a: b"\xff" * n for a, n, *_ in metronome.SITES})
     assert len(code) == len(code2) <= metronome.LIMIT

@@ -10,7 +10,7 @@
 
 The image is built beforehand (heavy: take a build slot) into METRO_STAGE_OUT (default: a folder in TEMP), with its
 build log beside it (<image>.log, or build_mixes_parallel's <image>.build.log):
-  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf   METRONOME=1 build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
+  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf   build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
 A test whose image is missing is skipped, naming it. METRO_BOOT_HXF names another flag-on image instead (any mix; the
 METRO_BANK=small twin: set METRO_BANK=small too, so the expected bank is that one)."""
 import functools

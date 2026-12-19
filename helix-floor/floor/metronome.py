@@ -1,5 +1,6 @@
-"""The metronome's M4 module: built here from m4/metro_*.c and .s, with the settings of metro_settings.py. The click engine
-is m0_click.py, the sounds metro_bank.py; stage_metro.py puts them into an image (METRONOME=1).
+"""The metronome's M4 module: m4/metro_*.c and .s, with the settings of metro_settings.py, compiled ahead of time
+(metro_prebuilt.py; _compile makes it). The click engine is m0_click.py, the sounds metro_bank.py; stage_metro.py puts
+them into an image (METRONOME=1: every --mix build).
 
 TAP Light's colours are the ones stock puts on a footswitch ring for a block category. The module reads each colour from
 stock at run time, as the 3 bytes ui_categoryImageForType (0x2808ad58) returns for the block type in TAP_COLOUR_TYPES
@@ -166,12 +167,13 @@ def build(at, stock, target=None):
     build without Look A gives the image's own word, so the module links at once). The length is the same for every
     `at` (word aligned), every `stock` and every `target`."""
     assert at % 4 == 0, hex(at)
+    import metro_prebuilt
     key = at if target is None else (at, target)
     if key not in _CACHE:
-        _CACHE[key] = _compile(at, target)
+        _CACHE[key] = (_compile if metro_prebuilt.compiling() else metro_prebuilt.module)(at, target)
     code, syms = _CACHE[key]
     if target is not None:
-        assert len(code) == len(build(at, {})[0]), "the module's length depends on the post target"
+        assert len(code) == size(), "the module's length depends on the post target"
     code = bytearray(code)
     st = {name: bytes(stock.get(a, bytes(n)))[:n].ljust(n, b"\0") for a, n, name, *_ in SITES}
     _put(code, struct.pack("<2H", *_SENT_TAP), st["tap"][:4])
@@ -185,4 +187,5 @@ def build(at, stock, target=None):
 
 def size():
     """The module's length (the same for every place and every image)."""
-    return len(build(0x10016A88, {})[0])
+    import metro_prebuilt
+    return len(build(0x10016A88, {})[0]) if metro_prebuilt.compiling() else metro_prebuilt.size()

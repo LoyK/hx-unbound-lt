@@ -49,8 +49,8 @@ HAND_RUN_SCRIPTS = [
     "test_store_tick",
 ]
 
-# The metronome's checks (METRONOME=1): pytest modules, run by hand in helix-floor/floor (python -m pytest -n 16 ...).
-# Those that need the stock firmware (HX_FLOOR_HXF), an MNLFI image (METRO_IMAGE_HXF) or the built images
+# The metronome's checks: pytest modules, run by hand in helix-floor/floor (python -m pytest -n 16 ...).
+# Those that need the stock firmware (HX_FLOOR_HXF), an MNLFI image without the metronome (METRO_IMAGE_HXF) or the built images
 # (METRO_STAGE_OUT) skip without them, naming what is missing.
 METRONOME_MODULES = [
     "test_click_sounds", "test_m0_click", "test_m0_click_ctl", "test_metro_bank", "test_metro_boot", "test_metro_core",

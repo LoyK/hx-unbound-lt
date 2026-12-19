@@ -3,8 +3,8 @@
 The stage's own steps run here on a built MNLFI image (flag off) with a small stand-in for the M4 module wherever
 metronome.py lacks build() or SITES (the stand-in's SITES are the five patch sites; its mc_init writes MARKER to mc_data). The images
 are built beforehand (heavy: take build slots), into METRO_STAGE_OUT (default: a folder in TEMP):
-  Helix_Floor_v3.80.0_UNBOUND_MNLFI.hxf        build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
-  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf  the same with METRONOME=1 (its .log beside it)
+  Helix_Floor_v3.80.0_UNBOUND_MNLFI.hxf        METRONOME=0 build_floor2.py HX_FLOOR_HXF --mix MNLFI -o <it>
+  Helix_Floor_v3.80.0_UNBOUND_MNLFI_METRO.hxf  the page's build: the same without METRONOME=0 (its .log beside it)
 A test whose image is missing is skipped, naming it.
 
 - check_mix refuses a build without --mix (any page mix is accepted);
@@ -13,7 +13,8 @@ A test whose image is missing is skipped, naming it.
 - segment 3 = Look A's audio hooks, then the click engine at m0_click.GAP's start;
 - Look A's reset-copy blob gets one more part, the bank at metro_bank.BANK, and Look A's reset copy (its code as the
   image carries it, in the emulator) puts the bank and Look A's parts in place;
-- entries 1..15 are unchanged; the flag-off MNLFI is its REFERENCE MD5 (floor-web/floor-worker.js);
+- entries 1..15 are unchanged; the flag-off MNLFI is the lite release (test_fn_release.py's LITE_RELEASE_MD5) and
+  the flag-on one its REFERENCE MD5 (floor-web/floor-worker.js);
 - the flag-on build's boot stub calls nc_init, afb_init, then mc_init, and returns;
 - the shared base, on a flag-off `none` image (OFF_NONE, built as OFF with --mix none) with METRO_MIX "": the audio
   core's keep-alive and its three branches, then the engine; the module, its tail and its own boot stub in the
@@ -64,6 +65,7 @@ def standin():
         code += struct.pack("<2HI", 0x4770, 0xBF00, 0)                                  # mc_tick: bx lr; mc_data
         return code + b"".join(stock[a] for a, _ in m.SITES), {"mc_init": at, "mc_tick": at + 16, "mc_data": at + 20}
     m.build = build
+    m.size = lambda: len(build(0x10000000, {a: bytes(n) for a, n in m.SITES})[0])
     return m
 
 
@@ -77,6 +79,7 @@ def module(monkeypatch):
         ok = False
     if not ok:
         monkeypatch.setitem(sys.modules, "metronome", standin())
+    monkeypatch.setenv("METRO_COMPILE", "1")           # (`placed` puts the module where no build does: no prebuilt one)
 
 
 def need(*paths):
@@ -101,7 +104,7 @@ def placed(e0):
     import metronome
     st = stage_metro.stock(e0)
     s = next(x for x in stage_main.segments(e0) if x[3] == 0x10000000)
-    n = len(metronome.build(0x10000000, st)[0])
+    n = metronome.size()
     at = (s[3] + s[2] - n) & ~3
     code, syms = metronome.build(at, st)
     im = stage_main.Image(e0)
@@ -247,10 +250,12 @@ def test_placed_module_checked():
         stage_metro.apply_e0(bytes(im.b), finfo, b"\0" * 16)
 
 
-def test_flag_off_stage_output_identical():
-    need(OFF)
+def test_flag_off_and_on_are_the_known_builds():
+    need(OFF, ON)
+    lite = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', open(os.path.join(HERE, "test_fn_release.py"),
+                                                                  encoding="utf-8").read(), re.M).group(1)
     ref = re.search(r'"MNLFI": "([0-9a-f]{32})"', open(WORKER, encoding="utf-8").read()).group(1)
-    assert hashlib.md5(open(OFF, "rb").read()).hexdigest() == ref
+    assert [hashlib.md5(open(p, "rb").read()).hexdigest() for p in (OFF, ON)] == [lite, ref]
 
 
 def test_fn6c_stub_calls_mc_init():

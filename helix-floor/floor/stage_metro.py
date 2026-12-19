@@ -1,11 +1,14 @@
-"""The metronome (METRONOME=1) in any --mix build. PC only.
+"""The metronome (METRONOME=1) in every --mix build, on a PC and in the browser.
+
+  python stage_metro.py IN.l6ia OUT.l6ia --live LIVE.json   a build stage after stage_look.py (the browser builder's,
+                                                            without NAM Full; build_floor2.py calls apply_l6ia)
 
 Look A (L) brings three things the metronome uses; a build without it gets the same three from here (the shared base:
 Look A's own prebuilt parts and sites, put in once, whichever of the two is on):
-- the audio core's keep-alive (m4/m0_idle.s at look_boot.M0_AT and its three branches, stage_look's M0_* sites): the
+- the audio core's keep-alive (m4/m0_idle.s at M0_AT and its three branches, stage_look's M0_* sites): the
   click engine (m0_click.build_image()) is appended to segment 3 right after it, at m0_click.GAP's start;
 - the power-on copy: the sound bank (metro_bank.py) is one more part {BANK, words, the bank} of Look A's reset-copy
-  blob at the end of segment 2 (look_boot.BLOB_AT); without Look A the blob holds the bank alone, the reset copy is
+  blob at the end of segment 2 (BLOB_AT); without Look A the blob holds the bank alone, the reset copy is
   Look A's prebuilt look_reset.bin (position independent) in the module's tail, and the reset code's call at
   stage_look.RESET_CALL goes by it;
 - the event-post point (metronome.SITE["post"], the literal of a trampoline over the post's first 8 bytes): with Look A the module goes in front of the image's word, and of Look A's run-time target lp_post once Look A has started;
@@ -26,7 +29,9 @@ from the image being built and handed to the module (`stock`), which keeps them 
 gives its own bytes; the audio core's tx pointer, set at start-up, gives the start-up literal it is set from
 (TX_FROM; the I2S driver's init stores it there); the post literal in a build without M gives the THUNK's address.
 
-The build's mix reaches the stages as METRO_MIX (build_floor2 sets it with METRONOME=1; unset: an L+F build).
+The module and the click engine are compiled ahead of time (metro_prebuilt.py), so a build needs no compiler.
+
+The build's mix reaches the stages as METRO_MIX (build_floor2.mix_env and the web builder's worker set it; unset: an L+F build).
 check_mix refuses the flag without --mix. METRO_BANK=small (test only): the bank with CLICK and OFF only (the
 fallback image). Tests: test_stage_metro.py, test_metro_boot.py."""
 import json
@@ -36,14 +41,18 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import look_boot as lb  # noqa: E402
 import m0_click  # noqa: E402
 import metro_bank  # noqa: E402
 
+M4 = os.path.join(HERE, "m4")
+LOOK = json.load(open(os.path.join(HERE, "m4", "look_a.json")))   # Look A's prebuilt parts, and its places:
+BLOB_AT, MAGIC = int(LOOK["blob_at"], 16), int(LOOK["magic"], 16)              # (look_boot's, which needs zig's modules)
+M0_AT, M0_END = int(LOOK["m0"]["at"], 16), int(LOOK["m0"]["end"], 16)
+assert M0_END == m0_click.GAP[1], hex(M0_END)
 NEEDS = "METRONOME=1 is a builder mix's option: build with --mix (any page mix)"
 TX_FROM = 0x200009BC            # the audio core's start-up literal its I2S driver init stores in the tx pointer
 RUNTIME = {m0_click.TX_POINTER: TX_FROM}                 # a site set at run time -> where its stock word comes from
-ZEROED_END = 0x285A3210         # the end of what the reset code zeroes from look_boot.BLOB_AT
+ZEROED_END = 0x285A3210         # the end of what the reset code zeroes from BLOB_AT
 SMALL = ("CLICK", "OFF")        # METRO_BANK=small
 POST = 0x2808B668               # the UI event post (as dsp_meter.POST, whose STOCK has its first 8 bytes: push {r3-r7, lr};
 POST_A, POST_B = 0x28175A08, 0x281759D0  # mov r5, r0; ldr r0, =POST_A; ldr r6, =POST_B): their two literals
@@ -89,15 +98,13 @@ def look_parts():
     """Look A's prebuilt reset copy and audio hooks (m4/look_a.json, checked against their MD5s) -> (reset bytes,
     m0 bytes, {pre, idle, boot})."""
     import hashlib
-    man = json.load(open(os.path.join(lb.M4, "look_a.json")))
 
     def load(e):
-        data = open(os.path.join(lb.M4, e["file"]), "rb").read()
+        data = open(os.path.join(M4, e["file"]), "rb").read()
         assert hashlib.md5(data).hexdigest() == e["md5"], f"m4/{e['file']} is not the one m4/look_a.json lists"
         return data
-    assert int(man["m0"]["at"], 16) == lb.M0_AT and int(man["blob_at"], 16) == lb.BLOB_AT == SEG2_END
-    assert int(man["magic"], 16) == lb.MAGIC
-    return load(man["reset"]), load(man["m0"]), {k: int(v, 16) for k, v in man["m0"]["symbols"].items()}
+    assert BLOB_AT == SEG2_END
+    return load(LOOK["reset"]), load(LOOK["m0"]), {k: int(v, 16) for k, v in LOOK["m0"]["symbols"].items()}
 
 
 def thunk(at):
@@ -123,7 +130,7 @@ def thunk(at):
 
 def _module_size():
     import metronome
-    return len(metronome.build(0x10000000, {a: bytes(n) for a, n in sites()})[0])
+    return metronome.size()
 
 
 def tail(at):
@@ -228,9 +235,9 @@ def bank():
 
 def look_blob(seg2, base):
     """Look A's reset-copy blob at the end of segment 2 -> (its offset in seg2, [(address, words)])."""
-    o = lb.BLOB_AT - base
+    o = BLOB_AT - base
     magic, count = struct.unpack_from("<2I", seg2, o)
-    assert magic == lb.MAGIC and 0 < count < 16, f"segment 2 does not end with Look A's blob ({magic:#x}, {count})"
+    assert magic == MAGIC and 0 < count < 16, f"segment 2 does not end with Look A's blob ({magic:#x}, {count})"
     q, parts = o + 8, []
     for _ in range(count):
         a, n = struct.unpack_from("<2I", seg2, q)
@@ -324,18 +331,18 @@ def apply_e0(e0, finfo, bnk=None):
     # segment 3: the keep-alive (without Look A), then the click engine
     code, _, syms = m0_click.build_image()
     reset, idle, isyms = look_parts()
-    o = lb.M0_AT - bases[k]
+    o = M0_AT - bases[k]
     if look:
         assert bytes(seg[k][o:o + len(idle)]) == idle, "segment 3 does not hold Look A's audio hooks"
     else:
-        assert bases[k] + len(seg[k]) == SEG3_END <= lb.M0_AT, f"segment 3 ends at {bases[k] + len(seg[k]):#x}"
-        seg[k] += bytes(lb.M0_AT - SEG3_END) + idle
+        assert bases[k] + len(seg[k]) == SEG3_END <= M0_AT, f"segment 3 ends at {bases[k] + len(seg[k]):#x}"
+        seg[k] += bytes(M0_AT - SEG3_END) + idle
         swap(sl.M0_START_CALL, sl.bl(sl.M0_START_CALL, sl.M0_START_STOCK), sl.bl(sl.M0_START_CALL, isyms["pre"]))
         swap(sl.M0_STOP_LITERAL, struct.pack("<I", sl.M0_STOP_STOCK), struct.pack("<I", isyms["idle"] | 1))
         swap(sl.M0_END_AT, sl.M0_END_STOCK, sl.bl(sl.M0_END_AT, isyms["boot"]))
     at = m0_click.GAP[0]
     assert bases[k] + len(seg[k]) == at, f"segment 3 ends at {bases[k] + len(seg[k]):#x}, not {at:#x}"
-    assert at + len(code) <= lb.M0_END, f"m0_click: {len(code)} B past {lb.M0_END:#x}"
+    assert at + len(code) <= M0_END, f"m0_click: {len(code)} B past {M0_END:#x}"
     seg[k] += code
     # segment 2: the bank, one more part of Look A's reset copy (without Look A: the blob's only part, and the reset
     # code's call goes by the reset copy in the module's tail)
@@ -350,8 +357,8 @@ def apply_e0(e0, finfo, bnk=None):
         nparts = len(parts) + 1
         rline = "Look A's reset copy"
     else:
-        assert bases[k2] + len(seg[k2]) == SEG2_END == lb.BLOB_AT, f"segment 2 ends at {bases[k2] + len(seg[k2]):#x}"
-        seg[k2] += struct.pack("<4I", lb.MAGIC, 1, b0, len(bnk) // 4) + bnk
+        assert bases[k2] + len(seg[k2]) == SEG2_END == BLOB_AT, f"segment 2 ends at {bases[k2] + len(seg[k2]):#x}"
+        seg[k2] += struct.pack("<4I", MAGIC, 1, b0, len(bnk) // 4) + bnk
         ra = msyms["reset"]
         swap(sl.RESET_CALL[0], sl.bl(*sl.RESET_CALL), sl.bl(sl.RESET_CALL[0], ra))
         nparts = 1
@@ -368,7 +375,7 @@ def apply_e0(e0, finfo, bnk=None):
     got, _ = hxf_ram.app_segments(new)                   # the boot loader's checks (exits naming the failed one)
     assert [(a, len(b)) for a, b in got] == [(base, len(d)) for base, d in zip(bases, seg)]
     log = (f"stage_metro: mix {mix()}; shared base from {'Look A' if look else 'here'}; m0_click {at:#x} ({len(code)} B, "
-           f"to {lb.M0_END:#x}: {lb.M0_END - at - len(code)} B left; click_tx {syms['click_tx']:#x}, ctl {syms['ctl']:#x}); "
+           f"to {M0_END:#x}: {M0_END - at - len(code)} B left; click_tx {syms['click_tx']:#x}, ctl {syms['ctl']:#x}); "
            f"bank {b0:#x} ({len(bnk)} B) in {rline} ({nparts} parts, to {end:#x}, segment 2 {len(seg[k2]):#x} B); "
            f"m4 {mat:#x} ({len(mcode)} B): mc_init {msyms['mc_init']:#x}; {boot}; {post}; "
            f"Entry 0 {len(new):#x} of {hxf_ram.APP_MAX:#x}")
@@ -397,3 +404,13 @@ def apply_l6ia(src, dst, finfo=None):
         assert pa.get_entry_swapped(img, i) == pa.get_entry_swapped(data, i), f"Entry {i} changed"
     open(dst, "wb").write(img)
     return log
+
+
+def main(argv):
+    if len(argv) != 4 or argv[2] != "--live":
+        sys.exit("usage: stage_metro.py IN.l6ia OUT.l6ia --live LIVE.json")
+    print(apply_l6ia(argv[0], argv[1], {"room": room(json.load(open(argv[3])))}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -199,7 +199,7 @@ small by reading right before each write, and reads back after it.
   fit below Look A's place. With NAM Full or the NAM capture store (a builder mix with C or F) the module goes in the
   tables' hole instead (`stage_full.settings_place` with NAM Full, `stage_store.settings_room` with the store alone):
   its room is reserved from the hole's top, right below the editor info module's room.
-  With METRONOME=1 (without the store or NAM Full) a module the cave has no room for goes in the tables' hole, right
+  With the metronome (every `--mix` build; here without the store or NAM Full) a module the cave has no room for goes in the tables' hole, right
   behind the metronome's, and never after segment 1.
 - **Next setting:** word 58 is full; word 59 has 16 bits left, then 62 comes next (`next_place` gives the place).
 
@@ -225,7 +225,11 @@ SETTINGS_TITLE = "IR/NAM Filter"
 in two places: after the knob's stock step, Off (0) returns the step untouched; after a model assignment, Off skips the
 settle. The class table keeps updating either way, so turning the switch back On needs no reload.
 
-## Worked example: the metronome (`METRONOME=1`)
+## Worked example: the metronome
+
+Every `--mix` and web build has it (`METRONOME=1` in their environment; `METRONOME=0` with `--mix` leaves it out, to
+compare builds). Its code is compiled ahead of time: after changing one of its sources or settings, or the registry's
+fields they use, run `floor/metro_prebuilt.py --prebuild` (needs `ziglang`).
 
 `metro_settings.py` declares eleven settings, ten on two "Unbound: Metronome" pages and one hidden. `metronome.py` gives
 `m4/metro_core.c` each one's word, lsb, mask, highest value and default from the registry; its 10 ms tick loads the word

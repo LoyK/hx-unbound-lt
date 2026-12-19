@@ -1,7 +1,7 @@
 """The metronome's settings on the pack words (metro_settings.py, METRONOME=1), on built images whose main program runs in
 the emulator with the stock code around our hooks (tests/test_floor_settings_packs.Fw). Two builds with the metronome,
 MI (DSP meter and IR filter) and I (the filter alone), and MI without it; from the stock Helix Floor 3.80.0 .hxf (not in
-the repo: point HX_FLOOR_HXF at it) and the zig package.
+the repo: point HX_FLOOR_HXF at it).
 
 - every setting at its default after a boot, its label, range and choices through the stock functions, the knob changing
   only its field;
@@ -35,7 +35,6 @@ WITH = GROUPS | 1 << S.GROUPS.index("metronome")
 @pytest.fixture(scope="module")
 def images(tmp_path_factory):
     """{key: the image}: the PC builder's --mix, the metronome on where the key has a +."""
-    pytest.importorskip("ziglang")
     stock = os.environ.get("HX_FLOOR_HXF")
     if not stock:
         pytest.skip("HX_FLOOR_HXF is not set")
@@ -45,7 +44,7 @@ def images(tmp_path_factory):
 
     def build(key):
         tmp = tmps[key]
-        env = dict(os.environ, NAM_STAGE_DIR=str(tmp / "stage"), METRO_BANK="small", METRONOME="1" if key[-1] == "+" else "")
+        env = dict(os.environ, NAM_STAGE_DIR=str(tmp / "stage"), METRO_BANK="small", METRONOME="1" if key[-1] == "+" else "0")
         out = tmp / "out.hxf"
         r = subprocess.run([sys.executable, str(FLOOR / "build_floor2.py"), stock, "--mix", key.strip("+"), "-o", str(out)],
                            env=env, cwd=FLOOR, capture_output=True, text=True, timeout=900)

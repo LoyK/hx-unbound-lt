@@ -1,5 +1,5 @@
 """Test helper (not a test): the metronome module in the emulator (cortex-m4) on a firmware image (METRO_IMAGE_HXF:
-a Look A + NAM Full build, MNLFI; test_metro_boot gives any flag-on image)
+a Look A + NAM Full build without the metronome, MNLFI with METRONOME=0; test_metro_boot gives any flag-on image)
 after its own reset code, the module (metronome.build with the image's own bytes at the patch sites) mapped in the
 tables' hole or where the image carries it, and (look_a, an image with Look A) Look A's run-time write to the event
 post's literal made as its boot makes it. Used by test_metro_core.py, test_metro_mode.py

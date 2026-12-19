@@ -1,6 +1,7 @@
 """The metronome's settings: its page in Global Settings > Unbound ("Unbound: Metronome"). The metronome itself is in
 metronome.py; its settings stand apart from it so that every build (the web builder's too) can read the declarations,
-which settings.py checks against its REGISTRY. They are in a build when METRONOME=1.
+which settings.py checks against its REGISTRY. They are in a build when METRONOME=1:
+every --mix build and every web build.
 
     Metronome / On/Off               Off, On, or On without the switch's MET / <MET> marker
     Metronome / Footswitch           the switch whose hold opens metronome mode (FS1..FS11 but FS6; never TAP); a short

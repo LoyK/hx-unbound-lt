@@ -17,11 +17,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import look_boot as lb  # noqa: E402
 
 STOCK_TX = 0x20002D95           # the stock tx word callback (Thumb)
 TX_POINTER = 0x20009518         # where the I2S interrupt finds it
-GAP = (0x20006754, lb.M0_END)   # after Look A's audio hooks (m0_idle, 132 B)
+GAP = (0x20006754, 0x20006800)  # after Look A's audio hooks (m0_idle, 132 B), up to the audio core's zeroed data (look_boot.M0_END)
 FREE = (0x20009970, 0x2000BE00) # unused audio-core RAM (checked live: no change across streaming and MIDI)
 
 FS = 48000
@@ -85,6 +84,7 @@ def data(data_at, normal=None, accent=None):
 
 
 def build(code_at, data_at, normal=None, accent=None):
+    import look_boot as lb                                      # (zig: not on a build's path, build_image)
     assert data_at % 4 == 0 and code_at % 2 == 0, (hex(code_at), hex(data_at))
     code, syms = lb.compile_(os.path.join(lb.M4, "m0_click.s"),
                              ["-mcpu=cortex_m0", "-x", "assembler-with-cpp", f"-DDATA={data_at:#x}",
@@ -99,11 +99,20 @@ def build(code_at, data_at, normal=None, accent=None):
     return code, d, dict(click_tx=code_at, ctl=data_at)
 
 
+def image_block():
+    """The first contents of the image's control block (build_image)."""
+    return data(FREE[0], [], [])
+
+
 def build_image():
-    """The engine as the firmware image carries it: the code at GAP[0] (exactly the gap's room) and the first contents
-    of the control block at FREE[0]: off, 120 BPM, the state, and the 13 slots, all empty (silent). No samples sit in
-    the audio core's RAM: the M4 side points the slots at the sound bank in SDRAM (metro_bank.py)."""
-    code, block, syms = build(GAP[0], FREE[0], [], [])
+    """The engine as the firmware image carries it: the code at GAP[0] (exactly the gap's room; prebuilt, metro_prebuilt)
+    and the first contents of the control block at FREE[0]: off, 120 BPM, the state, and the 13 slots, all empty (silent).
+    No samples sit in the audio core's RAM: the M4 side points the slots at the sound bank in SDRAM (metro_bank.py)."""
+    import metro_prebuilt
+    if metro_prebuilt.compiling():
+        code, block, syms = build(GAP[0], FREE[0], [], [])
+    else:
+        code, block, syms = metro_prebuilt.engine(), image_block(), dict(click_tx=GAP[0], ctl=FREE[0])
     assert len(code) <= GAP[1] - GAP[0], f"m0_click: code {len(code)} B, room {GAP[1] - GAP[0]}"
     assert len(block) == SAMPLES, len(block)
     return code, block, syms

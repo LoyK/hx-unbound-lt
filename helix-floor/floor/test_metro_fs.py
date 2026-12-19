@@ -28,7 +28,7 @@ import metro_emu as E  # noqa: E402
 import metro_mode as M  # noqa: E402
 import metronome  # noqa: E402
 
-pytestmark = [pytest.mark.skipif(not E.MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI)"),
+pytestmark = [pytest.mark.skipif(not E.MNLFI, reason="set METRO_IMAGE_HXF to a Look A + NAM Full image (MNLFI, METRONOME=0)"),
               pytest.mark.skipif(not E.STOCK, reason="set HX_FLOOR_HXF to the stock 3.80 .hxf")]
 
 MK = 4
