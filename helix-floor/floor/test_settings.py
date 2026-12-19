@@ -23,10 +23,9 @@ LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1,
          ("metronome.level", 58, 19, 3, 0xD5, 4, 0), ("metronome.beats", 58, 22, 4, 0xD6, 5, 0),
          ("metronome.accent", 58, 26, 1, 0xD7, 6, 0), ("metronome.tap_light", 59, 0, 4, 0xD8, 7, 0),
          ("metronome.tuner", 59, 4, 1, 0xD9, 8, 0), ("metronome.click_to", 59, 5, 2, 0xDA, 9, 0),
-         ("metronome.dest_saved", 59, 7, 4, 0xDB, None, 0),
+         ("metronome.dest_saved", 59, 7, 4, 0xDB, None, 0), ("version_knob.lock", 59, 11, 1, 0xDC, 0, 0),
          ("browse.presets", 59, 12, 4, 0xDD, 0, 0), ("browse.blocks", 59, 16, 4, 0xDE, 1, 0),
-         ("browse.chain", 59, 20, 4, 0xDF, 2, 0), ("browse.back", 59, 24, 3, 0xE0, 3, 0),
-         ("version_knob.lock", 59, 11, 1, 0xDC, 0, 0)]
+         ("browse.chain", 59, 20, 4, 0xDF, 2, 0), ("browse.back", 59, 24, 3, 0xE0, 3, 0)]
 NEXT = (62, 0, 0xE1)                                        # the next free bit (59 is full but for bit 11) and vid
 
 
@@ -116,7 +115,7 @@ def test_registry_lines():
     assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
     assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
-    assert [S.vid(k) for k, *_ in LINES] == [v for v in range(0xCC, 0xE1) if v != 0xDC] + [0xDC]
+    assert [S.vid(k) for k, *_ in LINES] == list(range(0xCC, 0xE1))
     assert [p.key for p in S.REGISTRY if p.word == 59 and p.lsb <= 11 < p.lsb + p.width] == ["version_knob.lock"]
     assert S.next_place(1, S.REGISTRY[:16]) == (59, 11, 0xDD), "and so is vid 0xDC: never given out"
     assert S.next_place(1) == NEXT, "a new setting: the next free bits and vid"
