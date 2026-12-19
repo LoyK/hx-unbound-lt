@@ -13,10 +13,11 @@ opens no connection and prints its reads and writes.
                                           logged, all of them are counted; set: the set's less HOT; default none)
   cb_log_live.py log   IMAGE.hxf --go --set X --log ... [--dump ...]
                                           while on: change which sites are logged / dumped (no new `on`)
+  cb_log_live.py peek  IMAGE.hxf ADDR LEN --go   read only: LEN bytes at ADDR (SDRAM), as words
   cb_log_live.py clear IMAGE.hxf --go     the ring's count and every call count to 0 (the next action's alone)
   cb_log_live.py trace IMAGE.hxf --go     read the counts and the ring and decode them
   cb_log_live.py off   IMAGE.hxf --go     every word this trial moved back, the other way round
---set A|B|C: which 32 store sites (SETS; default A). --dump: also log the 48 B a logged site's rN points at. state, clear, trace and off work whichever set is on.
+--set A|B|C|D: which 32 store sites (SETS; default A). --dump: also log the 48 B a logged site's rN points at. state, clear, trace and off work whichever set is on.
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). The notifiers' code
 (0x2813b488..0x2813bf30) must be the stock's (NOTIFY_SHA256), and each store site's first word the image's.
@@ -135,11 +136,21 @@ SETS = {
           0x2807E0A4, 0x2807E400, 0x28120EA4, 0x281242A0, 0x2811F20C, 0x2811ECDC, 0x2813CEE0, 0x2813E7C4, 0x2813DC5C,
           0x2813EBB4, 0x2813E990, 0x28140654, 0x28143B30, 0x2813C5E0, 0x28140D94, 0x2813EFF0, 0x2814714C, 0x2813EE40,
           0x28143A48, 0x28137944, 0x28125AF4, 0x28141758, 0x281418E0),
+    # D (fourth recording): pass C showed 0x28148088 / 0x2813ad64 only look a parameter up (their record is the
+    # parameter's reference {-2 or -3, its slot, 0}, built by 0x280926dc) and that the Controller knob assigns through
+    # 0x280a8d68 (r0 = 0x280928ac(), r1 the controller, the reference and the block on the stack), which also serves
+    # press-and-turn (0x280ab060) and calls the engine's 0x2814a834. D: 0x280a8d68, its callees, its other callers,
+    # 0x2814a834 / 0x2814a770, Min / Max (0x2814b360, 0x28122a48), the step's drop and the knob turn (0x2814b134).
+    "D": (0x280A8D68, 0x2814A834, 0x2814A770, 0x280A7314, 0x28107B70, 0x280BE96C, 0x280D9C34, 0x280A73C0, 0x280931B8,
+          0x280BD490, 0x280CD194, 0x2807DA4C, 0x2814B360, 0x28122A48, 0x28143C40, 0x2813EC30, 0x2813B778, 0x28120EA4,
+          0x28140654, 0x28143B30, 0x2813C5E0, 0x28143A48, 0x2807DEC0, 0x280A9114, 0x280A91D4, 0x280A9AA8, 0x280F5560,
+          0x2814B134, 0x2814AD70, 0x2814A3DC, 0x280AEDA0),
 }
 # `--dump set`: per set, the sites whose argument register points at a record (site: register 0..3); 48 B logged.
 DUMPS = {"A": {}, "B": {},
          "C": {0x28148088: 2, 0x2813AD64: 2, 0x2814B360: 2, 0x2814B238: 2, 0x28122A48: 2, 0x28143C40: 2,
-               0x2813EC30: 2}}
+               0x2813EC30: 2},
+         "D": {0x2814B360: 2, 0x28122A48: 2}}
 # `--log set`: the set's sites less those called hundreds of times an action (counted only).
 HOT = (0x28109CE8, 0x2811D4EC, 0x2811D630, 0x2811DC08, 0x2811EE40, 0x2811FCCC, 0x281245C8)
 # The installed version knob v6's hooks (each word and the ldr.w pc,[pc] before it): no site within 8 bytes of one.
@@ -474,6 +485,14 @@ def relog(plan, rd, poke, log=(), dump=None):
                   f"{' '.join(f'{a:#x}:r{r}' for a, r in (dump or {}).items()) or 'none'}"]
 
 
+def peek(rd, at, n):
+    """Read-only: n bytes from `at` (SDRAM below 0x29F04000), as words, 32 B a line."""
+    assert 0x28000000 <= at and at + n <= 0x29F04000 and at % 4 == 0 and 0 < n <= 0x4000, (hex(at), n)
+    b = rd(at, n)
+    return [f"{at + o:#010x}  " + " ".join(f"{w:08x}" for w in struct.unpack_from(f"<{min(32, n - o) // 4}I", b, o))
+            for o in range(0, n, 32)]
+
+
 def clear(plan, rd, poke):
     """The ring's count and every count to 0, 16 B (or less) at a time."""
     if set_on_unit(plan, rd(TBASE, plan.fixed)) is None:
@@ -580,9 +599,12 @@ def main():
             pos.append(x)
     if len(pos) == 1:
         pos = ["plan"] + pos
-    if len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace", "log"):
+    if pos and pos[0] == "peek" and len(pos) == 4:
+        cmd, hxf = pos[:2]
+    elif len(pos) != 2 or pos[0] not in ("plan", "state", "on", "off", "clear", "trace", "log"):
         sys.exit(__doc__)
-    cmd, hxf = pos
+    else:
+        cmd, hxf = pos
     plan = Plan(hxf, set_)
     log = tuple(plan.sites) if log == "all" else tuple(a for a in plan.sites if a not in HOT) if log == "set" else \
         tuple(int(x, 16) for x in log.split(",")) if log and log != "none" else ()
@@ -611,6 +633,8 @@ def main():
                 print("\n".join(clear(plan, pk.read, poke)))
             elif cmd == "off":
                 print("\n".join(off(plan, pk.read, poke)))
+            elif cmd == "peek":
+                print("\n".join(peek(pk.read, int(pos[2], 16), int(pos[3], 0))))
             elif cmd == "log":
                 print("\n".join(relog(plan, pk.read, poke, log, dump)))
             else:

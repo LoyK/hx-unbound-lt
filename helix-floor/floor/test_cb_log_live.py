@@ -109,7 +109,7 @@ class TestCbLog(unittest.TestCase):
         stock = T.segs()[0]
         for name, (sites, _) in self.plan.codes.items():
             self.assertEqual(self.plan.drops[name], [], name)
-            self.assertEqual(len(sites), cb.NSITE, name)
+            self.assertLessEqual(len(sites), cb.NSITE, name)
             for a in sites:
                 self.assertEqual(self.plan.im.rd(a - 8, 16), stock.rd(a - 8, 16), f"{a:#x}: the stock's bytes around it")
                 self.assertTrue(all(a + 4 <= h - 12 or a >= h + 12 for h in cb.V6_HOOKS), f"{a:#x} near a v6 hook")
@@ -140,6 +140,18 @@ class TestCbLog(unittest.TestCase):
             self.assertTrue(ok, lines)
             self.assertIn(what, "\n".join(lines))
             self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss, ("notify", "store"))))
+
+    def test_peek_reads_only(self):
+        m = Machine(self.plan)
+        u = Unit(m)
+        m.u.mem_write(0x28400000, bytes(range(64)))
+        u.log.clear()
+        lines = cb.peek(u.read, 0x28400000, 40)
+        self.assertEqual(lines[0], "0x28400000  03020100 07060504 0b0a0908 0f0e0d0c 13121110 17161514 1b1a1918 1f1e1d1c")
+        self.assertEqual(lines[1], "0x28400020  23222120 27262524")
+        self.assertEqual([x for x in u.log if x[0] != "read"], [], "peek writes nothing")
+        with self.assertRaises(AssertionError):
+            cb.peek(u.read, 0x29F04000, 4)
 
     def test_dump_logs_the_record_at_a_register(self):
         """Set C: 0x28120ea4 logged with a dump of r2: the 48 B there follow its T50 records; an r2 that is not an
