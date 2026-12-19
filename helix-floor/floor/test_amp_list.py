@@ -313,9 +313,20 @@ class TestImage(unittest.TestCase):
     def test_layout(self):
         info = images()["info"]
         self.assertTrue(info["far"])
-        self.assertTrue(0x10000000 <= info["items"] and info["items"] + al.MAXN * al.ISIZE <= info["base"])
-        self.assertLess(info["base"] + info["size"], 0x10100000)
+        self.assertEqual((info["items"], info["names"]), (al.ITEMS_AT, al.NAMES_AT), "in the NAM block")
+        self.assertTrue(al.BLOCK <= al.ITEMS_AT and al.NAMES_AT + al.MAXN * (al.ROOM + 1) <= al.LISTS_END)
+        self.assertTrue(0x28000000 <= al.BLOCK and al.BLOCK_END <= 0x29000000, "where Look A takes a list")
+        self.assertTrue(0x10000000 <= info["base"] and info["base"] + info["size"] < 0x10100000)
+        amp = __import__("stage_main").Image(images()["amp"])
+        self.assertFalse(any(amp.rd(al.ITEMS_AT, al.NAMES_AT + al.MAXN * (al.ROOM + 1) - al.ITEMS_AT)), "zeros")
         self.assertEqual(info["ntypes"], 5)
+
+    def test_block_must_be_stock(self):
+        import stage_main as sm
+        im = sm.Image(bytes(images()["base"]))
+        im.wr(al.BLOCK_END - 4, b"\1\2\3\4")
+        with self.assertRaises(SystemExit):
+            al.place(im, 100)
 
     def test_without_switch_nothing(self):
         """The build step runs only with NAM_AMP_LIST=1 (build_floor2's hook), and the image applied is verify_e0's."""
@@ -624,6 +635,24 @@ class TestAssign(unittest.TestCase):
                     self.assertEqual(r, 0)
                     self.assertEqual(calls, [("body", CTX, BLOCK, KEY, 0), ("get", CTX, BLOCK, (-2, 0, 0)),
                                              ("adjust", CTX, BLOCK, (-2, 0, 0), n - 1, 0, 0)], (filt, hex(ret), idx))
+
+    def test_browsing_pick_is_a_fourth_browser_call(self):
+        """Blocks on Click or a delay (Browsing holds the pick and calls the stub from its own code, test_browse_picker's
+        test_click_pick_calls_the_assign_stub_from_the_amp_lists_fourth_place): with D_RET4 its return address counts
+        as one of the browser's; with D_RET4 0 (no Browsing) it is any other caller's."""
+        ret4 = 0x28050EC3
+        f = self.filled()
+        r, calls = self.run_assign(f, ret4, idx=0)
+        self.assertNotIn("get", [c[0] for c in calls], "D_RET4 0: not the browser")
+        for idx, n in ((0, 5), (1, 9), (2, 12)):
+            f = self.filled()
+            f.w32(f.sym("al_data") + al.D["RET4"], ret4)
+            r, calls = self.run_assign(f, ret4, idx=idx, cur=1)
+            self.assertEqual(r, 0)
+            self.assertEqual(calls, [("body", CTX, BLOCK, KEY, 0), ("get", CTX, BLOCK, (-2, 0, 0)),
+                                     ("adjust", CTX, BLOCK, (-2, 0, 0), n - 1, 0, 0)], idx)
+            r, calls = self.run_assign(f, al.RETS[1], idx=idx, cur=1)
+            self.assertIn("adjust", [c[0] for c in calls], "the stock browser's calls as before")
 
     def test_already_on_the_number_and_failed_assign(self):
         f = self.filled()
@@ -1012,6 +1041,43 @@ class TestAssembled(unittest.TestCase):
 
     def test_layout(self):
         al.check_layout(*al.load())
+
+
+class TestPickerReturn(unittest.TestCase):
+    """D_RET4 from Browsing's module: its symbol when it has one, else the one blx r8 (r8 = the assign stub); a module
+    with none or two stops the build."""
+    def module(self):
+        import browse
+        code, syms = browse.build()
+        return bytearray(code), syms, browse.BASE
+
+    def test_found_once_in_the_prebuilt_module(self):
+        code, syms, base = self.module()
+        ret, how = al.picker_return_in(bytes(code), base, syms)
+        self.assertEqual(ret & 1, 1)
+        self.assertNotIn(ret, al.RETS)
+        self.assertTrue(base <= ret < base + len(code))
+        self.assertEqual(code[ret - 3 - base:ret - 1 - base], bytes.fromhex("c047"), "blx r8 right before it")
+
+    def test_symbol_wins(self):
+        code, syms, base = self.module()
+        self.assertEqual(al.picker_return_in(bytes(code), base, dict(syms, br_assign_ret=base + 0x40)),
+                         (base + 0x41, f"Browsing's symbol {al.PICK_RET_SYMBOL}"))
+
+    def test_not_once_stops_the_build(self):
+        code, syms, base = self.module()
+        ret, _ = al.picker_return_in(bytes(code), base, syms)
+        none = bytearray(code)
+        none[ret - 3 - base:ret - 1 - base] = bytes.fromhex("00bf")           # the blx r8 a nop: none found
+        with self.assertRaises(SystemExit):
+            al.picker_return_in(bytes(none), base, syms)
+        two = bytearray(code)
+        two[ret - 1 - base:ret + 1 - base] = bytes.fromhex("c047")             # a second blx r8 right after: two
+        with self.assertRaises(SystemExit):
+            al.picker_return_in(bytes(two), base, syms)
+
+    def test_no_browsing_no_word(self):
+        self.assertEqual(al.picker_return({})[0], 0)
 
 
 if __name__ == "__main__":

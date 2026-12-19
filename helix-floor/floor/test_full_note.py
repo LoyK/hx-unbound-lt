@@ -60,6 +60,8 @@ class Floor:
             u.mem_map(b, s)
         for _, p, l, d, _ in im.segs:
             u.mem_write(d, bytes(im.b[p:p + l]))
+            if d < 0x28156D20 < d + l:                   # a reset-copy blob past stock segment 2 (the metronome's):
+                u.mem_write(0x28156D20, bytes(d + l - 0x28156D20))  # the reset code zeroes it after the copy
         for a, w, q in al.look_blob(im)[1]:              # Look A's reset copy
             u.mem_write(a, bytes(im.b[q:q + 4 * w]))
         tag = self.tag = os.environ.get("NOTE_TAG") or self.tag_of(im)
@@ -78,7 +80,7 @@ class Floor:
         self.paints, self.instructions = [], 0
         u.hook_add(UC_HOOK_CODE, self.stock_paint, begin=OLDP, end=OLDP)
         u.hook_add(UC_HOOK_CODE, self.count)
-        if tag == "nam_note_violet":    # NAM_VIOLET reads the selected block (SEL_BLOCK, its preset's description):
+        if tag.startswith("nam_note_violet"):    # NAM_VIOLET reads the selected block (SEL_BLOCK, its preset's description):
             self.selected, self.pids = 0, {}        # stand-ins, none selected unless a test says (test_nam_violet.py)
             for at, f in ((0x281043E8, self.sel_stub), (0x28114A1C, self.obj_stub), (0x28148CCC, self.desc_stub)):
                 u.hook_add(UC_HOOK_CODE, f, begin=at, end=at)
@@ -95,7 +97,7 @@ class Floor:
         """the image's note variant, by its far part's MD5 with note_locked put back to 0"""
         import hashlib
         a, w, q = [x for x in al.look_blob(im)[1] if x[0] == lp.FAR_VA][0]
-        for tag in ("note", "nam_note", "nam_note_violet"):
+        for tag in ("note", "nam_note", "nam_note_violet", "note_browse", "nam_note_browse", "nam_note_violet_browse"):
             far = bytearray(im.b[q:q + 4 * w])
             o = built_places(tag)["note_locked"] - lp.FAR_VA
             far[o:o + 4] = bytes(4)
@@ -196,7 +198,7 @@ class Floor:
         return struct.unpack("<384000H", bytes(self.u.mem_read(FB0 + FB_SIZE * n, FB_SIZE)))
 
     def ink(self):
-        rgb = 0x7F66FF if self.tag == "nam_note_violet" else self.u32(0x280F87D4 + 0x2C * 12 + 0x1C)    # (NAM_VIOLET)
+        rgb = 0x7F66FF if self.tag.startswith("nam_note_violet") else self.u32(0x280F87D4 + 0x2C * 12 + 0x1C)    # (NAM_VIOLET)
         return (rgb >> 19 & 31) * 3 // 4 << 10 | (rgb >> 11 & 31) * 3 // 4 << 5 | (rgb >> 3 & 31) * 3 // 4
 
     def note_in(self, n):

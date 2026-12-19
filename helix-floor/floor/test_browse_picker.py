@@ -503,6 +503,26 @@ def test_press_loads_and_stays_second_press_closes(rig):
     assert rig.loads() == [] and rig.view() == 0 and rig.desc(1) == [(3, 0, 3)]
 
 
+def test_click_pick_calls_the_assign_stub_from_the_amp_lists_fourth_place(rig):
+    """Blocks on Click: the held pick reaches the assign stub (0x28148a84) from Browsing's own call, not from one of the
+    stock browser's three. Its return address is the one the amp list and the version knob take as a fourth browser
+    call (amp_list.picker_return: D_RET4 / vk_ret4, test_amp_list's TestAssign runs al_assign with it)."""
+    import amp_list
+    lrs = []
+    h = rig.mu.hook_add(UC_HOOK_CODE, lambda u, a, s, _: lrs.append(u.reg_read(UC_ARM_REG_LR)), begin=ASSIGN, end=ASSIGN)
+    try:
+        browsed(rig, "click").tick(400)
+        lrs.clear()
+        rig.press(JOY_PRESS)
+    finally:
+        rig.mu.hook_del(h)
+    assert names(rig.loads()) == LOAD and rig.desc(1) == [(3, 0, 3)]
+    here = bytes(rig.mu.mem_read(browse.BASE, browse.END - browse.BASE))     # the module this rig runs (a test's own
+    want, how = amp_list.picker_return_in(here, browse.BASE)                 # compile or the prebuilt), as the build scans
+    assert [hex(x) for x in lrs] == [hex(want)], how
+    assert want not in amp_list.RETS
+
+
 def test_delay_counts_from_the_last_move(rig):
     browsed(rig, 500).tick(49)
     rig.knob(WHEEL, 1)

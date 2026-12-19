@@ -68,7 +68,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import version_knob as vk  # noqa: E402
 
-TBASE, TEND = 0x28064000, 0x28065000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800)
+TBASE, TEND = 0x28064000, 0x28066000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800;
+#                                                 v7.3: 8 KB, the module is 4232 B)
 HOME_VIEW = 0x2818C21C
 V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text7": 340, "vk_name": 460,
            "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
@@ -79,7 +80,12 @@ V7_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text
            "vk_on": 3708, "vk_old": 3712, "vk_anc": 3716, "vk_fld": 3736, "vk_buf": 4060, "vk_emask": 3920}
 # The image modules the trial runs over: (what, its symbol map). The v6 image (commit 8db891d, md5 a73c417e...) is the
 # one on the Floor from 2026-12-18; the v7 image (v7.2 in the build) the contributors' test build.
-IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS))
+# v7.3: its home in segment 2 (version_knob.HOME), 8 entries, vk_ret4 (Browsing's pick)
+V73_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 478,
+            "vk_on": 3716, "vk_old": 3720, "vk_anc": 3724, "vk_fld": 3744, "vk_buf": 4200, "vk_emask": 3932,
+            "vk_ret4": 3928}
+IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
+              ("v7.3 (segment 2)", V73_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
@@ -127,7 +133,9 @@ class Plan:
         self.im = im = sm.Image(sm.pa.get_entry_swapped(data, 0))
         w = lambda a: struct.unpack("<I", im.rd(a, 4))[0]
         self.base = base = w(vk.KEY_WORD) - 1
-        assert base % 4 == 0 and 0x10000000 <= base < 0x10020000, f"no version knob module in this image ({base:#x})"
+        assert base % 4 == 0 and (0x10000000 <= base < 0x10020000 or vk.HOME <= base < vk.HOME_END), \
+            f"no version knob module in this image ({base:#x})"
+        assert not TBASE <= base < TEND, "the image's module is in the trial's range"
         for what, a, _ in HOOKS:
             if a != vk.KEY_WORD:
                 assert im.rd(a - 4, 4) == bytes.fromhex("dff800f0"), f"{what}: no ldr.w pc, [pc] at {a - 4:#x}"
@@ -146,7 +154,9 @@ class Plan:
         anc = list(struct.unpack_from("<3I", old, isyms["vk_anc"]))
         # v7: the controllers kept as the image's module has them (a v7 image), else EXP 1 + EXP 2 (the v7 trials')
         mask = struct.unpack_from("<I", old, isyms["vk_emask"])[0] if "vk_emask" in isyms else 0x6
-        code, syms = vk.build(anc, old_w, mask=mask)
+        # v7.3: Browsing's pick as the image's module has it (else 0: an image without one has no Browsing picker)
+        ret4 = struct.unpack_from("<I", old, isyms["vk_ret4"])[0] if "vk_ret4" in isyms else 0
+        code, syms = vk.build(anc, old_w, mask=mask, ret4=ret4)
         # the lock setting where the image's settings code keeps it: the v6 image's registry had it at pack word 58
         # bit 6 (vid 0xd1); the v7 registry moved it to word 59 bit 11 (vid 0xdc). The trial reads the image's.
         fld = old[isyms["vk_fld"]:isyms["vk_fld"] + 6]

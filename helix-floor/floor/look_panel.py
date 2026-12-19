@@ -37,6 +37,9 @@ NAM_FAR_BIN = os.path.join(HERE, "m4", "look_panel_far_nam.bin")
 VARIANTS = {"nam": ("NAM_RAIL",), "note": ("FULL_NOTE",), "nam_note": ("NAM_RAIL", "FULL_NOTE"),
             "nam_note_violet": ("NAM_RAIL", "FULL_NOTE", "NAM_VIOLET")}
 # nam_note_violet for NAM_VIOLET=1 (with both above): a NAM block's colours violet (VIOLET) instead of Amp's red
+# <tag>_browse: the same with BROWSE=1 too (browsing settings' waiting card, browsing_defs): stage_look takes it then
+BROWSE_SUFFIX = "_browse"
+BROWSE_VARIANTS = tuple(t + BROWSE_SUFFIX for t in VARIANTS)
 
 
 def variant_paths(tag):
@@ -590,10 +593,13 @@ def build(nam=False, tag=None):
     """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; a variant (tag, or nam: "nam") to
     its own pair, variant_paths(tag))."""
     tag = tag or ("nam" if nam else None)
-    defines = VARIANTS[tag] if tag else ()
+    browsing_too = bool(tag) and tag.endswith(BROWSE_SUFFIX)        # a variant with browsing settings' waiting card
+    defines = VARIANTS[tag[:-len(BROWSE_SUFFIX)] if browsing_too else tag] if tag else ()
     symbols = ((NAM_PLACES if "NAM_RAIL" in defines else ()) + (NOTE_PLACES if "FULL_NOTE" in defines else ()) +
                (VIOLET_PLACES if "NAM_VIOLET" in defines else ())) if tag else ()
-    code, far = compiled([f"-D{x}=1" for x in defines], symbols=symbols, debug=bool(tag))
+    code, far = compiled([f"-D{x}=1" for x in defines] + (browsing_defs() if browsing_too else []), symbols=symbols,
+                         debug=bool(tag))
+    assert len(code) <= CODE_LIMIT, f"the screen module ({tag}): {len(code)} bytes, room {CODE_LIMIT}"
     near_bin, far_bin = variant_paths(tag)[:2] if tag else (BIN, FAR_BIN)
     open(near_bin, "wb").write(code)
     open(far_bin, "wb").write(far)
@@ -620,7 +626,7 @@ def write_nam_manifest(tag="nam"):
 
 if __name__ == "__main__":
     # --nam (NAM_AMP_LIST builds), --note (NAM_FULL_NOTE builds), --variants (all three variants); none: the plain pair
-    tags = list(VARIANTS) if "--variants" in sys.argv else \
+    tags = list(VARIANTS) + list(BROWSE_VARIANTS) if "--variants" in sys.argv else \
         ["nam_note" if "--nam" in sys.argv and "--note" in sys.argv else "nam" if "--nam" in sys.argv else
          "note" if "--note" in sys.argv else None]
     for tag in tags:

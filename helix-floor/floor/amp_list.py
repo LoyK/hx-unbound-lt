@@ -22,9 +22,10 @@ m4/amp_list.s (position independent, its bytes and symbols checked in like knob_
   `add.w r0, r4, #0xe` (an item's name) -> a call of al_pname (ours: the 25-character name).
 The items carry the name cut to 16 (the stock copies a row's name with strncpy(17) and no NUL: a longer name runs
 into the stack, "FNDR BFDRI VB Cle???Amp" on a Floor); NAMES (128 x 26 B) the name cut to 25, for Look A.
-Every stock byte the module relies on is asserted first (STOCK); NAMES, the list (ITEMS, 128 x 48 B) and the module go into
-the tables' hole's zeros, below KNOB_ROOM bytes kept free under the lowest module at its top (room for the parked
-knob lock). A build without NAM_AMP_LIST=1 is byte for byte as before.
+Every stock byte the module relies on is asserted first (STOCK); the module goes into the tables' hole's zeros, right
+below the lowest module at its top; the list (ITEMS, 128 x 48 B) and NAMES go to fixed places in the NAM block
+(BLOCK, segment 2's unused DSP-program copy below Browsing), zeroed by the build. (Before: all three in the hole, with
+1 KB kept free for knob_lock.py's parked lock, which is in no branch.) A build without NAM_AMP_LIST=1 is byte for byte as before.
 
     python amp_list.py --assemble [--update-symbols]   write m4/amp_list.bin and m4/amp_list.json
     python amp_list.py --check                         verify them without changing them
@@ -49,7 +50,7 @@ SYMBOLS = ("al_init", "al_tick", "al_fill", "al_kinds", "al_assign", "al_stock_a
            "al_fillnow", "al_lname", "al_cap", "al_trim", "al_data", "al_end")
 CODE_SYMBOLS = 15                       # the first 15: code (Thumb, even offsets)
 D = dict(ITEMS=0, ANCHOR=4, NTYPES=8, OLDINIT=12, OLDASSIGN=16, SPIC=20, ANC=24, STATE=40, COUNT=44, LSN=48, NAMES=76,
-         NAMED=80, PICTURED=84, PON=88, KSTATE=92, KBUSY=96, KMODE=100, KINDS=104)
+         NAMED=80, PICTURED=84, PON=88, KSTATE=92, KBUSY=96, KMODE=100, KINDS=104, RET4=232)
 # the kind table (m4/amp_list.s al_kinds): the icon store header's sectors 0..4 read into KBUF (free SDRAM between the
 # editor info manifest's buffer, 0x29904000..0x29905000, and Focus View's picture cache at 0x29910000)
 ICON_STORE, KSECS, NAM_MARK, KIND_TAB, KBUF, KBOUND, KIND_AT = 0x440000, 5, 1912, 2176, 0x29905000, 500, 0x27
@@ -57,7 +58,17 @@ GROUPS = ("Amps", "Amp+Cab", "Pedals", "Other")       # group 1..4 (Look A's tab
 TAG = (0xA1, 0x5E)                      # +0x2a, +0x2b of an entry of ours; +0x29 its store number
 MAXN, ISIZE, ROOM = 128, 48, 25         # ROOM: the names Look A draws (NAMES, 26 B each)
 SROOM, SCUTMIN = 16, 8                  # the item's own name (+0xe): what the stock's rows hold (strncpy 17, no NUL)
-KNOB_ROOM = 1024                        # kept free right below the lowest module at the hole's top (knob_lock.py)
+# The NAM block: 64 KB of segment 2's unused DSP-program copy (FIRMWARE_MAP e2-copy) right below Browsing's module
+# (browse.BASE). The image holds the stock copy there (BLOCK_MD5, checked before anything is written); the boot loader
+# copies it into SDRAM with the rest of segment 2, and nothing writes it at run time (every 12-18 SDRAM dump). In it:
+# ITEMS and NAMES (zeroed by the build, filled by al_fill), the version knob module (version_knob.HOME..HOME_END), and
+# from BLOCK_FREE on nothing yet. Look A takes a list in 0x28000000..0x29000000 (look_panel.c's list checks).
+BLOCK, BLOCK_END = 0x28040000, 0x28050000
+BLOCK_MD5 = "ee30963209b65e4104e6b0e44bd87815"          # 3.80.0's bytes at BLOCK..BLOCK_END
+ITEMS_AT = BLOCK                                        # MAXN x ISIZE = 6,144 B
+NAMES_AT = ITEMS_AT + MAXN * ISIZE                      # MAXN x (ROOM + 1) = 3,328 B, to 0x28042500
+LISTS_END = 0x28043000                                  # (then the version knob's home)
+BLOCK_FREE = 0x28048000
 
 FOLDER = (12, 2)
 FOLDER_PTR = 0x28134220 + 4 * (4 * FOLDER[0] + FOLDER[1])      # 0x281342e8
@@ -196,7 +207,8 @@ def group(kinds, number, pedal):
 
 def check_layout(code, syms):
     assert set(syms) == set(SYMBOLS), sorted(set(SYMBOLS) ^ set(syms))
-    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["KINDS"] + MAXN
+    assert syms["al_data"] % 4 == 0 and syms["al_end"] == len(code) == syms["al_data"] + D["RET4"] + 4
+    assert D["KINDS"] + MAXN == D["RET4"]
     assert not any(code[syms["al_data"]:]), "al_data is zeros in the binary"
     assert code[syms["al_lname"]:syms["al_lname"] + 10] == b"nam_alist\0"
     assert code[syms["al_cap"]:syms["al_cap"] + 8] == b"Capture "
@@ -209,7 +221,7 @@ def nam_looks():
     """The NAM_AMP_LIST builds' far parts: {MD5: places}, from m4/look_a_nam.json (and look_a_nam_note.json, with
     NAM_FULL_NOTE too)."""
     out = {}
-    for tag in ("nam", "nam_note", "nam_note_violet"):
+    for tag in ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse"):
         path = os.path.join(HERE, "m4", f"look_a_{tag}.json")
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
@@ -218,7 +230,7 @@ def nam_looks():
     return out
 
 
-def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None):
+def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic, anc, names, look=None, ret4=0):
     """The module's bytes with al_data's build words written. look: Look A's far part's places (LOOK_PLAIN, or a
     NAM_AMP_LIST far part's, look_a_nam.json)."""
     check_layout(code, syms)
@@ -228,7 +240,71 @@ def with_data(code, syms, base, items, anchor, ntypes, oldinit, oldassign, spic,
     struct.pack_into("<6I", c, o, items, anchor, ntypes, oldinit, oldassign, spic)
     struct.pack_into("<4I", c, o + D["ANC"], *anc)
     struct.pack_into("<4I", c, o + D["NAMES"], names, look["named"], look["pictured"], look["picture_of_name"] | 1)
+    struct.pack_into("<I", c, o + D["RET4"], ret4)
     return bytes(c)
+
+
+# Browsing's picker (browse.py, BROWSE=1) holds a pick (Blocks on Click, or a delay) and makes it later itself: its
+# br_model_load calls the assign stub with a blx of its own, so al_assign (and the version knob's vk_assign) see that
+# return address instead of one of RETS. The build writes it into al_data's D_RET4 (0: no Browsing, or no picker part).
+# It comes from Browsing's module: its symbol PICK_RET_SYMBOL when the module exports one, else the one `blx r8` whose
+# r8 holds the stub's address (movw/movt), found exactly once or the build stops.
+PICK_RET_SYMBOL = "br_assign_ret"
+
+
+def picker_return_in(code, at, syms=None):
+    """Browsing's module (bytes at `at`, its symbols) -> (the return address of its call of the assign stub | 1, how
+    it was found). Stops the build unless it is found exactly once."""
+    if syms and PICK_RET_SYMBOL in syms:
+        return syms[PICK_RET_SYMBOL] | 1, f"Browsing's symbol {PICK_RET_SYMBOL}"
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
+    md.skipdata = True
+    alias = {"sb": "r9", "sl": "r10", "fp": "r11", "ip": "r12"}
+    reg = lambda s: alias.get(s, s)
+    target, regs, hits = ASSIGN_STUB | 1, {}, []         # regs: register -> (low half, high half or None) from movw/movt
+    for i in md.disasm(code, at):
+        m, ops = i.mnemonic, [reg(o) for o in i.op_str.replace(" ", "").split(",")]
+        d = ops[0] if ops and ops[0] else None
+        if m == "movw" and len(ops) == 2 and ops[1].startswith("#"):
+            regs[d] = (int(ops[1][1:], 0), None)
+        elif m == "movt" and len(ops) == 2 and ops[1].startswith("#") and regs.get(d, (0, 0))[1] is None and d in regs:
+            regs[d] = (regs[d][0], int(ops[1][1:], 0))
+        elif m == "mov" and len(ops) == 2 and ops[1] in regs:
+            regs[d] = regs[ops[1]]
+        elif m == "blx" and len(ops) == 1:
+            v = regs.get(d)
+            if v and v[1] is not None and (v[1] << 16 | v[0]) == target:
+                hits.append(i.address + i.size)
+            for r in ("r0", "r1", "r2", "r3", "r12"):       # what a call may change
+                regs.pop(r, None)
+        elif m in ("bl", "blx"):
+            for r in ("r0", "r1", "r2", "r3", "r12"):
+                regs.pop(r, None)
+        elif m.startswith(("pop", "ldm")) and "pc" in i.op_str or m == "bx":
+            regs.clear()                                    # a function's end
+        elif m.startswith(("pop", "ldm")):
+            for r in i.op_str.replace("{", "").replace("}", "").replace(" ", "").split(","):
+                regs.pop(reg(r), None)
+        elif d in regs and not m.startswith(("cmp", "cmn", "tst", "teq", "str", "push", "b", "it", "cb")):
+            regs.pop(d)                                     # any other write
+    if len(hits) != 1:
+        raise SystemExit(f"amp list: Browsing's module calls the assign stub {ASSIGN_STUB:#x} through a register "
+                         f"{len(hits)} times ({', '.join(hex(h) for h in hits)}), not once: its picker changed. Export "
+                         f"{PICK_RET_SYMBOL} from m4/browse_picker.c (or fix this scan) before building with Browsing")
+    return hits[0] | 1, "the blx (its register = the assign stub, movw/movt) in Browsing's module"
+
+
+def picker_return(env=os.environ):
+    """D_RET4 for the image being built -> (address | 1, or 0; how it was found)."""
+    import browse_settings
+    if not browse_settings.wanted(env):
+        return 0, "no Browsing in this build"
+    import browse
+    if "picker" not in browse.PARTS:
+        return 0, "Browsing without its picker part"
+    code, syms = browse.build()
+    return picker_return_in(code, browse.BASE, syms)
 
 
 def veneers(base, syms):
@@ -325,9 +401,10 @@ def boot_stub(im):
 
 
 def place(im, size):
-    """(module address, ITEMS address, top, NAMES address): in the tables' hole, KNOB_ROOM below the lowest module at
-    its top (as knob_lock.place finds it), the module, then ITEMS, then NAMES below; all zeros, and 256 zero bytes
-    below NAMES."""
+    """(module address, ITEMS address, top, NAMES address): the module in the tables' hole right below the lowest
+    module at its top, all zeros, and 256 zero bytes below it; ITEMS and NAMES in the NAM block (BLOCK), which must
+    still hold the stock bytes."""
+    import hashlib
     import fullnam_route as FR
     import settings
     import unbound_info
@@ -344,13 +421,14 @@ def place(im, size):
     if w != struct.unpack("<I", ir_filter.STOCK[ir_filter.VENEER][4:])[0]:
         tops.append((w & ~1) - ir_filter.load()[1]["if_send"])
     top = min(t for t in tops if lo < t <= hi)
-    base = (top - KNOB_ROOM - size) & ~7
-    items = (base - MAXN * ISIZE) & ~7
-    names = (items - MAXN * (ROOM + 1)) & ~7
-    assert lo <= names - 256 and items < 0x10100000, "amp list: no room in the tables' hole"
-    assert not any(im.rd(names - 256, top - KNOB_ROOM - (names - 256))), \
-        f"amp list: {names - 256:#x}..{top - KNOB_ROOM:#x} is not zeros"
-    return base, items, top, names
+    base = (top - size) & ~7
+    assert lo <= base - 256, "amp list: no room in the tables' hole"
+    assert not any(im.rd(base - 256, top - (base - 256))), f"amp list: {base - 256:#x}..{top:#x} is not zeros"
+    assert NAMES_AT + MAXN * (ROOM + 1) <= LISTS_END <= BLOCK_FREE <= BLOCK_END
+    if hashlib.md5(im.rd(BLOCK, BLOCK_END - BLOCK)).hexdigest() != BLOCK_MD5:
+        raise SystemExit(f"amp list: {BLOCK:#x}..{BLOCK_END:#x}, the NAM block, no longer holds the stock bytes: "
+                         "something else in this build is there")
+    return base, ITEMS_AT, top, NAMES_AT
 
 
 def look_blob(im):
@@ -425,15 +503,19 @@ def apply_e0(e0, code=None, syms=None):
             look = nam[got]
         far = far[0]
     spic = (look["stored_picture"] | 1) if far else 0
-    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look)
-    patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch}
+    ret4, ret4_from = picker_return()
+    mod = with_data(code, syms, base, items, arr, hide[1], inits[-1][1], oldassign, spic, anc, names, look, ret4)
+    patches = {base: mod, pool_word: struct.pack("<I", (base + syms["al_init"]) | 1), **assign_patch,
+               items: bytes(MAXN * ISIZE), names: bytes(MAXN * (ROOM + 1))}      # (the lists start as zeros)
     for va, b in patches.items():
         im.wr(va, b)
     log = [f"NAM amp list: module {len(code)} B at {base:#x}, ITEMS {MAXN} x {ISIZE} B at {items:#x}..{items + MAXN * ISIZE:#x}, "
            f"NAMES {MAXN} x {ROOM + 1} B at {names:#x} "
-           f"in the tables' hole ({KNOB_ROOM} B kept free below {top:#x}); boot init word {pool_word:#x}: "
+           f"in the NAM block ({BLOCK:#x}..{BLOCK_END:#x}), the module in the tables' hole below {top:#x}; "
+           f"boot init word {pool_word:#x}: "
            f"{inits[-1][1]:#x} -> al_init; assign {ASSIGN_STUB:#x} -> al_assign (then {oldassign:#x}); "
-           f"anchors {', '.join(f'{p}@{a:#x}' for p, a in zip(ANCHOR_PIDS, anc))}; folder {arr:#x}, {hide[1]} types"]
+           f"anchors {', '.join(f'{p}@{a:#x}' for p, a in zip(ANCHOR_PIDS, anc))}; folder {arr:#x}, {hide[1]} types; "
+           f"a fourth caller of the stub: {ret4:#x} ({ret4_from})"]
     segdata = [bytearray(im.b[p:p + l]) for _, p, l, _, _ in im.segs]
     if far:
         a, wn, q = far
@@ -459,7 +541,7 @@ def apply_e0(e0, code=None, syms=None):
     out = l6ia.fix_internal_crcs(rebuild(bytes(im.b), segdata))
     info = dict(base=base, items=items, names=names, syms=syms, pool_word=pool_word, assign=assign_patch, far=bool(far),
                 nam_rail=look is not LOOK_PLAIN,
-                anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code))
+                anchors=anc, folder=arr, ntypes=hide[1], oldinit=inits[-1][1], oldassign=oldassign, size=len(code), ret4=ret4)
     return out, info, log
 
 
@@ -468,7 +550,8 @@ def verify_e0(new, old, info):
     part's two calls, the appended part); segments 0, 1 and 3 keep their lengths."""
     import stage_main as sm
     a, b = sm.Image(new), sm.Image(old)
-    allowed = [(info["base"], info["size"]), (info["pool_word"], 4)] + [(va, len(p)) for va, p in info["assign"].items()]
+    allowed = [(info["base"], info["size"]), (info["pool_word"], 4), (info["items"], MAXN * ISIZE),
+               (info["names"], MAXN * (ROOM + 1))] + [(va, len(p)) for va, p in info["assign"].items()]
     if info["far"]:
         blob = look_blob(b)
         _, p2, _, d2, _ = b.segs[2]

@@ -772,6 +772,47 @@ class TestBrowserCard(unittest.TestCase):
         self.assertEqual(kinds(self.run_assign(f, 1, 380, ret=0x280CA001)), ["old"], "another caller")
         self.assertEqual(kinds(self.run_assign(f, 9, 380)), ["old"], "past the count")
 
+    def test_browsing_pick_is_a_fourth_browser_call(self):
+        """Blocks on Click / a delay: Browsing's own call of the stub (vk_ret4, as the build writes it from the amp
+        list's D_RET4) is a browser card like the stock three; with vk_ret4 0 it is another caller's."""
+        ret4 = 0x28050EC3
+        f = Floor()
+        self.assertEqual(kinds(self.run_assign(f, 1, 380, ret=ret4)), ["old"], "vk_ret4 0: not the browser")
+        f = Floor()
+        f.u.mem_write(BASE + f.syms["vk_ret4"], struct.pack("<I", ret4))
+        before = list(f.params[5])
+        k = kinds(self.run_assign(f, 1, 380, ret=ret4))
+        self.assertEqual(k[:8], ["get"] * 8)
+        self.assertIn("old", k)
+        self.assertEqual(f.params[5], before, "the Lite 16 card keeps the number and values")
+
+    def test_build_writes_vk_ret4(self):
+        code, syms = vk.build([1, 2, 3], OLD, ret4=0x28050EC3)
+        self.assertEqual(struct.unpack_from("<I", code, syms["vk_ret4"])[0], 0x28050EC3)
+        self.assertEqual(struct.unpack_from("<I", vk.build([1, 2, 3], OLD)[0], syms["vk_ret4"])[0], 0)
+
+
+class TestHome(unittest.TestCase):
+    """v7.3: the module's place is HOME in segment 2's unused DSP-program copy, checked stock before it is written."""
+    @unittest.skipUnless(HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+    def test_home_on_the_stock_image_and_refused_when_used(self):
+        import stage_main as sm
+        im = sm.Image(bytes(segs()[0].b))                  # (a copy: segs() is shared)
+        self.assertEqual(vk.place(im, len(vk.load()[0])), vk.HOME)
+        im.wr(vk.HOME_END - 4, b"\0\0\0\0" if im.rd(vk.HOME_END - 4, 4) != bytes(4) else b"\1\0\0\0")
+        with self.assertRaises(SystemExit):
+            vk.place(im, 100)
+
+    def test_room_and_neighbours(self):
+        import amp_list as AL
+        import browse
+        self.assertTrue(AL.BLOCK <= AL.LISTS_END <= vk.HOME < vk.HOME_END <= AL.BLOCK_FREE <= AL.BLOCK_END == browse.BASE,
+                        "in the NAM block above the amp list's lists, below Browsing")
+        self.assertLessEqual(len(vk.load()[0]), vk.HOME_END - vk.HOME)
+        self.assertEqual(vk.HOME % 0x1000, 0)
+        import stage_main as sm
+        self.assertTrue(sm.TABLES_HOME + 55912 <= 0x28011000 <= vk.HOME and vk.HOME_END <= sm.E2_COPY[1])
+
 
 class TestModule(unittest.TestCase):
     def test_build(self):

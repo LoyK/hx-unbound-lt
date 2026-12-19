@@ -12,11 +12,11 @@ Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp); Off Amp <-> Version (Full / Pe
 Every block selection (a preset load's too) starts again in Locked (On) or Amp (Off). The block-type cards NAM A2 Lite /
 Lite 16 / Lite 14 picked from the browser on a block of that family keep the number and values the same way.
 
-Kept by a version change (v7.2; the stock type change drops them, vk_esave / vk_erun make them again): the block's
-EXP 1 / EXP 2 and footswitch controller entries, at most 4 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
+Kept by a version change (v7.3; the stock type change drops them, vk_esave / vk_erun make them again): the block's
+EXP 1 / EXP 2 and footswitch controller entries, at most 8 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
 their Min / Max and a footswitch's Momentary type. NOT kept: snapshot controller entries, a footswitch's own label and
 colour (it comes back with the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of
-a block with more than 4.
+a block with more than 8.
 
 m4/version_knob.s (position independent; bytes and symbols checked in) holds the code. Patches:
 - the word 0x280b0170 of the knob panel key listener's release table (code 12, knob 1; stock 0x280b01a3) -> vk_key;
@@ -25,8 +25,8 @@ m4/version_knob.s (position independent; bytes and symbols checked in) holds the
 - the 8-byte windows 0x280ad368 / 0x280ad4c4 (value text) -> vk_text8 / vk_text7, 0x280ad3b4 (name) -> vk_name;
 - the amp list's al_data old-assign word -> vk_assign (which goes on to the old target for everything not its own).
 Each checked against its stock bytes; no branch lands inside a window. The code goes in last (apply_l6ia, after the amp
-list and the full note) into the tables' hole's zeros below the amp list's NAMES. A build without NAM_VERSION_KNOB=1 is
-byte for byte as before.
+list and the full note) at HOME in segment 2's unused DSP-program copy (v7.3; before: the tables' hole, below the amp
+list's NAMES). A build without NAM_VERSION_KNOB=1 is byte for byte as before.
 
     python version_knob.py --assemble [--update-symbols]   write m4/version_knob.bin and m4/version_knob.json
     python version_knob.py --check                         verify them without changing them
@@ -53,7 +53,15 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
            "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
            "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
-           "vk_erun", "vk_emask", "vk_ents")
+           "vk_erun", "vk_emask", "vk_ents", "vk_ret4")
+# Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
+# 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
+# boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
+# bridge port (0x28078000); every 12-18 SDRAM dump (version-knob-20261218 floor-v1 F1..G1b, floor-v2 P1..P3) still holds
+# the image's bytes in 0x28011000..0x28050000, so nothing writes there at run time. 20 KB are kept for the module (4.2 KB
+# today); the build checks they still hold the stock copy (HOME_MD5) before writing, as stage_browse does for its own.
+HOME, HOME_END = 0x28043000, 0x28048000
+HOME_MD5 = "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME..HOME_END (the DSP-program copy)
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 VNAMES = (b"A2 Lite", b"Lite 16", b"Lite 14")
@@ -209,9 +217,10 @@ def keep_mask(env=None):
     return mask
 
 
-def build(anc, old, code=None, syms=None, mask=None):
+def build(anc, old, code=None, syms=None, mask=None, ret4=0):
     """The module's bytes with its words written: anc the folder's NAM A2 Lite / Lite 16 / Lite 14 items (0: none), old
-    the amp list's old assign target, mask vk_emask (None: keep_mask()). -> (code, syms)."""
+    the amp list's old assign target, mask vk_emask (None: keep_mask()), ret4 vk_ret4 (the amp list's D_RET4: Browsing's
+    call of the assign stub, 0 none). -> (code, syms)."""
     if code is None:
         code, syms = load()
     check_layout(code, syms)
@@ -219,6 +228,7 @@ def build(anc, old, code=None, syms=None, mask=None):
     c = bytearray(code)
     switch_words(c, syms)
     struct.pack_into("<I", c, syms["vk_emask"], keep_mask() if mask is None else mask)
+    struct.pack_into("<I", c, syms["vk_ret4"], ret4)
     struct.pack_into("<I", c, syms["vk_old"], old)
     struct.pack_into("<3I", c, syms["vk_anc"], *anc)
     return bytes(c), syms
@@ -274,21 +284,18 @@ def amp_list_of(im):
     assert tr[:4] == AL.TRAMP, "version knob: no amp list in this image (NAM_AMP_LIST=1 first)"
     base = (im.u32(AL.ASSIGN_WORD) & ~1) - syms["al_assign"]
     assert im.rd(base, syms["al_data"]) == code[:syms["al_data"]], "version knob: the amp list's code is not as built"
-    items = (base - AL.MAXN * AL.ISIZE) & ~7
-    names = (items - AL.MAXN * (AL.ROOM + 1)) & ~7
+    names = im.u32(base + syms["al_data"] + AL.D["NAMES"])       # (the build's word: AL.NAMES_AT)
     return base, syms, base + syms["al_data"], names
 
 
-def place(im, size, below):
-    """The module's address: in the tables' hole's zeros, below the amp list's NAMES (`below`) with 256 zero bytes on
-    each side. -> address."""
-    import fullnam_route as FR
-    lo = FR.hole_start()
-    g = int(os.environ.get("VK_GUARD", "256"))         # (trial: the zero margin on each side)
-    va = (below - g - size) & ~7
-    assert va - g >= lo, f"version knob: no room in the tables' hole below {below:#x}"
-    assert not any(im.rd(va - g, below - (va - g))), f"version knob: {va - g:#x}..{below:#x} is not zeros"
-    return va
+def place(im, size):
+    """The module's address: HOME, once HOME..HOME_END is checked to hold the stock DSP-program copy. -> address."""
+    import hashlib
+    assert size <= HOME_END - HOME, f"version knob: {size} B, room {HOME_END - HOME}"
+    if hashlib.md5(im.rd(HOME, HOME_END - HOME)).hexdigest() != HOME_MD5:
+        raise SystemExit(f"version knob: {HOME:#x}..{HOME_END:#x}, the module's home, no longer holds the stock bytes: "
+                         "something else in this build is there")
+    return HOME
 
 
 def check_params(e4):
@@ -335,13 +342,15 @@ def apply_e0(e0, e4=None):
     assert [by[a] for a in anc] == list(AL.ANCHOR_PIDS), "version knob: the amp list's anchors are not the folder's"
     old_word = al_data + AL.D["OLDASSIGN"]
     old = im.u32(old_word)
+    ret4 = im.u32(al_data + AL.D["RET4"])
     code, syms = load()
-    base = place(im, len(code), names)
-    mod, syms = build(anc[:3], old, code, syms)
+    base = place(im, len(code))
+    mod, syms = build(anc[:3], old, code, syms, ret4=ret4)
     patches = {base: mod, **site_patches(base, syms), old_word: struct.pack("<I", (base + syms["vk_assign"]) | 1)}
     for va, b in patches.items():
         im.wr(va, b)
-    log = [f"Version knob: module {len(code)} B at {base:#x} (below the amp list's NAMES {names:#x}); release table "
+    log = [f"Version knob: module {len(code)} B at {base:#x} (segment 2's DSP-program copy, {HOME:#x}..{HOME_END:#x}; "
+           f"Browsing's pick {ret4:#x}); release table "
            f"{KEY_WORD:#x} -> vk_key, turn {TURN:#x}, selection store {SEL_STORE:#x}, value text {TEXT8:#x} / {TEXT7:#x}, "
            f"name {NAME:#x}; al_data old assign {old_word:#x}: {old:#x} -> vk_assign; lock setting "
            f"{LOCK.key} (vid {settings.vid(LOCK.key):#x}); entries kept across a version step: controllers "
@@ -349,7 +358,7 @@ def apply_e0(e0, e4=None):
     if e4 is not None:
         log.append(f"Version knob: NAM A2 Lite / Lite 16 / Lite 14 parameters {check_params(e4)}")
     out = l6ia.fix_internal_crcs(bytes(im.b))
-    return out, dict(base=base, patches=patches, anc=anc[:3], old=old), log
+    return out, dict(base=base, patches=patches, anc=anc[:3], old=old, ret4=ret4), log
 
 
 def verify_e0(new, old, info):

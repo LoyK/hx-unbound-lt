@@ -110,7 +110,7 @@ class Floor:
             got = hashlib.md5(im.b[far:far + 4 * w]).hexdigest()
             # (with NAM_FULL_NOTE the far part's note_locked word holds the lock's address: the nam_note part as built
             # but that word, which full_note.py writes)
-            found = [t for t in ("nam", "nam_note", "nam_note_violet") if os.path.exists(lp.variant_paths(t)[2])
+            found = [t for t in ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse") if os.path.exists(lp.variant_paths(t)[2])
                      and variant_md5(im.b[far:far + 4 * w], t) == places(t)[1]]
             assert found, f"not a NAM far part ({got})"
             self.places, _ = places(found[0])
@@ -383,7 +383,7 @@ class Floor:
 
     def nam_colour(self, fits=True):
         """the NAM row's colour: Amp's, or violet (NAM_VIOLET's nam_note_violet: 0x7f66ff, dim 0x332966)"""
-        return (0x7F66FF if fits else 0x332966) if self.tag == "nam_note_violet" else self.colour(12, fits)
+        return (0x7F66FF if fits else 0x332966) if self.tag.startswith("nam_note_violet") else self.colour(12, fits)
 
     def colour(self, cat, fits=True):
         return self.u32(CAT_INFO + 0x2C * cat + (0x1C if fits else 0x20)) & 0xFFFFFF

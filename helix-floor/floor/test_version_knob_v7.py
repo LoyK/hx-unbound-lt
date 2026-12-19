@@ -194,20 +194,20 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(codes(f), [])
 
     def test_more_rows_than_room_gives_up_stubbed_body(self):
-        f = version([(1, 0, 5, s) for s in range(5)])
+        f = version([(1, 0, 5, s) for s in range(9)])
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(f.assigned, [])
         g = [x for x in f.trace() if x[1] == 0x37]
-        self.assertEqual((g[0][3], g[0][4]), (1, 4), "four fit (v7.2), the fifth gives up")
+        self.assertEqual((g[0][3], g[0][4]), (1, 8), "eight fit (v7.3), the ninth gives up")
 
-    def test_four_rows_fit_stubbed_body(self):
-        f = version([(1, 0, 5, s) for s in range(4)])
+    def test_eight_rows_fit_stubbed_body(self):
+        f = version([(1, 0, 5, s) for s in range(8)])
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
-        self.assertEqual([a[4] for a in f.assigned], [0, 1, 2, 3])
+        self.assertEqual([a[4] for a in f.assigned], list(range(8)))
 
     def test_footswitch_momentary_comes_back_stubbed_body(self):
         """FS5 (controller 10, switch 4) Momentary and FS1 (controller 6) Latching on the block, EXP 1 too: the type
@@ -285,7 +285,10 @@ class TestEntries(unittest.TestCase):
 
     def test_module_size(self):
         code, syms = vk.load()
-        self.assertLessEqual(len(code), 4096, "the RAM trial's range is 4 KB")
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
+        import version_knob_live as vkl
+        self.assertLessEqual(len(code), vkl.TEND - vkl.TBASE, "the RAM trial's range")
+        self.assertLessEqual(len(code), vk.HOME_END - vk.HOME, "the build's home in segment 2")
         self.assertEqual(code[syms["vk_emask"]:syms["vk_emask"] + 4], struct.pack("<I", 6), "EXP 1 and EXP 2")
 
     def test_build_mask(self):
@@ -302,11 +305,11 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
 
     def test_live_tool_knows_this_module(self):
-        """version_knob_live's V7_SYMS is this module's map (a v7 image's hooks and words are found by it)."""
+        """version_knob_live's V73_SYMS is this module's map (a v7.3 image's hooks and words are found by it)."""
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
         import version_knob_live as vkl
         _, syms = vk.load()
-        self.assertEqual(vkl.V7_SYMS, {k: syms[k] for k in vkl.V7_SYMS})
+        self.assertEqual(vkl.V73_SYMS, {k: syms[k] for k in vkl.V73_SYMS})
 
 
 if __name__ == "__main__":

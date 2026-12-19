@@ -48,7 +48,7 @@ def list_variant():
     """the NAM variant of HX_FLOOR_NAMRAIL's far part (nam, nam_note or nam_note_violet)"""
     im = TR.entry0()
     w, q = [(w, q) for a, w, q in al.look_blob(im)[1] if a == lp.FAR_VA][0]
-    return next((t for t in ("nam", "nam_note", "nam_note_violet") if os.path.exists(lp.variant_paths(t)[2])
+    return next((t for t in ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse") if os.path.exists(lp.variant_paths(t)[2])
                  and TR.variant_md5(im.b[q:q + 4 * w], t) == TR.places(t)[1]), "")
 
 
@@ -179,7 +179,7 @@ class Home(TF.Floor):
 @HOME
 class TestHomeViolet(unittest.TestCase):
     def test_variant(self):
-        self.assertEqual(Home().tag, "nam_note_violet", "HX_FLOOR_NOTE is not a NAM_VIOLET=1 build")
+        self.assertIn(Home().tag, ("nam_note_violet", "nam_note_violet_browse"), "HX_FLOOR_NOTE is not a NAM_VIOLET=1 build")
 
     def test_panel_on_a_nam_and_an_amp(self):
         f = Home()

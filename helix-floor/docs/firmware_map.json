@@ -3822,6 +3822,33 @@
    "evidence_note": "tests/test_bridge_port_firmware.py runs the built image's own init, port and session code with it (2026-12-06); bridge_port.apply checks the 10 KB still hold the stock copy (REGION_MD5); on a Floor 2026-12-07 the state word read 1 (port up), 21 free task slots; the reply lock (2026-12-07): tests/test_bridge_port_firmware.py runs Line 6's reply code from the built image as two tasks interleaved as the live mix (reproduced byte for byte with the flag off), not yet run on a Floor"
   },
   {
+   "id": "nam-block",
+   "space": "arm",
+   "owner": "nam-core",
+   "kind": "fixed",
+   "start": "0x28040000",
+   "end": "0x28050000",
+   "within": "tables-sdram-zone",
+   "what": "The NAM block: 64 KB of the unused DSP-program copy right below Browsing. NAM amp list ITEMS (128 x 48 B) at 0x28040000 and NAMES (128 x 26 B) at 0x28041800, zeroed by the build and filled by al_fill (to 0x28042500; reserved to 0x28043000); the version knob module (4,232 B in v7.3: code, build words, then its run-time state, in the image bytes as nothing zeroes this place) at 0x28043000, its home reserved to 0x28048000; 0x28048000..0x28050000 unclaimed. The amp list build checks the whole 64 KB still hold the stock copy (amp_list.BLOCK_MD5), the version knob its own home (version_knob.HOME_MD5). Look A takes a list in 0x28000000..0x29000000 (look_panel.c list checks). The amp list module itself stays in the tables hole.",
+   "when": "NAM_AMP_LIST=1 (the lists), NAM_VERSION_KNOB=1 (the module)",
+   "persist": "image",
+   "source": "helix-floor/floor/amp_list.py; helix-floor/floor/version_knob.py",
+   "code_check": [
+    {
+     "file": "helix-floor/floor/amp_list.py",
+     "regex": "^BLOCK, BLOCK_END = (0x[0-9A-Fa-f]+),",
+     "field": "start"
+    },
+    {
+     "file": "helix-floor/floor/amp_list.py",
+     "regex": "^BLOCK, BLOCK_END = 0x[0-9A-Fa-f]+, (0x[0-9A-Fa-f]+)",
+     "field": "end"
+    }
+   ],
+   "evidence": "EMU",
+   "evidence_note": "EMU: test_amp_list.py and test_version_knob_image.py run the built image with the lists and the module here; the range holds the stock copy in all eight 12-18 full SDRAM dumps (version-knob-20261218 floor-v1 F1, F1b, F2, G1, G1b; floor-v2 P1..P3); not yet run from this place on a Floor (the v7.2 RAM trials ran the knob code at 0x28064000 and amp_list_live its lists at 0x28061000..0x28063800, also in this copy)"
+  },
+  {
    "id": "browse-module",
    "space": "arm",
    "owner": "browse",

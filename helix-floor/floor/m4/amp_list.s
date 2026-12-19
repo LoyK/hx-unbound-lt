@@ -110,6 +110,7 @@
 .equ D_KBUSY, 96                    @ ticks the card was busy
 .equ D_KMODE, 100                   @ 1: the table holds a kind (the groups by kind)
 .equ D_KINDS, 104                   @ 128 B: the kinds, 0..4, by store number - 1
+.equ D_RET4, 232                    @ the build's: a fourth caller's return address (Browsing's held pick), 0 none
 
     .text
     .align 2
@@ -455,6 +456,10 @@ al_assign:                          @ (ctx, block, key, r3), lr the caller's
     cmp lr, r0
     beq 1f
     ldr r0, =AL_RET3
+    cmp lr, r0
+    beq 1f
+    adr.w r0, al_data                @ a fourth: Browsing's held pick (Blocks on Click, a delay) calls the stub itself
+    ldr r0, [r0, #D_RET4]
     cmp lr, r0
     bne a_go
 1:  ldrb r0, [r7, #0xc]
@@ -838,6 +843,6 @@ al_cap:
 al_trim:
     .asciz " -_,/("
     .align 2
-al_data:                            @ the build writes D_ITEMS .. D_ANC + 12 and D_NAMES .. D_PON; the rest run time
-    .space 48 + 0x1c + 16 + 12 + MAXN
+al_data:                            @ the build writes D_ITEMS .. D_ANC + 12, D_NAMES .. D_PON and D_RET4; the rest run time
+    .space 48 + 0x1c + 16 + 12 + MAXN + 4
 al_end:

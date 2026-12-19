@@ -951,7 +951,7 @@ vk_late:
 @ a footswitch's Type is the footswitch object's byte (0x281855bc + 0x28 + 0x20 (controller - 6)), not the row's
 @ (cb_log set F: the Type knob calls 0x280be1c8 alone); a switch saved Momentary gets it back after its row's send.
 @ Trace: T 30 saved (rows kept, block, rows left out); T 31 i left out (controller, slot, the word); T 37 gave up
-@ (1 more than ENT_N (4) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
+@ (1 more than ENT_N (8) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
 @ there after ENT_WAIT draws, 5 the type change failed); T 36 a draw waited (draws so far, the row still there);
 @ T 32 i re-created (controller | slot << 8, 0x280a8d68's result, the row or 0); T 34 i bounds sent (min value, max
 @ value, the row); T 38 i a footswitch's type restored (controller, type, the byte read back); T 35 done (entries,
@@ -965,7 +965,7 @@ vk_late:
 .equ T_ROWS, 0x14c
 .equ T_STRIDE, 0x48
 .equ T_N, 64
-.equ ENT_N, 4                       @ v7.2: 4 (v7 6, v7.1 5): the footswitch type restore and the 4 KB trial range
+.equ ENT_N, 8                       @ v7.3: 8, the Lite blocks' 8 parameters (v7.2 4, v7.1 5, v7 6: the 4 KB range)
 .equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +2 a footswitch's type, +4 the word, +8 {min},
                                     @ +16 {max}, +24 slot, +28 the +0x3c word
 .equ ENT_WAIT, 16
@@ -1465,6 +1465,9 @@ vk_assign:                          @ al_assign's call for an entry not of its c
     beq 1f
     ldr r0, =AL_RET3
     cmp r4, r0
+    beq 1f
+    ldr.w r0, vk_ret4               @ Browsing's held pick (Blocks on Click, a delay) calls the stub from its own code
+    cmp r4, r0
     bne as_old
 1:  ldr r0, [sp, #8]                @ the key: (12, 2) and the index of a folder item
     ldrb r1, [r0, #0xc]
@@ -1670,6 +1673,7 @@ vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the 
             .word 0, 0                  @ the saved records (8 x 8 B)
             .space 64
     .align 2
+vk_ret4:    .word 0                     @ a fourth caller of al_assign (Browsing's held pick; the build writes it), 0 none
 vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
 vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed), draws waited, entries, pad; the block
             .word 0
