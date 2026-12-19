@@ -843,6 +843,7 @@
   "helix-floor/floor/store_input.py:74": ["f38eddd408", "MAX_ICON_SIZE = 44              # the signal-flow frame's in"],
   "helix-floor/floor/test_amp_list.py:38": ["2b43a9c4a1", "BUILD = os.environ.get(\"HX_FLOOR_BUILD\")"],
   "helix-floor/floor/test_amp_list_live.py:23": ["bba5f86416", "TRIAL = os.environ.get(\"HX_FLOOR_TRIAL\") or T.BUILD"],
+  "helix-floor/floor/test_cb_log_live.py:28": ["a275850b3e", "IMAGE = os.environ.get(\"HX_CB_IMAGE\") or (V6 if os.path.isfi"],
   "helix-floor/floor/test_floor_look.py:26-30": ["753e5c510b", "# Look A's change to the module (look_panel_live.PICTURE_OLD"],
   "helix-floor/floor/test_fn_release.py:972": ["82141f810d", "_LOG = os.environ.get(\"HX_AUDIT_LOG\")"],
   "helix-floor/floor/test_full_note.py:26": ["338d044e33", "BUILD = os.environ.get(\"HX_FLOOR_NOTE\")"],

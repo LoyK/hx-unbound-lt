@@ -16576,6 +16576,17 @@
    "floor_evidence": ""
   },
   {
+   "name": "HX_CB_IMAGE",
+   "default": "the v6 version knob image under firmware-tests",
+   "what": "The image a notifier-log RAM trial runs on (test_cb_log_live.py)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_cb_log_live.py:28",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
    "name": "HX_FLOOR_HXF",
    "default": "unset",
    "what": "Stock file for firmware tests",
