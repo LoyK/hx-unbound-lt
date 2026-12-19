@@ -468,7 +468,9 @@ LEFT = (("cb_log 025876f", 0xE8, "725820440098b9f6937ca50e1fcef7b193ed9fb4c60b2e
 LEFT_VK = (("version knob v7 trial (02facda, vk_emask 0x6)", 3648,
             "9b3ddfeae9079c7bd59a754b5459669f0b0cf0703d6e8de057dd28cbe36c926a"),
            ("version knob v7.1 trial (514e400, vk_emask 0x6)", 3660,
-            "e430a7de9a36a64f73cf3f360fc78f50c8bcc608807c2870d2eb43d6e8f64bdf"))
+            "e430a7de9a36a64f73cf3f360fc78f50c8bcc608807c2870d2eb43d6e8f64bdf"),
+           ("version knob v7.2 trial (footswitch type, vk_emask 0x6)", 3728,
+            "fcd678a0c2027ae35801519c7073e03fbaf6393d1ce66c26b2b29881a3d1a274"))
 
 
 def vk_left(got):

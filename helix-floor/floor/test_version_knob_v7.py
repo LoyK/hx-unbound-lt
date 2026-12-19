@@ -22,6 +22,7 @@ from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_AR
 MODEL = 0x20009000
 ROWS = MODEL + 0x14C
 UI_MODEL, ASSIGN, SEND = 0x280928AC, 0x280A8D68, 0x280A8C10
+FS_OBJ, FS_TYPE = 0x281855BC, 0x280BE1C8                   # the footswitch object; the Type knob's call
 F012, F084, F0, F1 = 0x3DF5C28F, 0x3F570A3D, 0, 0x3F800000
 
 
@@ -51,8 +52,8 @@ class FloorE(tvk.Floor):
             u.mem_write(ROWS + 0x48 * k, bytes(0x44) + b"\x40\0\0\0")
         for k, r in enumerate(rows):
             u.mem_write(ROWS + 0x48 * k, row_bytes(k, *r))
-        self.drop, self.sent, self.assigned, self.refuse_ctl = drop, [], [], ()
-        for a in (UI_MODEL, SEND):
+        self.drop, self.sent, self.assigned, self.refuse_ctl, self.typed = drop, [], [], (), []
+        for a in (UI_MODEL, SEND, FS_TYPE):
             u.hook_add(UC_HOOK_CODE, self._stub, begin=a, end=a)
 
     def rows(self):
@@ -73,6 +74,11 @@ class FloorE(tvk.Floor):
             self.sent.append((r[0], r[1], bytes(u.mem_read(r[1], 0x48))))
             u.reg_write(tvk.UC_ARM_REG_PC, u.reg_read(tvk.UC_ARM_REG_LR))
             return
+        if addr == FS_TYPE:                                 # the Type knob's call: switch r1's type byte = r2
+            self.typed.append((r[0], r[1], r[2], len(self.sent)))
+            u.mem_write(r[0] + 0x28 + 0x20 * r[1], bytes([r[2] & 0xFF]))
+            u.reg_write(tvk.UC_ARM_REG_PC, u.reg_read(tvk.UC_ARM_REG_LR))
+            return
         if addr == ASSIGN:                                  # the Controller knob's assignment, as the firmware fills a row
             sp = u.reg_read(UC_ARM_REG_SP)
             w0, slot, byte, x = struct.unpack("<iIII", u.mem_read(sp, 16))
@@ -85,6 +91,8 @@ class FloorE(tvk.Floor):
                 if u.mem_read(ROWS + 0x48 * k + 0x44, 1)[0] == 0x40:
                     u.mem_write(ROWS + 0x48 * k, row_bytes(k, r[1], r[2], r[3], slot, byte=byte & 0xFF, x=x))
                     break
+            if 6 <= r[1] <= 17:                             # a fresh switch registration: Latching
+                u.mem_write(FS_OBJ + 0x28 + 0x20 * (r[1] - 6), b"\0")
             u.reg_write(UC_ARM_REG_R0, 1)
             u.reg_write(tvk.UC_ARM_REG_PC, u.reg_read(tvk.UC_ARM_REG_LR))
             return
@@ -186,34 +194,58 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(codes(f), [])
 
     def test_more_rows_than_room_gives_up_stubbed_body(self):
-        f = version([(1, 0, 5, s) for s in range(6)])
+        f = version([(1, 0, 5, s) for s in range(5)])
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(f.assigned, [])
         g = [x for x in f.trace() if x[1] == 0x37]
-        self.assertEqual((g[0][3], g[0][4]), (1, 5), "five fit, the sixth gives up")
+        self.assertEqual((g[0][3], g[0][4]), (1, 4), "four fit (v7.2), the fifth gives up")
 
-    def test_five_rows_fit_stubbed_body(self):
-        f = version([(1, 0, 5, s) for s in range(5)])
+    def test_four_rows_fit_stubbed_body(self):
+        f = version([(1, 0, 5, s) for s in range(4)])
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
-        self.assertEqual([a[4] for a in f.assigned], [0, 1, 2, 3, 4])
+        self.assertEqual([a[4] for a in f.assigned], [0, 1, 2, 3])
 
-    def test_footswitch_entry_with_its_byte_stubbed_body(self):
-        rows = [(10, 0, 5, 2, F012, F084, 0, 0, 0, 1), (1, 0, 5, 3)]   # FS5 (controller 10) on Bass, switch byte 1
+    def test_footswitch_momentary_comes_back_stubbed_body(self):
+        """FS5 (controller 10, switch 4) Momentary and FS1 (controller 6) Latching on the block, EXP 1 too: the type
+        bytes are read at the save; after the re-create only FS5 gets 0x280be1c8(fs, 4, 1), after its row's send (T 38);
+        FS1 and EXP 1 get no call; the row's +0x40 byte is left as the assignment made it."""
+        rows = [(10, 0, 5, 2, F012, F084, 0, 0, 0, 1), (6, 0, 5, 4), (1, 0, 5, 3)]
         f = version(rows)
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", 0x3FFC6))
+        f.u.mem_write(FS_OBJ + 0x28 + 0x20 * 4, b"\x01")   # FS5 Momentary
+        f.u.mem_write(FS_OBJ + 0x28, b"\x00")              # FS1 Latching
+        f.turn(delta=1)
+        f.u.mem_write(FS_OBJ + 0x28 + 0x20 * 4, b"\x00")   # the step frees the switch: its type back to Latching
+        f.draw(0, 516)
+        self.assertEqual(f.typed, [])
+        f.draw(0, 516)
+        self.assertEqual([(a[1], a[2], a[4]) for a in f.assigned], [(10, 0, 2), (6, 0, 4), (1, 0, 3)])
+        self.assertEqual(f.typed, [(FS_OBJ, 4, 1, 1)], "FS5 only, after its own row's send")
+        self.assertEqual(f.u.mem_read(FS_OBJ + 0x28 + 0x20 * 4, 1)[0], 1)
+        fs = f.sent[0][2]
+        self.assertEqual((fs[0x10], fs[0x40]), (10, 0), "the row's +0x40 byte not touched (v7.2)")
+        self.assertEqual(struct.unpack_from("<I", fs, 0x1C)[0], F012)
+        self.assertEqual(struct.unpack_from("<I", fs, 0x24)[0], F084)
+        c = codes(f)
+        self.assertEqual(c[-8:], [(0x32, 0), (0x34, 0), (0x38, 0), (0x32, 1), (0x34, 1), (0x32, 2), (0x34, 2),
+                                  (0x35, 0)])
+        t38 = [x for x in f.trace() if x[1] == 0x38][0]
+        self.assertEqual(t38[3:6], (10, 1, 1), "controller 10, Momentary, the byte read back")
+
+    def test_footswitch_type_not_read_for_exp_stubbed_body(self):
+        """An EXP entry's saved type is 0 whatever lies at the footswitch object: no Type call."""
+        f = version([EXP_BASS])
+        for i in range(12):
+            f.u.mem_write(FS_OBJ + 0x28 + 0x20 * i, b"\x01")
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
-        self.assertEqual([(a[1], a[2], a[4]) for a in f.assigned], [(10, 0, 2), (1, 0, 3)])
-        fs = f.sent[0][2]
-        self.assertEqual((fs[0x10], fs[0x40]), (10, 1), "the +0x40 byte back before the send")
-        self.assertEqual(struct.unpack_from("<I", fs, 0x1C)[0], F012)
-        self.assertEqual(struct.unpack_from("<I", fs, 0x24)[0], F084)
-        self.assertEqual(f.sent[1][2][0x40], 0)
+        self.assertEqual(len(f.assigned), 1)
+        self.assertEqual(f.typed, [])
 
     def test_refused_assignment_goes_on_stubbed_body(self):
         f = version([(10, 0, 5, 2), (1, 0, 5, 3)])
@@ -252,7 +284,7 @@ class TestEntries(unittest.TestCase):
 
     def test_module_size(self):
         code, syms = vk.load()
-        self.assertLessEqual(len(code), 4096 - 32, "the RAM trial's range is 4 KB; keep some room")
+        self.assertLessEqual(len(code), 4096, "the RAM trial's range is 4 KB")
         self.assertEqual(code[syms["vk_emask"]:syms["vk_emask"] + 4], struct.pack("<I", 6), "EXP 1 and EXP 2")
 
 

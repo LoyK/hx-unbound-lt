@@ -947,22 +947,26 @@ vk_late:
 @ {min} {max} and the word go into the row and 0x280a8c10(model, row) sends it (the Min / Max handlers' own send).
 @ Only controllers whose bit is set in vk_emask (the build: EXP 1 and EXP 2) are kept; snapshot (0x13) never (its
 @ re-creation writes the value of the moment into every snapshot). vk_emask 0: the part is off. v7.1: footswitches
-@ (controllers 6..17, bits 0x3ffc0) go the same way (0x280a8d68's own footswitch branch registers the switch); the
-@ row's +0x40 byte (sent by 0x280a8c10, cleared by 0x280a8d68) is kept as well.
+@ (controllers 6..17, bits 0x3ffc0) go the same way (0x280a8d68's own footswitch branch registers the switch). v7.2:
+@ a footswitch's Type is the footswitch object's byte (0x281855bc + 0x28 + 0x20 (controller - 6)), not the row's
+@ (cb_log set F: the Type knob calls 0x280be1c8 alone); a switch saved Momentary gets it back after its row's send.
 @ Trace: T 30 saved (rows kept, block, rows left out); T 31 i left out (controller, slot, the word); T 37 gave up
-@ (1 more than ENT_N (5) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
+@ (1 more than ENT_N (4) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
 @ there after ENT_WAIT draws, 5 the type change failed); T 36 a draw waited (draws so far, the row still there);
 @ T 32 i re-created (controller | slot << 8, 0x280a8d68's result, the row or 0); T 34 i bounds sent (min value, max
-@ value, the row); T 35 done (entries, rows found).
+@ value, the row); T 38 i a footswitch's type restored (controller, type, the byte read back); T 35 done (entries,
+@ rows found).
 
 .equ UI_MODEL, 0x280928ad           @ () -> the UI model (0x28180750 on 3.80)
 .equ ASSIGN_CTL, 0x280a8d69         @ the Controller knob's assignment
 .equ ROW_SEND, 0x280a8c11           @ (model, row): a row's entry sent
+.equ FS_OBJ, 0x281855bc             @ the footswitch object (0x280928d4() on 3.80): switch i's type at + 0x28 + 0x20 i
+.equ FS_TYPE, 0x280be1c9            @ (fs, switch, type): the Type knob's own call (lock, store, refresh, 0xc10e post)
 .equ T_ROWS, 0x14c
 .equ T_STRIDE, 0x48
 .equ T_N, 64
-.equ ENT_N, 5                       @ v7.1: 5 (was 6), room in the 4 KB trial range
-.equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +2 the row's +0x40 byte, +4 the word, +8 {min},
+.equ ENT_N, 4                       @ v7.2: 4 (v7 6, v7.1 5): the footswitch type restore and the 4 KB trial range
+.equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +2 a footswitch's type, +4 the word, +8 {min},
                                     @ +16 {max}, +24 slot, +28 the +0x3c word
 .equ ENT_WAIT, 16
 
@@ -1021,8 +1025,15 @@ vk_esave:
     str r1, [r0, #28]
     ldrb r1, [r6, #0x38]
     strb r1, [r0, #1]
-    ldrb r1, [r6, #0x40]            @ v7.1: the byte the row's send carries at +0x40 (a footswitch's switch type?)
-    strb r1, [r0, #2]
+    movs r2, #0                     @ v7.2: a footswitch's type (fs + 0x28 + 0x20 (controller - 6); 1 Momentary)
+    ldrb r1, [r6, #0x10]
+    subs r1, #6
+    cmp r1, #12
+    bhs 7f
+    ldr r2, =FS_OBJ
+    add r2, r2, r1, lsl #5
+    ldrb r2, [r2, #0x28]
+7:  strb r2, [r0, #2]
     adds r7, #1
 5:  add r6, #T_STRIDE
     adds r9, #1
@@ -1180,10 +1191,8 @@ vk_erun:
     cmp r6, #0
     beq 6f
     adds r10, #1
-    ldr r0, [r8, #4]                @ the word, the +0x40 byte and both bounds into the row, then the row's send
+    ldr r0, [r8, #4]                @ the word and both bounds into the row, then the row's send
     str r0, [r6, #0x14]
-    ldrb r0, [r8, #2]
-    strb r0, [r6, #0x40]
     add r1, r8, #8
     add r2, r6, #0x18
     movs r3, #16
@@ -1197,6 +1206,21 @@ vk_erun:
     ldr r1, [r6, #0x1c]
     ldr r2, [r6, #0x24]
     mov r3, r6
+    bl vk_tr
+    ldrb r2, [r8, #2]               @ v7.2: a footswitch saved Momentary: its type back as the Type knob sets it,
+    cbz r2, 6f                      @ 0x280be1c8(fs, controller - 6, type) (the re-created switch is Latching)
+    ldrb r1, [r8]
+    subs r1, #6
+    ldr r0, =FS_OBJ
+    ldr r12, =FS_TYPE
+    blx r12
+    movs r0, #0x38                  @ T 38 i: type restored (controller, the type, the switch's type byte now)
+    orr r0, r0, r7, lsl #8
+    ldrb r1, [r8]
+    ldrb r2, [r8, #2]
+    ldr r3, =FS_OBJ
+    add r3, r3, r1, lsl #5
+    ldrb r3, [r3, #0x28 - 6 * 0x20]
     bl vk_tr
 6:  adds r7, #1
     ldrb r0, [r4, #2]

@@ -81,7 +81,7 @@ the target); 0A the pending restore ended (0 all in place, 1 32 looks, 2 another
 store (block, path, pending). v7, the controller entries: 30 saved (rows kept, block, rows left out); 31 i left
 out (controller, slot, the word); 36 a draw waited for the step's drop (draws, the row still there); 32 i re-created
 (controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
-35 done (entries, rows found); 37 gave up (1 more than 5 rows, 2 another block selected, 3 the late restore ran out
+38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done (entries, rows found); 37 gave up (1 more than 4 rows, 2 another block selected, 3 the late restore ran out
 of looks, 4 the block's rows still there after 16 draws, 5 the type change failed; then the entries, the block)."""
 
 
