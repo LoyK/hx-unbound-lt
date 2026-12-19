@@ -17,9 +17,13 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 WORKER = (ROOT / "floor-web/floor-worker.js").read_text(encoding="utf-8")
 DIRS = ("helix-floor/floor", "tools", "tools/sharc")
-NOT_IN_BROWSER = {"capstone", "bench2", "look_boot", "zig_env"}  # capstone: stubbed (listing only); bench2: the kernels' --bench only;
+NOT_IN_BROWSER = {"capstone", "bench2", "look_boot", "look_panel", "zig_env", "metro_m4", "metro_mode"}
+                                                     # capstone: stubbed (listing only); bench2: the kernels' --bench only;
                                                      # look_boot: compiles Look A's parts (zig), the browser uses them prebuilt;
-                                                     # zig_env: the environment of a zig call (only code that starts zig imports it)
+                                                     # zig_env: the environment of a zig call (only code that starts zig imports it);
+                                                     # look_panel, metro_m4, metro_mode: what metronome._compile and
+                                                     # browse_prebuilt's compiles need (zig); the browser uses the
+                                                     # prebuilt modules (metro_prebuilt, browse_prebuilt)
 
 
 def listed(name="SOURCES"):
@@ -110,6 +114,118 @@ def test_look_a_parts_listed():
         p = f"helix-floor/floor/m4/{e['file']}"
         assert p in have, f"{p} not in SOURCES"
         assert hashlib.md5((ROOT / p).read_bytes()).hexdigest() == e["md5"], p
+
+
+def metro_prebuilt():
+    sys.path.insert(0, str(ROOT / "helix-floor/floor"))
+    import metro_prebuilt as mp
+    return mp
+
+
+def test_metronome_parts_listed():
+    """The metronome's prebuilt parts as m4/metronome.json lists them: one module per place, each fetched and matching
+    its MD5, with no file left over; and every sound the bank reads."""
+    mp, have, m4 = metro_prebuilt(), listed(), "helix-floor/floor/m4/"
+    man = json.loads((ROOT / m4 / "metronome.json").read_text(encoding="utf-8"))
+    assert list(man["modules"]) == [mp.key(*p) for p in mp.PLACES] and len(mp.PLACES) == 11
+    files = [man["engine"]["file"]] + [e["file"] for e in man["modules"].values()]
+    assert files == [mp.file_of(p) for p in (None,) + mp.PLACES]
+    assert {m4 + f for f in files} | {m4 + "metronome.json"} <= have
+    assert {p.name for p in (ROOT / m4).glob("metronome_*.bin")} == set(files[1:])
+    mp.engine()
+    for at, target in mp.PLACES:
+        mp.module(at, target)                            # (checks its MD5 and length)
+    sounds = "helix-floor/floor/sounds/metronome/"
+    assert {p for p in have if p.startswith(sounds)} == {sounds + p.name for p in (ROOT / sounds).glob("*.wav")}
+
+
+def test_metronome_parts_not_stale():
+    """The metronome's parts were compiled from the sources, settings and addresses as they are now (no compiler needed:
+    metro_prebuilt.inputs). Else: metro_prebuilt.py --prebuild."""
+    pytest.importorskip("msgpack")                       # (look_boot's live tools import it)
+    mp = metro_prebuilt()
+    man = mp.manifest()
+    stale = [] if mp.inputs() == man["engine"]["inputs"] else ["the click engine"]
+    stale += [mp.key(*p) for p in mp.PLACES if mp.inputs(*p) != man["modules"][mp.key(*p)]["inputs"]]
+    assert not stale, f"metronome parts out of date: {stale}: run helix-floor/floor/metro_prebuilt.py --prebuild"
+
+
+def test_metronome_unknown_place_is_refused():
+    """A build that puts the module where no prebuilt one is says so, with what to do; it never carries another place's."""
+    with pytest.raises(SystemExit, match=r"no prebuilt metronome module .* --prebuild"):
+        metro_prebuilt().module(0x100119A8)
+
+
+@pytest.mark.slow
+def test_metronome_parts_are_a_fresh_compile():
+    """Every part compiled again == the committed file, its symbols and its inputs (needs the zig they were made with)."""
+    pytest.importorskip("ziglang")
+    mp = metro_prebuilt()
+    if mp.zig_version() != mp.manifest()["zig"]:
+        pytest.skip(f"the metronome's parts were made with zig {mp.manifest()['zig']}, this is {mp.zig_version()}")
+    r = subprocess.run([sys.executable, "metro_prebuilt.py", "--check"], cwd=ROOT / "helix-floor/floor",
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def browse_prebuilt():
+    sys.path.insert(0, str(ROOT / "helix-floor/floor"))
+    import browse_prebuilt as bp
+    return bp
+
+
+def test_browsing_parts_listed():
+    """Browsing settings' prebuilt parts as m4/browse.json lists them: each fetched and matching its MD5, and each of the
+    screen module's two at the place of the part it stands in for (m4/look_a.json)."""
+    bp, have, m4 = browse_prebuilt(), listed(), "helix-floor/floor/m4/"
+    man = json.loads((ROOT / m4 / "browse.json").read_text(encoding="utf-8"))
+    assert {n: e["file"] for n, e in man["parts"].items()} == bp.FILES
+    assert {m4 + f for f in bp.FILES.values()} | {m4 + "browse.json"} <= have
+    bp.module()                                          # (checks its MD5)
+    look = json.loads((ROOT / m4 / "look_a.json").read_text(encoding="utf-8"))["parts"]
+    assert {n: at for n, (at, _) in bp.looks().items()} == {n: int(look[n]["at"], 16) for n in bp.LOOKS}
+
+
+def test_browsing_parts_not_stale():
+    """They were compiled from the sources, settings and addresses as they are now (no compiler needed:
+    browse_prebuilt.stale). Else: browse_prebuilt.py --prebuild."""
+    stale = browse_prebuilt().stale()
+    assert not stale, f"browsing settings' parts out of date: {stale}: run helix-floor/floor/browse_prebuilt.py --prebuild"
+
+
+@pytest.mark.parametrize("name, part", [("browse_picker.c", "module"), ("browse_rows.h", "both"), ("look_panel.c", "looks")])
+def test_browsing_parts_stale_is_reported(tmp_path, monkeypatch, name, part):
+    """A changed source is named, also one that another includes; line endings alone are no change."""
+    bp = browse_prebuilt()
+    shutil.copytree(bp.M4, tmp_path / "m4")
+    real = bp._source
+    moved = lambda p: real(str(tmp_path / "m4" / Path(p).name) if Path(p).parent.name == "m4" else p)    # noqa: E731
+    monkeypatch.setattr(bp, "_source", moved)
+    f = tmp_path / "m4" / name
+    text = f.read_bytes().replace(b"\r\n", b"\n")
+    f.write_bytes(text.replace(b"\n", b"\r\n"))
+    assert bp.stale() == []
+    f.write_bytes(text + b"/* */\n")
+    assert bp.stale() == ["m4/" + name]
+    was, now = bp.manifest()["inputs"], bp.inputs()
+    assert [p for p in now if now[p] != was[p]] == (["module", "looks"] if part == "both" else [part])
+
+
+def test_browsing_changed_setting_is_reported(monkeypatch):
+    """The settings' fields are part of the module's command: a changed delay makes it stale, with no source changed."""
+    bp = browse_prebuilt()
+    import browse_settings
+    monkeypatch.setattr(browse_settings, "DELAYS_MS", (0, 0, 400, 1000, 1500, 2000, 3000, 5000))
+    assert bp.stale() == ["the module's command"]
+
+
+@pytest.mark.slow
+def test_browsing_parts_are_a_fresh_compile():
+    """Every part compiled again == the committed file, its symbols and its inputs (needs zig)."""
+    pytest.importorskip("ziglang")
+    r = subprocess.run([sys.executable, "browse_prebuilt.py", "--check"], cwd=ROOT / "helix-floor/floor",
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_look_a_parts_not_stale():
@@ -310,6 +426,8 @@ def worker_env(mix):
         env.update(toggles["store"])
         for k in re.findall(r'"(\w+)"', re.search(r"var FULL_DROPS = \[(.*?)\];", WORKER, re.S)[1]):
             del env[k]
+    assert "env.METRO_MIX = mixOf(o);" in WORKER
+    env["METRO_MIX"] = mix                       # (the metronome's stage reads the mix's letters)
     return env
 
 
@@ -350,6 +468,8 @@ def test_full_mix_env():
             assert Path(cli["NAM_NAMES"]).samefile(ROOT / NAMES_CSV) and w["NAM_NAMES"] == "/work/names.csv"
         drop = set(CLI_ONLY) | {"NAM_NAMES"}
         assert {k: v for k, v in cli.items() if k not in drop} == {k: v for k, v in w.items() if k not in drop}, mix
+        assert w["METRONOME"] == "1" and w["METRO_MIX"] == mix, mix          # every mix has the metronome
+        assert w["BROWSE"] == "1", mix                                       # and browsing settings
         assert w["NAM_TABLES_SDRAM"] == "1" and "NAM_STORE_DEBUG" not in w and "NAM_AFB" not in w, mix
         if "C" in mix or "F" in mix:
             assert w["NAM_STORE_CMD"] == w["NAM_STORE_EMMC"] == "1", mix
@@ -373,8 +493,8 @@ def test_store_mix_is_the_mix_without_store_plus_the_store():
     for mix in page_mixes():
         if "C" in mix and mix.replace("C", "") in page_mixes():
             off = mix.replace("C", "")
-            assert b.mix_env(mix) == dict(b.mix_env(off), **store), mix
-            assert worker_env(mix) == dict(worker_env(off), **store), mix
+            assert b.mix_env(mix) == dict(b.mix_env(off), METRO_MIX=mix, **store), mix
+            assert worker_env(mix) == dict(worker_env(off), METRO_MIX=mix, **store), mix
             assert not set(store) & set(b.mix_env(off)), mix
 
 
@@ -390,7 +510,8 @@ def test_full_mix_is_the_store_mix():
         for k, v in b.mix_env(mix).items():
             if k in mix_store and k != "NAM_NAMES":
                 assert v == mix_store[k], (mix, k)
-    page_only = {"NAM_KERNEL", "NAM_MAX_BLOCKS", "NAM_DIAG", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_STORE_EMMC"}
+    page_only = {"NAM_KERNEL", "NAM_MAX_BLOCKS", "NAM_DIAG", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_STORE_EMMC",
+                 "METRONOME", "METRO_MIX", "BROWSE"}
     assert ({k: v for k, v in b.mix_env("MNLFI").items() if k not in page_only} == mix_store)
     assert ({k: v for k, v in b.mix_env("MNLF").items() if k not in page_only}
             == {k: v for k, v in mix_store.items() if k != "NAM_IR_FILTER"})
@@ -539,7 +660,7 @@ def test_pmnli_fits(tmp_path):
     if not stock:
         pytest.skip("HX_FLOOR_HXF is not set")
     F = ROOT / "helix-floor/floor"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6", "METRO", "BROWSE"))}
     env.update(PYTHONUTF8="1", NAM_STAGE_DIR=str(tmp_path / "stage"))
     out = tmp_path / "x.hxf"
     r = subprocess.run([sys.executable, str(F / "build_floor2.py"), stock, "--mix", "PMNLCI", "-o", str(out)],
@@ -561,7 +682,7 @@ def test_live_look_fits_with_the_store(tmp_path, mix):
     if not stock:
         pytest.skip("HX_FLOOR_HXF is not set")
     F = ROOT / "helix-floor/floor"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6", "METRO", "BROWSE"))}
     env.update(PYTHONUTF8="1", NAM_STAGE_DIR=str(tmp_path / "stage"))
     out = tmp_path / "x.hxf"
     r = subprocess.run([sys.executable, str(F / "build_floor2.py"), stock, "--mix", mix, "-o", str(out)],
@@ -605,11 +726,11 @@ def test_full_sources_apart():
     base, full = listed(), listed("FULL_SOURCES")
     assert not base & full and full
     LAZY = {("helix-floor/floor/stage_model.py", "fn6a_island"),       # fn6a_model_checks: NAM_FN6A=1 only
-            ("helix-floor/floor/stage_model.py", "fn1_arm_facts"),
             ("helix-floor/floor/stage_kernel.py", "fn6c_tone"),       # fn6c_line: NAM_FN6C=1 only
             ("helix-floor/floor/nam_afb.py", "nam_full_raw"),         # AFB's tables (NAM Full); the feed host
             ("helix-floor/floor/nam_afb.py", "nam_full_floor"),       # (build_host) uses none of them
-            ("helix-floor/floor/nam_afb.py", "fn1_layout")}
+            ("helix-floor/floor/fullnam_guard.py", "fullnam_route"),  # the metronome's stubs use its assembler only
+            ("helix-floor/floor/fn1_arm_facts.py", "fn_profile")}
     lazy = set()
     for p in [p for p in base if p.endswith(".py")]:
         text = (ROOT / p).read_text(encoding="utf-8")
@@ -710,8 +831,8 @@ def test_worker_runs_each_mix():
             names = [Path(a[0]).name for a in b["runs"]]
             assert names == ["hxf.py", "stage_slots2.py", "stage_model.py", "stage_kernel.py", "stage_main.py",
                              "l6ia_verify.py", "stage_dsp_opt.py"] + ["stage_splash.py"] * ("S" in mix) + \
-                ["stage_look.py"] * ("L" in mix) + ["floor_hxf.py"], (mix, names)
-            assert len(steps) == 8 + ("S" in mix) + ("L" in mix)
+                ["stage_look.py"] * ("L" in mix) + ["stage_metro.py", "stage_browse.py", "floor_hxf.py"], (mix, names)
+            assert len(steps) == 10 + ("S" in mix) + ("L" in mix)
         assert env == worker_env(mix), mix
         assert set(b["left"]) <= {"/work/names.csv"}, (mix, b["left"])
     assert sum(m not in short for m in mixes) == 194 - len(short)
@@ -757,15 +878,24 @@ for item in plan:                                    # floor-worker.js build(), 
             nxt = os.path.join(w, f"s{k}.l6ia")
             g["run"]([F + "stage_look.py", "--l6ia", cur, nxt, "--live", live])
             cur = nxt
+        if env["METRONOME"] == "1":                      # (always, in the worker)
+            nxt = os.path.join(w, f"s{k + 1}.l6ia")
+            g["run"]([F + "stage_metro.py", cur, nxt, "--live", live])
+            cur = nxt
+        if env["BROWSE"] == "1":                         # (likewise)
+            nxt = os.path.join(w, f"s{k + 2}.l6ia")
+            g["run"]([F + "stage_browse.py", cur, nxt])
+            cur = nxt
         g["run"]([F + "floor_hxf.py", "pack", cur, out, "--donor", stock])
     res[mix] = hashlib.md5(open(out, "rb").read()).hexdigest()
 print("MD5S " + json.dumps(res))
 '''
 
 
-def browser_builds(tmp_path, mixes, full):
+def browser_builds(tmp_path, mixes, full, metronome="1", browse="1"):
     """Build mixes as the worker does (its DRIVER, one process, capstone None) in a tree holding only the files the
-    browser fetches: SOURCES (+ FULL_SOURCES when full), the boot picture and the names. -> {mix: md5}."""
+    browser fetches: SOURCES (+ FULL_SOURCES when full), the boot picture and the names. metronome "0", browse "0":
+    without the metronome, without browsing settings (no page build). -> {mix: md5}."""
     stock = os.environ.get("HX_FLOOR_HXF")
     if not stock:
         pytest.skip("HX_FLOOR_HXF is not set")
@@ -775,7 +905,7 @@ def browser_builds(tmp_path, mixes, full):
         shutil.copyfile(ROOT / p, tree / p)
     plan = []
     for mix in mixes:
-        env = worker_env(mix)
+        env = dict(worker_env(mix), METRONOME=metronome, BROWSE=browse)
         if "N" in mix:
             env["NAM_NAMES"] = str(ROOT / NAMES_CSV)         # (the worker's /work/names.csv: a copy of it)
         if "F" in mix:
@@ -783,7 +913,7 @@ def browser_builds(tmp_path, mixes, full):
         plan.append(dict(mix=mix, env=env, work=str(tmp_path / f"w_{mix or 'none'}")))
     r = subprocess.run([sys.executable, "-c", _DRIVER_BUILDS, str(tree), stock, json.dumps(plan),
                         str(ROOT / "floor-web/floor-worker.js")], capture_output=True, text=True, timeout=3600,
-                       env={**{k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6"))},
+                       env={**{k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6", "METRO", "BROWSE"))},
                             "PYTHONUTF8": "1"})
     line = [x for x in r.stdout.splitlines() if x.startswith("MD5S ")]
     assert r.returncode == 0 and line, f"{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
@@ -806,15 +936,14 @@ def test_full_reference_mixes(tmp_path, mix):
 @pytest.mark.firmware
 def test_page_store_mix_is_the_lite_release(tmp_path):
     """The page's NAM Full build with the new screens, names, meter and the IR/NAM filter (MNLFI), built as the worker
-    builds it (its environment and its fetched files only: the lite store's modules among them), is the release with Look
-    A byte for byte: the lite release, test_fn_release's LITE_RELEASE_MD5 (that build: build_floor2.STORE_MIX,
-    --full, stage_look.py; the Full-only fallback, NAM_FN_FULL_ONLY, is not a page build), which is also its REFERENCE MD5. Without
-    the filter (MNLF, not on the short list) the page's file is another one: it is not checked here."""
+    builds it (its environment and its fetched files only: the lite store's modules among them) but without the metronome
+    and browsing settings (METRONOME=0, BROWSE=0), is the release with Look A byte for byte: the lite release, test_fn_release's LITE_RELEASE_MD5 (that build: build_floor2.STORE_MIX,
+    --full, stage_look.py; the Full-only fallback, NAM_FN_FULL_ONLY, is not a page build). So those two are all the
+    page's MNLFI adds to that release (test_full_reference_mixes builds it)."""
     pinned = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', (ROOT / "helix-floor/floor/test_fn_release.py").read_text(
         encoding="utf-8"), re.M)[1]
-    ref = dict(reference())
-    assert ref["MNLFI"] == pinned
-    got = browser_builds(tmp_path, ["MNLFI"], full=True)
+    assert dict(reference())["MNLFI"] != pinned
+    got = browser_builds(tmp_path, ["MNLFI"], full=True, metronome="0", browse="0")
     assert got == {"MNLFI": pinned}, (got, pinned)
 
 

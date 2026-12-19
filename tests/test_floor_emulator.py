@@ -55,6 +55,22 @@ HAND_RUN_SCRIPTS = [
     "test_cb_log_live",
 ]
 
+# The metronome's checks: pytest modules, run by hand in helix-floor/floor (python -m pytest -n 16 ...).
+# Those that need the stock firmware (HX_FLOOR_HXF), an MNLFI image without the metronome (METRO_IMAGE_HXF) or the built images
+# (METRO_STAGE_OUT) skip without them, naming what is missing.
+METRONOME_MODULES = [
+    "test_click_sounds", "test_m0_click", "test_m0_click_ctl", "test_metro_bank", "test_metro_boot", "test_metro_core",
+    "test_metro_fs", "test_metro_m4", "test_metro_m4_ctl", "test_metro_mode", "test_stage_metro",
+]
+
+
+# Browsing settings' checks and their rigs: pytest modules, run by hand in helix-floor/floor. They need the
+# stock firmware (HX_FLOOR_HXF); those for a built image take BROWSE_IMAGE_HXF (the rigs) or BROWSE_BOOT_HXF (a page
+# image, test_browse_boot).
+BROWSE_MODULES = ["test_browse_boot", "test_browse_chain", "test_browse_copy", "test_browse_core", "test_browse_draw",
+                  "test_browse_draw_chain", "test_browse_lock", "test_browse_picker", "test_browse_presets",
+                  "test_browse_stock", "test_browse_wheel", "test_stage_browse"]
+
 
 def run(*args, timeout=300):
     return subprocess.run([sys.executable, *args], cwd=FLOOR, capture_output=True, text=True, timeout=timeout)
@@ -109,7 +125,7 @@ def test_floor_scripts_are_classified():
     classified = set(EMULATOR) | {os.path.splitext(script)[0] for script in [
         "test_bg_store.py", "test_picture_store_doc.py", "test_store_input.py"
     ]} | set(HOST_SCRIPTS) | set(PYTEST_MODULES) | set(SLOW_PYTEST_MODULES) | set(FIRMWARE_SCRIPTS) | set(EXTERNAL_INPUTS) | \
-        set(HAND_RUN_SCRIPTS)
+        set(HAND_RUN_SCRIPTS) | set(METRONOME_MODULES) | set(BROWSE_MODULES)
     present = {
         os.path.splitext(name)[0]
         for name in os.listdir(FLOOR)

@@ -6,6 +6,9 @@ look_dial.h (generated; the dial's table and the cards' face go to SDRAM): one q
 the centre, drawn narrower by ASPECT so that it is round on the screen: bits 0..3 the ring's
 coverage, 4..7 the face's, 8..15 the angle from the vertical towards the side (0..64 of 256 a turn); and a quarter sine
 (0..64 of 256 a turn, in 1/16384) for the pointer.
+
+With browsing settings (browse.py, BROWSE=1) a build takes the part with what those need (browsing(), compiled ahead of time
+by browse_prebuilt.py): the drawings and the cards' names' font are the part's own without them, so that needs no font.
 """
 import math
 import os
@@ -158,6 +161,7 @@ def name_face():
 
 ICON_PX, SMALL_PX = 56, 28      # a source's / output's icon on its strip, and the small one in a list setting's box
 SPLIT_W, SPLIT_H = 108, 80      # a split's drawing, in two layers: the card's ink and a blue second one
+ART_SIZES = ([(ICON_PX, ICON_PX)] * 15 + [(SMALL_PX, SMALL_PX)] * 2 + [(SPLIT_W, SPLIT_H)] * 8 + [(32, 16), (14, 9)])
 ICONS = ("none", "multi", "guitar", "aux", "variax", "mags", "mic", "return", "digital", "usb", "path", "outs", "jack",
          "xlr", "send")
 RADII = (2, 3, 6, 7, 8, 10, 17, 21, 23)     # the round corners the strips use
@@ -378,12 +382,58 @@ def corner(r):
             for j in range(r) for i in range(r)]
 
 
-def drawings():
-    images = art_images()
+def prebuilt_tables():
+    """The prebuilt part's own drawings and font, as header() makes them: (runs, their places), (words, centre). Each is
+    found by what it must look like: the drawings' sizes, the font's table of places."""
+    far = open(FAR_BIN, "rb").read()
+    n = len(ART_SIZES)
+
+    def only(found, what):
+        found = list(found)
+        assert len(found) == 1, f"m4/look_panel_far.bin: {len(found)} tables like {what}"
+        return found[0]
+
+    def pixels(a, b):
+        return sum((v >> 4) + 1 for v in far[a:b])
+
+    def places(o):
+        at = struct.unpack_from(f"<{n}H", far, o)
+        return at if at[0] == 0 and all(a < b for a, b in zip(at, at[1:])) else None
+
+    at = only((v for v in map(places, range(0, len(far) - 2 * n, 2)) if v), "the drawings' places")
+    sizes = [w * h for w, h in ART_SIZES]
+    start = only((o for o in range(len(far) - at[-1])
+                  if all(pixels(o + a, o + b) == size for a, b, size in zip(at, at[1:], sizes))), "the drawings")
+    end = start + at[-1]
+    while pixels(start + at[-1], end) < sizes[-1]:
+        end += 1
+    assert pixels(start + at[-1], end) == sizes[-1]
+
+    def font(o):
+        place = 4 + 8 * 95
+        for k in range(95):
+            _, cut, _, rows, to = struct.unpack_from("<4BI", far, o + 4 + 8 * k)
+            if to != place:
+                return None
+            place += 4 * rows * ((cut + 7) // 8)
+        return place if o + place <= len(far) else None
+
+    o, size = only(((o, font(o)) for o in range(0, len(far) - 4 - 8 * 95, 4) if font(o)), "the names' font")
+    top, rows = far[o + 4 + 8 * (ord("H") - 32) + 2:][:2]
+    return (far[start:end], list(at)), (list(struct.unpack_from(f"<{size // 4}I", far, o)), (2 * top + rows - 1) // 2)
+
+
+def art_table():
     data, at = bytearray(), []
-    for im in images:
+    for im, size in zip(art_images(), ART_SIZES, strict=True):
+        assert im.size == size
         at.append(len(data))
         data += runs(im)
+    return data, at
+
+
+def drawings(art):
+    data, at = art
     covers, where = [], {}
     for r in RADII:
         where[r] = len(covers)
@@ -396,8 +446,8 @@ def drawings():
     n = len(ICONS)
     return (table("unsigned char", "art", list(data), "art")
             + table("unsigned short", "art_at", at, "artat")
-            + table("unsigned char", "art_w", [im.size[0] for im in images], "artw")
-            + table("unsigned char", "art_h", [im.size[1] for im in images], "arth")
+            + table("unsigned char", "art_w", [w for w, _ in ART_SIZES], "artw")
+            + table("unsigned char", "art_h", [h for _, h in ART_SIZES], "arth")
             + table("unsigned char", "corner_cover", covers, "corners")
             + table("unsigned short", "corner_at", [where.get(r, 0) for r in range(max(RADII) + 1)], "cornerat")
             + f"#define ICON_PX {ICON_PX}\n#define SMALL_PX {SMALL_PX}\n#define SPLIT_W {SPLIT_W}\n"
@@ -406,8 +456,9 @@ def drawings():
             + "".join(f"#define ICON_{name.upper()} {i}\n" for i, name in enumerate(ICONS)))
 
 
-def header():
-    words, centre = name_face()
+def header(tables=None):
+    """look_dial.h. tables: prebuilt_tables(), instead of drawing them now."""
+    art, (words, centre) = tables or (art_table(), name_face())
     t = [v for row in quadrant() for v in row]
     d = ", ".join(str(v) for v in sines())
     f = ", ".join("{ %d, %d }" % tuple(v) for v in face_rows())
@@ -420,7 +471,7 @@ def header():
             f"static const unsigned short dial_q[{len(t)}] __attribute__((section(\".far.q\"))) = "
             f"{{ {', '.join(map(str, t))} }};\n"
             f"static const short dial_sin[65] = {{ {d} }};\n"
-            + drawings() +
+            + drawings(art) +
             f"#define NAME_CENTRE {centre}\n"
             f"static const unsigned int name_font[{len(words)}] __attribute__((section(\".far.font\"))) = "
             f"{{ {', '.join(map(str, words))} }};\n")
@@ -498,33 +549,51 @@ def elf_symbols(elf, names):
     return out
 
 
-def build(nam=False, tag=None):
-    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; a variant (tag, or nam: "nam") to
-    its own pair, variant_paths(tag))."""
-    tag = tag or ("nam" if nam else None)
-    defines = VARIANTS[tag] if tag else ()
+def compiled(defs=(), tables=None, symbols=(), debug=False):
+    """Compile and link at VA and FAR_VA -> (the code bytes, the SDRAM part's); `symbols`' addresses into LAST_SYMBOLS."""
     with tempfile.TemporaryDirectory() as d:
         ld, elf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf")
         open(ld, "w").write(LD % (VA, FAR_VA))
-        open(os.path.join(d, "look_dial.h"), "w").write(header())
+        open(os.path.join(d, "look_dial.h"), "w").write(header(tables))
         open(os.path.join(d, "look_violet.h"), "w").write(violet_header())
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-Os", "-ffreestanding",
                               "-fno-builtin", "-fno-sanitize=undefined", "-fno-unwind-tables",
-                              "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0", f"-DVA={VA:#x}", "-Wall", "-Werror"] +
-                             [f"-D{d}=1" for d in defines] + (["-g"] if tag else []) + [
+                              "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0", f"-DVA={VA:#x}", "-Wall", "-Werror",
+                              *defs] + (["-g"] if debug else []) + [
                               "-I", d, "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf], check=True, timeout=180, env=env)
         raw = open(elf, "rb").read()
         code, far = parts(raw)
         LAST_SYMBOLS.clear()
-        if tag:
-            LAST_SYMBOLS.update(elf_symbols(raw, (NAM_PLACES if "NAM_RAIL" in defines else ()) +
-                                            (NOTE_PLACES if "FULL_NOTE" in defines else ()) +
-                                            (VIOLET_PLACES if "NAM_VIOLET" in defines else ())))
+        if symbols:
+            LAST_SYMBOLS.update(elf_symbols(raw, symbols))
     code += bytes(-len(code) % 4)
     far += bytes(-len(far) % 4)
     assert 0 < len(far) <= FAR_LIMIT, f"the SDRAM part is {len(far)} bytes"
+    return code, far
+
+
+def browsing_defs():
+    import browse
+    return ["-DBROWSE", f"-DBR_MARKS={browse.MARKS:#x}u"]
+
+
+def browsing():
+    """The two parts with browsing settings' looks (m4/look_panel.c, BROWSE), as compiled() gives them. Writes nothing."""
+    code, far = compiled(browsing_defs(), prebuilt_tables())
+    assert len(code) <= CODE_LIMIT, f"the screen module with browsing settings: {len(code)} bytes, room {CODE_LIMIT}"
+    return code, far
+
+
+def build(nam=False, tag=None):
+    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; a variant (tag, or nam: "nam") to
+    its own pair, variant_paths(tag))."""
+    tag = tag or ("nam" if nam else None)
+    defines = VARIANTS[tag] if tag else ()
+    symbols = ((NAM_PLACES if "NAM_RAIL" in defines else ()) + (NOTE_PLACES if "FULL_NOTE" in defines else ()) +
+               (VIOLET_PLACES if "NAM_VIOLET" in defines else ())) if tag else ()
+    code, far = compiled([f"-D{x}=1" for x in defines], symbols=symbols, debug=bool(tag))
     near_bin, far_bin = variant_paths(tag)[:2] if tag else (BIN, FAR_BIN)
     open(near_bin, "wb").write(code)
     open(far_bin, "wb").write(far)
