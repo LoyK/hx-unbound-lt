@@ -1,10 +1,48 @@
 # Helix LT port: what is retargeted, proven, and still unknown
 
-Branch `lt-port` (local). Static only; nothing here has been flashed to an LT.
+Branch `lt-port` (local), rebased onto upstream `da34c2d` (PR #90 browsing
+settings + PR #86 metronome + PR #85; previously `a30b12d`). Static only;
+nothing here has been flashed to an LT.
 The LT's 3.80.0 image is the Floor's relinked; `NAM_LT=1` (set by
 `build_floor2.py --lt`) selects the LT constants in each module, Floor values
 otherwise. Method per site: exact stock-byte pattern in the LT image plus
 instruction/semantics check, as in `helix-lt-nam/docs/research/HELIX_LT_FIRST_LOOK.md`.
+
+## Rebase onto da34c2d (2026-12-19)
+
+Rebase (not merge) of the 9 lt-port commits onto `da34c2d`; backup branch
+`backup/lt-port-pre-rebase` (`bc1c53c`) kept locally. One commit conflicted:
+the 0x4f LT variant (`unbound_info.py`, `m4/unbound_info.s`), resolved by
+keeping upstream's structure and variants — the `(fn6c, set_)` variant dict,
+`with_set()`/`tail_keys()` and the `UI_SET` reply tail in the .s — and adding
+the LT variant alongside: `_variant(fn6c, set_, lt)` returns the LT module
+(asserting no FN6c/settings form), `table(..., mf=False)` counts
+`tail_keys() - 1` (no `mf` head), and the .s keeps `UI_MF` guards around the
+manifest read/length/send with `UI_SET` blocks independent of them. All other
+commits applied clean (upstream did not touch the retargeted constant blocks,
+`screen_mirror`, or the probe).
+
+PR #90 disposition under `--lt`: everything new is mix-only upstream
+(`METRONOME=1`/`BROWSE=1` in every `--mix`, refused in other builds), and a
+plain build declares no settings, so `stage_main`'s
+`bool(decl) == settings.has_module()` assert holds with the base info variant.
+`--lt` now also refuses `METRONOME`/`BROWSE` explicitly (their Floor sites in
+`stage_metro`/`stage_browse`/`settings` have no LT twins; same precedent as
+the mirror spy variant). The upstream “set” info variants (388/400 B) are
+Floor-only: the LT variant asserts no settings form. Nothing from PR #90 was
+retargeted.
+
+Verification after the rebase: `unbound_info --check` passes all five variants
+(base/fn6c/set/fn6c-set byte-identical to upstream, LT 272 B unchanged);
+Floor-mode `test_unbound_info` (incl. the new “set” test), `test_arm_guards`,
+`test_ir_title`, `test_screen_mirror` PASS; LT-mode guards/ir_title (relay
+cases)/screen_mirror PASS; `tests/test_lt_emmc_probe.py` +
+emmc/manifest/chain subset 55 passed (same as pre-rebase). Rebuilt LT images
+are **byte-identical** to the pre-rebase ones — PR #90 does not touch the
+plain-build path: plain MD5 `0ebf0a26d713028575548c3ce5e16717` (payload
+`d6e9c10e…`), plain+mirror `71cf4b532c92d60fc87cf8189df653fc` (payload
+`12f2eac2…`), KernelCheck/`l6ia_verify`/partition guard/round-trip all OK.
+The Phase 3 device run order below is unchanged.
 
 ## Phase 1: plain NAM A2 Lite + editor command 0x4f (built)
 
