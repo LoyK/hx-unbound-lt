@@ -284,9 +284,10 @@ def place(im, size, below):
     each side. -> address."""
     import fullnam_route as FR
     lo = FR.hole_start()
-    va = (below - 256 - size) & ~7
-    assert va - 256 >= lo, f"version knob: no room in the tables' hole below {below:#x}"
-    assert not any(im.rd(va - 256, below - (va - 256))), f"version knob: {va - 256:#x}..{below:#x} is not zeros"
+    g = int(os.environ.get("VK_GUARD", "256"))         # (trial: the zero margin on each side)
+    va = (below - g - size) & ~7
+    assert va - g >= lo, f"version knob: no room in the tables' hole below {below:#x}"
+    assert not any(im.rd(va - g, below - (va - g))), f"version knob: {va - g:#x}..{below:#x} is not zeros"
     return va
 
 
