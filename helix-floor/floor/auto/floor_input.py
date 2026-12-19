@@ -55,7 +55,7 @@ class Input:
 
     def hold(self, code):
         self.event(KEY, code, PRESS)
-        time.sleep(1.0)
+        self.sleep(1.0)
         self.event(KEY, code, HOLD)
         self.event(KEY, code, RELEASE)
 
@@ -65,6 +65,12 @@ class Input:
             self.event(KNOB, knob, n)
             counts -= n
             time.sleep(0.02)
+
+    def sleep(self, seconds):
+        """Wait with the link kept alive. The Floor drops a session after 4 s without a heartbeat, and heartbeats go
+        out only while the link is polled: a plain time.sleep of 4 s or more loses every later event of the session
+        (its request times out; found 2026-12-19 with two version turns in one `do`)."""
+        self.ctl.ed.st.sleep(seconds)
 
     def close(self):
         self.ctl.close()
@@ -115,7 +121,7 @@ def main():
                 kind, *v = st.split(":")
                 v = [int(x, 0) if kind != "wait" else float(x) for x in v]
                 {"tap": lambda: inp.tap(v[0]), "hold": lambda: inp.hold(v[0]),
-                 "turn": lambda: inp.turn(v[0], v[1]), "wait": lambda: time.sleep(v[0])}[kind]()
+                 "turn": lambda: inp.turn(v[0], v[1]), "wait": lambda: inp.sleep(v[0])}[kind]()
                 time.sleep(0.15)
             if args.shot:
                 time.sleep(0.4)
