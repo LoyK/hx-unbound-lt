@@ -103,7 +103,19 @@ st_common:                          @ r4 the site's k; the thunk's r0-r4, lr on 
     lsrs r2, r4
     lsls r2, r2, #31
     beq 9f
-    mov r0, sp
+    adr r2, st_lrf                  @ st_lrf {mask, lo, hi}: a site with its bit set is logged only when the caller's
+    ldr r3, [r2]                    @ lr is in lo..hi - 1 (counted either way)
+    lsrs r3, r4
+    lsls r3, r3, #31
+    beq 1f
+    ldr r3, [sp, #36]
+    ldr r1, [r2, #4]
+    cmp r3, r1
+    blo 9f
+    ldr r1, [r2, #8]
+    cmp r3, r1
+    bhs 9f
+1:  mov r0, sp
     adr r1, st_offs
     lsls r2, r4, #8
     adds r2, #0x50
@@ -309,4 +321,6 @@ st_rlr:                             @ per followed site: the caller's lr while a
     .space 4 * NRET
 st_rptr:                            @ per followed site: the two pointers saved at entry (0: none)
     .space 8 * NRET
+st_lrf:                             @ {mask, lo, hi}: the sites logged only when called from lo..hi - 1
+    .space 12
 cb_end:

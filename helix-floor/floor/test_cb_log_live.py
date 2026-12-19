@@ -206,6 +206,82 @@ class TestCbLog(unittest.TestCase):
         cb.off(p, u.read, u)
         self.assertEqual(cb.state(p, u.read)[0], "clean")
 
+    def test_caller_filter(self):
+        """--lr: a site in st_lrf's mask is logged only when its caller's lr is in lo..hi - 1, counted always; `log`
+        changes the range while on."""
+        site = 0x28125F90
+        keep = dict(cb.SETS)
+        cb.SETS["T"] = (site,)
+        try:
+            p = cb.Plan(IMAGE, "T")
+        finally:
+            cb.SETS.clear()
+            cb.SETS.update(keep)
+        m = Machine(p)
+        m.leaf(0x28116818)
+        u = Unit(m)
+        ok, ss, lines = cb.reads(p, u.read)
+        self.assertTrue(ok, lines)
+        out = cb.on(p, u.read, u, ss, ("store",), (site,), {site: 1}, None, ((site,), 0x2807C000, 0x280C0000))
+        self.assertNotIn("STOP", "\n".join(out))
+        m.call(site, 0x20003000, 0x20002000, 0, 0)                    # lr RET | 1: outside
+        self.assertEqual(cb.decode(p, u.read)[1], [])
+        self.assertEqual(cb.counts(p, u.read)[2][0], 1, "counted")
+        cb.relog(p, u.read, u, (site,), {site: 1}, None, ((site,), RET, RET + 2))
+        m.call(site, 0x20003000, 0x20002000, 0, 0)
+        out = cb.decode(p, u.read)[1]
+        self.assertEqual([r[0] for r in out], ["store", "dump"])
+        self.assertEqual(out[0][4], RET | 1)
+        cb.relog(p, u.read, u, (site,), {site: 1}, None, ((site,), RET + 2, RET + 0x100))
+        cb.clear(p, u.read, u)
+        m.call(site, 0x20003000, 0x20002000, 0, 0)                    # RET | 1 < lo: outside
+        self.assertEqual(cb.decode(p, u.read)[1], [])
+        cb.relog(p, u.read, u, (site,), {site: 1}, None, None)           # no filter: every call
+        m.call(site, 0x20003000, 0x20002000, 0, 0)
+        self.assertEqual([r[0] for r in cb.decode(p, u.read)[1]], ["store", "dump"])
+        cb.off(p, u.read, u)
+        self.assertEqual(cb.state(p, u.read)[0], "clean")
+
+    def test_set_f(self):
+        """Set F's sites are all hookable (none dropped); its dumps, returns and caller filter fit the module."""
+        p = cb.Plan(IMAGE, "F")
+        self.assertEqual(p.sites, list(cb.SETS["F"]))
+        self.assertEqual(p.dropped, [])
+        for a in cb.RETS["F"]:
+            self.assertLess(p.sites.index(a), cb.NRET)
+        sites, lo, hi = cb.LRS["F"]
+        c = p.module([0] * cb.NSLOT, p.sites, cb.DUMPS["F"], cb.RETS["F"], cb.LRS["F"])
+        self.assertEqual(struct.unpack_from("<3I", c, p.syms["st_lrf"]), (1 << p.sites.index(0x280EA068), lo, hi))
+        self.assertEqual(c[p.syms["st_ret"]], 0x02, "0x280a8c14: 96 B at r1 at return")
+
+    def test_version_knob_module_left(self):
+        """A version knob trial module (LEFT_VK) left in the range is accepted while the version knob's six hook words
+        are the image's, refused while one points elsewhere; `on` writes over it."""
+        import version_knob_live as vkl
+        vp = vkl.Plan(IMAGE)
+        if self.plan.hxf_md5 != "a73c417efb5be91f17b1202bc629294f":
+            self.skipTest("LEFT_VK holds the hashes for the v6 image")
+        mods = [vp.module]
+        old = os.path.join(MODULES, "vk-02facda.bin")
+        if os.path.isfile(old):
+            mods.append(open(old, "rb").read())
+        for mod in mods:
+            m = Machine(self.plan)
+            u = Unit(m)
+            u.write_bulk(cb.TBASE, mod)
+            ok, ss, lines = cb.reads(self.plan, u.read)
+            self.assertTrue(ok, lines)
+            self.assertIn("version knob v7", "\n".join(lines))
+            self.assertIn("ok  version knob hook words", "\n".join(lines))
+            h = cb.V6_HOOKS[0]
+            m.u.mem_write(h, struct.pack("<I", cb.TBASE | 1))
+            ok, _, lines = cb.reads(self.plan, u.read)
+            self.assertFalse(ok, lines)
+            self.assertIn(f"BAD version knob hook words: not the image's at {h:#x}", "\n".join(lines))
+            m.u.mem_write(h, self.plan.im.rd(h, 4))
+            self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss, ("notify", "store"))))
+            cb.off(self.plan, u.read, u)
+
     def test_scan_and_save_read_only(self):
         """scan finds floats (within 2e-6) anywhere in its range; save copies bytes; neither writes."""
         import tempfile

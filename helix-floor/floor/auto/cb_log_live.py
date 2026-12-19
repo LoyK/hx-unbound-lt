@@ -6,12 +6,14 @@ opens no connection and prints its reads and writes.
 
   cb_log_live.py plan  IMAGE.hxf [--set A|B] [--hooks notify,store] [--log SITE,...|set|all]
   cb_log_live.py state IMAGE.hxf --go     the reads only: the engine, its ten callback words, the store sites, the range
-  cb_log_live.py on    IMAGE.hxf --go [--set A|B|C|D|E] [--hooks notify,store] [--log SITE,...|set|all]
+  cb_log_live.py on    IMAGE.hxf --go [--set A|B|C|D|E|F] [--hooks notify,store] [--log SITE,...|set|all]
                                           [--dump SITE:rN[+rM],...|set] [--ret SITE:rN+rM,...|set]
+                                          [--lr SITE[+SITE]:LO-HI|set|none] (those sites logged only when called
+                                          from LO..HI - 1; counted always)
                                           the reads, then the module (bulk) and the chosen groups' words, one at a time,
                                           each read back (default --hooks notify; --log: the store sites whose calls are
                                           logged, all of them are counted; set: the set's less HOT; default none)
-  cb_log_live.py log   IMAGE.hxf --go --set X --log ... [--dump ...]
+  cb_log_live.py log   IMAGE.hxf --go --set X --log ... [--dump ...] [--ret ...] [--lr ...]
                                           while on: change which sites are logged / dumped (no new `on`)
   cb_log_live.py peek  IMAGE.hxf ADDR LEN --go   read only: LEN bytes at ADDR (SDRAM), as words
   cb_log_live.py scan  IMAGE.hxf V1,V2,... [FROM TO] --go   read only: the words holding those floats (all SDRAM)
@@ -19,7 +21,7 @@ opens no connection and prints its reads and writes.
   cb_log_live.py clear IMAGE.hxf --go     the ring's count and every call count to 0 (the next action's alone)
   cb_log_live.py trace IMAGE.hxf --go     read the counts and the ring and decode them
   cb_log_live.py off   IMAGE.hxf --go     every word this trial moved back, the other way round
---set A|B|C|D|E: which 32 store sites (SETS; default A). --dump: also log the 48 B a logged site's rN points at. state, clear, trace and off work whichever set is on.
+--set A|B|C|D|E|F: which 32 store sites (SETS; default A). --dump: also log the 48 B a logged site's rN points at. state, clear, trace and off work whichever set is on.
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). The notifiers' code
 (0x2813b488..0x2813bf30) must be the stock's (NOTIFY_SHA256), and each store site's first word the image's.
@@ -62,7 +64,7 @@ sys.path.insert(0, FLOOR)
 SRC = os.path.join(FLOOR, "m4", "cb_log.s")
 SYMBOLS = ("cb_thunks", "st_thunks", "cb_common", "st_common", "cb_orig", "cb_mask", "cb_calls", "cb_skipped", "cb_skip",
            "st_mask", "st_calls", "st_entry", "cb_offs", "st_offs", "dump_offs", "st_dump", "st_ret", "ret_offs", "res_offs", "st_rlr", "st_rptr", "ret_thunks",
-           "cb_end")
+           "st_lrf", "cb_end")
 TBASE, TEND = 0x28064000, 0x28065000
 RING, N, MAGIC = 0x800, 127, 0x474C4243
 ENGINE_PTR = 0x284E5758
@@ -155,15 +157,30 @@ SETS = {
     # 0x2814a664 (r2 / r3 the same two structures), followed to their return: what the query writes into info.
     # 0x2813ec30, the snapshot recall's store (record 0x282c0810 seen in the first recording), r1 / r2 dumped and followed.
     "E": (0x2814A834, 0x2814A664, 0x2813EC30),
+    # F (sixth recording): a footswitch's Type (Latching / Momentary). 0x280a8c10(model, row) sends a row (its first
+    # four bytes branch: hooked after its null check, at 0x280a8c14, r1 the row, followed to its return for the 72 B
+    # row); 0x28138578 the engine call it makes for a block parameter's row (r3 -> slot, +0x38, +0x3c, +0x40 copied
+    # from the row); 0x2807e770 the assign screen's knob routine for controllers 4..0x12 (it flips row +0x40 and calls
+    # 0x280a8c10); 0x280ea058 the UI queue's post (its first word loads pc-relative: hooked at 0x280ea068, r0 the
+    # code, r1 the 64 B message; logged only from LRF's callers); 0x280d2204 the UI's case that writes a footswitch's
+    # type byte (fs + msg[8] + 0x2b = msg[0x10]; reached by a branch: r0-r3 only, its count and place in the ring);
+    # 0x280be96c / 0x280bc85c the footswitch slot's registration.
+    "F": (0x280A8C14, 0x28138578, 0x2807E770, 0x280EA068, 0x280D2204, 0x280BE96C, 0x280BC85C),
 }
 # `--dump set`: per set, the sites whose argument register points at a record (site: register 0..3); 48 B logged.
 DUMPS = {"A": {}, "B": {},
          "C": {0x28148088: 2, 0x2813AD64: 2, 0x2814B360: 2, 0x2814B238: 2, 0x28122A48: 2, 0x28143C40: 2,
                0x2813EC30: 2},
          "D": {0x2814B360: 2, 0x28122A48: 2},
-         "E": {0x2814A834: (2, 3), 0x2814A664: (2, 3), 0x2813EC30: (1, 2)}}
+         "E": {0x2814A834: (2, 3), 0x2814A664: (2, 3), 0x2813EC30: (1, 2)},
+         "F": {0x280A8C14: 1, 0x28138578: 3, 0x2807E770: 0, 0x280EA068: 1}}
 # `--ret set`: per set, the sites followed to their return (site: (register of the 96 B dump, of the 48 B dump)).
-RETS = {"E": {0x2814A834: (2, 3), 0x2814A664: (2, 3), 0x2813EC30: (1, 2)}}
+RETS = {"E": {0x2814A834: (2, 3), 0x2814A664: (2, 3), 0x2813EC30: (1, 2)},
+        "F": {0x280A8C14: (1,), 0x28138578: (3,)}}
+# `--lr set`: per set, the sites logged only when the caller's lr is in lo..hi - 1 (one range for all): the UI queue's
+# post is called all the time; F keeps the assign screen (0x2807c000..), 0x280a8c10's post and the footswitch code
+# (..0x280c0000). `log --lr SITE[+SITE]:LO-HI` changes it while on; `--lr none` logs every call.
+LRS = {"F": ((0x280EA068,), 0x2807C000, 0x280C0000)}
 # `--log set`: the set's sites less those called hundreds of times an action (counted only).
 HOT = (0x28109CE8, 0x2811D4EC, 0x2811D630, 0x2811DC08, 0x2811EE40, 0x2811FCCC, 0x281245C8)
 # The installed version knob v6's hooks (each word and the ldr.w pc,[pc] before it): no site within 8 bytes of one.
@@ -224,6 +241,8 @@ def check_layout(code, syms):
     assert tuple(code[s["res_offs"]:s["res_offs"] + len(RES_OFFS)]) == RES_OFFS
     assert code[s["st_ret"]:s["st_ret"] + NRET] == bytes(NRET) and code[s["st_rlr"]:s["st_rlr"] + 12 * NRET] == bytes(12 * NRET)
     assert s["ret_thunks"] < s["cb_orig"]
+    assert s["st_lrf"] == s["st_rptr"] + 8 * NRET and code[s["st_lrf"]:s["st_lrf"] + 12] == bytes(12)
+    assert s["cb_end"] == s["st_lrf"] + 12
     assert struct.unpack_from(f"<{NSKIP}H", code, s["cb_skip"]) == SKIP + (0xFFFF,) * (NSKIP - len(SKIP))
     assert len(code) == s["cb_end"] <= RING and RING + 16 + 16 * N <= TEND - TBASE
     for k in range(NSLOT):                      # push {r0-r4, lr}; movs r4, #k; b.n cb_common; nop
@@ -316,11 +335,15 @@ class Plan:
             return False
         return all(a + 4 <= h - 4 - 8 or a >= h + 4 + 8 for h in V6_HOOKS)
 
-    def module(self, origs, log=(), dump=None, ret=None):
+    def module(self, origs, log=(), dump=None, ret=None, lr=None):
         """dump: {site: register or (register, register)} (logged sites only): the 48 B each points at, at entry.
         ret: {site: (register, register)} (logged sites 0..NRET-1): at return, 96 B at the first's entry value, 48 B at
-        the second's, and r0-r2."""
+        the second's, and r0-r2. lr: (sites, lo, hi): those logged only when called from lo..hi - 1."""
         c = bytearray(self.code)
+        if lr:
+            sites, lo, hi = lr
+            assert lo < hi and all(a in self.sites for a in sites), lr
+            struct.pack_into("<3I", c, self.syms["st_lrf"], sum(1 << self.sites.index(a) for a in sites), lo, hi)
         struct.pack_into(f"<{NSLOT}I", c, self.syms["cb_orig"], *origs)
         struct.pack_into("<I", c, self.syms["st_mask"], sum(1 << self.sites.index(a) for a in log))
         for a, b in (dump or {}).items():
@@ -331,7 +354,7 @@ class Plan:
             c[self.syms["st_ret"] + self.sites.index(a)] = regs(b)
         return bytes(c)
 
-    def print(self, hooks=("notify",), log=(), dump=None, ret=None):
+    def print(self, hooks=("notify",), log=(), dump=None, ret=None, lr=None):
         print(f"image md5 {self.hxf_md5}; the notifiers' code is the stock's; module {len(self.code)} B at {TBASE:#x}, "
               f"ring {TBASE + RING:#x} ({N} records); set {self.set}: {len(self.sites)} store sites"
               + (f" (left out: {' '.join(hex(a) for a in self.dropped)})" if self.dropped else ""))
@@ -344,7 +367,8 @@ class Plan:
         print(f"WRITES (floor_poke), each read back; hooks {','.join(hooks)}; store sites logged: "
               f"{' '.join(hex(a) for a in log) or 'none (counted only)'}" +
               (f"; dumps (48 B at): {' '.join(f'{a:#x}:{rn(r)}' for a, r in dump.items())}" if dump else "") +
-              (f"; followed to return: {' '.join(f'{a:#x}:{rn(r)}' for a, r in ret.items())}" if ret else ""))
+              (f"; followed to return: {' '.join(f'{a:#x}:{rn(r)}' for a, r in ret.items())}" if ret else "") +
+              (f"; logged only from {lr[1]:#x}..{lr[2]:#x}: {' '.join(hex(a) for a in lr[0])}" if lr else ""))
         print(f"  {TBASE:#010x} module {len(self.code)} B (bulk; cb_orig = the callback words as read), the ring's header 0")
         if "notify" in hooks:
             for k in range(NSLOT):
@@ -420,6 +444,10 @@ def reads(plan, rd):
     ok &= good
     lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" +
                  (f" ({left}, left)" if left else "" if good else " (another module: a restart)"))
+    if left and vk_left(got):
+        good, line = vk_hooks_image(plan, rd)
+        ok &= good
+        lines.append(line)
     return ok, ss, lines
 
 
@@ -434,6 +462,29 @@ LEFT = (("cb_log 025876f", 0xE8, "725820440098b9f6937ca50e1fcef7b193ed9fb4c60b2e
         ("cb_log dd37c41 set B (v6 image)", 0x484, "8cf6495fb6096cf7f02af7ec825dabb240b47fbaed752b91e3e6263f6553c675"),
         ("cb_log dd37c41 set C (v6 image)", 0x484, "914fcffac409be6417324debf2593ec35d5b58cf49d4d08e454a85a6f3a6d816"),
         ("cb_log dd37c41 set D (v6 image)", 0x484, "41ad34af41b2a1bf9201de471562a555e962410eeacad061df37133c842ee2a5"))
+# A version knob trial module left at TBASE (version_knob_live `off` leaves it): accepted only while the version knob's
+# six hook words (V6_HOOKS) are the image's, so nothing runs it. (what, its fixed part's length (to vk_bound), sha256 of
+# that part as version_knob_live built it for the v6 image, md5 a73c417e...)
+LEFT_VK = (("version knob v7 trial (02facda, vk_emask 0x6)", 3648,
+            "9b3ddfeae9079c7bd59a754b5459669f0b0cf0703d6e8de057dd28cbe36c926a"),
+           ("version knob v7.1 trial (514e400, vk_emask 0x6)", 3660,
+            "e430a7de9a36a64f73cf3f360fc78f50c8bcc608807c2870d2eb43d6e8f64bdf"))
+
+
+def vk_left(got):
+    """-> the LEFT_VK entry whose module `got` (the range's bytes) holds, or None."""
+    for what, fixed, sha in LEFT_VK:
+        if hashlib.sha256(got[:fixed]).hexdigest() == sha:
+            return what
+    return None
+
+
+def vk_hooks_image(plan, rd):
+    """-> (ok, line): the version knob's six hook words read as the image's (no hook points at a module left)."""
+    bad = [h for h in V6_HOOKS if rd(h, 4) != plan.im.rd(h, 4)]
+    return not bad, (f"{'ok ' if not bad else 'BAD'} version knob hook words: " +
+                     ("the image's" if not bad else "not the image's at " + " ".join(f"{h:#x}" for h in bad) +
+                      " (`version_knob_live.py off` first)"))
 
 
 def left_by(plan, got):
@@ -445,12 +496,13 @@ def left_by(plan, got):
     for what, fixed, sha in LEFT:
         if hashlib.sha256(got[:fixed]).hexdigest() == sha:
             return f"the {what} module"
-    return None
+    vk = vk_left(got)
+    return f"the {vk} module" if vk else None
 
 
-def on(plan, rd, poke, ss, hooks=("notify",), log=(), dump=None, ret=None):
+def on(plan, rd, poke, ss, hooks=("notify",), log=(), dump=None, ret=None, lr=None):
     """ss: the callback words as `reads` found them (clean). The module, then the chosen groups' words."""
-    mod = plan.module([w for _, _, w, _ in ss], log, dump, ret)
+    mod = plan.module([w for _, _, w, _ in ss], log, dump, ret, lr)
     poke.write_bulk(TBASE, mod)
     poke.write_bulk(TBASE + RING, bytes(16))
     if rd(TBASE, len(mod)) != mod or rd(TBASE + RING, 16) != bytes(16):
@@ -511,21 +563,23 @@ def off(plan, rd, poke):
     return out
 
 
-def relog(plan, rd, poke, log=(), dump=None, ret=None):
-    """Which sites are logged (st_mask) and dumped (st_dump), changed on the unit while the trial is on: one aligned
-    word, then the 32 dump bytes 16 at a time, each read back. Only this set's module."""
+def relog(plan, rd, poke, log=(), dump=None, ret=None, lr=None):
+    """Which sites are logged (st_mask), dumped (st_dump) and filtered by caller (st_lrf), changed on the unit while
+    the trial is on: the filter first, then one aligned word, then the 32 dump bytes 16 at a time, each read back. Only
+    this set's module."""
     got = rd(TBASE, len(plan.code))
     if set_on_unit(plan, got) != plan.set:
         return [f"no set {plan.set} module at the trial's range (--set as for `on`): nothing written"]
-    mod = plan.module(struct.unpack_from(f"<{NSLOT}I", got, plan.syms["cb_orig"]), log, dump, ret)
+    mod = plan.module(struct.unpack_from(f"<{NSLOT}I", got, plan.syms["cb_orig"]), log, dump, ret, lr)
     out = []
-    for o, n in ((plan.syms["st_mask"], 4), (plan.syms["st_dump"], 16), (plan.syms["st_dump"] + 16, 16),
-                 (plan.syms["st_ret"], NRET)):
+    for o, n in ((plan.syms["st_lrf"], 12), (plan.syms["st_mask"], 4), (plan.syms["st_dump"], 16),
+                 (plan.syms["st_dump"] + 16, 16), (plan.syms["st_ret"], NRET)):
         poke.patch_atomic(TBASE + o, mod[o:o + n])
         if rd(TBASE + o, n) != mod[o:o + n]:
             return out + [f"STOP: {TBASE + o:#x} reads {rd(TBASE + o, n).hex()}"]
     return out + [f"logged now: {' '.join(hex(a) for a in log) or 'none'}; dumps: "
-                  f"{' '.join(f'{a:#x}:r{r}' for a, r in (dump or {}).items()) or 'none'}"]
+                  f"{' '.join(f'{a:#x}:{rn(r)}' for a, r in (dump or {}).items()) or 'none'}; caller filter: " +
+                  (f"{' '.join(hex(a) for a in lr[0])} from {lr[1]:#x}..{lr[2]:#x}" if lr else "none")]
 
 
 def peek(rd, at, n):
@@ -658,19 +712,31 @@ def options(a):
         assert set_ in SETS, f"--set: one of {' '.join(SETS)}"
     dump = a[a.index("--dump") + 1] if "--dump" in a else ""
     ret = a[a.index("--ret") + 1] if "--ret" in a else ""
-    return hooks, log, set_, dump, ret
+    lr = a[a.index("--lr") + 1] if "--lr" in a else ""
+    return hooks, log, set_, dump, ret, lr
+
+
+def parse_lr(v, set_):
+    """--lr set | none | SITE[+SITE]:LO-HI -> (sites, lo, hi) or None."""
+    if not v or v == "none":
+        return None
+    if v == "set":
+        return LRS.get(set_)
+    s, r = v.split(":")
+    lo, hi = (int(x, 16) for x in r.split("-"))
+    return tuple(int(x, 16) for x in s.split("+")), lo, hi
 
 
 def main():
     a = sys.argv[1:]
     go = "--go" in a
-    hooks, log, set_, dump, ret = options(a)
+    hooks, log, set_, dump, ret, lr = options(a)
     pos = []
     skip = False
     for x in a:
         if skip:
             skip = False
-        elif x in ("--hooks", "--log", "--set", "--dump", "--ret"):
+        elif x in ("--hooks", "--log", "--set", "--dump", "--ret", "--lr"):
             skip = True
         elif x != "--go":
             pos.append(x)
@@ -698,7 +764,10 @@ def main():
     for name, d in (("--dump", dump), ("--ret", ret)):
         if not set(d) <= set(log):
             sys.exit(f"{name}: not logged: {' '.join(hex(a) for a in set(d) - set(log))}")
-    plan.print(hooks, log, dump, ret)
+    lr = parse_lr(lr, set_)
+    if lr and not set(lr[0]) <= set(plan.sites):
+        sys.exit(f"--lr: not store sites: {' '.join(hex(a) for a in set(lr[0]) - set(plan.sites))}")
+    plan.print(hooks, log, dump, ret, lr)
     if cmd == "plan" or not go:
         print(f"\ndry run: nothing connected, nothing written (`{cmd}` needs --go)")
         return
@@ -724,7 +793,7 @@ def main():
             elif cmd == "peek":
                 print("\n".join(peek(pk.read, int(pos[2], 16), int(pos[3], 0))))
             elif cmd == "log":
-                print("\n".join(relog(plan, pk.read, poke, log, dump, ret)))
+                print("\n".join(relog(plan, pk.read, poke, log, dump, ret, lr)))
             else:
                 ok, ss, lines = reads(plan, pk.read)
                 print("\n".join(lines))
@@ -732,7 +801,7 @@ def main():
                     if not ok:
                         sys.exit("the unit is not clean: nothing written")
                     poke.enable_bulk()
-                    print("\n".join(on(plan, pk.read, poke, ss, hooks, log, dump, ret)))
+                    print("\n".join(on(plan, pk.read, poke, ss, hooks, log, dump, ret, lr)))
         finally:
             pk.close()
 
