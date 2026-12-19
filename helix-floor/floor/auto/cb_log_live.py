@@ -6,7 +6,7 @@ opens no connection and prints its reads and writes.
 
   cb_log_live.py plan  IMAGE.hxf [--set A|B] [--hooks notify,store] [--log SITE,...|set|all]
   cb_log_live.py state IMAGE.hxf --go     the reads only: the engine, its ten callback words, the store sites, the range
-  cb_log_live.py on    IMAGE.hxf --go [--set A|B|C] [--hooks notify,store] [--log SITE,...|set|all]
+  cb_log_live.py on    IMAGE.hxf --go [--set A|B|C|D|E] [--hooks notify,store] [--log SITE,...|set|all]
                                           [--dump SITE:rN[+rM],...|set] [--ret SITE:rN+rM,...|set]
                                           the reads, then the module (bulk) and the chosen groups' words, one at a time,
                                           each read back (default --hooks notify; --log: the store sites whose calls are
