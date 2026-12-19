@@ -105,7 +105,63 @@ class TestCbLog(unittest.TestCase):
         self.assertLessEqual(len(self.plan.code), cb.RING)
         self.assertEqual(self.plan.range, self.plan.im.rd(cb.TBASE, cb.TEND - cb.TBASE))
         self.assertIn(0x28120EA4, self.plan.sites)
-        self.assertEqual(self.plan.dropped, [0x28125EA8], "push; clz.w: not four bytes of whole instructions")
+        stock = T.segs()[0]
+        for name, (sites, _) in self.plan.codes.items():
+            self.assertEqual(self.plan.drops[name], [], name)
+            self.assertEqual(len(sites), cb.NSITE, name)
+            for a in sites:
+                self.assertEqual(self.plan.im.rd(a - 8, 16), stock.rd(a - 8, 16), f"{a:#x}: the stock's bytes around it")
+                self.assertTrue(all(a + 4 <= h - 12 or a >= h + 12 for h in cb.V6_HOOKS), f"{a:#x} near a v6 hook")
+
+    def test_hooked_words_are_refused(self):
+        """An image module's hook (0x28139ac0, 0x28148ccc, 0x28150be8 carry one) or the version knob's six, their
+        ldr.w pc words and the words beside them are no sites."""
+        for a in (0x28139AC0, 0x28139C4C, 0x28147DC8, 0x28148CCC, 0x28150BE8, 0x28125EA8):
+            self.assertFalse(self.plan.hookable(a), hex(a))
+        for h in cb.V6_HOOKS:
+            for a in range(h - 12, h + 12, 4):
+                self.assertFalse(self.plan.hookable(a), f"{a:#x} beside {h:#x}")
+
+    def test_the_first_recordings_module_is_known(self):
+        """cb52793's module as built for this image (the same cb_log.s, its 31 sites) hashes to its LEFT entry."""
+        if self.plan.hxf_md5 != "a73c417efb5be91f17b1202bc629294f":
+            self.skipTest("LEFT holds the hash for the v6 image")
+        im, c = self.plan.im, bytearray(cb.assemble()[0])
+        st = self.plan.syms["st_thunks"]
+        old = [a for a in cb.OLD_SITES if cb.replayable(a, im.rd(a, 4))]
+        self.assertEqual(len(old), 31)
+        for k, a in enumerate(old):
+            c[st + cb.ST_SIZE * k + 12:st + cb.ST_SIZE * k + 16] = im.rd(a, 4)
+            struct.pack_into("<I", c, st + cb.ST_SIZE * k + 20, (a + 4) | 1)
+        fixed = self.plan.fixed
+        self.assertEqual(cb.LEFT[1][1:], (fixed, __import__("hashlib").sha256(bytes(c[:fixed])).hexdigest()))
+        m = Machine(self.plan)
+        u = Unit(m)
+        u.write_bulk(cb.TBASE, bytes(c) + bytes(cb.RING - len(c)) + b"CBLG")
+        ok, ss, lines = cb.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        self.assertIn("cb52793", "\n".join(lines))
+        self.assertNotIn("STOP", "\n".join(cb.on(self.plan, u.read, u, ss, ("notify", "store"))))
+
+    def test_set_b_on_then_off_and_state_with_set_a(self):
+        """state, clear, trace and off work whichever set is on; `on` with the other set refuses while one is on and
+        may write over the other's module once it is off."""
+        b = cb.Plan(IMAGE, "B")
+        self.assertEqual(self.plan.watch, b.watch)
+        m = Machine(b)
+        u = Unit(m)
+        ok, ss, lines = cb.reads(b, u.read)
+        self.assertTrue(ok, lines)
+        self.assertNotIn("STOP", "\n".join(cb.on(b, u.read, u, ss, ("notify", "store"), (0x2813D720,))))
+        self.assertEqual(cb.state(self.plan, u.read)[0], "on")
+        self.assertFalse(cb.reads(self.plan, u.read)[0], "set A while B is on: refused")
+        self.assertIn("ring and counts 0", cb.clear(self.plan, u.read, u)[0])
+        cb.off(self.plan, u.read, u)
+        self.assertEqual(cb.state(b, u.read)[0], "clean")
+        self.assertTrue(all(u.read(a, 4) == b.site_image[a] for a in b.watch))
+        ok, ss, lines = cb.reads(self.plan, u.read)
+        self.assertTrue(ok, lines)
+        self.assertIn("set B module, left", "\n".join(lines))
 
     def test_a_value_change_logged_and_passed_on(self):
         base = Machine(self.plan)
@@ -206,7 +262,8 @@ class TestCbLog(unittest.TestCase):
         u.log.clear()
         cb.off(self.plan, u.read, u)
         patched = [a for kd, a, *_ in u.log if kd == "patch"]
-        self.assertEqual(patched, list(reversed(self.plan.sites)) + [ENGINE + cb.SLOT0 + 4 * k for k in range(8, -1, -1)])
+        self.assertEqual(patched, sorted(self.plan.sites, reverse=True) +
+                         [ENGINE + cb.SLOT0 + 4 * k for k in range(8, -1, -1)])
         self.assertEqual([u.read(ENGINE + cb.SLOT0 + 4 * k, 4) for k in range(9)], before)
         self.assertTrue(all(u.read(a, 4) == self.plan.site_image[a] for a in self.plan.sites))
         self.assertEqual(cb.state(self.plan, u.read)[0], "clean")
@@ -243,7 +300,8 @@ class TestCbLog(unittest.TestCase):
                  lambda m: m.u.mem_write(cb.ENGINE_PTR, b"\x02\0\0\0"),               # no engine
                  lambda m: m.u.mem_write(ENGINE + cb.SLOT0, struct.pack("<I", cb.TBASE + 0x21)),  # into the range
                  lambda m: m.u.mem_write(ENGINE + cb.SLOT0 + 4, struct.pack("<I", 0x20000300)),   # even
-                 lambda m: m.u.mem_write(0x28120EA4, b"\x01\x02\x03\x04"))            # a store site not the image's
+                 lambda m: m.u.mem_write(0x28120EA4, b"\x01\x02\x03\x04"),            # a store site not the image's
+                 lambda m: m.u.mem_write(0x28118168, b"\x01\x02\x03\x04"))            # nor one of the first list's
         for k, s in enumerate(spoil):
             m = Machine(self.plan)
             s(m)
@@ -274,6 +332,12 @@ class TestCbLog(unittest.TestCase):
             cb.main()
         self.assertIn("dry run: nothing connected", out.getvalue())
         self.assertIn("store sites logged: 0x28120ea4", out.getvalue())
+        out = io.StringIO()
+        sys.argv = ["cb_log_live.py", "on", IMAGE, "--set", "B", "--hooks", "notify,store", "--log", "set"]
+        with contextlib.redirect_stdout(out):
+            cb.main()
+        self.assertIn("set B: 32 store sites", out.getvalue())
+        self.assertNotIn("0x2811d4ec", out.getvalue().split("store sites logged:")[1].split("\n")[0], "HOT: counted only")
         self.assertNotIn("floor_poke", sys.modules)
 
 
