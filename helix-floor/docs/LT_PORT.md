@@ -1,8 +1,8 @@
 # Helix LT port: what is retargeted, proven, and still unknown
 
-Branch `lt-port` (local), rebased onto upstream `da34c2d` (PR #90 browsing
-settings + PR #86 metronome + PR #85; previously `a30b12d`). Static only;
-nothing here has been flashed to an LT.
+Branch `lt-port` (local), rebased onto upstream `a38704a` (PR #94 NAM features
+on by default, on PR #93's version knob/amp list; previously `da34c2d`).
+Static only; nothing here has been flashed to an LT.
 The LT's 3.80.0 image is the Floor's relinked; `NAM_LT=1` (set by
 `build_floor2.py --lt`) selects the LT constants in each module, Floor values
 otherwise. Method per site: exact stock-byte pattern in the LT image plus
@@ -43,6 +43,27 @@ plain-build path: plain MD5 `0ebf0a26d713028575548c3ce5e16717` (payload
 `d6e9c10e…`), plain+mirror `71cf4b532c92d60fc87cf8189df653fc` (payload
 `12f2eac2…`), KernelCheck/`l6ia_verify`/partition guard/round-trip all OK.
 The Phase 3 device run order below is unchanged.
+
+## Rebase onto a38704a (2026-12-20)
+
+Clean rebase (no conflicts; backup `backup/lt-port-pre-a38704a` kept).
+PR #93 adds the version knob, the NAM amp list, “Used by NAM Full”, NAM
+violet and Look A's NAM rail/tabs — all env-gated (`NAM_VERSION_KNOB`,
+`NAM_AMP_LIST`, `NAM_FULL_NOTE`, `NAM_VIOLET`, default off outside their
+builds). PR #94 turns them on in every upstream mix with F+L
+(`nam_features`), and refuses any of them elsewhere. The plain LT build
+is untouched: no `--mix`, nothing set, `stage_main`'s only change is
+importing `version_knob_settings` (declarations, ENABLED off), and the
+settings assert still holds. The NAM features' Floor sites
+(`amp_list.py`, `version_knob.py`, `full_note.py`, Look A's NAM parts)
+have no LT twins, so `--lt` refuses `NAM_AMP_LIST`, `NAM_FULL_NOTE`,
+`NAM_VIOLET`, `NAM_VERSION_KNOB` (and `_KEEP`) explicitly — verified by a
+refused invocation — on top of upstream's own refusal. Verification after:
+`--check` all variants, Floor tests, LT-mode tests incl. screen_mirror
+unicorn, and the probe/emmc subset (55 passed) all as before; both LT
+images rebuilt **byte-identical** (plain `0ebf0a26…`, mirror
+`71cf4b53…`; payloads `d6e9c10e…`/`12f2eac2…`), because none of PR #93/#94
+reaches the plain path. Device probe run order unchanged.
 
 ## Phase 1: plain NAM A2 Lite + editor command 0x4f (built)
 
