@@ -158,7 +158,8 @@ Known behaviour of the store (by design of this version, from the code):
   (`test_store_cmd.py` `test_two_ports`). The PC's bridge allowlist (`auto/hx/hx_ctl.py` `BRIDGE_COMMANDS`) does not
   send 0x13.
 
-**NAM amp list (experimental, `NAM_AMP_LIST=1`, off by default, not in the builder; a first version ran on a Floor as a RAM trial, not flashed).** With it,
+**NAM amp list (`NAM_AMP_LIST`; on in every build with NAM Full and the new screens, F and L, with "Used by NAM Full",
+NAM in violet and the version knob: `build_floor2.nam_features`; `NAM_AMP_LIST=0` with `--mix` builds one without it).** With it,
 Amp > NAM lists the store's captures by name: one entry per store number that holds a healthy Lite or Pedal capture,
 in number order, then the block types as before (NAM A2 Lite, NAM A2 Full, NAM Pedal, NAM Lite 16, NAM Lite 14), so a
 block can still be added with an empty store. Picking an entry inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal,
@@ -197,8 +198,8 @@ How it works (`floor/amp_list.py`, `m4/amp_list.s`, `docs/FIRMWARE_MAP.md`):
 - `auto/amp_list_live.py` is a RAM trial for a Floor running the all-in-one build: reads first, a dry run unless
   `--go`, undone by a restart.
 
-**"Used by NAM Full" on path 2 (experimental, `NAM_FULL_NOTE=1`, off by default, not in the builder; builds with NAM
-Full and Look A only).** While the engine lock holds (`floor/fullnam_lock.py`'s "Locked", read only: the Full on DSP 0,
+**"Used by NAM Full" on path 2 (`NAM_FULL_NOTE`; on in every build with NAM Full and Look A, F and L, as the amp list;
+`NAM_FULL_NOTE=0` with `--mix` builds one without it).** While the engine lock holds (`floor/fullnam_lock.py`'s "Locked", read only: the Full on DSP 0,
 the engine on DSP 1, Preset Spillover off), path 2 shows as an empty path; with this switch Look A's home view writes
 "Used by NAM Full" centred on path 2's line, in Look A's smaller face and the Amp category's colour (NAM's on the
 Floor), dimmed. Drawing only: the lock, routing, selection, presets and HX Edit are as before, and path 2 is not

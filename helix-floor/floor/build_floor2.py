@@ -110,6 +110,10 @@ settings module go in the seg0 cave or after segment 1 (the reserve above Look A
 Every mix has the metronome (stage_metro.py) and browsing settings (stage_browse.py: presets, models and chain blocks can
 load after a delay or on a press), both off until they are switched on at the Floor. METRONOME=0 or BROWSE=0 builds the
 mix without that one, to compare with (the default name ends in _NOMETRO / _NOBROWSE); another build refuses them.
+Every mix with NAM Full and the new screens (nam_features: F and L) also has the NAM features, NAM_FEATURES: the NAM
+amp list (amp_list.py), "Used by NAM Full" (full_note.py), NAM in violet (Look A's violet parts) and the version knob
+(version_knob.py). Any of them =0 in the shell builds such a mix without it and what needs it (nam_features_off), to
+compare with; =1 on a mix without F and L is refused (NAM_FEATURES_NEED), and so is any of them =1 without --mix.
 The web builder runs this same command for a NAM Full mix. Default output build/Helix_Floor_v3.80.0_UNBOUND_<mix>.hxf.
 --mix all (every mix the page builds) or --mix A,B,...: each built as above in a clean stage, into the -o folder
 (default build/mixes); prints the worker's REFERENCE table for them (all: the whole table, ready to paste).
@@ -229,10 +233,36 @@ MIX_TOGGLE_ENV = {"P": {"NAM_PEDAL": "1", "NAM_LAYERS": "1"},
 MIX_FULL_DROPS = ("NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_DSP_COST")   # NAM Full's kernel and models replace them
 MIX_SPLASH = os.path.join(HERE, "splash", "unbound_boot.png")
 MIX_SHELL = ("NAM_", "LOOK_", "FN6")         # what --mix removes from the shell (LOOK_COMPILE starts zig; FN6* leak)
-# what --mix keeps from the shell: the stage folder, and NAM_AMP_LIST (the NAM amp list, amp_list.py: a local option,
-# off by default and not one of the page's; with it on the image is not the page's REFERENCE)
+# what --mix keeps from the shell: the stage folder, the NAM features' switches (NAM_FEATURES: =0 builds a mix without
+# one, =1 is refused on a mix without them; nam_features_off) and the version knob's controller mask
 MIX_KEEP = ("NAM_STAGE_DIR", "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET",    # (NAM_FULL_NOTE: full_note.py, the same kind)
             "NAM_VERSION_KNOB", "NAM_VERSION_KNOB_KEEP")                       # (version_knob.py: the same kind)
+# The NAM features: the NAM amp list (amp_list.py: NAM's captures in the model list, its own row in Look A's rail), "Used
+# by NAM Full" on path 2 (full_note.py), NAM in violet (Look A's nam_note_violet parts) and the version knob
+# (version_knob.py). On in every mix that can carry them, nam_features: NAM Full (F: the amp list takes over the boot
+# stub stage_full writes and lists NAM Full's model folder; the note reads its engine lock) and the new screens (L: the
+# note, the violet and the rail are Look A's parts). floor-worker.js has the same rule (NAM_FEATURES, namFeatures).
+NAM_FEATURES = ("NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET", "NAM_VERSION_KNOB")
+NAM_FEATURE_LETTERS = "LF"
+NAM_FEATURE_NEEDS = {"NAM_VIOLET": ("NAM_AMP_LIST", "NAM_FULL_NOTE"), "NAM_VERSION_KNOB": ("NAM_AMP_LIST",)}
+NAM_FEATURES_NEED = ("{asked}: the NAM amp list, \"Used by NAM Full\", NAM in violet and the version knob are only in a "
+                     "build with NAM Full (F) and the new screens (L), where they are always on; {where}. Leave {them} "
+                     "unset, or build a mix with F and L.")
+
+
+def nam_features(mix):
+    """A mix that carries the NAM features (NAM_FEATURES): NAM Full and the new screens."""
+    return set(NAM_FEATURE_LETTERS) <= set(mix or "")
+
+
+def nam_features_off(env):
+    """The NAM features a --mix build leaves out: each one set to anything but 1 in env, and what needs it."""
+    off = {k for k in NAM_FEATURES if k in env and env[k] != "1"}
+    while True:
+        more = {k for k, need in NAM_FEATURE_NEEDS.items() if set(need) & off} - off
+        if not more:
+            return [k for k in NAM_FEATURES if k in off]
+        off |= more
 
 
 def needs_store(mix):
@@ -301,7 +331,9 @@ def mix_env(mix):
     env["NAM_DSP_OPT"] = _STORE_ENV["NAM_DSP_OPT"]
     if "C" in mix:                           # the lite store (stage_store): the release profile and the store's title
         env.update(store_mix_env({}))
-    env["METRO_MIX"] = mix                   # (stage_metro: which parts Look A, the meter and NAM Full bring)
+    if nam_features(mix):                    # the NAM features: always on where they fit
+        env.update(dict.fromkeys(NAM_FEATURES, "1"))
+    env["METRO_MIX"] = mix                  # (stage_metro: which parts Look A, the meter and NAM Full bring)
     return env
 
 
@@ -872,7 +904,18 @@ def _main():
         for k in shell:
             del os.environ[k]
         no_metro, no_browse = (os.environ.get(k) == "0" for k in ("METRONOME", "BROWSE"))
+        nam_asked = [k for k in NAM_FEATURES if os.environ.get(k) == "1"]
+        if nam_asked and not nam_features(mix):
+            sys.exit(NAM_FEATURES_NEED.format(asked=", ".join(k + "=1" for k in nam_asked),
+                                              where=f"--mix {mix or 'none'} has no " +
+                                              " and no ".join(c for c in NAM_FEATURE_LETTERS if c not in mix),
+                                              them="it" if len(nam_asked) == 1 else "them"))
+        nam_off = nam_features_off(os.environ) if nam_features(mix) else []
         os.environ.update(mix_env(mix))
+        if nam_off:                          # NAM_AMP_LIST=0 (or another): the mix without it, to compare with
+            os.environ.update(dict.fromkeys(nam_off, "0"))
+            print(f"build_floor2: {', '.join(k + '=0' for k in nam_off)}: this mix without "
+                  f"{'that NAM feature' if len(nam_off) == 1 else 'those NAM features'} (not a page build)")
         if no_metro:                         # METRONOME=0: the mix without the metronome, to compare with (not a page build)
             os.environ["METRONOME"] = "0"
             print("build_floor2: METRONOME=0: this mix without the metronome")
@@ -881,9 +924,12 @@ def _main():
             print("build_floor2: BROWSE=0: this mix without browsing settings")
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
+    elif any(os.environ.get(k) == "1" for k in NAM_FEATURES):
+        sys.exit(NAM_FEATURES_NEED.format(asked=", ".join(k + "=1" for k in NAM_FEATURES if os.environ.get(k) == "1"),
+                                          where="this build has no --mix", them="them"))
     # NAM_FULL_NOTE=1: PRE lets a NAM A2 Full replace a NAM Pedal in place (fullnam_cost.pre_x_replace), told to every
     # stage through FULLNAM_PRE_XREP (fullnam_cost.X_REPLACE_ENV: the stages' cleaned environments drop NAM_*); never
-    # from the shell otherwise, so no page mix has it
+    # from the shell otherwise, so only the page mixes with the NAM features (nam_features) have it
     if os.environ.get("NAM_FULL_NOTE") == "1":
         os.environ["FULLNAM_PRE_XREP"] = "1"
     else:
@@ -1123,7 +1169,8 @@ def _main():
             "NAM_VIOLET=1 needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
     if "L" in (mix or ""):                   # Look A, as the web builder adds it: before packing, in its environment
         env_now = dict(os.environ)
-        os.environ.update(mix_env(mix), BROWSE=env_now["BROWSE"])        # (BROWSE=0: without its looks too)
+        os.environ.update(mix_env(mix), BROWSE=env_now["BROWSE"],        # (BROWSE=0: without its looks too;
+                          **{k: env_now[k] for k in NAM_FEATURES if k in env_now})   # NAM_VIOLET=0: its parts)
         bf.run(os.path.join(HERE, "stage_look.py"), "--l6ia", s4, s4 + ".look", "--live", s4 + ".live.json")
         os.environ.clear()
         os.environ.update(env_now)

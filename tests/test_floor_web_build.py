@@ -414,6 +414,15 @@ def options(mix):
     return {o: letter in mix for o, letter in js_letters()}
 
 
+def nam_feature_letters():
+    """namFeatures: the letters of the options that must all be on for the NAM features (an `o.x && o.y` body only)."""
+    body = re.search(r"function namFeatures\(o\) \{ return !!\(([^)]*)\); \}", WORKER)[1]
+    opts = [x.strip() for x in body.split("&&")]
+    assert all(re.fullmatch(r"o\.\w+", x) for x in opts), body
+    letters = dict(js_letters())
+    return "".join(sorted(letters[x[2:]] for x in opts))
+
+
 def worker_env(mix):
     """The environment the worker sets for a mix, from its tables (envOf): BASE_ENV plus each option's TOGGLE_ENV; with
     NAM Full the store's too, less FULL_DROPS."""
@@ -426,6 +435,8 @@ def worker_env(mix):
         env.update(toggles["store"])
         for k in re.findall(r'"(\w+)"', re.search(r"var FULL_DROPS = \[(.*?)\];", WORKER, re.S)[1]):
             del env[k]
+    if set(nam_feature_letters()) <= set(mix):   # (envOf: namFeatures(o) -> NAM_FEATURES)
+        env.update(js_object("NAM_FEATURES"))
     assert "env.METRO_MIX = mixOf(o);" in WORKER
     env["METRO_MIX"] = mix                       # (the metronome's stage reads the mix's letters)
     return env
@@ -484,6 +495,75 @@ def test_full_mix_env():
                 b.store_mix_env({}), (mix, w)
 
 
+QUALIFY = ("SMNLFIV", "MNLFI", "SMNLF", "MLF", "SMLFV", "MNLFV")
+NOT_QUALIFY = ("", "F", "SMNFIV", "PMNLCIV", "SPMNLV", "MNLCIV", "SMNLCI", "MNLI")
+
+
+def test_nam_features_rule():
+    """The NAM features (NAM amp list, "Used by NAM Full", NAM in violet, the version knob) are on in every mix with NAM
+    Full and the new screens and in no other, by one rule: build_floor2.nam_features (NAM_FEATURE_LETTERS) and the
+    worker's namFeatures, with the same variables (NAM_FEATURES). A mix that has them has all four; one without has
+    none."""
+    b = build_floor2()
+    assert nam_feature_letters() == "".join(sorted(b.NAM_FEATURE_LETTERS)) == "FL"
+    assert js_object("NAM_FEATURES") == dict.fromkeys(b.NAM_FEATURES, "1")
+    assert set(b.NAM_FEATURES) == {"NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET", "NAM_VERSION_KNOB"}
+    assert "if (namFeatures(o)) Object.assign(env, NAM_FEATURES);" in WORKER
+    mixes = page_mixes()
+    assert set(QUALIFY) | set(NOT_QUALIFY) <= set(mixes)
+    for mix in mixes:
+        on = b.nam_features(mix)
+        assert on == ("F" in mix and "L" in mix), mix
+        assert not (on and mix in NOT_QUALIFY or not on and mix in QUALIFY), mix
+        for env in (b.mix_env(mix), worker_env(mix)):
+            got = {k: env.get(k) for k in b.NAM_FEATURES}
+            assert got == dict.fromkeys(b.NAM_FEATURES, "1" if on else None), (mix, got)
+    assert sum(b.nam_features(m) for m in mixes) == 16
+    on_list = [m for m in short_list() if b.nam_features(m)]
+    assert on_list == ["SMNLF", "MNLFI", "SMNLFIV"], on_list
+
+
+def test_nam_features_off_takes_what_needs_it():
+    """NAM_AMP_LIST=0 (or another of them) in the shell builds a mix without it and without what needs it (the violet
+    needs the amp list and the note, the version knob the amp list); unset or 1 leaves them on."""
+    b = build_floor2()
+    assert b.nam_features_off({}) == [] and b.nam_features_off(dict.fromkeys(b.NAM_FEATURES, "1")) == []
+    assert b.nam_features_off({"NAM_AMP_LIST": "0"}) == ["NAM_AMP_LIST", "NAM_VIOLET", "NAM_VERSION_KNOB"]
+    assert b.nam_features_off({"NAM_FULL_NOTE": "0"}) == ["NAM_FULL_NOTE", "NAM_VIOLET"]
+    assert b.nam_features_off({"NAM_VIOLET": "0", "NAM_AMP_LIST": "1"}) == ["NAM_VIOLET"]
+    assert b.nam_features_off({"NAM_VERSION_KNOB": ""}) == ["NAM_VERSION_KNOB"]
+    assert b.nam_features_off({"NAM_AMP_LIST": "0", "NAM_FULL_NOTE": "0"}) == list(b.NAM_FEATURES)
+
+
+@pytest.mark.parametrize("mix,var", [("PMNLCIV", "NAM_AMP_LIST"), ("MNLCIV", "NAM_AMP_LIST"), ("SMNFIV", "NAM_VIOLET"),
+                                     ("none", "NAM_FULL_NOTE"), (None, "NAM_AMP_LIST")])
+def test_nam_features_refused_where_they_do_not_fit(tmp_path, mix, var):
+    """One of them =1 by hand on a mix without F and L (or without --mix) stops before any work, in plain words (not
+    amp_list's "folder item 1 is not a NAM model" or "the boot stub is not stage_full's" minutes later)."""
+    argv = [sys.executable, str(ROOT / "helix-floor/floor/build_floor2.py"), str(tmp_path / "no-stock.hxf")] + \
+        (["--mix", mix] if mix else [])
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NAM_", "LOOK_", "FN6", "METRO", "BROWSE"))}
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=120,
+                       env=dict(env, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", **{var: "1"}))
+    assert r.returncode != 0 and "Traceback" not in r.stderr, r.stderr[-2000:]
+    assert f"{var}=1: the NAM amp list" in r.stderr and "NAM Full (F) and the new screens (L)" in r.stderr, r.stderr
+    assert ("has no --mix" if mix is None else f"--mix {mix} has no ") in r.stderr, r.stderr
+    assert "$ " not in r.stdout, r.stdout                 # (no stage ran)
+
+
+def test_amp_list_picker_pin():
+    """The web builder has no capstone: amp_list's PICK_RET_PINNED gives Browsing's prebuilt module's picker return,
+    and it is what the capstone scan finds in that module (the scan is the authority; a new module needs a new pin)."""
+    pytest.importorskip("capstone")
+    sys.path.insert(0, str(ROOT / "helix-floor/floor"))
+    import amp_list as al
+    import browse
+    code, syms = browse.build()
+    md5 = hashlib.md5(code).hexdigest()
+    assert md5 in al.PICK_RET_PINNED, f"Browsing's module {md5} is not pinned in amp_list.PICK_RET_PINNED"
+    assert al.picker_return_in(code, browse.BASE, syms)[0] == al.PICK_RET_PINNED[md5]
+
+
 def test_store_mix_is_the_mix_without_store_plus_the_store():
     """C adds exactly the store's variables (MIX_STORE and store_mix_env's): a mix with C is the same mix without it
     plus those, in build_floor2.py and in the worker alike; a mix without the store has none of them."""
@@ -511,7 +591,7 @@ def test_full_mix_is_the_store_mix():
             if k in mix_store and k != "NAM_NAMES":
                 assert v == mix_store[k], (mix, k)
     page_only = {"NAM_KERNEL", "NAM_MAX_BLOCKS", "NAM_DIAG", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_STORE_EMMC",
-                 "METRONOME", "METRO_MIX", "BROWSE"}
+                 "METRONOME", "METRO_MIX", "BROWSE", *b.NAM_FEATURES}
     assert ({k: v for k, v in b.mix_env("MNLFI").items() if k not in page_only} == mix_store)
     assert ({k: v for k, v in b.mix_env("MNLF").items() if k not in page_only}
             == {k: v for k, v in mix_store.items() if k != "NAM_IR_FILTER"})
@@ -892,10 +972,11 @@ print("MD5S " + json.dumps(res))
 '''
 
 
-def browser_builds(tmp_path, mixes, full, metronome="1", browse="1"):
+def browser_builds(tmp_path, mixes, full, metronome="1", browse="1", extra=None):
     """Build mixes as the worker does (its DRIVER, one process, capstone None) in a tree holding only the files the
     browser fetches: SOURCES (+ FULL_SOURCES when full), the boot picture and the names. metronome "0", browse "0":
-    without the metronome, without browsing settings (no page build). -> {mix: md5}."""
+    without the metronome, without browsing settings (no page build); extra: more variables (NAM_AMP_LIST="0": without
+    the NAM features, build_floor2.nam_features_off; no page build either). -> {mix: md5}."""
     stock = os.environ.get("HX_FLOOR_HXF")
     if not stock:
         pytest.skip("HX_FLOOR_HXF is not set")
@@ -905,7 +986,7 @@ def browser_builds(tmp_path, mixes, full, metronome="1", browse="1"):
         shutil.copyfile(ROOT / p, tree / p)
     plan = []
     for mix in mixes:
-        env = dict(worker_env(mix), METRONOME=metronome, BROWSE=browse)
+        env = dict(worker_env(mix), METRONOME=metronome, BROWSE=browse, **(extra or {}))
         if "N" in mix:
             env["NAM_NAMES"] = str(ROOT / NAMES_CSV)         # (the worker's /work/names.csv: a copy of it)
         if "F" in mix:
@@ -937,13 +1018,15 @@ def test_full_reference_mixes(tmp_path, mix):
 def test_page_store_mix_is_the_lite_release(tmp_path):
     """The page's NAM Full build with the new screens, names, meter and the IR/NAM filter (MNLFI), built as the worker
     builds it (its environment and its fetched files only: the lite store's modules among them) but without the metronome
-    and browsing settings (METRONOME=0, BROWSE=0), is the release with Look A byte for byte: the lite release, test_fn_release's LITE_RELEASE_MD5 (that build: build_floor2.STORE_MIX,
-    --full, stage_look.py; the Full-only fallback, NAM_FN_FULL_ONLY, is not a page build). So those two are all the
+    and browsing settings (METRONOME=0, BROWSE=0) and without the NAM features (NAM_AMP_LIST=0, NAM_FULL_NOTE=0: all
+    four, build_floor2.nam_features_off), is the release with Look A byte for byte: the lite release, test_fn_release's LITE_RELEASE_MD5 (that build: build_floor2.STORE_MIX,
+    --full, stage_look.py; the Full-only fallback, NAM_FN_FULL_ONLY, is not a page build). So those three are all the
     page's MNLFI adds to that release (test_full_reference_mixes builds it)."""
     pinned = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', (ROOT / "helix-floor/floor/test_fn_release.py").read_text(
         encoding="utf-8"), re.M)[1]
     assert dict(reference())["MNLFI"] != pinned
-    got = browser_builds(tmp_path, ["MNLFI"], full=True, metronome="0", browse="0")
+    got = browser_builds(tmp_path, ["MNLFI"], full=True, metronome="0", browse="0",
+                         extra={"NAM_AMP_LIST": "0", "NAM_FULL_NOTE": "0"})
     assert got == {"MNLFI": pinned}, (got, pinned)
 
 

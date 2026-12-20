@@ -30,12 +30,12 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "C": "c8e937b9c4c7adc0150bbcda2db288f0",
   "SPMC": "50d5ca55c58f41b6ce156d734c08ae7b",
   "F": "d3ae7754bec7837dcc6a5deaac852462",
-  "SMNLF": "f0eab9c6b90337af981aa847a2e103f7",
+  "SMNLF": "021da50dc5b349fa9cc16892c4b817ab",
   "SPMLI": "7a9ce974d3fa857f30f3c3ed0a0512f5",
-  "MNLFI": "45a669f0281cb60f9f28a3e758aaa26d",
+  "MNLFI": "e0f72579843663f8c05467c2a4105ce4",
   "SPMNLV": "a29d4718a7488c74360a7519f782d369",
   "PMNLCIV": "694245d67daa9a6a700a07c051e439c4",
-  "SMNLFIV": "e6f28e4783e7022277e46467ad1ad682",
+  "SMNLFIV": "3e53917ab09ac8cb4a0e5db0e5951472",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
 };
@@ -43,7 +43,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "8e196da271256a8d5634a2e91db1496da249cd902ba8937470cf37b0042c04e0";
+var INPUTS_SHA256 = "1a6dfc7046814ad455caf227ae9f54af32df9682bca41f455fd6ad28bb8482c4";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global
@@ -74,6 +74,12 @@ var TOGGLE_ENV = {
 };
 var FULL_DROPS = ["NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_DSP_COST",            // (build_floor2.py MIX_FULL_DROPS)
                   "NAM_STORE_LITE", "NAM_STORE_TITLE", "NAM_LITE_POOL", "NAM_RELEASE"];  // (its store_mix_env: not with F)
+// The NAM features, on in every mix that can carry them (build_floor2.py NAM_FEATURES, nam_features): the NAM amp list,
+// "Used by NAM Full", NAM in violet and the version knob. They need NAM Full and the new screens (Look A).
+var NAM_FEATURES = {
+  NAM_AMP_LIST: "1", NAM_FULL_NOTE: "1", NAM_VIOLET: "1", NAM_VERSION_KNOB: "1",
+};
+function namFeatures(o) { return !!(o.full && o.look); }
 
 // What the build reads, relative to the repository root (the page sits in floor-web/).
 var SOURCES = [
@@ -277,6 +283,23 @@ var FULL_SOURCES = [
   "helix-floor/floor/m4/nam_afb_lite.json",
   "helix-floor/floor/m4/nam_title.bin",
   "helix-floor/floor/m4/nam_title.json",
+  "helix-floor/floor/amp_list.py",                   // the NAM features (NAM_FEATURES: every mix with NAM Full and Look A)
+  "helix-floor/floor/full_note.py",
+  "helix-floor/floor/version_knob.py",
+  "helix-floor/floor/m4/amp_list.bin",
+  "helix-floor/floor/m4/amp_list.json",
+  "helix-floor/floor/m4/version_knob.bin",
+  "helix-floor/floor/m4/version_knob.json",
+  "helix-floor/floor/m4/look_a_nam.json",            // (Look A's variants: amp_list and full_note read every manifest)
+  "helix-floor/floor/m4/look_a_nam_browse.json",
+  "helix-floor/floor/m4/look_a_note.json",
+  "helix-floor/floor/m4/look_a_note_browse.json",
+  "helix-floor/floor/m4/look_a_nam_note.json",
+  "helix-floor/floor/m4/look_a_nam_note_browse.json",
+  "helix-floor/floor/m4/look_a_nam_note_violet.json",
+  "helix-floor/floor/m4/look_a_nam_note_violet_browse.json",
+  "helix-floor/floor/m4/look_panel_nam_note_violet_browse.bin",      // (the page's: all four, with browsing settings)
+  "helix-floor/floor/m4/look_panel_far_nam_note_violet_browse.bin",
 ];
 
 var DRIVER = [
@@ -342,6 +365,7 @@ function envOf(o) {
     Object.assign(env, TOGGLE_ENV.store);
     FULL_DROPS.forEach(function (k) { delete env[k]; });
   }
+  if (namFeatures(o)) Object.assign(env, NAM_FEATURES);
   env.METRO_MIX = mixOf(o);                          // (stage_metro.py: which parts Look A, the meter and NAM Full bring)
   return env;
 }

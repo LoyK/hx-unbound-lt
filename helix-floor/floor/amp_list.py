@@ -1,4 +1,4 @@
-"""NAM amp list on the Floor (env NAM_AMP_LIST=1, off by default; needs the store, C or F, and the NAM folder).
+"""NAM amp list on the Floor (env NAM_AMP_LIST=1; on in every --mix with NAM Full and Look A, build_floor2.nam_features).
 
 After the store's name cache is ready, the Amp > NAM folder shows one entry per store number that holds a healthy
 Lite or Pedal capture, with the capture's name, then the block types as they are today (NAM A2 Lite, NAM A2 Full, NAM
@@ -309,7 +309,21 @@ def picker_return(env=os.environ):
     if "picker" not in browse.PARTS:
         return 0, "Browsing without its picker part"
     code, syms = browse.build()
+    try:
+        import capstone  # noqa: F401
+    except ImportError:                     # (the web builder: no capstone in Pyodide) the prebuilt module's, pinned
+        md5 = hashlib.md5(code).hexdigest()
+        if md5 in PICK_RET_PINNED and PICK_RET_SYMBOL not in (syms or {}):
+            return PICK_RET_PINNED[md5], f"pinned for Browsing's module {md5} (PICK_RET_PINNED: no capstone here)"
+        if PICK_RET_SYMBOL not in (syms or {}):
+            raise SystemExit(f"amp list: Browsing's module {md5} is not in PICK_RET_PINNED and there is no capstone "
+                             "here to find its picker's return: pin it (tests/test_floor_web_build.py)")
     return picker_return_in(code, browse.BASE, syms)
+
+
+# Browsing's prebuilt module (browse_prebuilt.py, at browse.BASE) -> picker_return_in's answer for it, for a build without
+# capstone (the web builder's Pyodide). tests/test_floor_web_build.py test_amp_list_picker_pin holds it equal to the scan.
+PICK_RET_PINNED = {"acfa8cb41cb5337a2a26577ed28c0437": 0x28050EC3}
 
 
 def veneers(base, syms):
