@@ -693,7 +693,7 @@ def test_store_is_a_preview_off_by_default():
     assert "var storeChoice = STORE_DEFAULT;" in page and "function setStore() { storeOpt.checked = fullOpt.checked || storeChoice; }" in page
     assert 'data-opt="store"><div><b>NAM store (preview)</b>' in page
     store = re.search(r'data-opt="store">.*?</label>', page)[0]
-    assert "January 1" in store and "User IR slots" in store, store
+    assert "default with the next firmware release" in store and "User IR slots" in store, store
     assert 'fullOpt.addEventListener("change", setStore);' in page
     assert "e.disabled = busy || (e === storeOpt && fullOpt.checked);" in page
     assert "if (options.full) options = Object.assign({}, options, { store: false });" in WORKER
@@ -1045,7 +1045,7 @@ def test_page_says_where_captures_play_from():
     """The store is a preview (C; NAM Full has it): with it the NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14 blocks play
     only captures in the Floor's NAM store, never User IR slots; without it they play captures from User IR slots, as
     before. The page says so beside the options (the store note, before them): off unless switched on, NAM Full switches
-    it on, planned to become the default on January 1; with it captures go on with HX Edit Unbound's NAM store support
+    it on, planned to become the default with the next firmware release; with it captures go on with HX Edit Unbound's NAM store support
     (Put on Floor), and a Floor coming from a build that plays from User IR slots moves its Lite captures with the
     editor's Lite migration first (until then those blocks are silent), keeping the IR-slot copies. The options, the
     converter (its .wav files are for a build without the NAM store) and the printed slot list say the same. The editor
@@ -1053,7 +1053,8 @@ def test_page_says_where_captures_play_from():
     page = (ROOT / "floor-web/index.html").read_text(encoding="utf-8")
     note = re.search(r'<div class="warn" id="storeNote">.*?</div>', page, re.S).group(0)
     assert page.index('id="storeNote"') < page.index('<div class="opts noprint">'), "the note before the options"
-    for words in ("preview", "off unless you switch it on", "NAM Full switches it on", "default on January 1",
+    for words in ("preview", "off unless you switch it on", "NAM Full switches it on",
+                  "default with the next firmware release",
                   "play captures from User IR slots: convert", "NAM store", "NAM A2 Lite", "NAM Pedal",
                   "NAM Lite 16 / 14", "not from User IR slots", "Put on Floor", "Lite migration", "silent",
                   "Keep the IR-slot copies"):

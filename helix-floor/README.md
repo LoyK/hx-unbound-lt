@@ -93,7 +93,7 @@ modules' addresses and the image's MD5: copy it to `floor/auto/live.json` or set
 
 The [firmware builder](../floor-web/index.html)'s **NAM store** option (a preview, off by default; `C` in
 `build_floor2.py --mix`) gives a build the Floor's NAM store. NAM Full has it too: ticking NAM Full ticks it (`C` with `F` is
-refused). The store is planned to become the builder's default on January 1. With it, the NAM A2 Lite, NAM Pedal, NAM Lite
+refused). The store is planned to become the builder's default with the next firmware release. With it, the NAM A2 Lite, NAM Pedal, NAM Lite
 16 / 14 and NAM Full blocks play the capture at their **Model** number in the store, not in a User IR slot; a number
 without a capture the block plays is silent. Put captures in the store with HX Edit Unbound's NAM store support (Put on
 Floor, [EDITOR.md](../EDITOR.md)): stock HX Edit cannot, because the store takes captures through the `0x13` command that

@@ -68,7 +68,7 @@ stock file, with toggles for the boot screen, the NAM Pedal and NAM Lite 16 / 14
 real-gear names. Its source is [floor-web/](floor-web/index.html), published by the manual `pages` workflow.
 
 **The NAM store (preview).** The builder's **NAM store** option (off by default; `C` in `build_floor2.py --mix`; NAM Full
-has the store too, so ticking NAM Full ticks it) is planned to become the default on January 1. With it, the NAM A2 Lite,
+has the store too, so ticking NAM Full ticks it) is planned to become the default with the next firmware release. With it, the NAM A2 Lite,
 NAM Pedal and NAM Lite 16 / 14 blocks play the capture at their Model number in the Floor's NAM store, not in a User IR
 slot; without it they play captures from User IR slots. Store captures go on the Floor with [HX
 Edit Unbound](EDITOR.md)'s NAM store support (Put on Floor); stock HX Edit cannot do it (see [EDITOR.md](EDITOR.md#nam-store-builds-and-stock-hx-edit)). On a Floor coming from an IR-slot build, its Lite

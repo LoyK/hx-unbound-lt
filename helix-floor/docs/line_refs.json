@@ -11,7 +11,7 @@
   "REVIEW-2026-11-12.md:36": ["8f42261857", "The amended handler still needs a deliberate hardware valida"],
   "floor-web/floor-worker.js:40-41": ["7859a1bd1e", "var TESTED = {          // mix -> MD5 of the build that was "],
   "floor-web/floor-worker.js:57-64": ["eb06a26db8", "var BASE_ENV = {"],
-  "floor-web/index.html:90": ["1e8797a919", "<label><input type=\"checkbox\" data-opt=\"look\"><div><b>New sc"],
+  "floor-web/index.html:91": ["1e8797a919", "<label><input type=\"checkbox\" data-opt=\"look\"><div><b>New sc"],
   "helix-floor/README.md:238": ["869723f81e", "- Excludes `NAM_GR_METER` and `NAM_555`. The pedal counts as"],
   "helix-floor/README.md:31": ["648d1b218a", "overload a DSP. With the faster PAIR kernel layout (`NAM_PAI"],
   "helix-floor/docs/FINDINGS.md:100-107": ["7d74754ec0", "| a | `0x96ba4..0x9ba5f` | 0x4ebb | Block 0 |"],
