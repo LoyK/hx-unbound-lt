@@ -126,7 +126,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       the firmware's own bounds check.
     - **How to answer:** Read the card struct's `+0x250` on another Floor, or have the tools read it live.
     - **Needs:** A Floor (savedadodo's, per the source).
-    - **Source:** FINDINGS.md:937; helix-floor/floor/auto/floor_emmc.py:49, 58.
+    - **Source:** FINDINGS.md:937; helix-floor/floor/auto/floor_emmc.py:50, 59.
 
 15. **Where should `floor_sharc.py`'s dev image area (`0x29a00000`, up to 1.06 MiB) go, given it lies on the icon store's
     RAM copy (`0x29a00000`..`0x29f00000`) that the picture module reads at every paint?**

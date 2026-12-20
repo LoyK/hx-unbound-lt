@@ -1948,7 +1948,7 @@
    "start": "0x3b7607",
    "end": "0x400000",
    "owner": "picture-store",
-   "what": "Sectors from the last partition's end to our picture store. The NAM capture store takes 0x3c0000..0x3c8100 of it (below); the rest is unused, read as zeros at sampled points before the first store write. The picture tools never write below 0x400000 (floor_emmc.WRITE_LO) and never inside the capture store (floor_emmc.STORE_RESERVED).",
+   "what": "Sectors from the last partition's end to our picture store. The NAM capture store takes 0x3c0000..0x3c8100 of it and the version region 0x3c8100..0x3f0200 (both below); the rest is unused, read as zeros at sampled points before the first store write. The picture tools never write below 0x400000 (floor_emmc.WRITE_LO) and never inside the capture store or the version region (floor_emmc.STORE_RESERVED).",
    "kind": "zone",
    "within": "emmc-card",
    "when": "",
@@ -1973,7 +1973,7 @@
    "within": "emmc-gap-before-store",
    "when": "NAM_STORE_EMMC=1 (builder mixes with the store, C; NAM Full's --full)",
    "persist": "store",
-   "source": "helix-floor/floor/nam_store.py:90-102; helix-floor/floor/auto/floor_emmc.py:35-36",
+   "source": "helix-floor/floor/nam_store.py:90-102; helix-floor/floor/auto/floor_emmc.py:35-37",
    "evidence": "CODE",
    "evidence_note": "the range is read from nam_store (BASE_SEC and the END_SEC assert); stock reads and writes of other sectors on a Floor are not checked against it",
    "code_check": [
@@ -1990,6 +1990,33 @@
    ]
   },
   {
+   "id": "emmc-version-region",
+   "space": "emmc",
+   "start": "0x3c8100",
+   "end": "0x3f0200",
+   "owner": "nam-store",
+   "what": "The NAM version region (#76 part 3, nam_store.VBASE_SEC..VEND_SEC): a second rJFS volume right after the capture store, 641 files of 0x100 sectors. File 0 is its NAMV descriptor; number n's place k (1 A2 Lite, 2 Lite 16, 3 Lite 14, 4 Pedal, 5 Full) is file 1 + (n - 1) x 5 + k - 1. Written only through the store's armed write gate (a version BEGIN with key 15); formatted on its first armed version write or listing. 65,024 sectors below the picture store; the picture and icon tools never write here (floor_emmc.STORE_RESERVED), and no partition may touch it (partition_guard.STORE_RESERVED).",
+   "kind": "fixed",
+   "within": "emmc-gap-before-store",
+   "when": "NAM_STORE_EMMC=1 with NAM_STORE_LITE (builder mixes with the store, C)",
+   "persist": "store",
+   "source": "helix-floor/floor/nam_store.py:304-315; helix-floor/floor/auto/floor_emmc.py:35-37; helix-floor/floor/partition_guard.py:26-27",
+   "evidence": "CODE",
+   "evidence_note": "the range is read from nam_store (VBASE_SEC and the VEND_SEC assert); emulator tests only (test_store_versions.py), not yet written on a Floor",
+   "code_check": [
+    {
+     "file": "helix-floor/floor/nam_store.py",
+     "regex": "^assert VBASE_SEC == (0x[0-9A-Fa-f]+)",
+     "field": "start"
+    },
+    {
+     "file": "helix-floor/floor/nam_store.py",
+     "regex": "^assert VBASE_SEC == .*VEND_SEC == (0x[0-9A-Fa-f]+)",
+     "field": "end"
+    }
+   ]
+  },
+  {
    "id": "emmc-store",
    "space": "emmc",
    "start": "0x400000",
@@ -2000,7 +2027,7 @@
    "within": "emmc-card",
    "when": "auto/floor_emmc_art.py, auto/floor_look.py (written from the PC over USB)",
    "persist": "store",
-   "source": "helix-floor/floor/auto/floor_emmc.py:34-58; helix-floor/docs/PICTURE_STORE.md:11-22",
+   "source": "helix-floor/floor/auto/floor_emmc.py:34-59; helix-floor/docs/PICTURE_STORE.md:11-22",
    "evidence": "CODE",
    "code_check": {
     "file": "helix-floor/floor/auto/floor_emmc.py",
@@ -2194,7 +2221,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/floor/m4/focus_emmc.s:769-773; helix-floor/floor/auto/floor_emmc.py:49",
+   "source": "helix-floor/floor/m4/focus_emmc.s:769-773; helix-floor/floor/auto/floor_emmc.py:50",
    "evidence": "CODE"
   },
   {
@@ -2227,7 +2254,7 @@
    "kind": "fixed",
    "when": "auto/floor_emmc.py at run time",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_emmc.py:17, 20-30, 259-304",
+   "source": "helix-floor/floor/auto/floor_emmc.py:17, 20-30, 260-305",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_emmc_buffer.py",
    "code_check": {
@@ -4041,7 +4068,7 @@
    "owner": "metronome",
    "kind": "floating",
    "within": "seg0-cave",
-   "what": "The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x10017000..0x1001997c in MNLFI (19,696 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) after the store's modules (0x10015000 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
+   "what": "The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x10018000..0x1001a97c in MNLFI (12,800 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) after the store's modules (0x10015000 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
    "when": "METRONOME=1 (every --mix and web build)",
    "persist": "image",
    "source": "helix-floor/floor/stage_full.py:612-649; helix-floor/floor/metronome.py:40; helix-floor/floor/stage_main.py; helix-floor/floor/stage_metro.py",
@@ -5373,7 +5400,7 @@
    "when": "NAM_UNBOUND_INFO unset or != 0 (default on)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/unbound_info.py:69, 108",
+   "source": "helix-floor/floor/unbound_info.py:69, 109",
    "evidence": "EMU",
    "evidence_note": "13 stock entries asserted (STOCK, check passed); EMU test_unbound_info.py:153-162, 209-216; 0x4f answered on a Floor 2026-11-28 (see the flag NAM_UNBOUND_INFO) [Floor]",
    "shares_site_with": [
@@ -11420,7 +11447,7 @@
     "partition_guard",
     "picture-store"
    ],
-   "source": "helix-floor/floor/partition_guard.py:25-37",
+   "source": "helix-floor/floor/partition_guard.py:25-38",
    "evidence": "STOCK",
    "also_called": [
     "PARTITION_INDEX"
@@ -17828,7 +17855,7 @@
     "auto/floor_info.py",
     "auto/floor_look.py status (artPacks), read by editor floor_send.py:683-725, floor_packs.js:236-319"
    ],
-   "source": "helix-floor/floor/unbound_info.py:1-46,67-69,147-162; helix-floor/floor/m4/unbound_info.s:96-182; helix-floor/floor/auto/floor_info.py; hx-edit-unbound src/floor_firmware.py:127-187",
+   "source": "helix-floor/floor/unbound_info.py:1-46,67-69,148-163; helix-floor/floor/m4/unbound_info.s:96-182; helix-floor/floor/auto/floor_info.py; hx-edit-unbound src/floor_firmware.py:127-187",
    "evidence": "EMU",
    "evidence_note": "registration at 0x4f: FLOOR ('Checked on a unit', commit 9c62aa8); reply with 'mf': EMU only (test_unbound_info.py), PR #47: 'Nothing here was run on a Floor'"
   },
@@ -20790,27 +20817,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "unbound-info",
@@ -20846,7 +20873,7 @@
     "cave_free": 1916,
     "before_look_a": 4632,
     "look_a_fits": true,
-    "hole_free": 40748,
+    "hole_free": 37704,
     "note": "builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole)"
    },
    "P": {
@@ -20899,27 +20926,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "unbound-info",
@@ -20955,7 +20982,7 @@
     "cave_free": 2888,
     "before_look_a": 3060,
     "look_a_fits": true,
-    "hole_free": 41324,
+    "hole_free": 38280,
     "note": "builder: NAM Pedal + Lite"
    },
    "M": {
@@ -21009,27 +21036,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21080,7 +21107,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 37692,
+    "hole_free": 34648,
     "note": "builder: DSP meter + Focus View"
    },
    "PM": {
@@ -21136,27 +21163,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21207,7 +21234,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38268,
+    "hole_free": 35224,
     "note": "builder: pedal + meter"
    },
    "PMN": {
@@ -21264,27 +21291,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21335,7 +21362,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38268,
+    "hole_free": 35224,
     "note": "builder: pedal + meter + real names (S, the boot picture, changes nothing here)"
    },
    "ML": {
@@ -21389,27 +21416,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21460,7 +21487,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 37692,
+    "hole_free": 34648,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21535,27 +21562,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21606,7 +21633,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38268,
+    "hole_free": 35224,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21799,27 +21826,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -21875,7 +21902,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 37628,
+    "hole_free": 34584,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21951,27 +21978,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22027,7 +22054,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38204,
+    "hole_free": 35160,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22102,27 +22129,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22178,7 +22205,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38204,
+    "hole_free": 35160,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22252,27 +22279,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22328,7 +22355,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 37692,
+    "hole_free": 34648,
     "note": "builder: meter + live look"
    },
    "PMV": {
@@ -22386,27 +22413,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22462,7 +22489,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38268,
+    "hole_free": 35224,
     "note": "builder: pedal + meter + live look"
    },
    "MLV": {
@@ -22518,27 +22545,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22594,7 +22621,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 37692,
+    "hole_free": 34648,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22671,27 +22698,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -22747,7 +22774,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38268,
+    "hole_free": 35224,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22949,27 +22976,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -23030,7 +23057,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 37628,
+    "hole_free": 34584,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23108,27 +23135,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013148"
+      "end": "0x10013818"
      },
      {
       "module": "store-core",
-      "start": "0x10013148",
-      "end": "0x10013e64"
+      "start": "0x10013818",
+      "end": "0x1001472c"
      },
      {
       "module": "store-host",
-      "start": "0x10013e64",
-      "end": "0x10014ba4"
+      "start": "0x1001472c",
+      "end": "0x10015788"
      },
      {
       "module": "store-table",
-      "start": "0x10014ba4",
-      "end": "0x10014ca4"
+      "start": "0x10015788",
+      "end": "0x10015888"
      },
      {
       "module": "store-title",
-      "start": "0x10014ca4",
-      "end": "0x10014e10"
+      "start": "0x10015888",
+      "end": "0x100159f4"
      },
      {
       "module": "settings",
@@ -23189,7 +23216,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 38204,
+    "hole_free": 35160,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23218,12 +23245,12 @@
    "helix-floor/floor/m4/ir_filter_lite.bin": 804,
    "helix-floor/floor/m4/focus_emmc.bin": 2652,
    "helix-floor/floor/m4/unbound_info.bin": 308,
-   "helix-floor/floor/m4/nam_store_cmd.bin": 5284,
-   "helix-floor/floor/m4/nam_store_cmd_lite.bin": 6052,
-   "helix-floor/floor/m4/nam_store_emmc.bin": 3108,
-   "helix-floor/floor/m4/nam_store_emmc_lite.bin": 3356,
+   "helix-floor/floor/m4/nam_store_cmd.bin": 6748,
+   "helix-floor/floor/m4/nam_store_cmd_lite.bin": 7796,
+   "helix-floor/floor/m4/nam_store_emmc.bin": 3600,
+   "helix-floor/floor/m4/nam_store_emmc_lite.bin": 3860,
    "helix-floor/floor/m4/unbound_info_fn6c.bin": 320,
-   "helix-floor/floor/m4/nam_afb_host.bin": 3392,
+   "helix-floor/floor/m4/nam_afb_host.bin": 4188,
    "helix-floor/floor/m4/nam_title_lite.bin": 364
   }
  }
