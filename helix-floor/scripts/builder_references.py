@@ -21,7 +21,7 @@ TOGGLE_ENV (C is the "store" toggle; F has it too), FULL_DROPS for F, the DSP re
 V is the "live" toggle), each in a
 process and stage folder of its own (build_mixes_parallel.py). The fingerprint covers every file the worker fetches
 (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, read from the worker itself) and build_floor2.py, with git's line endings,
-and the worker's BASE_ENV and TOGGLE_ENV: every mix's inputs, not only the short list's; tests/test_floor_web_build.py
+and the worker's BASE_ENV, TOGGLE_ENV, NAM_FEATURES and namFeatures: every mix's inputs, not only the short list's; tests/test_floor_web_build.py
 fails when it no longer matches, as the table is then stale."""
 import hashlib
 import os
@@ -77,7 +77,15 @@ def fingerprint(text=None):
         h.update(rel.encode() + b"\0" + hashlib.sha256(git_content(open(os.path.join(ROOT, rel), "rb").read())).digest())
     base, toggles = env_of(text)
     h.update(repr((sorted(base.items()), sorted((k, sorted(v.items())) for k, v in toggles.items()))).encode())
+    h.update(repr(nam_features_of(text)).encode())
     return h.hexdigest()
+
+
+def nam_features_of(text=None):
+    """The worker's NAM features: (NAM_FEATURES's variables, namFeatures's body: which options carry them)."""
+    text = text or worker_text()
+    return (sorted(re.findall(r'(\w+): "([^"]*)"', block(text, "NAM_FEATURES"))),
+            re.search(r"function namFeatures\(o\) \{(.*?)\}", text, re.S).group(1).strip())
 
 
 def recorded(text=None):

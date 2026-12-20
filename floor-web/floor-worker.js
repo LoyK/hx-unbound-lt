@@ -74,6 +74,12 @@ var TOGGLE_ENV = {
 };
 var FULL_DROPS = ["NAM_PAIR", "NAM_NOSENT", "NAM_LB_B0", "NAM_DSP_COST",            // (build_floor2.py MIX_FULL_DROPS)
                   "NAM_STORE_LITE", "NAM_STORE_TITLE", "NAM_LITE_POOL", "NAM_RELEASE"];  // (its store_mix_env: not with F)
+// The NAM features, on in every mix that can carry them (build_floor2.py NAM_FEATURES, nam_features): the NAM amp list,
+// "Used by NAM Full", NAM in violet and the version knob. They need NAM Full and the new screens (Look A).
+var NAM_FEATURES = {
+  NAM_AMP_LIST: "1", NAM_FULL_NOTE: "1", NAM_VIOLET: "1", NAM_VERSION_KNOB: "1",
+};
+function namFeatures(o) { return !!(o.full && o.look); }
 
 // What the build reads, relative to the repository root (the page sits in floor-web/).
 var SOURCES = [
@@ -277,6 +283,23 @@ var FULL_SOURCES = [
   "helix-floor/floor/m4/nam_afb_lite.json",
   "helix-floor/floor/m4/nam_title.bin",
   "helix-floor/floor/m4/nam_title.json",
+  "helix-floor/floor/amp_list.py",                   // the NAM features (NAM_FEATURES: every mix with NAM Full and Look A)
+  "helix-floor/floor/full_note.py",
+  "helix-floor/floor/version_knob.py",
+  "helix-floor/floor/m4/amp_list.bin",
+  "helix-floor/floor/m4/amp_list.json",
+  "helix-floor/floor/m4/version_knob.bin",
+  "helix-floor/floor/m4/version_knob.json",
+  "helix-floor/floor/m4/look_a_nam.json",            // (Look A's variants: amp_list and full_note read every manifest)
+  "helix-floor/floor/m4/look_a_nam_browse.json",
+  "helix-floor/floor/m4/look_a_note.json",
+  "helix-floor/floor/m4/look_a_note_browse.json",
+  "helix-floor/floor/m4/look_a_nam_note.json",
+  "helix-floor/floor/m4/look_a_nam_note_browse.json",
+  "helix-floor/floor/m4/look_a_nam_note_violet.json",
+  "helix-floor/floor/m4/look_a_nam_note_violet_browse.json",
+  "helix-floor/floor/m4/look_panel_nam_note_violet_browse.bin",      // (the page's: all four, with browsing settings)
+  "helix-floor/floor/m4/look_panel_far_nam_note_violet_browse.bin",
 ];
 
 var DRIVER = [
@@ -342,6 +365,7 @@ function envOf(o) {
     Object.assign(env, TOGGLE_ENV.store);
     FULL_DROPS.forEach(function (k) { delete env[k]; });
   }
+  if (namFeatures(o)) Object.assign(env, NAM_FEATURES);
   env.METRO_MIX = mixOf(o);                          // (stage_metro.py: which parts Look A, the meter and NAM Full bring)
   return env;
 }
