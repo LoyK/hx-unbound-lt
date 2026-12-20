@@ -3854,9 +3854,9 @@
    "owner": "amp-list",
    "kind": "floating",
    "what": "NAM amp list: 2,500 B (code, al_data: the list's and NAMES' addresses, the build's folder array and its anchors, the init it chains to, the assign stub's and the block description's old targets, Look A's stored_picture, named[], pictured[] and picture_of_name (the NAM_RAIL far part's), the run-time state and the UI tick listener); added after Look A in the tables' hole, 1,024 B below the lowest module at the hole's top (room kept for the parked knob lock). Its lists are in the NAM block (nam-block)",
-   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "when": "NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, F and L)",
    "persist": "image",
-   "source": "helix-floor/floor/amp_list.py:408",
+   "source": "helix-floor/floor/amp_list.py:422",
    "evidence": "EMU",
    "evidence_note": "placed and read back by amp_list.apply_e0 in a build (2026-12-17); run in the emulator (test_amp_list.py, test_nam_rail.py); on a Floor in the NAM_VIOLET images (2026-12-17/18)"
   },
@@ -3866,7 +3866,7 @@
    "owner": "amp-list",
    "kind": "fixed",
    "what": "NAM amp list: the folder's entries, 128 x 48 B (6,144 B, zeroed by the build), at the NAM block's start. al_fill writes them once (+0xe the name cut to 16, which is what the stock's rows copy; +0x27 the entry's kind group with the kind table; +0x29 the store number, +0x2a/+0x2b the tag 0xa1 0x5e), then the NAM folder's pointer word 0x281342e8 and its count word 0x28134418 last; the build's own folder array (the boot scan's anchors) is never written. With NAM_AMP_LIST's Look A tabs, while the joystick is on NAM's models in the grid, Look A sets those two words to one tab's part of ITEMS (count first, then pointer; the whole list's pointer, count and the part's first entry kept in its far data, nam_win_e / nam_win_n / nam_win_first) and puts them back when the joystick leaves the models or the list closes; al_assign and al_row take an entry within ITEMS from the pointer as it is. In 0x28000000..0x29000000, where Look A's grid takes a list address",
-   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "when": "NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, F and L)",
    "persist": "image",
    "source": "helix-floor/floor/amp_list.py:66-69; helix-floor/floor/m4/look_panel.c",
    "evidence": "EMU",
@@ -3881,7 +3881,7 @@
    "owner": "amp-list",
    "kind": "fixed",
    "what": "NAM amp list: NAMES, 128 x 26 B (3,328 B, zeroed by the build), right after ITEMS: each entry's name cut to 25 for Look A (the grid's cards, the preview), written by al_fill before the folder's words",
-   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "when": "NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, F and L)",
    "persist": "image",
    "source": "helix-floor/floor/amp_list.py:66-69",
    "evidence": "EMU",
@@ -3914,7 +3914,7 @@
    "kind": "fixed",
    "within": "sdram-top",
    "what": "NAM amp list: KBUF, 2,560 B: al_kinds reads the icon store header's sectors 0..4 from the card into it once a boot (the magic, the NAM marker at 1912, the kind bytes at 2176), under the card's mutex taken with a try; between the editor info module's manifest buffer and Focus View's picture cache",
-   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "when": "NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, F and L)",
    "persist": "runtime",
    "source": "helix-floor/floor/m4/amp_list.s:27-31,73-77,387",
    "code_check": {
@@ -9465,7 +9465,7 @@
    "stock": "movs r3,#0; b.w 0x28148908; nop (model assignment stub)",
    "becomes": "its jump's word -> al_assign|1 (with the IR filter: the word after if_assign's ldr.w pc; without: ldr.w pc,[pc]; .word al_assign|1). From the browser's three calls (0x280ca494, 0x280caaae, 0x280cab8a) on an entry of ours: the body, then the Model set to the entry's number; on a block that has the entry's block type already (BLOCK_DESC's preset id the entry's) the Model only, so its controller entries and snapshot rows stay; every other call goes to the old target as it came",
    "owner": "amp-list",
-   "when": "NAM_AMP_LIST=1 (never set by the builder)",
+   "when": "NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, F and L)",
    "installed": "build",
    "asserts_stock": true,
    "source": "helix-floor/floor/amp_list.py:76; helix-floor/floor/m4/amp_list.s:447,499-518",
@@ -18584,7 +18584,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1101",
+   "read_at": "helix-floor/floor/build_floor2.py:1147",
    "offline_evidence": "test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults)",
    "floor_evidence": "24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08"
   },
@@ -18606,7 +18606,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:1112",
+   "read_at": "helix-floor/floor/build_floor2.py:1158",
    "offline_evidence": "test_stage_splash.py",
    "floor_evidence": "boot screen on the test Floor 2026-11-27 (git 09c84fe)"
   },
@@ -18625,7 +18625,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:237)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:238)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -18761,7 +18761,7 @@
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1096",
+   "read_at": "helix-floor/floor/build_floor2.py:1142",
    "offline_evidence": "",
    "floor_evidence": "FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27"
   },
@@ -18774,7 +18774,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1103",
+   "read_at": "helix-floor/floor/build_floor2.py:1149",
    "offline_evidence": "",
    "floor_evidence": "44 in FOCUS26/27"
   },
@@ -18990,10 +18990,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1103-1105",
+   "read_at": "helix-floor/floor/build_floor2.py:1149-1151",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1103-1105"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1149-1151"
   },
   {
    "name": "NAM_DSP_OPT_WITHOUT",
@@ -19004,10 +19004,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1103-1105",
+   "read_at": "helix-floor/floor/build_floor2.py:1149-1151",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1103-1105"
+   "set_by": "read through a loop variable, os.environ.get(name), at build_floor2.py:1149-1151"
   },
   {
    "name": "NAM_MAX_STEADY",
@@ -19085,7 +19085,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:990",
+   "read_at": "helix-floor/floor/build_floor2.py:1036",
    "offline_evidence": "",
    "floor_evidence": "meter images 2026-11-06/07 (FINDINGS.md:632,705); 88762000 on the test Floor 2026-11-29",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19097,7 +19097,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:907",
+   "read_at": "helix-floor/floor/build_floor2.py:953",
    "offline_evidence": "fn_meter_proof.py (simulator: same work, exact frames, window = release + 4)",
    "floor_evidence": "",
    "set_by": "build_floor2.py --meter with F sets it for the images stages (images_stage_env); read in fn6_relink.py and fn6b_f0l.py"
@@ -19109,7 +19109,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:989",
+   "read_at": "helix-floor/floor/build_floor2.py:1035",
    "offline_evidence": "",
    "floor_evidence": "diag v1-v4 2026-11-02/03 (FINDINGS.md:571-586)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19121,7 +19121,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:991",
+   "read_at": "helix-floor/floor/build_floor2.py:1037",
    "offline_evidence": "",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19133,7 +19133,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:992",
+   "read_at": "helix-floor/floor/build_floor2.py:1038",
    "offline_evidence": "",
    "floor_evidence": "PROFILE PAIR 2026-11-11 (FINDINGS.md:826)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19145,7 +19145,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:993",
+   "read_at": "helix-floor/floor/build_floor2.py:1039",
    "offline_evidence": "",
    "floor_evidence": "PROFILE 2 2026-11-08 c1fb07a6 (FINDINGS.md:757)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19157,7 +19157,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:994",
+   "read_at": "helix-floor/floor/build_floor2.py:1040",
    "offline_evidence": "",
    "floor_evidence": "2026-11-10 (FINDINGS.md:801)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19169,7 +19169,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:995",
+   "read_at": "helix-floor/floor/build_floor2.py:1041",
    "offline_evidence": "",
    "floor_evidence": "CH1_METER hangs the Floor 2026-11-06 (FINDINGS.md:687)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19181,7 +19181,7 @@
    "needs": [],
    "excludes": [],
    "group": "test-image",
-   "read_at": "helix-floor/floor/build_floor2.py:975",
+   "read_at": "helix-floor/floor/build_floor2.py:1021",
    "offline_evidence": "",
    "floor_evidence": "hybrid failed 2026-11-07 (stage_main.py:120-121)",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19195,7 +19195,7 @@
    ],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:1108",
+   "read_at": "helix-floor/floor/build_floor2.py:1154",
    "offline_evidence": "test_fn_release.py (test_store_dsp_opt)",
    "floor_evidence": "",
    "set_by": "CLI argument of build_floor2.py (argv), not an environment variable"
@@ -19906,7 +19906,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/build_floor2.py:984",
+   "read_at": "helix-floor/floor/build_floor2.py:1030",
    "offline_evidence": "test_fn_release.py",
    "floor_evidence": ""
   },
@@ -19917,7 +19917,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:891",
+   "read_at": "helix-floor/floor/build_floor2.py:937",
    "offline_evidence": "test_stage_metro.py, test_metro_core.py, test_metro_boot.py",
    "floor_evidence": "ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and Click To, a power cut, HX Edit backup and restore, and Restore Global Settings)",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); METRONOME=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"METRONOME\") in build_floor2.py, stage_full.py, stage_main.py and metro_settings.py"
@@ -19957,7 +19957,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/build_floor2.py:874",
+   "read_at": "helix-floor/floor/build_floor2.py:906",
    "offline_evidence": "test_stage_browse.py, test_browse_boot.py, test_browse_core.py, test_browse_presets.py, test_browse_draw.py, tests/test_floor_settings_browse.py",
    "floor_evidence": "none",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); BROWSE=0 in the shell builds a --mix without it, to compare with; read as os.environ.get(\"BROWSE\") in build_floor2.py, browse_settings.py (wanted, which the stages ask)"
@@ -20010,19 +20010,20 @@
   },
   {
    "name": "NAM_AMP_LIST",
-   "default": "off",
-   "what": "NAM amp list: Amp > NAM lists one entry per store number holding a healthy Lite or Pedal capture (the capture's name), then the block types; with the icon store header's kind bytes (nam.kinds) grouped by kind (amps, amps with cab, pedals, the rest), else the Lite captures then the Pedal captures. Picking one inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal by the capture's kind and layer class) and sets the Model to that number; a block that has that block type already only gets the Model set (its controller entries and snapshot rows stay). Written once after the name cache is ready, from a UI tick listener while the model list is hidden; Look A shows each entry's picture by its number, and with its grid NAM as a row of its own in the rail (Look A's NAM_RAIL parts, m4/look_a_nam.json): tabs Amps, Amp+Cab, Pedals, Other with the kinds (else Amps, Pedals, Blocks), the models a tab's own part of the list. Needs the store (C or F). Kept through --mix",
+   "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
+   "what": "NAM amp list: Amp > NAM lists one entry per store number holding a healthy Lite or Pedal capture (the capture's name), then the block types; with the icon store header's kind bytes (nam.kinds) grouped by kind (amps, amps with cab, pedals, the rest), else the Lite captures then the Pedal captures. Picking one inserts its block (A2 Lite, Lite 16, Lite 14 or Pedal by the capture's kind and layer class) and sets the Model to that number; a block that has that block type already only gets the Model set (its controller entries and snapshot rows stay). Written once after the name cache is ready, from a UI tick listener while the model list is hidden; Look A shows each entry's picture by its number, and with its grid NAM as a row of its own in the rail (Look A's NAM_RAIL parts, m4/look_a_nam.json): tabs Amps, Amp+Cab, Pedals, Other with the kinds (else Amps, Pedals, Blocks), the models a tab's own part of the list. Needs NAM Full (F: stage_full's boot stub and NAM Full's folder; with C alone it stops).",
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1122",
+   "read_at": "helix-floor/floor/build_floor2.py:1168",
    "offline_evidence": "test_amp_list.py, test_amp_list_live.py, test_nam_rail.py",
-   "floor_evidence": "the kinds, tab filter and same-type pick on a Floor with NAM_VIOLET (2026-12-17/18, image c2eff10d)"
+   "floor_evidence": "the kinds, tab filter and same-type pick on a Floor with NAM_VIOLET (2026-12-17/18, image c2eff10d)",
+   "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
   },
   {
    "name": "HX_FLOOR_BUILD",
    "default": "unset",
-   "what": "A built SMNLFIV image without NAM_AMP_LIST, for test_amp_list.py (which applies the amp list to it itself)",
+   "what": "A built SMNLFIV image without the amp list or Browsing (--mix SMNLFIV with NAM_AMP_LIST=0 NAM_FULL_NOTE=0 BROWSE=0: Browsing changes the stub calls the amp list checks), for test_amp_list.py (which applies the amp list to it itself)",
    "needs": [],
    "excludes": [],
    "group": "tool",
@@ -20032,36 +20033,39 @@
   },
   {
    "name": "NAM_FULL_NOTE",
-   "default": "off",
-   "what": "\"Used by NAM Full\" on path 2's row of Look A's home view while the engine lock holds (fullnam_lock.py's LOCKED, read only); drawing only. Look A's note parts (look_panel.c -DFULL_NOTE, m4/look_a_note.json, or look_a_nam_note.json with NAM_AMP_LIST), full_note.py writes LOCKED's address into their note_locked word. Also PRE's row F (fullnam_cost.pre_x_replace; build_floor2 passes it to the stages as FULLNAM_PRE_XREP=1): the NAM Pedal a NAM A2 Full replaces in place is left out of the X count, so Pedal -> Full in place passes (PRE 40 B longer with every NAM block, 956 B; the modules after it in the tables' hole 40 B on). Needs NAM Full and Look A (L). Kept through --mix",
+   "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
+   "what": "\"Used by NAM Full\" on path 2's row of Look A's home view while the engine lock holds (fullnam_lock.py's LOCKED, read only); drawing only. Look A's note parts (look_panel.c -DFULL_NOTE, m4/look_a_note.json, or look_a_nam_note.json with NAM_AMP_LIST), full_note.py writes LOCKED's address into their note_locked word. Also PRE's row F (fullnam_cost.pre_x_replace; build_floor2 passes it to the stages as FULLNAM_PRE_XREP=1): the NAM Pedal a NAM A2 Full replaces in place is left out of the X count, so Pedal -> Full in place passes (PRE 40 B longer with every NAM block, 956 B; the modules after it in the tables' hole 40 B on). Needs NAM Full and Look A (L).",
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1137",
+   "read_at": "helix-floor/floor/build_floor2.py:1184",
    "offline_evidence": "test_full_note.py",
-   "floor_evidence": "none yet"
+   "floor_evidence": "none yet",
+   "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
   },
   {
    "name": "NAM_VIOLET",
-   "default": "off",
-   "what": "NAM in violet: everything of a NAM block that the stock and Look A draw in Amp's red (and IR's pink) in violet #7F66FF instead (its dims in the stock's proportion): the knob panel through five stock colour setters hooked at the first home or list paint, the block's tile, the rail's NAM row and \"Used by NAM Full\". Look A's nam_note_violet parts (look_panel.c -DNAM_VIOLET, m4/look_a_nam_note_violet.json). Needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1. Kept through --mix",
+   "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
+   "what": "NAM in violet: everything of a NAM block that the stock and Look A draw in Amp's red (and IR's pink) in violet #7F66FF instead (its dims in the stock's proportion): the knob panel through five stock colour setters hooked at the first home or list paint, the block's tile, the rail's NAM row and \"Used by NAM Full\". Look A's nam_note_violet parts (look_panel.c -DNAM_VIOLET, m4/look_a_nam_note_violet.json). Needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1121",
+   "read_at": "helix-floor/floor/build_floor2.py:1167",
    "offline_evidence": "test_nam_violet.py, test_nam_rail.py",
-   "floor_evidence": "on a Floor 2026-12-17 (image eb75e2d1) and with the tab filter 2026-12-18 (c2eff10d)"
+   "floor_evidence": "on a Floor 2026-12-17 (image eb75e2d1) and with the tab filter 2026-12-18 (c2eff10d)",
+   "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
   },
   {
    "name": "NAM_VERSION_KNOB",
-   "default": "off",
-   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. Controller assignments and snapshot values of the block are NOT kept by a version change. Needs NAM_AMP_LIST=1. Kept through --mix",
+   "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
+   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. Controller assignments and snapshot values of the block are NOT kept by a version change. Needs NAM_AMP_LIST=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/build_floor2.py:1145",
+   "read_at": "helix-floor/floor/build_floor2.py:1192",
    "offline_evidence": "test_version_knob.py",
-   "floor_evidence": "none yet"
+   "floor_evidence": "none yet",
+   "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
   },
   {
    "name": "HX_FLOOR_NOTE",
@@ -20077,7 +20081,7 @@
   {
    "name": "HX_FLOOR_NAMRAIL",
    "default": "unset",
-   "what": "A built SMNLFIV image with NAM_AMP_LIST=1 (Look A's NAM_RAIL parts and the amp list in it), for test_nam_rail.py",
+   "what": "A built SMNLFIV image (the NAM features on) (Look A's NAM_RAIL parts and the amp list in it), for test_nam_rail.py",
    "needs": [],
    "excludes": [],
    "group": "tool",
@@ -20110,7 +20114,7 @@
    "order": 1,
    "script": "build_floor2.py flag gates",
    "entry_changed": [],
-   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:897-902)",
+   "what": "NAM_PEDAL needs PAIR+NOSENT; NAM_LAYERS needs PEDAL (build_floor2.py:943-948)",
    "self_checks": "sys.exit",
    "in_builder": false
   },
@@ -20356,7 +20360,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:237"
+   "source": "helix-floor/README.md:238"
   },
   {
    "name": "savedadodo's 2026-11-20 image",

@@ -8,8 +8,8 @@ header's kind table, TestKinds).
 
 Needs two images (not in the repository), skipped without them:
   HX_FLOOR_HXF    the stock Helix_Floor_v3.80.0_0x7d01f5efb.hxf
-  HX_FLOOR_BUILD  a build_floor2.py --mix SMNLFIV image WITHOUT NAM_AMP_LIST (e.g. the default build's .hxf); the test
-                  applies the amp list to it itself, and runs the same scenarios on it as it is ("without the module")
+  HX_FLOOR_BUILD  a --mix SMNLFIV image without the amp list or Browsing (NAM_AMP_LIST=0 NAM_FULL_NOTE=0 BROWSE=0); the
+                  test applies the amp list to it itself, and runs the same scenarios on it as it is ("without the module")
 
     HX_FLOOR_HXF=... HX_FLOOR_BUILD=... python test_amp_list.py [--without]
 
