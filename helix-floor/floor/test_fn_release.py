@@ -202,8 +202,8 @@ LITE_RELEASE_MD5 = "f0f6d2869214cfb624f02e00b24a2077"
 FULL_ONLY_RELEASE_S4_MD5 = "028b1cf79c8b0fe5c9505c2229a65b8f"
 FULL_ONLY_RELEASE_MD5 = "098d33d745e795489c8c04a650768476"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "b4ef07bb3ef1b1d77ca3c99c1a97bbb2"
-FULL_ONLY_NOFILTER_S4_MD5 = "0b87e03544887ffa11a764ba074e73d0"
+LITE_NOFILTER_S4_MD5 = "5a845e6b789451d0557a5837d931c7a3"
+FULL_ONLY_NOFILTER_S4_MD5 = "8d66fad2d435b2d9619a3772cc4086cd"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
 # Prebuild (FN_RELEASE_JOBS, see prebuild() at the end): the results it computed wait in _CACHE like any build's, the lines
@@ -1268,7 +1268,7 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "c9a69a985b3dc4fd8291ed899443c0ca"   # the web builder's store mix with no other option, without the metronome and
+MAIN_LITE_MD5 = "f9c39e1536ad6845263a764b3c95b224"   # the web builder's store mix with no other option, without the metronome and
                                                      # browsing settings (METRONOME=0 BROWSE=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
@@ -3050,7 +3050,7 @@ sys.path.insert(0, sys.argv[1])
 from upstream import TOOLS
 sys.path.insert(0, TOOLS)
 import patch_amp as pa, stage_main as sm, arm_guards as AG, ir_title as IT, ir_filter as IFL, dsp_meter as DM
-import focus_emmc as FE, clk_stop as CK, screen_mirror as SM, nam_store as NS, fullnam_route as R
+import focus_emmc as FE, clk_stop as CK, screen_mirror as SM, nam_store as NS, fullnam_route as R, tuner_trails as TT
 im = sm.Image(pa.get_entry_swapped(pa.load_l6ia_from_any(sys.argv[2])[0], 0))
 j, live = (json.load(open(p)) for p in sys.argv[3:5])
 form = sys.argv[5]                                      # "lite": the release's table (LITE PLACEMENTS), "full_only": the fallback's
@@ -3079,7 +3079,8 @@ want = {"guard hook": (AG.CAVE, lo), "FN guard": (h(A["GUARD"]), h(A["GUARD"]) +
         "settings module": (h(live["settings"]), ARM["info_module"]),
         "editor info module": (ARM["info_module"], ARM["info_module"] + ARM["info_size"]),
         "IR filter": (fb, fb + len(IFL.load(LT)[0])), "IR title": (hi, hi + tlen), "zeros (meter pad)": (hi + tlen, meter),
-        "DSP meter": (meter, meter + mlen), "free (seg0 cave)": (s0, sm.CAVE_END),
+        "DSP meter": (meter, meter + mlen), "tuner trails wrapper": (meter + mlen, meter + mlen + len(TT.CODE)),
+        "free (seg0 cave)": (s0, sm.CAVE_END),
         "Focus View reader": (FE.VA, FE.VA + len(FE.load())), "clock-stop wrappers": (ck, ck + len(CK.build(ck)[0])),
         "screen mirror": (mirror, mirror + len(SM.load()[0])), "free (before Look A)": (mirror + len(SM.load()[0]), lp["header"]),
         "Look A header": (lp["header"], h(look["reset"]["at"])), "Look A reset copy": (h(look["reset"]["at"]), h(look["reset"]["end"])),
@@ -3369,7 +3370,7 @@ def test_addrs_by_name():
         return
     d = addrs_facts()
     assert d["kind"] == "Addrs" and d["fields"][:12] == ["a1", "a2", "la", "ca", "cb", "tcode", "mirror", "meter", "fe",
-                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st", "blk", "metro"], d
+                                                         "ck", "ui", "filt"] and d["fields"][12:] == ["hole", "fx", "sett", "sh", "st", "blk", "metro", "tt"], d
     assert d["live"]["settings"] == d["sett"][0] == d["own_live"]["settings"], d
     assert d["live"]["fs_tab"] == d["own_live"]["fs_tab"] and d["fs_next"] == 0, d
     print(f"    Addrs {d['fields']}; live.json settings {d['live']['settings']}, fs_tab {d['live']['fs_tab']}")

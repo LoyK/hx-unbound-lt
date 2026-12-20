@@ -57,7 +57,7 @@ var INPUTS_SHA256 = "5bb59f1c4a06c9c70d5c98b2057dfa0046cc16b3f7a90a13e8d61fa28b7
 var BASE_ENV = {
   NAM_KERNEL: "nam_floor5", NAM_MAX_BLOCKS: "16", NAM_DIAG: "1",      // NAM_DIAG: no simulator check
   NAM_PAIR: "1", NAM_NOSENT: "1", NAM_LB_B0: "2", NAM_DSP_COST: "3250",
-  NAM_SCREEN_MIRROR: "1", NAM_CLK_STOP: "1",
+  NAM_SCREEN_MIRROR: "1", NAM_CLK_STOP: "1", NAM_TUNER_TRAILS: "1",
   NAM_TABLES_SDRAM: "1",
   METRONOME: "1",
   BROWSE: "1",
@@ -92,6 +92,7 @@ var SOURCES = [
   "helix-floor/floor/block_look.py",
   "helix-floor/floor/bridge_port.py",
   "helix-floor/floor/clk_stop.py",
+  "helix-floor/floor/tuner_trails.py",
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/settings.py",
   "helix-floor/floor/look_settings.py",
