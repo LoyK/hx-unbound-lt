@@ -9717,7 +9717,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:2634; helix-floor/floor/test_look_panel.py:1183-1185",
+   "source": "helix-floor/floor/m4/look_panel.c:2634; helix-floor/floor/test_look_panel.py:1238-1240",
    "evidence": "CODE"
   },
   {
@@ -9834,7 +9834,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/test_look_panel.py:2127-2132",
+   "source": "helix-floor/floor/test_look_panel.py:2182-2187",
    "evidence": "EMU"
   },
   {
@@ -11299,7 +11299,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1741-1742; helix-floor/floor/test_look_panel.py:1120-1121",
+   "source": "helix-floor/floor/m4/look_panel.c:1741-1742; helix-floor/floor/test_look_panel.py:1175-1176",
    "evidence": "EMU",
    "also_called": [
     "SUBCAT_NAMES"
@@ -11314,7 +11314,7 @@
     "look-a",
     "nam-core"
    ],
-   "source": "helix-floor/floor/m4/look_panel.c:1741-1742; helix-floor/floor/test_look_panel.py:1120-1121",
+   "source": "helix-floor/floor/m4/look_panel.c:1741-1742; helix-floor/floor/test_look_panel.py:1175-1176",
    "evidence": "EMU",
    "also_called": [
     "SUBCAT_CNT"
