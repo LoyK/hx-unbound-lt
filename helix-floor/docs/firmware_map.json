@@ -641,7 +641,7 @@
    "start": "0x1008e540",
    "end": "0x10091000",
    "owner": "look-a",
-   "what": "Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10884 B (0x2A84, ends 0x10090FC4), CODE_LIMIT 0x2AC0, 60 B spare",
+   "what": "Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10880 B (0x2A80, ends 0x10090FC0), CODE_LIMIT 0x2AC0, 64 B spare",
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
@@ -760,7 +760,7 @@
    "start": "0x29f90000",
    "end": "0x29fa0000",
    "owner": "look-a",
-   "what": "Look A screen module far part (FAR menu-screen functions, dial_q quadrant table, art run-length drawings, corner tables, name_font atlas, SLOW data: strip state, keyboard state, kb_row); today 53012 B (0xCF14, ends 0x29F9CF14), FAR_LIMIT 0x10000, 12524 B spare",
+   "what": "Look A screen module far part (FAR menu-screen functions, dial_q quadrant table, art run-length drawings, corner tables, name_font atlas, SLOW data: strip state, keyboard state, kb_row); today 53248 B (0xD000, ends 0x29FA0000), FAR_LIMIT 0x10000, 12288 B spare",
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
@@ -20680,32 +20680,32 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "54d9b42c4da5c8c1cd1ec24a50ecbd60",
+   "reference_md5": "627068eaf66571ac64c129cb60589ab3",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "79fe7348ea389590b71e7f7eef7f87eb",
+   "reference_md5": "8fee03bce43ab48af268e052d27ca8f9",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "9ccfdc0553f7f039447eb0c4856a4d7c",
+   "reference_md5": "4d83c4e010c83510b04da2f58ed357e0",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "c90792d3505b7e499c7457b9c679e46c",
+   "reference_md5": "d34dcbcb4641dbecfa8f6e6245149eb6",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "4fe399c85840aa94f92f6c68724945a5",
+   "reference_md5": "9fa67114380868caeb76a706f7677d07",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "3d89d6fc7f289c48ecd3885c71d76d07",
+   "reference_md5": "d2e19d5ac7f1dae07b286f288bb3bd68",
    "tested_mark": false
   }
  ],
@@ -21495,11 +21495,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -21641,11 +21641,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -21765,7 +21765,7 @@
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -21910,11 +21910,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -22062,11 +22062,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -22213,11 +22213,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -22629,11 +22629,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -22782,11 +22782,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -22913,7 +22913,7 @@
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -23065,11 +23065,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
@@ -23224,11 +23224,11 @@
      ],
      [
       "0x10088a30",
-      "0x8594"
+      "0x8590"
      ],
      [
       "0x28000000",
-      "0x175b9c"
+      "0x175c88"
      ],
      [
       "0x20000000",
