@@ -1,8 +1,8 @@
 # Helix LT port: what is retargeted, proven, and still unknown
 
-Branch `lt-port` (local), rebased onto upstream `a38704a` (PR #94 NAM features
-on by default, on PR #93's version knob/amp list; previously `da34c2d`).
-Static only; nothing here has been flashed to an LT.
+Branch `lt-port` (local), rebased onto upstream `0de8dec` (PR #101 docs,
+PR #99/#96 Look A fixes; previously `a38704a`). Static only; nothing here
+has been flashed to an LT.
 The LT's 3.80.0 image is the Floor's relinked; `NAM_LT=1` (set by
 `build_floor2.py --lt`) selects the LT constants in each module, Floor values
 otherwise. Method per site: exact stock-byte pattern in the LT image plus
@@ -64,6 +64,23 @@ unicorn, and the probe/emmc subset (55 passed) all as before; both LT
 images rebuilt **byte-identical** (plain `0ebf0a26…`, mirror
 `71cf4b53…`; payloads `d6e9c10e…`/`12f2eac2…`), because none of PR #93/#94
 reaches the plain path. Device probe run order unchanged.
+
+## Rebase onto 0de8dec (2026-12-20)
+
+Clean rebase (no conflicts; backup `backup/lt-port-pre-0de8dec` kept).
+PR #96 (Look A DSP-meter rounding, ghost-dial wipe) and PR #99 (NAM-row
+press fix) change only Look A prebuilt parts (`look_panel*.bin`/`.c`,
+`look_header`, `look_boot` prebuilts), their tests, the web builder
+references and the firmware map; PR #101 is docs-only (map line refs).
+No LT-path file changed: `build_floor2.py`, `stage_main.py`,
+`screen_mirror`/`floor_mirror.s`, `unbound_info`, `settings` and the
+probe are all untouched, so the LT mirror binary (1572 B, `--check`
+identical) and its poke/peek channel need no constant updates, and the
+plain LT build cannot pick up Look A code. Verification after: all
+variants of `unbound_info --check`, Floor tests, LT-mode tests incl.
+screen_mirror unicorn, probe/emmc subset (55 passed) — all as before.
+Both LT images rebuilt **byte-identical** (plain `0ebf0a26…`, mirror
+`71cf4b53…`). Device probe run order unchanged.
 
 ## Phase 1: plain NAM A2 Lite + editor command 0x4f (built)
 
