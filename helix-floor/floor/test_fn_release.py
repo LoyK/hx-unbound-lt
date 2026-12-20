@@ -197,13 +197,13 @@ FULL_ONLY_PLAIN_S4_MD5 = "5c85c65898a80b32512c4d8026ccb81d"   # the same with FU
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "665e0873c4654ae6334cb479eb77da2d"
-LITE_RELEASE_MD5 = "944b5e3d68aa5cb2a13265d43fba0db7"
-FULL_ONLY_RELEASE_S4_MD5 = "028b1cf79c8b0fe5c9505c2229a65b8f"
-FULL_ONLY_RELEASE_MD5 = "a8c6b7238f897ec8842eba1c24865c91"
+LITE_RELEASE_S4_MD5 = "723a4ca31513d1d5f0af7a8baa93f3ba"
+LITE_RELEASE_MD5 = "27ebb80f64458375cfaf98d67576dfac"
+FULL_ONLY_RELEASE_S4_MD5 = "d95ed34dc8d018610b8ed2680fae4e26"
+FULL_ONLY_RELEASE_MD5 = "53e50499a6a401661058bdcb897d6728"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "5a845e6b789451d0557a5837d931c7a3"
-FULL_ONLY_NOFILTER_S4_MD5 = "8d66fad2d435b2d9619a3772cc4086cd"
+LITE_NOFILTER_S4_MD5 = "7a10f8c718c8a2f0c025a6a7013efb59"
+FULL_ONLY_NOFILTER_S4_MD5 = "7e7cb47de673c1d87d9e1da789f93702"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
 # Prebuild (FN_RELEASE_JOBS, see prebuild() at the end): the results it computed wait in _CACHE like any build's, the lines
@@ -1268,7 +1268,7 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "f9c39e1536ad6845263a764b3c95b224"   # the web builder's store mix with no other option, without the metronome and
+MAIN_LITE_MD5 = "119459bc473fab99cc59e42a1be15a5f"   # the web builder's store mix with no other option, without the metronome and
                                                      # browsing settings (METRONOME=0 BROWSE=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints

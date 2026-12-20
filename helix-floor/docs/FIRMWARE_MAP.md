@@ -202,11 +202,11 @@ below it, and the allocator refuses a module that would reach it. Segment 1 ends
 reserve above Look A's place stays free [emulator]. Without NAM Full, `stage_main.py`'s rule still holds: the cave, else
 behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 27,556 bytes of the
 hole between FN's tail (it ends `0x10017674`) and the settings module, 108 bytes of headroom in the info module, 852
-bytes of the seg0 cave (after the tuner trails wrapper's 100), 408 bytes of segment 1 before Look A's header, and after Look A 176 bytes up to the reserve plus
+bytes of the seg0 cave (after the tuner trails wrapper's 100), 408 bytes of segment 1 before Look A's header, and after Look A 64 bytes up to the reserve plus
 the reserve's 4,096; the FN6c 0x4f table, with its six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`).
 The lite IR title names no preset id and is 12 bytes shorter, so the meter's pad after it is 344 bytes and the meter
 keeps its place. In the Full-only fallback: 33,180 bytes of the hole (FN's tail ends `0x100160a8`), 84 bytes of headroom
-in the info module, the same 852, 408, 176 and 4,096, and the 0x4f table is 180 of its 208 bytes
+in the info module, the same 852, 408, 64 and 4,096, and the 0x4f table is 180 of its 208 bytes
 (`unbound_info.MAX_TABLE`).
 
 <!-- LITE PLACEMENTS -->
