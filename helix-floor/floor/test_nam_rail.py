@@ -97,6 +97,8 @@ class Floor:
             u.mem_map(b, s)
         for _, p, l, d, _ in im.segs:
             u.mem_write(d, bytes(im.b[p:p + l]))
+            if d < 0x28156D20 < d + l:                   # a reset-copy blob past stock segment 2 (as test_full_note):
+                u.mem_write(0x28156D20, bytes(d + l - 0x28156D20))  # the reset code zeroes it after the copy
         blob = al.look_blob(im)
         for a, w, q in blob[1]:                          # Look A's reset copy, the amp list's veneers with it
             u.mem_write(a, bytes(im.b[q:q + 4 * w]))
