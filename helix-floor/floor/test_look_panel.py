@@ -2327,6 +2327,105 @@ def copied_dials(segs):
     print("copied dials: a dial the stock copied into the other frame is wiped there when its slider goes")
 
 
+def settings_page_text(segs):
+    """Global Settings' "Page n of m" goes when the tile has one page or the settings go, in both frames (issue 100: Unbound,
+    six pages, then Displays, one: "Page 1 of 6" stayed). With one page the stock sets the marker to x 0, width 800
+    (0x280cdf6c, 0x280cdfc4) and draws no indicator, so nothing of the stock's paints the box again."""
+    import look_header as lh
+    f = Floor(segs, True)
+    mu = f.mu
+    mu.mem_write(lh.FONT_VA, lh.font_blob())
+    marker = 0x281B8930
+
+    def gs(shown):
+        mu.mem_write(0x281753B8, struct.pack("<I", shown))
+        mu.mem_write(lp.VA + lp.GS_ON_AT, struct.pack("<I", 1))
+
+    def tile(x, w):
+        mu.mem_write(marker + 4, struct.pack("<3i", x, 300, w))
+
+    def present(fb):
+        f.call(lp.VA + lp.PRESENT_AT, fb, count=40_000_000)
+
+    def box(fb):
+        return bytes(b for y in range(306, 332) for b in mu.mem_read(fb + 2 * (y * 800 + 660), 260))
+
+    def clean():
+        for fb in (FB0, FB1):
+            mu.mem_write(fb, bytes(768000))
+
+    gs(1)
+    clean()
+    tile(0, 133)                                        # Unbound: six pages
+    present(FB0)
+    page1 = box(FB0)
+    assert any(page1), "no page number on six pages"
+    tile(133, 133)
+    clean()
+    present(FB0)
+    page2 = box(FB0)
+    assert any(page2) and page2 != page1
+
+    failed = []
+    for how in ("both drawn", "stock's copy"):          # FB1: drawn by us, or the stock's copy of FB0
+        for leave in ("one page", "Home", "Menu"):
+            clean()
+            gs(1)
+            mu.mem_write(HOME_VIEW, bytes(4))
+            mu.mem_write(SCREEN0, b"\x00")
+            tile(0, 133)
+            present(FB0)
+            if how == "both drawn":
+                present(FB1)
+            else:
+                mu.mem_write(FB1, bytes(mu.mem_read(FB0, 768000)))
+            assert box(FB0) == box(FB1) == page1
+            if leave == "one page":                     # Displays
+                tile(0, 800)
+            else:                                       # Global Settings gone, the panel's box left unpainted
+                gs(0)
+                if leave == "Home":
+                    mu.mem_write(HOME_VIEW, struct.pack("<I", 1))
+                    mu.mem_write(SCREEN0, b"\x01")
+            for fb in (FB1, FB0, FB1, FB0):
+                present(fb)
+            left = [n for n, fb in enumerate((FB0, FB1)) if any(box(fb))]
+            if left:
+                failed.append(f"{how}, {leave}: frames {left}")
+    assert not failed, "a page number left behind: " + "; ".join(failed)
+
+    clean()                                             # a page change in the tile: the new number only, in both frames
+    gs(1)
+    mu.mem_write(HOME_VIEW, bytes(4))
+    mu.mem_write(SCREEN0, b"\x00")
+    tile(0, 133)
+    present(FB0)
+    present(FB1)
+    tile(133, 133)
+    present(FB0)
+    mu.mem_write(FB1, bytes(mu.mem_read(FB0, 768000)))
+    present(FB1)
+    assert box(FB0) == box(FB1) == page2, "the page number smeared"
+
+    clean()                                             # one page: a stock pixel in the box stays
+    tile(0, 133)
+    present(FB0)
+    tile(0, 800)
+    stock = (FB0 + 2 * (310 * 800 + 662), FB0 + 2 * (330 * 800 + 786))
+    for a in stock:
+        mu.mem_write(a, struct.pack("<H", 22 << 10 | 22 << 5 | 22))
+    present(FB0)
+    assert all(struct.unpack("<H", mu.mem_read(a, 2))[0] == 22 << 10 | 22 << 5 | 22 for a in stock), "a stock pixel wiped"
+    rest = bytearray(box(FB0))
+    for a in stock:
+        o = a - FB0
+        y, x = o // 1600, o % 1600 // 2
+        i = 2 * ((y - 306) * 130 + x - 660)
+        rest[i:i + 2] = bytes(2)
+    assert not any(rest), "the page number left beside the stock's pixels"
+    print("settings page text: goes with one page and when the settings go, in both frames; a page change redraws it")
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -2358,4 +2457,5 @@ if __name__ == "__main__":
     keyboard(segs)
     dials(segs, sys.argv[2] if len(sys.argv) > 2 else None)
     copied_dials(segs)
+    settings_page_text(segs)
     print("OK")
