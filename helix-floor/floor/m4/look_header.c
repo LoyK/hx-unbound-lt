@@ -393,7 +393,7 @@ static int number(char *out, int v)     /* v 0..999 in decimal -> its length */
     return n;
 }
 
-/* each path's blocks' declared costs in per cent of what blocks may use (75% of its DSP), as the meter module sums them */
+/* each path's blocks' declared costs in per cent of what blocks may use (75% of its DSP) */
 static int dsp(int used[2])
 {
     u32 m = R32(DSP_MODEL);
@@ -407,10 +407,12 @@ static int dsp(int used[2])
             u32 node = R32(R32(m + NODES) + h * 4 + 0x24);
             if (!node || R8(node + 5) != 1) continue;
             u32 cost = R32(node + 0x44);
-            if ((int)cost >= 0) sum += (cost + 50) / 100;
+            if ((int)cost >= 0) sum += cost;
         }
-        if (sum > 749) sum = 749;
-        used[p] = (int)((sum * 100 + 37) / 75);
+        /* rounded once, from the whole sum, as the stock check adds the costs: rounding each block first read 101%
+           for a path at exactly its 7500 (Lite 16 2800 + A2 Lite 3250 + Dynamic Hall 1450 = 28 + 33 + 15) */
+        if (sum > 74900) sum = 74900;
+        used[p] = (int)((sum + 37) / 75);
     }
     DSP_UNLOCK(0);
     return 1;

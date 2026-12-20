@@ -3709,11 +3709,12 @@ static void hide_track(u16 *fb, int i)
 
 static u32 seen[2][6][3] __attribute__((section(".data"))) = { { { 0 } } };
 
-/* dial i left frame n: black the pixels that are still ours, from either frame's drawing (the stock may copy across) */
-static void gone(u16 *fb, int n, int i)
+/* dial i left frame n: black the pixels that are still ours, from either frame's drawing (the stock may copy across).
+ * here: the box's probe when it matches a drawing's (0 none): that drawing is erased too, its frame's bit set or not */
+static void gone(u16 *fb, int n, int i, u32 here)
 {
     for (int m = 0; m < 2; m++)
-        if (m == n || DRAWN >> (8 * m + i) & 1)
+        if (m == n || DRAWN >> (8 * m + i) & 1 || (here && seen[m][i][1] == here))
             dial(fb, DIAL_X(i), DIAL_Y, (int)(seen[m][i][0] >> 16), (u16)seen[m][i][0], 0, DIAL_ROWS - 1, 1);
 }
 
@@ -4182,7 +4183,7 @@ __attribute__((used)) static void draw(u32 frame)
     if (!settings && !list && (!(R8(SCREEN0) & 1) || R32(HOME_VIEW) != 1 || R8(STATE60))) {
         for (int i = 0; i < 6; i++)             /* a menu leaves parts of the panel unpainted */
             if (DRAWN >> (8 * n + i) & 1)
-                gone((u16 *)frame, n, i);
+                gone((u16 *)frame, n, i, 0);
         DRAWN &= ~(63u << (8 * n));
         unthumb((u16 *)frame, n);
         return;
@@ -4232,8 +4233,14 @@ __attribute__((used)) static void draw(u32 frame)
             c[1] = probe(fb, i);
             c[2] = probe_track(fb, i);
             now |= 1u << i;
-        } else if (had >> i & 1) {              /* the slider went, perhaps after the stock painted over part of the dial */
-            gone(fb, n, i);
+        } else {                                /* the slider went, perhaps after the stock painted over part of the dial */
+            /* the box can hold our dial with this frame's bit clear: the stock copied it in from the other frame (a
+             * Global Settings page left by Page >: slots 5 and 6 stayed, half-erased, on the Floor, 2026-12-19). Its
+             * probe still matches that drawing's, so that drawing is erased too */
+            u32 p = probe(fb, i);
+            u32 here = p && (p == seen[0][i][1] || p == seen[1][i][1]) ? p : 0;
+            if (had >> i & 1 || here)
+                gone(fb, n, i, here);
         }
     }
     DRAWN = (DRAWN & ~(63u << (8 * n))) | now << (8 * n);
