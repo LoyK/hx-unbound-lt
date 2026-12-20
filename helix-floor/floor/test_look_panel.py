@@ -2279,6 +2279,54 @@ def dials(segs, preview):
           f"{count[0]} instructions for six (time on the Floor not measured)")
 
 
+def copied_dials(segs):
+    """A dial the stock copied into the other frame (drawn there by us never, so that frame's bit is clear) is wiped there
+    too when its slider goes: Global Settings > Unbound > Metronome page 1 (six knobs), Page >: slots 5 and 6 stayed on
+    the Floor (2026-12-19) as our dials but for the stock's 4-row strip, in both frames."""
+    f = Floor(segs, True)
+    mu = f.mu
+    mu.mem_write(HOME_VIEW, struct.pack("<I", 1))
+    f.call(LAYOUT)
+    for k in (lp.OLD_HANDLER_AT, lp.OLD_GS_AT):
+        mu.mem_write(lp.VA + k, struct.pack("<I", OLD | 1))
+    for at, shown in ((lp.HANDLER_AT, 0), (lp.GS_AT, 1)):       # home hidden, Settings shown
+        mu.mem_write(HOME_VIEW, bytes(4))
+        mu.ctl_flush_tb()
+        assert f.call(lp.VA + at, 0, shown, HOME_VIEW) == 0x77
+    mu.mem_write(0x281753B8, struct.pack("<I", 1))
+    mu.mem_write(SCREEN0, b"\x00")
+    for i, v in enumerate((0.0, 0.3, 0.6, 0.0, 0.6, 0.2)):     # the unit's page: Click Level 0.6, Click Beats 0.2
+        s = SLIDERS + 0x5C * i
+        mu.mem_write(s + 0x1C, struct.pack("<I", 0xB1B1B1))
+        mu.mem_write(s + 0x30, struct.pack("<f", v))
+        mu.mem_write(s + 0x3D, b"\x01")
+    for fb in (FB0, FB1):
+        mu.mem_write(fb, bytes(768000))
+
+    def present(fb):
+        f.call(lp.VA + lp.PRESENT_AT, fb, count=40_000_000)
+
+    def inked(fb, i):
+        bx = 64 + 134 * i - 36
+        return sum(any(mu.mem_read(fb + 2 * ((345 + j) * 800 + bx), 144)) for j in range(65))
+
+    for _ in range(2):
+        present(FB0)
+    mu.mem_write(FB1, bytes(mu.mem_read(FB0, 768000)))        # the stock's copy: FB1 holds our dials, its bits clear
+    assert f.word(lp.VA + 28) >> 8 & 63 == 0 and all(inked(FB1, i) for i in range(6))
+    for i in (4, 5):                                            # Page >: two sliders go, the stock clears its strip
+        mu.mem_write(SLIDERS + 0x5C * i + 0x3D, b"\x00")
+        for fb in (FB0, FB1):
+            for row in range(369, 373):
+                mu.mem_write(fb + 2 * (row * 800 + 6 + 0x86 * i), bytes(2 * 0x76))
+    for fb in (FB1, FB0, FB1):
+        present(fb)
+    left = [(fb == FB1, i, inked(fb, i)) for fb in (FB0, FB1) for i in (4, 5) if inked(fb, i)]
+    assert not left, f"a copied dial left behind (frame 1?, slot, rows inked): {left}"
+    assert all(inked(fb, i) for fb in (FB0, FB1) for i in range(4)), "a shown dial wiped"
+    print("copied dials: a dial the stock copied into the other frame is wiped there when its slider goes")
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -2309,4 +2357,5 @@ if __name__ == "__main__":
     headers_and_buttons(segs)
     keyboard(segs)
     dials(segs, sys.argv[2] if len(sys.argv) > 2 else None)
+    copied_dials(segs)
     print("OK")
