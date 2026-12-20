@@ -27,15 +27,15 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "": "a3bcb4f5bab9d5a6e8e2d03ef41b3ecd",
   "M": "fd73c5eb8574739cdadb075a2ff761f7",
   "SPMN": "9bdbf2a82f59eb5db1c6597a6b78fa9f",
-  "C": "c8e937b9c4c7adc0150bbcda2db288f0",
-  "SPMC": "50d5ca55c58f41b6ce156d734c08ae7b",
-  "F": "d3ae7754bec7837dcc6a5deaac852462",
-  "SMNLF": "021da50dc5b349fa9cc16892c4b817ab",
+  "C": "43db2f62c01aa8428f396e6d710157a9",
+  "SPMC": "63da0f2a5584562d950601dc89aac087",
+  "F": "8beab55230e4c2019c53d6d6cc94727f",
+  "SMNLF": "abe4cdc7691a5fcb493fd758fcd90c77",
   "SPMLI": "7a9ce974d3fa857f30f3c3ed0a0512f5",
-  "MNLFI": "e0f72579843663f8c05467c2a4105ce4",
+  "MNLFI": "7da402f2ca66f64a764a7859c41c05a0",
   "SPMNLV": "a29d4718a7488c74360a7519f782d369",
-  "PMNLCIV": "694245d67daa9a6a700a07c051e439c4",
-  "SMNLFIV": "3e53917ab09ac8cb4a0e5db0e5951472",
+  "PMNLCIV": "ae6ce6d0e24e4a8570b16377848b8319",
+  "SMNLFIV": "619937255b05d6d207ed7db379f0edf9",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
 };
@@ -43,7 +43,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "1a6dfc7046814ad455caf227ae9f54af32df9682bca41f455fd6ad28bb8482c4";
+var INPUTS_SHA256 = "a139ac17f0fb37b6a37876a2b878706a2710ae1f87241916a70cb530f49e3e56";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global
@@ -195,13 +195,13 @@ var SOURCES = [
   "helix-floor/floor/m4/metronome_100119a4_1001fd7f.bin",
   "helix-floor/floor/m4/metronome_100119a4_1001f9d7.bin",
   "helix-floor/floor/m4/metronome_100119a4_10014361.bin",
-  "helix-floor/floor/m4/metronome_10015000_look.bin",
-  "helix-floor/floor/m4/metronome_10015000_1001fd7f.bin",
-  "helix-floor/floor/m4/metronome_10015000_1001f9d7.bin",
-  "helix-floor/floor/m4/metronome_10015000_100179bd.bin",
-  "helix-floor/floor/m4/metronome_10017000_look.bin",
-  "helix-floor/floor/m4/metronome_10017000_1001f9d7.bin",
-  "helix-floor/floor/m4/metronome_10017000_100199bd.bin",
+  "helix-floor/floor/m4/metronome_10016000_look.bin",
+  "helix-floor/floor/m4/metronome_10016000_1001fd7f.bin",
+  "helix-floor/floor/m4/metronome_10016000_1001f9d7.bin",
+  "helix-floor/floor/m4/metronome_10016000_100189bd.bin",
+  "helix-floor/floor/m4/metronome_10018000_look.bin",
+  "helix-floor/floor/m4/metronome_10018000_1001f9d7.bin",
+  "helix-floor/floor/m4/metronome_10018000_1001a9bd.bin",
   "helix-floor/floor/m4/browse.json",            // browsing settings' code, compiled ahead of time (m4/browse.json lists it)
   "helix-floor/floor/m4/browse.bin",
   "helix-floor/floor/m4/look_panel_browse.bin",

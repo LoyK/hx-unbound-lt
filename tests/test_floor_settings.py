@@ -58,7 +58,7 @@ def reference(mix):
 # The store's plain mix C and the meter's mix M without the metronome and browsing settings (as --mix with
 # METRONOME=0 BROWSE=0): no feature of C's
 # declares a setting then. The framework-adds-nothing check pins the build itself.
-MAIN_PLAIN = "c9a69a985b3dc4fd8291ed899443c0ca"
+MAIN_PLAIN = "234416e47c71dfdef6c6c72876d960a1"
 METER_PLAIN = "a62b0e52fcf00ec8e170e657ae180f29"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
