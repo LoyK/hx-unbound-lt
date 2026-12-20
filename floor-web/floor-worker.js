@@ -24,18 +24,18 @@ var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 // REFERENCE holds a short list of mixes (helix-floor/scripts/builder_references.py REFERENCE_MIXES says why these):
 // the page builds every mix, and a build of a mix not on it reports reference "none" (not checked against a PC build).
 var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> --mix <mix>): builder_references.py writes it
-  "": "a3bcb4f5bab9d5a6e8e2d03ef41b3ecd",
-  "M": "fd73c5eb8574739cdadb075a2ff761f7",
-  "SPMN": "9bdbf2a82f59eb5db1c6597a6b78fa9f",
-  "C": "c8e937b9c4c7adc0150bbcda2db288f0",
-  "SPMC": "50d5ca55c58f41b6ce156d734c08ae7b",
-  "F": "d3ae7754bec7837dcc6a5deaac852462",
-  "SMNLF": "54d9b42c4da5c8c1cd1ec24a50ecbd60",
-  "SPMLI": "79fe7348ea389590b71e7f7eef7f87eb",
-  "MNLFI": "9ccfdc0553f7f039447eb0c4856a4d7c",
-  "SPMNLV": "c90792d3505b7e499c7457b9c679e46c",
-  "PMNLCIV": "4fe399c85840aa94f92f6c68724945a5",
-  "SMNLFIV": "3d89d6fc7f289c48ecd3885c71d76d07",
+  "": "359efba80b8fadbfc9c8f522477b0ae1",
+  "M": "3db1476deeb6fd6e90d792fee6ab10f6",
+  "SPMN": "3f02d6c01cdf02b54669bd0e33e9373f",
+  "C": "34bc67293ba55638eb2af19230cbce26",
+  "SPMC": "1d4662591608f2944ff57b51247dd625",
+  "F": "9ede80118661128708402024d5847c49",
+  "SMNLF": "858b85c09bd279b7952c9ada69b3141d",
+  "SPMLI": "57ae67fe3ba89666c2e0932a882a4534",
+  "MNLFI": "5bc9a9ae3c86e6e3a5b1c47d2837710d",
+  "SPMNLV": "d93c6835a80c92eeb684613726be45ba",
+  "PMNLCIV": "53db975b90042c166d7f2dcbc1433851",
+  "SMNLFIV": "287a0bafa7c69b186138665c7634d7e5",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
 };
@@ -43,7 +43,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "5bb59f1c4a06c9c70d5c98b2057dfa0046cc16b3f7a90a13e8d61fa28b788200";
+var INPUTS_SHA256 = "63960470ddbdde09aeda682cb600a466c5c1c9d67d17147ca8def78bdb53471c";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global
@@ -57,7 +57,7 @@ var INPUTS_SHA256 = "5bb59f1c4a06c9c70d5c98b2057dfa0046cc16b3f7a90a13e8d61fa28b7
 var BASE_ENV = {
   NAM_KERNEL: "nam_floor5", NAM_MAX_BLOCKS: "16", NAM_DIAG: "1",      // NAM_DIAG: no simulator check
   NAM_PAIR: "1", NAM_NOSENT: "1", NAM_LB_B0: "2", NAM_DSP_COST: "3250",
-  NAM_SCREEN_MIRROR: "1", NAM_CLK_STOP: "1",
+  NAM_SCREEN_MIRROR: "1", NAM_CLK_STOP: "1", NAM_TUNER_TRAILS: "1",
   NAM_TABLES_SDRAM: "1",
   METRONOME: "1",
   BROWSE: "1",
@@ -92,6 +92,7 @@ var SOURCES = [
   "helix-floor/floor/block_look.py",
   "helix-floor/floor/bridge_port.py",
   "helix-floor/floor/clk_stop.py",
+  "helix-floor/floor/tuner_trails.py",
   "helix-floor/floor/ir_filter.py",
   "helix-floor/floor/settings.py",
   "helix-floor/floor/look_settings.py",
@@ -195,13 +196,13 @@ var SOURCES = [
   "helix-floor/floor/m4/metronome_100119a4_1001fd7f.bin",
   "helix-floor/floor/m4/metronome_100119a4_1001f9d7.bin",
   "helix-floor/floor/m4/metronome_100119a4_10014361.bin",
-  "helix-floor/floor/m4/metronome_10015000_look.bin",
-  "helix-floor/floor/m4/metronome_10015000_1001fd7f.bin",
-  "helix-floor/floor/m4/metronome_10015000_1001f9d7.bin",
-  "helix-floor/floor/m4/metronome_10015000_100179bd.bin",
-  "helix-floor/floor/m4/metronome_10017000_look.bin",
-  "helix-floor/floor/m4/metronome_10017000_1001f9d7.bin",
-  "helix-floor/floor/m4/metronome_10017000_100199bd.bin",
+  "helix-floor/floor/m4/metronome_10016000_look.bin",
+  "helix-floor/floor/m4/metronome_10016000_1001fd7f.bin",
+  "helix-floor/floor/m4/metronome_10016000_1001f9d7.bin",
+  "helix-floor/floor/m4/metronome_10016000_100189bd.bin",
+  "helix-floor/floor/m4/metronome_10018000_look.bin",
+  "helix-floor/floor/m4/metronome_10018000_1001f9d7.bin",
+  "helix-floor/floor/m4/metronome_10018000_1001a9bd.bin",
   "helix-floor/floor/m4/browse.json",            // browsing settings' code, compiled ahead of time (m4/browse.json lists it)
   "helix-floor/floor/m4/browse.bin",
   "helix-floor/floor/m4/look_panel_browse.bin",
