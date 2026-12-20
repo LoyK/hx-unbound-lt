@@ -17,8 +17,9 @@ Checks, in order, and prints PASS/FAIL for each:
 
 The starting preset's unsaved edits are lost (the probe preset is loaded over them), so the test refuses to start
 without --discard-edits. Nothing is written to the store or the settings, no footswitch or key is pressed, and the
-preset is never saved. Whatever happens after the first preset change (a failed check, an error, Ctrl-C), the tuner is
-closed and the starting preset is loaded again before the test ends.
+preset is never saved. Whatever happens after the first preset change (a failed check, an error, Ctrl-C, also during
+the --cold power cycle), the starting preset is loaded again before the test ends, and the tuner is closed if the last
+CC68 sent was the open (later firmware may toggle on any CC68 value, so a close is never sent to a closed tuner).
 
 Assumptions (environment variables to change them):
   SMOKE_PROBE   the probe preset's program number in its setlist (default 23): any preset whose input takes USB 3/4
@@ -49,6 +50,7 @@ BACK_DB = 6.0          # after the tuner closes, within this of the level before
 TUNER_SETTING, TUNER_OUT_SETTING = 133, 85
 LOG = os.path.join(HERE, dt.datetime.now().strftime("smoke_%Y%m%d_%H%M%S.log"))
 results = []
+tuner_open = False     # the last CC68 sent was the open: only then does the clean-up send the close
 
 
 def log(*a):
@@ -118,15 +120,23 @@ def restore(cur):
     return now["preset"] == cur["preset"] and now["setlist"] == cur["setlist"], f"back on '{now['name']}'"
 
 
+def tuner(m, on):
+    global tuner_open
+    if on:
+        tuner_open = True      # set first: an open interrupted mid-send still gets its close
+    m.cc(TUNER_CC, 127 if on else 0, ch=CH)
+    tuner_open = on
+
+
 def tuner_test(m, n):
     base = probe.level()
     result("audio", base > HEARD, f"probe tone {base:.1f} dBFS (heard above {HEARD:.0f})")
     worst, during = 0.0, []
     for k in range(n):
-        m.cc(TUNER_CC, 127, ch=CH)
+        tuner(m, True)
         time.sleep(0.6)
         during.append(probe.level(secs=0.8))
-        m.cc(TUNER_CC, 0, ch=CH)
+        tuner(m, False)
         time.sleep(0.8)
         after = probe.level(secs=0.8)
         worst = max(worst, base - after)
@@ -153,6 +163,9 @@ def main(argv):
     if n < 1:
         print("--tuner takes 1 or more")
         return 2
+    if not 0 <= CH <= 15:
+        print("SMOKE_CHANNEL takes 1..16")
+        return 2
     if "--discard-edits" not in argv:
         print("The starting preset's unsaved edits are lost (the probe preset is loaded over them).\n"
               "Save them first, then run again with --discard-edits.")
@@ -166,22 +179,25 @@ def main(argv):
     except Exception as e:                                      # the editor channel did not answer: change nothing
         result("control", False, f"{e!r}; is HX Edit (Unbound) open? close it and run again")
         return finish()
-    if cold:
-        secs = cold_boot()
-        result("boot", secs is not None, f"{secs:.0f} s to sound" if secs else "no sound within 3 min")
-        if secs is None:
-            return finish()
-    m = midi.Midi()
-    try:
+    m = None
+    try:                                                        # from the first preset change on (cold_boot makes one)
+        if cold:
+            secs = cold_boot()
+            result("boot", secs is not None, f"{secs:.0f} s to sound" if secs else "no sound within 3 min")
+            if secs is None:
+                return finish()                                 # the finally below still puts the preset back
+        m = midi.Midi()
         probe_pc(m)
         time.sleep(3)
         tuner_test(m, n)
     finally:                                                    # an error or Ctrl-C too: close the tuner, put the preset back
-        try:
-            m.cc(TUNER_CC, 0, ch=CH)
-        except Exception:
-            pass
-        m.close()
+        if m is not None:
+            if tuner_open:                                      # CC68 may toggle: close only a tuner this run opened
+                try:
+                    tuner(m, False)
+                except Exception:
+                    pass
+            m.close()
         try:
             result("recover", *restore(cur))
         except Exception as e:
