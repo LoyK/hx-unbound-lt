@@ -39,6 +39,7 @@ import block_look  # noqa: E402
 import clk_stop  # noqa: E402
 import unbound_info  # noqa: E402
 import ir_filter  # noqa: E402
+import version_knob_settings  # noqa: E402,F401  (the version knob's lock: settings.loaded_features finds it)
 import settings  # noqa: E402
 import nam_pedal  # noqa: E402
 import nam_cost  # noqa: E402

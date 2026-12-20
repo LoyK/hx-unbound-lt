@@ -80,9 +80,9 @@ class Place:
 
 
 # The groups, in marker 2's bit order and the Unbound pages' order; the module that declares each one's SETTINGS.
-GROUPS = ("dsp_meter", "ir_filter", "look_a", "metronome", "browse")
+GROUPS = ("dsp_meter", "ir_filter", "look_a", "version_knob", "metronome", "browse")
 GROUP_MODULES = {"dsp_meter": "dsp_meter", "ir_filter": "ir_filter", "look_a": "look_settings",
-                 "metronome": "metro_settings", "browse": "browse_settings"}
+                 "metronome": "metro_settings", "browse": "browse_settings", "version_knob": "version_knob_settings"}
 # Groups whose settings every build with the module has (their feature switches itself on at boot: Look A)
 ALWAYS = ("look_a",)
 
@@ -107,7 +107,8 @@ REGISTRY = (
     Place("metronome.tuner", "metronome", 59, 4, 1, 0xD9, 8),
     Place("metronome.click_to", "metronome", 59, 5, 2, 0xDA, 9),
     Place("metronome.dest_saved", "metronome", 59, 7, 4, 0xDB, None),
-    # (word 59, bit 11, vid 0xDC: kept for the version knob, PR 87)
+    # word 59 bit 11 / vid 0xDC: the version knob's (agreed on PR 86 and PR 90)
+    Place("version_knob.lock", "version_knob", 59, 11, 1, 0xDC, 0),
     Place("browse.presets", "browse", 59, 12, 4, 0xDD, 0),
     Place("browse.blocks", "browse", 59, 16, 4, 0xDE, 1),
     Place("browse.chain", "browse", 59, 20, 4, 0xDF, 2),

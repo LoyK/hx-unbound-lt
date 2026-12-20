@@ -103,11 +103,11 @@
   },
   "looks": {
    "sources": {
-    "look_panel.py": "05dc426e8571eab67d508ed7e95a3811",
+    "look_panel.py": "95fa228d2926848f1aaac0a1a17e8617",
     "m4/look_panel_far.bin": "8db6ed8f8b913fd55fe044f1604695e4",
     "m4/browse.h": "3a549c87461a7fe92e563e7c8c37ae2e",
     "m4/browse_rows.h": "87b675c7feab8de1db3541dd2675aea0",
-    "m4/look_panel.c": "f428d3e3a1ac61926ca0822282e06417"
+    "m4/look_panel.c": "324a92dad28dcea02d0621f262838cc6"
    },
    "command": "b7de40e9eb6bb3bd307c1d50b8710145"
   }
