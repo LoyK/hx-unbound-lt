@@ -749,7 +749,7 @@
    "kind": "fixed",
    "when": "Look A",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/look_header.c:540-558; helix-floor/floor/test_look_header.py:240",
+   "source": "helix-floor/floor/m4/look_header.c:542-560; helix-floor/floor/test_look_header.py:240",
    "evidence": "EMU",
    "evidence_note": "CODE in look_header.c; EMU: test_look_header.py allowed write range 0x29F8F000 + 2*52*16",
    "within": "sdram-top"
@@ -10132,7 +10132,7 @@
     "look-a",
     "settings"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:53,424-425",
+   "source": "helix-floor/floor/m4/look_header.c:53,426-427",
    "evidence": "CODE",
    "also_called": [
     "settings_get_value"
@@ -10203,7 +10203,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:472-473,523",
+   "source": "helix-floor/floor/m4/look_header.c:474-475,525",
    "evidence": "EMU"
   },
   {
@@ -10215,7 +10215,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:472-473,523",
+   "source": "helix-floor/floor/m4/look_header.c:474-475,525",
    "evidence": "EMU"
   },
   {
@@ -10441,7 +10441,7 @@
     "live-tools",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:35-42,270-278,469,546-549; helix-floor/floor/m4/look_panel.c:122-124,2661; helix-floor/floor/auto/look_panel_live.py:69-71",
+   "source": "helix-floor/floor/m4/look_header.c:35-42,270-278,471,548-551; helix-floor/floor/m4/look_panel.c:122-124,2661; helix-floor/floor/auto/look_panel_live.py:69-71",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -11195,7 +11195,7 @@
     "dsp-meter",
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:47-48,397-417",
+   "source": "helix-floor/floor/m4/look_header.c:47-48,397-419",
    "evidence": "CODE",
    "runtime": true,
    "also_called": [
@@ -11293,7 +11293,7 @@
    "used_by": [
     "look-a"
    ],
-   "source": "helix-floor/floor/m4/look_header.c:471",
+   "source": "helix-floor/floor/m4/look_header.c:473",
    "evidence": "STOCK"
   },
   {
@@ -13774,7 +13774,7 @@
    "hook": "home node paint -> lh_paint (after old paint)",
    "what_is_drawn": "rows 0..60: black bar, 3 rounded cards: preset number + name (+ edited dot), snapshot number square + name in a yellow outline (if shown), DSP card \"DSP\" P1/P2 bars and % (from DSP model costs, unless DSP Meter Paths = Off); leaving: wipe and DIRTY title widgets",
    "evidence": "EMU (pixel-exact test); FLOOR (dev mode 2026-11-28)",
-   "source": "helix-floor/floor/m4/look_header.c:1-26,419-467,560-598"
+   "source": "helix-floor/floor/m4/look_header.c:1-26,421-469,562-600"
   },
   {
    "screen": "Home block tiles",
@@ -13790,7 +13790,7 @@
    "hook": "lh_paint",
    "what_is_drawn": "IN/OUT tile, drawing, name; white border when selected",
    "evidence": "EMU",
-   "source": "helix-floor/floor/m4/look_header.c:469-538"
+   "source": "helix-floor/floor/m4/look_header.c:471-540"
   },
   {
    "screen": "Home rows and knob panel",
@@ -20576,32 +20576,32 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "021da50dc5b349fa9cc16892c4b817ab",
+   "reference_md5": "c74cb6182cd66757a490cc1b8f5d580f",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "7a9ce974d3fa857f30f3c3ed0a0512f5",
+   "reference_md5": "901490e24d4f046c19b38edb009cb62a",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "e0f72579843663f8c05467c2a4105ce4",
+   "reference_md5": "a00a6a4af8e5a4212971b4b140512268",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "a29d4718a7488c74360a7519f782d369",
+   "reference_md5": "0ad78cd1504bb42161eb6da531ef6028",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "694245d67daa9a6a700a07c051e439c4",
+   "reference_md5": "a5959fb0b73679f478f8e3386b57165c",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "3e53917ab09ac8cb4a0e5db0e5951472",
+   "reference_md5": "fb3e3906b576f41d6e121f4e6d992a0e",
    "tested_mark": false
   }
  ],
