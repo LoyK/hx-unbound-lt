@@ -297,24 +297,24 @@ builder mix each row measures; each is measured without the boot picture and the
 | Mix | What | Seg0 cave bytes free | Tables' hole bytes free | Bytes left before Look A's header | Look A |
 |---|---|---|---|---|---|
 | `plain` | build_floor2.py with no options (cost 3600, no mirror) | 3,576 |  | 4,460 | not asked |
-| `base` | builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole) | 1,916 | 40,748 | 4,632 | not asked |
-| `P` | builder: NAM Pedal + Lite | 2,888 | 41,324 | 3,060 | not asked |
-| `M` | builder: DSP meter + Focus View | 16 | 37,692 | 1,880 | not asked |
-| `PM` | builder: pedal + meter | 852 | 38,268 | 408 | not asked |
-| `PMN` | builder: pedal + meter + real names (S, the boot picture, changes nothing here) | 852 | 38,268 | 408 | not asked |
-| `ML` | builder: meter + Look A | 16 | 37,692 | 1,880 | fits |
-| `PMNL` | builder: everything + Look A (the SPMNLC image) | 852 | 38,268 | 408 | fits |
+| `base` | builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole) | 1,916 | 37,704 | 4,632 | not asked |
+| `P` | builder: NAM Pedal + Lite | 2,888 | 38,280 | 3,060 | not asked |
+| `M` | builder: DSP meter + Focus View | 16 | 34,648 | 1,880 | not asked |
+| `PM` | builder: pedal + meter | 852 | 35,224 | 408 | not asked |
+| `PMN` | builder: pedal + meter + real names (S, the boot picture, changes nothing here) | 852 | 35,224 | 408 | not asked |
+| `ML` | builder: meter + Look A | 16 | 34,648 | 1,880 | fits |
+| `PMNL` | builder: everything + Look A (the SPMNLC image) | 852 | 35,224 | 408 | fits |
 | `PMNL+tables` | builder without the store: everything + Look A (the SPMNL image: the tables' hole stays zeros) | 852 |  | 408 | fits |
-| `MLI` | builder: meter + Look A + IR/NAM filter | 16 | 37,628 | 1,880 | fits |
-| `PMNLI` | builder: everything + Look A + IR/NAM filter (the SPMNLCI image) | 852 | 38,204 | 408 | fits |
-| `PMLI` | builder: pedal + meter + Look A + IR/NAM filter, no real names | 852 | 38,204 | 408 | fits |
-| `MV` | builder: meter + live look | 16 | 37,692 | 1,588 | not asked |
-| `PMV` | builder: pedal + meter + live look | 560 | 38,268 | 408 | not asked |
-| `MLV` | builder: meter + Look A + live look | 16 | 37,692 | 1,588 | fits |
-| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 560 | 38,268 | 408 | fits |
+| `MLI` | builder: meter + Look A + IR/NAM filter | 16 | 34,584 | 1,880 | fits |
+| `PMNLI` | builder: everything + Look A + IR/NAM filter (the SPMNLCI image) | 852 | 35,160 | 408 | fits |
+| `PMLI` | builder: pedal + meter + Look A + IR/NAM filter, no real names | 852 | 35,160 | 408 | fits |
+| `MV` | builder: meter + live look | 16 | 34,648 | 1,588 | not asked |
+| `PMV` | builder: pedal + meter + live look | 560 | 35,224 | 408 | not asked |
+| `MLV` | builder: meter + Look A + live look | 16 | 34,648 | 1,588 | fits |
+| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 560 | 35,224 | 408 | fits |
 | `PMNLV+tables` | builder without the store: everything + Look A + live look (the SPMNLV image: the tables and the bridge port share the Entry 2 copy) | 560 |  | 408 | fits |
-| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 37,628 | 1,588 | fits |
-| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 560 | 38,204 | 408 | fits |
+| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 34,584 | 1,588 | fits |
+| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 560 | 35,160 | 408 | fits |
 <!-- END TABLE -->
 
 Every builder mix with the store and Look A leaves 408 bytes before Look A's header with NAM Pedal (segment 1 ends with
@@ -2695,12 +2695,12 @@ Memory section's table of measured sizes. Groups:
 | `NAM_TUNER_TRAILS` | everyday | off (builder and release on) | Tuner Trails also when path 1 feeds path 2 (stock cuts them there) |  | helix-floor/floor/tuner_trails.py:35 | test_tuner_trails.py | RAM trial 2026-12-19 of the first, 92-byte wrapper (FINDINGS.md tuner trails); not installed yet |
 | `NAM_DSP_OPT` | everyday | off on PC; builder runs the stage for every mix | nocaseguy's DSP rewrites (24 groups) in Entry 2 |  | helix-floor/floor/build_floor2.py:1149 | test_dsp_opt.py; tests/test_dsp_opt.py (jump_faults) | 24 groups held up on a Floor, 2 h soak (DSP_OPT.md:7; git b4b3c2a); the Non-Linear pair (nonlin_taps_a/_b) froze a Floor and was dropped 2026-12-08 |
 | `NAM_UNBOUND_INFO` | everyday | on unless '0' | Editor identify command 0x4f (blocks, feat, ver, mf) |  | helix-floor/floor/unbound_info.py:66 | test_unbound_info.py; test_floor_emulator.py::test_info_module_fits_before_look_a | 0x4f answered on the test Floor 2026-11-28; ver/mf form not run on a Floor (git 36fce8c) |
-| `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1158 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
+| `NAM_SPLASH` | everyday | unset | PNG overwrites boot image 372 (800x350) in Entry 9 |  | helix-floor/floor/build_floor2.py:1160 | test_stage_splash.py | boot screen on the test Floor 2026-11-27 (git 09c84fe) |
 | `NAM_PEDAL` | everyday | off (builder P) | NAM Pedal block, preset id 768 | NAM_PAIR, NAM_NOSENT | helix-floor/floor/nam_pedal.py:9 | test_nam_pedal.py | FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:240) |
-| `NAM_PEDAL_COST` | everyday | 750 | NAM Pedal Table 1 cost | NAM_PEDAL | helix-floor/floor/stage_main.py:100 |  | measured 2026-11-18 (stage_main.py:97-98) |
-| `NAM_LAYERS` | everyday | off (builder P) | Layer skipping + NAM Lite 16 (516) / Lite 14 (572) | NAM_PEDAL | helix-floor/floor/stage_main.py:111 | test_nam_layers.py | 39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor |
-| `NAM_LITE16_COST` | everyday | 2800 | NAM Lite 16 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:112 |  | measured with meter image 88762000; c4cdd52b flashed 2026-11-29 |
-| `NAM_LITE14_COST` | everyday | 2575 | NAM Lite 14 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:113 |  | as NAM_LITE16_COST |
+| `NAM_PEDAL_COST` | everyday | 750 | NAM Pedal Table 1 cost | NAM_PEDAL | helix-floor/floor/stage_main.py:101 |  | measured 2026-11-18 (stage_main.py:98-99) |
+| `NAM_LAYERS` | everyday | off (builder P) | Layer skipping + NAM Lite 16 (516) / Lite 14 (572) | NAM_PEDAL | helix-floor/floor/stage_main.py:112 | test_nam_layers.py | 39bac283 2026-11-28, 594067fd 2026-11-29 on the test Floor |
+| `NAM_LITE16_COST` | everyday | 2800 | NAM Lite 16 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:113 |  | measured with meter image 88762000; c4cdd52b flashed 2026-11-29 |
+| `NAM_LITE14_COST` | everyday | 2575 | NAM Lite 14 cost | NAM_LAYERS | helix-floor/floor/stage_main.py:114 |  | as NAM_LITE16_COST |
 | `NAM_DSP_METER` | everyday | off (builder M) | Home view DSP meter and its page in Global Settings > Unbound |  | helix-floor/floor/dsp_meter.py:31 | test_dsp_meter.py | 2026-11-13 settings kept over a restart, bars drawn (git 0dc1b83) |
 | `NAM_FOCUS_VIEW` | everyday | off (builder M); implied by NAM_EMMC_ART | Home enters Focus View (hooks the UI event post) | NAM_DSP_METER | helix-floor/floor/dsp_meter.py:35 | tests/test_floor_emulator.py | only with NAM_EMMC_ART (FOCUS builds); alone: no record |
 | `NAM_EMMC_ART` | everyday | off (builder M) | Focus View / block icons from the eMMC picture store | NAM_DSP_METER | helix-floor/floor/focus_emmc.py:17 | test_focus_emmc.py, test_block_icons.py | FOCUS16 2026-11-15 cold boot onward (FINDINGS.md:963) |
@@ -2787,7 +2787,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_STORE_EMMC` | experimental | on in builder mixes with the store (C: MIX_STORE); --full sets it | The store on the Floor's eMMC (nam_store_emmc module) | NAM_STORE_CMD | helix-floor/floor/stage_full.py:471 | test_store_emmc.py, test_store_tick.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_STORE_DEBUG` | diagnostic | off; build_floor2.py sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set): --full, or a single --mix with C (its default name ends _DEBUG); never in a builder … | The store's debug commands (feature bit 2): 0x40..0x44, 0x49, 0x4A, CLEAR_OLD 0x4B (armed: clears an FN6c format-1 store, file 0 last) and SELECT (9); without it each … | NAM_STORE_CMD | helix-floor/floor/stage_full.py:471 | test_store_cmd.py, test_fn6c_main.py |  |
 | `NAM_LITE_POOL` | experimental | on in builder mixes with the store: with C build_floor2.py --mix's store_mix_env (floor-worker.js's store toggle), with NAM Full --full's profile (fn_profile.switches(), … | The Lite kernels (image L, F0L 13 / 14 with NAM Full; without it NAM A2 Lite and, with NAM Pedal and the Lite blocks, NAM Pedal and NAM Lite 16 / 14) read their capture … | NAM_STORE_LITE | helix-floor/floor/nam_floor.py:63 | lite_pool_proof.py --all; test_lite_pool_wiring.py; test_lite_feed.py; test_store_foreign_lite.py | the three-model lite release (the release profile, both switches on) ran on a Floor on 2026-12-12: boot health, the Full following the knob with the Lite store feeding, … |
-| `NAM_STORE_LITE` | experimental | on in builder mixes with the store: with C build_floor2.py --mix's store_mix_env (floor-worker.js's store toggle), with NAM Full --full's profile (fn_profile.switches(), … | The store also takes NAM Lite (kind 2, layer byte 0 / 16 / 14) and NAM Pedal (kind 3) captures, 8,192-byte payloads in the shared 1..128 numbers: the … | NAM_STORE_EMMC, NAM_STORE_TITLE, NAM_LITE_POOL | helix-floor/floor/nam_store.py:66 | test_store_lite.py; test_store_emmc.py / test_store_cmd.py with HX_STORE_LITE=1; test_lite_feed.py; test_ir_filter.py, test_nam_title.py (lite variants); … | the three-model lite release (the release profile, both switches on) ran on a Floor on 2026-12-12: boot health, the Full following the knob with the Lite store feeding, … |
+| `NAM_STORE_LITE` | experimental | on in builder mixes with the store: with C build_floor2.py --mix's store_mix_env (floor-worker.js's store toggle), with NAM Full --full's profile (fn_profile.switches(), … | The store also takes NAM Lite (kind 2, layer byte 0 / 16 / 14) and NAM Pedal (kind 3) captures, 8,192-byte payloads in the shared 1..128 numbers: the … | NAM_STORE_EMMC, NAM_STORE_TITLE, NAM_LITE_POOL | helix-floor/floor/nam_store.py:67 | test_store_lite.py; test_store_emmc.py / test_store_cmd.py with HX_STORE_LITE=1; test_lite_feed.py; test_ir_filter.py, test_nam_title.py (lite variants); … | the three-model lite release (the release profile, both switches on) ran on a Floor on 2026-12-12: boot health, the Full following the knob with the Lite store feeding, … |
 | `NAM_STORE_TITLE` | experimental | on in builder mixes with the store (with C: build_floor2.py store_mix_env, floor-worker.js's store toggle); --full sets it | The store title module (nam_title): a NAM block's inspector title shows the name of the store number its Model selects (the stock empty-slot text for an empty one), as a … | NAM_STORE_EMMC | helix-floor/floor/stage_full.py:471 | test_nam_title.py, test_store_cmd.py | the store title ran on a Floor on 2026-12-12: the names in the titles and the knob filter on the NAM store release, the lite title module on the lite release and the … |
 | `NAM_RELEASE` | tool | build_floor2.py --full sets it in the release profile (fn_profile: NAM_FN_OVERLAY unset), and --mix with C (store_mix_env: every builder store mix without NAM Full; … | The release profile: a build with NAM_STORE_DEBUG=1 is refused (stage_full.fn6c_switches, nam_store), and so is a 0x4f table that names store_debug … |  | helix-floor/floor/stage_full.py:474 | test_fn6c_main.py, test_fn_release.py |  |
 | `NAM_FN_TEST_MODELS` | diagnostic | off; build_floor2.py --full sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set) | The debug twin's test Model values (FN6c's Model semantics on the Full block); no build step of this tree reads it yet | NAM_FN6C | helix-floor/floor/fn_profile.py:35 | test_fn6c_main.py, test_fn_release.py |  |
@@ -2889,18 +2889,18 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| (none) | `a3bcb4f5bab9d5a6e8e2d03ef41b3ecd` | no |
-| M | `fd73c5eb8574739cdadb075a2ff761f7` | no |
-| SPMN | `9bdbf2a82f59eb5db1c6597a6b78fa9f` | no |
-| C | `c8e937b9c4c7adc0150bbcda2db288f0` | no |
-| SPMC | `50d5ca55c58f41b6ce156d734c08ae7b` | no |
-| F | `d3ae7754bec7837dcc6a5deaac852462` | no |
-| SMNLF | `627068eaf66571ac64c129cb60589ab3` | no |
-| SPMLI | `8fee03bce43ab48af268e052d27ca8f9` | no |
-| MNLFI | `4d83c4e010c83510b04da2f58ed357e0` | no |
-| SPMNLV | `d34dcbcb4641dbecfa8f6e6245149eb6` | no |
-| PMNLCIV | `9fa67114380868caeb76a706f7677d07` | no |
-| SMNLFIV | `d2e19d5ac7f1dae07b286f288bb3bd68` | no |
+| (none) | `359efba80b8fadbfc9c8f522477b0ae1` | no |
+| M | `3db1476deeb6fd6e90d792fee6ab10f6` | no |
+| SPMN | `3f02d6c01cdf02b54669bd0e33e9373f` | no |
+| C | `34bc67293ba55638eb2af19230cbce26` | no |
+| SPMC | `1d4662591608f2944ff57b51247dd625` | no |
+| F | `9ede80118661128708402024d5847c49` | no |
+| SMNLF | `858b85c09bd279b7952c9ada69b3141d` | no |
+| SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
+| MNLFI | `5bc9a9ae3c86e6e3a5b1c47d2837710d` | no |
+| SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
+| PMNLCIV | `53db975b90042c166d7f2dcbc1433851` | no |
+| SMNLFIV | `287a0bafa7c69b186138665c7634d7e5` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
