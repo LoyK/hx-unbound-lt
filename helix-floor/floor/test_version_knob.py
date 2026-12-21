@@ -23,6 +23,7 @@ from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_A
 STOCK_HXF = os.environ.get("HX_FLOOR_HXF")
 BASE = 0x1001A8C0                       # where the SMNLFIV amp-list build puts it (any word-aligned RAM address works)
 PANEL, SEL_WORD = vk.PANEL, vk.SEL_WORD
+PRESET_IDX = 0x281EE64C                  # v9.1: the loaded preset's index (fullnam_route.PRESET_IDX): a keep's preset
 LISTENER, TURNS = 0x280AFFFC, 0x280AE6D8
 PLACE = settings.registry("version_knob.lock")
 LOCK_WORD = settings.RECORDS + settings.RECORD * PLACE.word + settings.VALUE
@@ -659,12 +660,35 @@ class TestVersionStep(unittest.TestCase):
         self.assertEqual(f.trace()[-1][1::2][:2], (0x0A, 1), "T 0A: a = 1, too many looks")
         g = self.version(380)
         g.later = True
+        kept = list(g.params[5])
         g.turn(delta=1)
         g.finish()
         g.select(6, 0, 516)
+        g.draw(0, 516)                                      # it wrote (the defaults landed): ends at the next look
+        self.assertIn("set", kinds(g.calls), "v9.1: another block selected: the keep's own block still restored")
         g.draw(0, 516)
-        self.assertNotIn("set", kinds(g.calls), "another block selected")
-        self.assertEqual(g.trace()[-1][1::2][:2], (0x0A, 2), "T 0A: a = 2, another block")
+        self.assertEqual(g.params[5], kept)
+        self.assertEqual(g.trace()[-1][1::2][:2], (0x0A, 0), "T 0A 0: done")
+        h = self.version(380)
+        h.later = True
+        h.turn(delta=1)
+        h.finish()
+        h.u.mem_write(PRESET_IDX, struct.pack("<I", 0x1234))     # another preset loaded (its block 5 of the target)
+        after = list(h.params[5])
+        h.draw(0, 516)
+        self.assertNotIn("set", kinds(h.calls), "another preset: nothing written")
+        self.assertEqual(h.params[5], after)
+        self.assertEqual(h.trace()[-1][1::2][:2], (0x0A, 2), "T 0A: a = 2, another preset")
+        self.assertEqual(h.byte(BASE + h.syms["vk_pend"]), 0)
+
+    def test_late_restore_ends_when_the_block_changes_stubbed_body(self):
+        """v9.1: the new type shown once, then the block deleted or replaced: ended, nothing written (T 0A 3)."""
+        f = self.version(380)
+        f.turn(delta=1)                                     # shown at once (byte 2)
+        f.blocks[5] = 768                                   # replaced (a NAM Pedal) before the first look
+        f.draw(0, 768)
+        self.assertNotIn("set", kinds(f.calls))
+        self.assertEqual(f.trace()[-1][1::2][:2], (0x0A, 3))
 
     def test_trace_ring_wraps(self):
         f = self.version(380)

@@ -11,11 +11,19 @@ overwrites their entries; the Controller knob's assignment 0x280a8d68 with 0x13 
 the first free place and puts the value of the moment into every record. A recall here sets each snapshot-controlled
 parameter from the playing record (session 2 on the Floor: what a recall plays is what the record holds).
 
-What only a Floor can show: that 0x280a8d68 called from a draw (as v7 calls it for EXP rows) fills the records the way
-press-and-turn did, and when (the module re-checks the values on the next draws, so a later refill is written over
-again); that the engine plays a written value on recall for every parameter type (session 2 showed Model and Input);
-that a Model number the new version cannot play (the IR/NAM filter moves only the playing snapshot's) is handled on
-recall; the sound at the step and at recalls; the drop rule with more than two rows (seen with two).
+v9.1 (the review of v9): the keep ends in the draw that ends the late restore (the step's own on the Floor), follows its
+block whatever is selected, writes nothing past another preset's load (PRESET_IDX) or a change of the block, uses the
+snapshot playing at the save, rolls an unfilled record forward in that draw, and takes the filter's number as in place.
+
+What only a Floor can show: that 0x280a8d68 called from the step's own redraw (as v7 calls it for EXP rows) fills the
+records at once as press-and-turn did (floor3 says so for the draw after: T 3C waiting 0) and nothing refills them
+later (v9.1 no longer looks again); that the descriptor keeps the new type once shown (else T 0A 3 ends the keep);
+that PRESET_IDX changes on every load of another preset; that the engine plays a written value on recall for every
+parameter type (session 2 showed Model and Input); what a snapshot whose Model the new version has no capture for
+plays on recall (the filter moves only the playing one's number; the records keep theirs); the sound at the step and
+at recalls; the drop rule with more than two rows. snapshot_store.drop assumes the two-row rule of recording F
+generalises: each of the block's rows takes the next row's type and value, the last its own; the keep does not depend
+on it (it saves before the drop and writes every non-playing record after the re-create), only this stand-in does.
 
     HX_FLOOR_HXF=... python -m pytest test_version_knob_v9.py
 """
@@ -250,55 +258,136 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.values(0), MODELS)
         self.assertEqual(f.values(1), INPUTS)
 
-    def test_late_records_are_waited_for_stubbed_body(self):
-        """The re-create's records come a draw later: the first pass waits (T 3C waiting), the next writes, the next
-        finds all in place."""
+    def test_unfilled_records_are_rolled_forward_stubbed_body(self):
+        """v9.1: the re-create's records not filled in its draw (the stand-in's lag; the Floor filled them at once,
+        floor3's T 3C waiting 0): written whole in that same draw (T 3E), checked, done. Nothing waits for a draw."""
         f = floor([SNAP_INPUT], {0: INPUTS}, lag=1)
         f.turn(delta=1)
-        settle(f, 516, 4)
+        f.draw(0, 516)
         self.assertEqual(f.values(1), INPUTS)
-        t3c = codes(f, 0x3C)
-        self.assertEqual(t3c[0][5] >> 8 & 0xFF, 0b11111101, "first: every non-playing record waiting")
-        self.assertEqual(t3c[1][5] & 0xFF, 0b11111101, "then written")
-        self.assertEqual(len(codes(f, 0x3D)), 1)
+        self.assertEqual(codes(f, 0x3C)[0][5] >> 8 & 0xFF, 0xFF, "the write pass: every record unfilled")
+        self.assertEqual([x[5] & 0xFF for x in codes(f, 0x3E)], [0b11111111], "rolled forward: all eight whole")
+        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(2, 1, 5)], "done after the roll forward (2 passes)")
+        self.assertEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 0)
 
-    def test_overwritten_values_are_written_again_stubbed_body(self):
+    def test_nothing_written_after_the_keep_ended_stubbed_body(self):
+        """v9.1: once done (T 3D, in the step's draw) the keep writes nothing more: a later change of a record (a knob
+        turn on another snapshot) stays."""
         f = floor([SNAP_INPUT], {0: INPUTS})
         f.turn(delta=1)
         f.draw(0, 516)
-        f.draw(0, 516)                                      # re-created, written
         r = f.recs()
         j = list(f.snap_rows())[0]
-        ss.set_value(r, 5, j, f32(0.5))                     # a late refill puts the value of the moment back
+        ss.set_value(r, 5, j, f32(0.9))
         f.put(recs=r)
         settle(f, 516)
-        self.assertEqual(f.values(1), INPUTS)
+        self.assertEqual(f.values(1), INPUTS[:5] + [f32(0.9)] + INPUTS[6:])
         self.assertEqual(len(codes(f, 0x3D)), 1)
 
-    def test_records_never_right_gives_up_stubbed_body(self):
-        """The re-made entry never of the saved type: no write, T 37 6 after 16 draws (nothing half written)."""
+    def test_records_of_another_type_rolled_forward_stubbed_body(self):
+        """The re-made entry of another type (the Lite tables are checked equal, so not seen): written whole with
+        the saved type and value in the same draw (T 3E), never left half written."""
         f = floor([SNAP_INPUT], {0: INPUTS})
         f.retype = 2
         f.turn(delta=1)
-        settle(f, 516, 20)
-        g = codes(f, 0x37)
-        self.assertEqual([x[3] for x in g], [6])
-        self.assertTrue(all(x[5] & 0xFF == 0 for x in codes(f, 0x3C)), "never written")
+        f.draw(0, 516)
+        self.assertEqual(codes(f, 0x37), [])
+        self.assertEqual(len(codes(f, 0x3E)), 1)
+        j = list(f.snap_rows())[0]
+        e = f.entries()
+        self.assertEqual([e[k][j][1] for k in range(8) if k != 1], [3] * 7, "the saved type")
+        self.assertEqual([f32(e[k][j][2]) for k in range(8) if k != 1], [INPUTS[k] for k in range(8) if k != 1])
 
-    def test_another_block_selected_stops_it_stubbed_body(self):
-        f = floor([SNAP_INPUT], {0: INPUTS}, lag=1)
+    def test_idle_unit_done_in_the_steps_own_draw_stubbed_body(self):
+        """v9.1 (review 1): on an idle unit the only draws are the step's own (floor3: T 3C, then T 3D only at the
+        next action). One draw after the step: the late restore ends, the entries are made again, the values written
+        and checked; nothing pending (vk_ents, vk_pend 0)."""
+        f = floor([SNAP_MODEL, SNAP_INPUT], {0: MODELS, 1: INPUTS})
         f.turn(delta=1)
         f.draw(0, 516)
-        f.draw(0, 516)                                      # re-created, waiting
+        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(1, 2, 5)])
+        self.assertEqual((f.byte(tvk.BASE + f.syms["vk_ents"]), f.byte(tvk.BASE + f.syms["vk_pend"])), (0, 0))
+        self.assertEqual(f.values(0), MODELS)
+        self.assertEqual(f.values(1), INPUTS)
+        f.recall(1)
+        f.turn(delta=1)                                     # the next detent: not refused
+        self.assertEqual(f.blocks[5], 572)
+        self.assertEqual(codes(f, 0x39), [])
+
+    def test_preset_change_while_pending_writes_nothing_stubbed_body(self):
+        """Review 1a: the step, then (before any draw) another preset loaded whose block 5 is a Lite 16 with an Input
+        snapshot row: none of the old preset's values go into it (T 0A 2, T 37 2), its records and knobs as loaded."""
+        f = floor([SNAP_INPUT], {0: INPUTS})
+        f.turn(delta=1)
+        new = [f32(x) for x in (0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18)]
+        g = FloorS(rows=[SNAP_INPUT], snaps={0: new}, now=1)
+        f.put(g.tab(), g.recs())
+        f.u.mem_write(tvk.PRESET_IDX, struct.pack("<I", 0x0105))
+        f.blocks[5] = 516
+        f.params[5] = list(tvk.DEFAULTS)
+        f.params[5][1] = (3, new[1])
+        knobs, recs = list(f.params[5]), f.recs()
+        settle(f, 516)
+        self.assertEqual(f.recs(), recs, "the new preset's records untouched")
+        self.assertEqual(f.params[5], knobs, "its knobs untouched")
+        self.assertEqual(f.assigned, [], "no entry made")
+        self.assertEqual([x[3] for x in codes(f, 0x0A)], [2])
+        self.assertEqual([x[3] for x in codes(f, 0x37)], [2])
+
+    def test_filter_with_snapshot_rows_stubbed_body(self):
+        """Review 2: the IR/NAM filter On, snapshot Models 9 (no Lite 16 capture in the stand-in) / 10 / 11: the late
+        restore takes the filter's number as in place, so it ends in the step's draw and the rows come back; every
+        other snapshot keeps its own number (the rule: kept, the engine plays what it can on recall); stepping back
+        is not refused and gives each snapshot its number again."""
+        models = [9, 10, 11, 9, 10, 11, 9, 10]
+        f = floor([SNAP_MODEL], {0: models}, now=0)
+        f.filter = True
+        f.turn(delta=1)
+        self.assertEqual(f.params[5][0], (2, 1), "the filter's first number plays")
+        f.draw(0, 516)
+        self.assertEqual(list(f.snap_rows().values()), [0], "the row made again")
+        self.assertEqual(codes(f, 0x37), [])
+        self.assertEqual(f.byte(tvk.BASE + f.syms["vk_pend"]), 0)
+        e, j = f.entries(), list(f.snap_rows())[0]
+        self.assertEqual([e[k][j][2] for k in range(8)], [1] + models[1:], "the playing one: what plays")
+        f.recall(0)
+        f.turn(delta=-1)
+        self.assertEqual(f.blocks[5], 380, "not refused")
+        f.draw(0, 380)
+        self.assertEqual(f.values(0), models)
+
+    def test_another_block_selected_before_the_re_create_stubbed_body(self):
+        """Review 3: another block selected before the step's draw: the keep follows its own block (v9: T 37 2)."""
+        f = floor([SNAP_INPUT], {0: INPUTS})
+        f.turn(delta=1)
         f.select(6, 0, 380)
         f.draw(0, 380)
-        self.assertEqual([x[3] for x in codes(f, 0x37)], [2])
+        self.assertEqual(list(f.snap_rows(5).values()), [1])
+        self.assertEqual(f.values(1, block=5), INPUTS)
+        self.assertEqual(codes(f, 0x37), [])
+
+    def test_edit_then_recall_keeps_the_edit_stubbed_body(self):
+        """Review 1c: the step's draws as on the unit (two), an edit on the stepped snapshot (2), another recalled:
+        the edit stays (v9 wrote snapshot 2's saved value over it once snapshot 4 played)."""
+        f = floor([SNAP_INPUT], {0: INPUTS}, now=1)
+        f.turn(delta=1)
+        f.draw(0, 516)
+        f.draw(0, 516)
+        j = list(f.snap_rows())[0]
+        r = f.recs()
+        ss.set_value(r, 1, j, f32(0.77))                    # the edit: the playing record follows (rec-0 -> rec-1)
+        f.put(recs=r)
+        f.params[5][1] = (3, f32(0.77))
+        f.recall(3)
+        settle(f, 516)
+        self.assertAlmostEqual(f.entries()[1][j][2], 0.77, places=6)
 
     def test_second_step_while_pending_refused_stubbed_body(self):
         f = floor([SNAP_INPUT], {0: INPUTS})
         f.turn(delta=1)
-        f.turn(delta=1)                                     # before the draws re-made the entry
+        calls = f.turn(delta=1)                             # before any draw re-made the entry
         self.assertEqual(f.blocks[5], 516)
+        self.assertIn("redraw", tvk.kinds(calls), "review 1b: the refusal draws the panel (the keep goes on there)")
         r = codes(f, 0x39)
         self.assertEqual([(x[2], x[3], x[5]) for x in r], [(6, 5, 572)])
         settle(f, 516)
