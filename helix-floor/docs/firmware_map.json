@@ -1419,7 +1419,7 @@
    "kind": "fixed",
    "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/version_knob.s:74",
+   "source": "helix-floor/floor/m4/version_knob.s:81",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -14874,7 +14874,7 @@
     "source": "helix-floor/floor/settings.py",
     "evidence": "CODE",
     "name": "pack word 62",
-    "values": "as pack word 59; no setting in it yet (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
+    "values": "as pack word 59; bit 0: version_knob.version_lock (vid 0xE1, Unbound \"NAM Knobs\" slot 2 \"Version Knob / Lock\", default On), the rest free (the next ones in settings.PACK_WORDS' order). Carried over an install as it is"
    },
    {
     "id": 62,
@@ -19379,7 +19379,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_version_knob_live.py:290",
+   "read_at": "helix-floor/floor/test_version_knob_live.py:292",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -20184,12 +20184,12 @@
   {
    "name": "NAM_VERSION_KNOB",
    "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
-   "what": "Two knobs, step 1 (version_knob.py, m4/version_knob.s): knob 1 of a NAM block (NAM A2 Lite / Lite 16 / Lite 14, A2 Full, Pedal) on the first page is the stock Model knob (turn; press-and-turn, the stock per-snapshot assign) with a press lock: a short press (no turn since the press) toggles the Model lock in place of the stock reset; locked, a turn and a press-and-turn change nothing and a closed padlock (savedadodo's drawing, model_lock.s 9585c39) is drawn right of the \"Model\" label at x 101, y 448, from a step put in front of the frame present (the literal 0x28156874, at run time once Look A's boot is done). The lock is RAM only, starting again at every block selection from Global Settings > Unbound \"Model Knob / Lock\" (version_knob.lock, pack word 59 bit 11, vid 0xDC; default Off: unlocked). A version change comes from the browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards through vk_keep (the type change with the 8 parameters read before and written back; vk_step, the knob step for step 2's Version knob, is in the module but nothing calls it). Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text windows (0x280ad368 / 0x280ad4c4) and the amp list's old-assign word; the name window is stock. EXP and footswitch entries of the block are kept (v7); so is each snapshot's value of every snapshot-controlled parameter (v9); where that cannot be done the card is refused (v8's guard, T 39). Needs NAM_AMP_LIST=1.",
+   "what": "Two knobs (version_knob.py, m4/version_knob.s). Model (step 1): knob 1 of a NAM block (NAM A2 Lite / Lite 16 / Lite 14, A2 Full, Pedal) on the first page is the stock Model knob (turn; press-and-turn, the stock per-snapshot assign) with a press lock: a short press (no turn since the press) toggles the Model lock in place of the stock reset; locked, a turn and a press-and-turn change nothing and a closed padlock (savedadodo's drawing, model_lock.s 9585c39) is drawn right of the \"Model\" label at x 103, y 446 (its bottom on the label's baseline, y 465), from a step put in front of the frame present (the literal 0x28156874, at run time once Look A's boot is done). That lock is RAM only, starting again at every block selection from Global Settings > Unbound \"NAM Knobs\" \"Model Knob / Lock\" (version_knob.lock, pack word 59 bit 11, vid 0xDC; default Off: unlocked). Version (step 2): knob 3 on the second page of a NAM A2 Lite / Lite 16 / Lite 14 block (path 0), a slot the stock page draw hides (8 parameters: page 2 holds Ch Vol and Polarity), is drawn by vk_slot (the page draw's bl 0x280cde7c at 0x280ae0f4 -> bl vk_slot): \"Version\" with \"A2 Lite\" / \"Lite 16\" / \"Lite 14\" and the slider at 0 / 0.5 / 1; the stock turn handler and key listener pass that empty slot's turns and presses as any knob's (emulator), so vk_turn sends knob 3 to vk_vturn (a turn steps the block one version that way through vk_step and vk_keep; nothing while locked or while knob 3 is pressed or turned since its press) and the release table word 0x280b0178 (code 14) is vk_key3 (a short press toggles the Version lock and redraws). Its own lock is RAM only, kept across the step's own reselect, starting again at every other selection from \"Version Knob / Lock\" (version_knob.version_lock, pack word 62 bit 0, vid 0xE1; default On: locked); locked, the same padlock right of its label at x 380, y 446. Nothing is drawn on A2 Full or Pedal blocks (the slot stays hidden). The browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards go through vk_keep too. Hooks the knob panel's release table words 0x280b0170 and 0x280b0178, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text windows (0x280ad368 / 0x280ad4c4), the page draw's bl at 0x280ae0f4 and the amp list's old-assign word; the name window is stock. EXP and footswitch entries of the block are kept (v7); so is each snapshot's value of every snapshot-controlled parameter (v9); where that cannot be done the step is refused (v8's guard, T 39). Needs NAM_AMP_LIST=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",
    "read_at": "helix-floor/floor/build_floor2.py:1194",
-   "offline_evidence": "test_version_knob.py",
+   "offline_evidence": "test_version_knob.py, test_version_knob_knob3.py",
    "floor_evidence": "none yet",
    "set_by": "build_floor2.py --mix (mix_env, NAM_FEATURES) and the web builder's worker (NAM_FEATURES) for a mix with F and L; =0 in the shell builds such a mix without it and what needs it (nam_features_off), to compare with; =1 on another mix or without --mix is refused up front (NAM_FEATURES_NEED)"
   },
@@ -20702,7 +20702,7 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "067a7c8bacb229ea12be00d7c6d2ab04",
+   "reference_md5": "e1f0ca79a92c4aeef160fecaec568646",
    "tested_mark": false
   },
   {
@@ -20712,7 +20712,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "5e7017852c4bff4f5bbe196cd6acd435",
+   "reference_md5": "014ae43cb0846df7cb891494ee55ec3a",
    "tested_mark": false
   },
   {
@@ -20727,7 +20727,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "5a457103040457371151296664efeac2",
+   "reference_md5": "ab6397f32f500e62ddbf91c1df84adc9",
    "tested_mark": false
   }
  ],
