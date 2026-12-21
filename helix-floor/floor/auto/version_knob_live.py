@@ -51,6 +51,13 @@ or the press, once the image's Look A boot code is done (lb_status 2 or more; th
 build has, checked from its delay word); `off` puts the literal back to what the trial found (its vk_opres) first,
 when it still points at the trial. A padlock drawn at that moment stays on the screen until the panel is drawn again.
 
+Two knobs, step 2 (a module with vk_key3 / vk_slot): two more hook words, both aligned words the image has stock (a
+step 1 or v9 image): the release table word for code 14 (0x280b0178, knob 3's release; stock 0x280b01a3) -> the
+trial's vk_key3, and the page draw's bl 0x280cde7c at 0x280ae0f4 (an empty slot hidden) -> a bl to the trial's
+vk_slot (the trial's range is in a bl's reach). On: after the value text words, before the presses; off: the other way
+round. The Version lock reads pack word 62 bit 0 (this build's registry; an image without the setting has the word
+without the field: the default, On: locked). The Version knob's padlock comes from the same vk_frame step.
+
 Untestable this way: a block-type card from the browser with the new keep (above); the module at the build's place
 (local SRAM) and the build's own checks there (the image's read-back covers them); a version step during the boot or
 across a restart (the trial is gone then); the settings row (unchanged since v2: the trial reads the same lock word).
@@ -103,14 +110,28 @@ DELAY_SLOT = 0x28156AF4                 # Look A's boot code's delay word in the
 # two knobs, step 1: the Model lock and the padlock (no name hook, no text buffer: "size" is the module's length)
 V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_text7": 264, "vk_on": 3576, "vk_old": 3580, "vk_anc": 3584, "vk_fld": 3604, "vk_emask": 3748, "vk_ret4": 3744,
             "size": 5352}
+# two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
+V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 270, "vk_text7": 274, "vk_on": 3600,
+            "vk_old": 3604, "vk_anc": 3608, "vk_fld": 3628, "vk_emask": 3772, "vk_ret4": 3768, "vk_key3": 5658,
+            "vk_slot": 5408, "size": 6000}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
-              ("two knobs, step 1 (the Model lock)", V10_SYMS))
+              ("two knobs, step 1 (the Model lock)", V10_SYMS), ("two knobs, step 2 (the Version knob)", V11_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
-# The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
-HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
-         ("value text (r7)", vk.TEXT7 + 4, "vk_text7"), ("name", vk.NAME + 4, "vk_name"),
-         ("press (release table, code 12)", vk.KEY_WORD, "vk_key"), ("turn", vk.TURN + 4, "vk_turn"))
+# The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names, its form:
+# "tramp" the literal of an `ldr.w pc, [pc]` the image put there, "word" a table word, "bl" a bl at that address)
+HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel", "tramp"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8", "tramp"),
+         ("value text (r7)", vk.TEXT7 + 4, "vk_text7", "tramp"), ("name", vk.NAME + 4, "vk_name", "tramp"),
+         ("empty slot (page draw)", vk.SLOT_BL, "vk_slot", "bl"),
+         ("press (release table, code 14)", vk.KEY_WORD3, "vk_key3", "word"),
+         ("press (release table, code 12)", vk.KEY_WORD, "vk_key", "word"), ("turn", vk.TURN + 4, "vk_turn", "tramp"))
+# a hook's word as the stock has it, for the hooks an older image's module has not (step 2's)
+STOCK_WORDS = {vk.KEY_WORD3: struct.pack("<I", vk.KEY_STOCK), vk.SLOT_BL: vk.bl(vk.SLOT_BL, vk.VISIBLE)}
+
+
+def hook_word(form, a, target):
+    """The word a hook of that form at `a` holds when it goes to `target`."""
+    return vk.bl(a, target) if form == "bl" else struct.pack("<I", target | 1)
 # v4: the stock store's first word (its push.w {r4-r9, lr}) -> b.w vk_logset, which logs T 30 / T 31 and runs it. It
 # goes first on (a knob turned by hand logs from then on) and last off. Stock code in SDRAM (Entry 0): floor_poke
 # writes it as it writes the turn's word.
@@ -160,15 +181,17 @@ class Plan:
         records = (settings.RECORDS, settings.RECORDS + settings.RECORD * 137)
         # the hook words (v6 and v7 share them) and the lock's pack word address at the map's vk_on
         found = [(n, m) for n, m in IMAGE_SYMS if m["vk_key"] == 0 and
-                 all(w(a) == (base + m[sym]) | 1 for _, a, sym in HOOKS if sym in m) and
+                 all(im.rd(a, 4) == hook_word(f, a, base + m[sym]) for _, a, sym, f in HOOKS if sym in m) and
                  records[0] <= w(base + m["vk_on"]) < records[1]]
         assert len(found) == 1, "the image's hook words are none of IMAGE_SYMS' modules: " + \
-            " ".join(f"{a:#x}={w(a):#x}" for _, a, _ in HOOKS)
+            " ".join(f"{a:#x}={w(a):#x}" for _, a, _, _ in HOOKS)
         self.image_module, isyms = found[0]
         self.isyms = isyms
-        for what, a, sym in HOOKS:
-            if a != vk.KEY_WORD and sym in isyms:
+        for what, a, sym, form in HOOKS:
+            if form == "tramp" and sym in isyms:
                 assert im.rd(a - 4, 4) == bytes.fromhex("dff800f0"), f"{what}: no ldr.w pc, [pc] at {a - 4:#x}"
+            if sym not in isyms and a in STOCK_WORDS:
+                assert im.rd(a, 4) == STOCK_WORDS[a], f"{what}: {im.rd(a, 4).hex()} at {a:#x} is not stock"
         old = im.rd(base, isyms["size"] if "size" in isyms else isyms["vk_buf"] + 32)
         on_w, old_w = struct.unpack_from("<2I", old, isyms["vk_on"])
         anc = list(struct.unpack_from("<3I", old, isyms["vk_anc"]))
@@ -190,6 +213,7 @@ class Plan:
         struct.pack_into("<I", c, syms["vk_on"], on_w)
         c[syms["vk_fld"]:syms["vk_fld"] + 6] = fld
         code = bytes(c)
+        self.version_knob = "vk_slot" in syms           # step 2: the Version lock reads this build's word (pack word 62)
         # the padlock's step waits for the image's Look A boot code at the address this build has (vk_lbs)
         self.padlock = "vk_frame" in syms
         if self.padlock:
@@ -207,9 +231,9 @@ class Plan:
         log = "vk_logset" in syms                       # v4 / v5 had the store log; the build's module (v6 on) has not
         hooks = [h for h in HOOKS if h[2] in syms]      # two knobs: no vk_name, the image's name word stays
         self.v2 = [("stock store (log only)", STORE, STORE_WORD)] * log + \
-            [(what, a, struct.pack("<I", w(a))) for what, a, _ in hooks]
+            [(what, a, im.rd(a, 4)) for what, a, _, _ in hooks]
         self.v3 = ([("stock store (log only)", STORE, bw(STORE, TBASE + syms["vk_logset"]))] if log else []) + \
-            [(what, a, struct.pack("<I", (TBASE + syms[sym]) | 1)) for what, a, sym in hooks]
+            [(what, a, hook_word(form, a, TBASE + syms[sym])) for what, a, sym, form in hooks]
         self.range = im.rd(TBASE, TEND - TBASE)
         self.hxf = hxf
         self.cb = None                                  # cb_log_live's plan: its modules may be left at TBASE
@@ -241,6 +265,10 @@ class Plan:
             print("  the lock setting: the image's words (its registry's place, not this build's: v6 word 58 bit 6)")
         if self.default_moved:
             print("  the lock setting's default: this build's (Off: unlocked), not the image's (On)")
+        if self.version_knob:
+            p2 = struct.unpack_from("<I", self.module, self.syms["vk_on2"])[0]
+            print(f"  the Version lock setting: this build's word {p2:#x} (pack word 62 bit 0; an image without it: the "
+                  "default, On: locked)")
         if self.padlock:
             print(f"  {vk.PRESENT_LITERAL:#010x} the frame present literal: stock 0x100032f9 or Look A's, or the "
                   "trial's vk_frame (the trial puts itself there once Look A's boot is done)")
