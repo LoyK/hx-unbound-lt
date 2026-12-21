@@ -134,15 +134,15 @@ the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_AL
 at `0x100119a4..0x1001228c` (PRE is 916 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 / 14 blocks), the
 lock is at `0x1001228c..0x1001291c`, and the tail holds the 0x13 command module and the store core in their lite
 variants, AFB with the Lite feed, the boot stub (which also hides the engine's item: `stage_full.hide_engine`), the FN6c
-0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 19,800
-bytes at `0x1001291c..0x10017674` [emulator]. From the end down, the IR filter's and the editor info module's rooms are
+0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 364 bytes; 19,876
+bytes at `0x1001291c..0x100176c0` [emulator]. From the end down, the IR filter's and the editor info module's rooms are
 reserved in every FN mix, and below them the settings module's in a mix that has it: the filter's last 804 bytes
 (`0x1001efc0..0x1001f2e4`: the lite filter's size) and, below them, the editor info module's 508 bytes
 (`0x1001edc4..0x1001efc0`: the largest info module beside NAM Full with its six blocks, `fullnam_route.info_room`; the
 installed FN6c variant is 400 bytes, with 108 of headroom) [emulator]. A mix without the settings module has no filter
 and reserves 752 and 428 bytes [code]. The Full-only fallback (`NAM_FN_FULL_ONLY=1`: the profile without the Lite store,
 with three models) has the seg0 block of 2,148 bytes at `0x100119a4..0x10012208` (PRE 784 bytes), the lock at
-`0x10012208..0x10012898`, the NAM store's tail, 14,352 bytes at `0x10012898..0x100160a8` (the 0x4f table's slot 208
+`0x10012208..0x10012898`, the NAM store's tail, 14,376 bytes at `0x10012898..0x100160c0` (the 0x4f table's slot 208
 bytes, `stage_full.TABLE_SLOT`; the store title module 240), the filter's room 784 bytes (`0x1001efd4..0x1001f2e4`) and
 the info module's 484 bytes at `0x1001edf0..0x1001efd4`, 84 of them headroom (728 and 404 without the settings module)
 [emulator]. So NAM Full's segment 1 ends with the screen mirror, at `0x1008cb68` in the NAM store mix (the first table
@@ -200,12 +200,12 @@ allocator reserves a room of the module's built size from the hole's top, right 
 `0x1001e218` (`0x1001e244` in the NAM store fallback) [emulator]. FN's modules are placed from the hole's start up,
 below it, and the allocator refuses a module that would reach it. Segment 1 ends with the screen mirror, and the 4 KB
 reserve above Look A's place stays free [emulator]. Without NAM Full, `stage_main.py`'s rule still holds: the cave, else
-behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 27,556 bytes of the
-hole between FN's tail (it ends `0x10017674`) and the settings module, 108 bytes of headroom in the info module, 852
+behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 27,480 bytes of the
+hole between FN's tail (it ends `0x100176c0`) and the settings module, 108 bytes of headroom in the info module, 852
 bytes of the seg0 cave (after the tuner trails wrapper's 100), 408 bytes of segment 1 before Look A's header, and after Look A 64 bytes up to the reserve plus
 the reserve's 4,096; the FN6c 0x4f table, with its six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`).
 The lite IR title names no preset id and is 12 bytes shorter, so the meter's pad after it is 344 bytes and the meter
-keeps its place. In the Full-only fallback: 33,180 bytes of the hole (FN's tail ends `0x100160a8`), 84 bytes of headroom
+keeps its place. In the Full-only fallback: 33,156 bytes of the hole (FN's tail ends `0x100160c0`), 84 bytes of headroom
 in the info module, the same 852, 408, 64 and 4,096, and the 0x4f table is 180 of its 208 bytes
 (`unbound_info.MAX_TABLE`).
 
@@ -217,13 +217,13 @@ in the info module, the same 852, 408, 64 and 4,096, and the 0x4f table is 180 o
 | FN PRE | `0x10011ae8..0x10011e7c` | 916 |
 | FN route block | `0x10011e7c..0x1001228c` | 1,040 |
 | engine lock | `0x1001228c..0x1001291c` | 1,680 |
-| 0x13 command module | `0x1001291c..0x10014790` | 7,796 |
-| store core | `0x10014790..0x100156a4` | 3,860 |
-| AFB | `0x100156a4..0x100173dc` | 7,480 |
-| boot stub | `0x100173dc..0x10017408` | 44 |
-| FN6c 0x4f table | `0x10017408..0x10017508` | 256 |
-| store title module | `0x10017508..0x10017674` | 364 |
-| free (tables' hole) | `0x10017674..0x1001e218` | 27,556 |
+| 0x13 command module | `0x1001291c..0x100147ac` | 7,824 |
+| store core | `0x100147ac..0x100156f0` | 3,908 |
+| AFB | `0x100156f0..0x10017428` | 7,480 |
+| boot stub | `0x10017428..0x10017454` | 44 |
+| FN6c 0x4f table | `0x10017454..0x10017554` | 256 |
+| store title module | `0x10017554..0x100176c0` | 364 |
+| free (tables' hole) | `0x100176c0..0x1001e218` | 27,480 |
 | settings module | `0x1001e218..0x1001edc4` | 2,988 |
 | editor info module | `0x1001edc4..0x1001efc0` | 508 |
 | IR filter | `0x1001efc0..0x1001f2e4` | 804 |
@@ -255,13 +255,13 @@ The Full-only fallback:
 | FN PRE | `0x10011ae8..0x10011df8` | 784 |
 | FN route block | `0x10011df8..0x10012208` | 1,040 |
 | engine lock | `0x10012208..0x10012898` | 1,680 |
-| 0x13 command module | `0x10012898..0x100142f4` | 6,748 |
-| store core | `0x100142f4..0x10015104` | 3,600 |
-| AFB | `0x10015104..0x10015ebc` | 3,512 |
-| boot stub | `0x10015ebc..0x10015ee8` | 44 |
-| FN6c 0x4f table | `0x10015ee8..0x10015fb8` | 208 |
-| store title module | `0x10015fb8..0x100160a8` | 240 |
-| free (tables' hole) | `0x100160a8..0x1001e244` | 33,180 |
+| 0x13 command module | `0x10012898..0x1001430c` | 6,772 |
+| store core | `0x1001430c..0x1001511c` | 3,600 |
+| AFB | `0x1001511c..0x10015ed4` | 3,512 |
+| boot stub | `0x10015ed4..0x10015f00` | 44 |
+| FN6c 0x4f table | `0x10015f00..0x10015fd0` | 208 |
+| store title module | `0x10015fd0..0x100160c0` | 240 |
+| free (tables' hole) | `0x100160c0..0x1001e244` | 33,156 |
 | settings module | `0x1001e244..0x1001edf0` | 2,988 |
 | editor info module | `0x1001edf0..0x1001efd4` | 484 |
 | IR filter | `0x1001efd4..0x1001f2e4` | 784 |
@@ -297,24 +297,24 @@ builder mix each row measures; each is measured without the boot picture and the
 | Mix | What | Seg0 cave bytes free | Tables' hole bytes free | Bytes left before Look A's header | Look A |
 |---|---|---|---|---|---|
 | `plain` | build_floor2.py with no options (cost 3600, no mirror) | 3,576 |  | 4,460 | not asked |
-| `base` | builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole) | 1,916 | 37,704 | 4,632 | not asked |
-| `P` | builder: NAM Pedal + Lite | 2,888 | 38,280 | 3,060 | not asked |
-| `M` | builder: DSP meter + Focus View | 16 | 34,648 | 1,880 | not asked |
-| `PM` | builder: pedal + meter | 852 | 35,224 | 408 | not asked |
-| `PMN` | builder: pedal + meter + real names (S, the boot picture, changes nothing here) | 852 | 35,224 | 408 | not asked |
-| `ML` | builder: meter + Look A | 16 | 34,648 | 1,880 | fits |
-| `PMNL` | builder: everything + Look A (the SPMNLC image) | 852 | 35,224 | 408 | fits |
+| `base` | builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole) | 1,916 | 37,628 | 4,632 | not asked |
+| `P` | builder: NAM Pedal + Lite | 2,888 | 38,204 | 3,060 | not asked |
+| `M` | builder: DSP meter + Focus View | 16 | 34,572 | 1,880 | not asked |
+| `PM` | builder: pedal + meter | 852 | 35,148 | 408 | not asked |
+| `PMN` | builder: pedal + meter + real names (S, the boot picture, changes nothing here) | 852 | 35,148 | 408 | not asked |
+| `ML` | builder: meter + Look A | 16 | 34,572 | 1,880 | fits |
+| `PMNL` | builder: everything + Look A (the SPMNLC image) | 852 | 35,148 | 408 | fits |
 | `PMNL+tables` | builder without the store: everything + Look A (the SPMNL image: the tables' hole stays zeros) | 852 |  | 408 | fits |
-| `MLI` | builder: meter + Look A + IR/NAM filter | 16 | 34,584 | 1,880 | fits |
-| `PMNLI` | builder: everything + Look A + IR/NAM filter (the SPMNLCI image) | 852 | 35,160 | 408 | fits |
-| `PMLI` | builder: pedal + meter + Look A + IR/NAM filter, no real names | 852 | 35,160 | 408 | fits |
-| `MV` | builder: meter + live look | 16 | 34,648 | 1,588 | not asked |
-| `PMV` | builder: pedal + meter + live look | 560 | 35,224 | 408 | not asked |
-| `MLV` | builder: meter + Look A + live look | 16 | 34,648 | 1,588 | fits |
-| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 560 | 35,224 | 408 | fits |
+| `MLI` | builder: meter + Look A + IR/NAM filter | 16 | 34,508 | 1,880 | fits |
+| `PMNLI` | builder: everything + Look A + IR/NAM filter (the SPMNLCI image) | 852 | 35,084 | 408 | fits |
+| `PMLI` | builder: pedal + meter + Look A + IR/NAM filter, no real names | 852 | 35,084 | 408 | fits |
+| `MV` | builder: meter + live look | 16 | 34,572 | 1,588 | not asked |
+| `PMV` | builder: pedal + meter + live look | 560 | 35,148 | 408 | not asked |
+| `MLV` | builder: meter + Look A + live look | 16 | 34,572 | 1,588 | fits |
+| `PMNLV` | builder: everything + Look A + live look (the SPMNLCV image) | 560 | 35,148 | 408 | fits |
 | `PMNLV+tables` | builder without the store: everything + Look A + live look (the SPMNLV image: the tables and the bridge port share the Entry 2 copy) | 560 |  | 408 | fits |
-| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 34,584 | 1,588 | fits |
-| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 560 | 35,160 | 408 | fits |
+| `MLIV` | builder: meter + Look A + IR/NAM filter + live look | 16 | 34,508 | 1,588 | fits |
+| `PMNLIV` | builder: every option but NAM Full, with Look A (the SPMNLCIV image) | 560 | 35,084 | 408 | fits |
 <!-- END TABLE -->
 
 Every builder mix with the store and Look A leaves 408 bytes before Look A's header with NAM Pedal (segment 1 ends with
@@ -333,11 +333,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `plain` | ir-title | `0x1001f1b4..0x1001f208` | 84 |
 | `plain` | unbound-info | `0x1008ba38..0x1008bb94` | 348 |
 | `base` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `base` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `base` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `base` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `base` | store-table | `0x10015788..0x10015888` | 256 |
-| `base` | store-title | `0x10015888..0x100159f4` | 364 |
+| `base` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `base` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `base` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `base` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `base` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `base` | unbound-info | `0x1001ed3c..0x1001eec4` | 392 |
 | `base` | ir-title | `0x1001f1b4..0x1001f1fc` | 72 |
 | `base` | screen-mirror | `0x1001f1fc..0x1001f820` | 1,572 |
@@ -345,11 +345,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `base` | clk-stop | `0x1008ba38..0x1008bae8` | 176 |
 | `base` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `P` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `P` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `P` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `P` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `P` | store-table | `0x10015788..0x10015888` | 256 |
-| `P` | store-title | `0x10015888..0x100159f4` | 364 |
+| `P` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `P` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `P` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `P` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `P` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `P` | unbound-info | `0x1001ef7c..0x1001f11c` | 416 |
 | `P` | ir-title | `0x1001f40c..0x1001f454` | 72 |
 | `P` | tuner-trails | `0x1001f454..0x1001f4b8` | 100 |
@@ -357,11 +357,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `P` | screen-mirror | `0x1008bae8..0x1008c10c` | 1,572 |
 | `P` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `M` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `M` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `M` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `M` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `M` | store-table | `0x10015788..0x10015888` | 256 |
-| `M` | store-title | `0x10015888..0x100159f4` | 364 |
+| `M` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `M` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `M` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `M` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `M` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `M` | settings | `0x1001e14c..0x1001ecb8` | 2,924 |
 | `M` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `M` | ir-title | `0x1001f1b4..0x1001f1fc` | 72 |
@@ -372,11 +372,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `M` | tuner-trails | `0x1008c544..0x1008c5a8` | 100 |
 | `M` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PM` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PM` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PM` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PM` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PM` | store-table | `0x10015788..0x10015888` | 256 |
-| `PM` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PM` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PM` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PM` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PM` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PM` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PM` | settings | `0x1001e38c..0x1001eef8` | 2,924 |
 | `PM` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PM` | ir-title | `0x1001f40c..0x1001f454` | 72 |
@@ -387,11 +387,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PM` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PM` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `PMN` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMN` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMN` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMN` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMN` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMN` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMN` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMN` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMN` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMN` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMN` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMN` | settings | `0x1001e38c..0x1001eef8` | 2,924 |
 | `PMN` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMN` | ir-title | `0x1001f40c..0x1001f454` | 72 |
@@ -402,11 +402,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMN` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PMN` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `ML` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `ML` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `ML` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `ML` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `ML` | store-table | `0x10015788..0x10015888` | 256 |
-| `ML` | store-title | `0x10015888..0x100159f4` | 364 |
+| `ML` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `ML` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `ML` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `ML` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `ML` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `ML` | settings | `0x1001e14c..0x1001ecb8` | 2,924 |
 | `ML` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `ML` | ir-title | `0x1001f1b4..0x1001f1fc` | 72 |
@@ -417,11 +417,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `ML` | tuner-trails | `0x1008c544..0x1008c5a8` | 100 |
 | `ML` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNL` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMNL` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMNL` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMNL` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMNL` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMNL` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMNL` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMNL` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMNL` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMNL` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMNL` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMNL` | settings | `0x1001e38c..0x1001eef8` | 2,924 |
 | `PMNL` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMNL` | ir-title | `0x1001f40c..0x1001f454` | 72 |
@@ -443,11 +443,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMNL+tables` | settings | `0x100911e4..0x10091d50` | 2,924 |
 | `PMNL+tables` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `MLI` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `MLI` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `MLI` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `MLI` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `MLI` | store-table | `0x10015788..0x10015888` | 256 |
-| `MLI` | store-title | `0x10015888..0x100159f4` | 364 |
+| `MLI` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `MLI` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `MLI` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `MLI` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `MLI` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `MLI` | settings | `0x1001e10c..0x1001ecb8` | 2,988 |
 | `MLI` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `MLI` | ir-filter | `0x1001ee90..0x1001f1b4` | 804 |
@@ -459,11 +459,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `MLI` | tuner-trails | `0x1008c544..0x1008c5a8` | 100 |
 | `MLI` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNLI` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMNLI` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMNLI` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMNLI` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMNLI` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMNLI` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMNLI` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMNLI` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMNLI` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMNLI` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMNLI` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMNLI` | settings | `0x1001e34c..0x1001eef8` | 2,988 |
 | `PMNLI` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMNLI` | ir-filter | `0x1001f0e8..0x1001f40c` | 804 |
@@ -475,11 +475,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMNLI` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PMNLI` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `PMLI` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMLI` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMLI` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMLI` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMLI` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMLI` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMLI` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMLI` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMLI` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMLI` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMLI` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMLI` | settings | `0x1001e34c..0x1001eef8` | 2,988 |
 | `PMLI` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMLI` | ir-filter | `0x1001f0e8..0x1001f40c` | 804 |
@@ -491,11 +491,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMLI` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PMLI` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `MV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `MV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `MV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `MV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `MV` | store-table | `0x10015788..0x10015888` | 256 |
-| `MV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `MV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `MV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `MV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `MV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `MV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `MV` | settings | `0x1001e14c..0x1001ecb8` | 2,924 |
 | `MV` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `MV` | ir-title | `0x1001f1b4..0x1001f1fc` | 72 |
@@ -507,11 +507,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `MV` | tuner-trails | `0x1008c668..0x1008c6cc` | 100 |
 | `MV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMV` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMV` | settings | `0x1001e38c..0x1001eef8` | 2,924 |
 | `PMV` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMV` | ir-title | `0x1001f40c..0x1001f454` | 72 |
@@ -523,11 +523,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMV` | screen-mirror | `0x1008c544..0x1008cb68` | 1,572 |
 | `PMV` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `MLV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `MLV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `MLV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `MLV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `MLV` | store-table | `0x10015788..0x10015888` | 256 |
-| `MLV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `MLV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `MLV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `MLV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `MLV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `MLV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `MLV` | settings | `0x1001e14c..0x1001ecb8` | 2,924 |
 | `MLV` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `MLV` | ir-title | `0x1001f1b4..0x1001f1fc` | 72 |
@@ -539,11 +539,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `MLV` | tuner-trails | `0x1008c668..0x1008c6cc` | 100 |
 | `MLV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNLV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMNLV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMNLV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMNLV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMNLV` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMNLV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMNLV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMNLV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMNLV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMNLV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMNLV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMNLV` | settings | `0x1001e38c..0x1001eef8` | 2,924 |
 | `PMNLV` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMNLV` | ir-title | `0x1001f40c..0x1001f454` | 72 |
@@ -567,11 +567,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `PMNLV+tables` | settings | `0x100911e8..0x10091d54` | 2,924 |
 | `PMNLV+tables` | model-tables | `0x28001000..0x2800ea68` | 55,912 |
 | `MLIV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `MLIV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `MLIV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `MLIV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `MLIV` | store-table | `0x10015788..0x10015888` | 256 |
-| `MLIV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `MLIV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `MLIV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `MLIV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `MLIV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `MLIV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `MLIV` | settings | `0x1001e10c..0x1001ecb8` | 2,988 |
 | `MLIV` | unbound-info | `0x1001ecb8..0x1001ee90` | 472 |
 | `MLIV` | ir-filter | `0x1001ee90..0x1001f1b4` | 804 |
@@ -584,11 +584,11 @@ the header and are in the reserve at `0x10091000` [emulator]. Where each module 
 | `MLIV` | tuner-trails | `0x1008c668..0x1008c6cc` | 100 |
 | `MLIV` | model-tables | `0x28001000..0x2800e810` | 55,312 |
 | `PMNLIV` | guard-hook | `0x10011870..0x100119a4` | 308 |
-| `PMNLIV` | store-cmd | `0x100119a4..0x10013818` | 7,796 |
-| `PMNLIV` | store-core | `0x10013818..0x1001472c` | 3,860 |
-| `PMNLIV` | store-host | `0x1001472c..0x10015788` | 4,188 |
-| `PMNLIV` | store-table | `0x10015788..0x10015888` | 256 |
-| `PMNLIV` | store-title | `0x10015888..0x100159f4` | 364 |
+| `PMNLIV` | store-cmd | `0x100119a4..0x10013834` | 7,824 |
+| `PMNLIV` | store-core | `0x10013834..0x10014778` | 3,908 |
+| `PMNLIV` | store-host | `0x10014778..0x100157d4` | 4,188 |
+| `PMNLIV` | store-table | `0x100157d4..0x100158d4` | 256 |
+| `PMNLIV` | store-title | `0x100158d4..0x10015a40` | 364 |
 | `PMNLIV` | settings | `0x1001e34c..0x1001eef8` | 2,988 |
 | `PMNLIV` | unbound-info | `0x1001eef8..0x1001f0e8` | 496 |
 | `PMNLIV` | ir-filter | `0x1001f0e8..0x1001f40c` | 804 |
@@ -2892,15 +2892,15 @@ carries a tested mark [code] (the Floor builds table below).
 | (none) | `359efba80b8fadbfc9c8f522477b0ae1` | no |
 | M | `3db1476deeb6fd6e90d792fee6ab10f6` | no |
 | SPMN | `3f02d6c01cdf02b54669bd0e33e9373f` | no |
-| C | `34bc67293ba55638eb2af19230cbce26` | no |
-| SPMC | `1d4662591608f2944ff57b51247dd625` | no |
-| F | `9ede80118661128708402024d5847c49` | no |
-| SMNLF | `858b85c09bd279b7952c9ada69b3141d` | no |
+| C | `de4d33c71fa09bfa3955459bc0436f93` | no |
+| SPMC | `87eceaff117cb94a1c68edc962d535b5` | no |
+| F | `9f866da0ec175c7dd1b449b6cb82d819` | no |
+| SMNLF | `a7f29d44477d3c65bc36f368a2e01920` | no |
 | SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
-| MNLFI | `5bc9a9ae3c86e6e3a5b1c47d2837710d` | no |
+| MNLFI | `7bab243c587b334a43e29736f6ffba59` | no |
 | SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
-| PMNLCIV | `53db975b90042c166d7f2dcbc1433851` | no |
-| SMNLFIV | `287a0bafa7c69b186138665c7634d7e5` | no |
+| PMNLCIV | `4e8a0410f9e9e297c5a0f7e3029e73a7` | no |
+| SMNLFIV | `bc633c177a2eb79ed1ad8bc743537f77` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
@@ -3032,7 +3032,7 @@ screens section has the subset the drawing code uses. Addresses with bit 0 set a
 | `0x100032f9` | PRESENT | function | the stock's frame present body (local SRAM) | look-a | stock |
 | `0x1000446c` | blockbuf_init | function | Bind a RAM buffer of (1<<log2_blocks) 512-byte eMMC blocks and read them. |  | stock |
 | `0x1000504d` | EMMC_READ | function | firmware eMMC sector read; NOT called by Look A (focus_emmc and tools use it) | auto/floor_emmc.py, focus-view, focus-view (fe_img, fe_bg, fe_stored, fe_hook), live-tools, picture-store, unbound-info | code |
-| `0x10005194` | emmc_write_sectors | function | The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100. | auto/floor_emmc.py, live-tools, picture-store | Floor |
+| `0x10005194` | emmc_write_sectors | function | The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100 (the store) and … | auto/floor_emmc.py, live-tools, picture-store | Floor |
 | `0x100059e0` | DSP_BOOT | function | stock DSP boot (veneer 0x28156718) | live-tools | Floor |
 | `0x100064a0` | footswitch_matrix_scanner | function | Older note's footswitch scanner (GPIO mux selects, paired inputs); relation to 0x2808b7e0 unsettled |  | code |
 | `0x10009ad0` | TIMER_READ | function | timer read used by the microsecond clock | screen-mirror | code |
