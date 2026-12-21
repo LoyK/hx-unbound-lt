@@ -207,7 +207,11 @@ class Plan:
         mask = struct.unpack_from("<I", old, isyms["vk_emask"])[0] if "vk_emask" in isyms else 0x6
         # v7.3: Browsing's pick as the image's module has it (else 0: an image without one has no Browsing picker)
         ret4 = struct.unpack_from("<I", old, isyms["vk_ret4"])[0] if "vk_ret4" in isyms else 0
-        code, syms = vk.build(anc, old_w, mask=mask, ret4=ret4)
+        # vk_sb: the image's own module's when it is this commit's (the build wrote it), else the Lite store's state
+        # block when the image carries the lite IR / NAM filter (vk.store_sb_of), else 0
+        mb = vk.module_base(im.rd)
+        sb = struct.unpack("<I", im.rd(mb + vk.load()[1]["vk_sb"], 4))[0] if mb is not None else vk.store_sb_of(im.rd)
+        code, syms = vk.build(anc, old_w, mask=mask, ret4=ret4, sb=sb)
         # the lock setting where the image's settings code keeps it: the v6 image's registry had it at pack word 58
         # bit 6 (vid 0xd1); the v7 registry moved it to word 59 bit 11 (vid 0xdc). The trial reads the image's word and
         # field, with this build's default (two knobs: Off), so the stored field reads as a new image would read it.

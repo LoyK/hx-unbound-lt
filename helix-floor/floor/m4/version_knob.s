@@ -176,18 +176,18 @@ turn_stock:
     ldr pc, =TURN_REST
 
 @ ---- the selection store ---------------------------------------------------------------------------------------------
-vk_sel:                             @ (r0 the block, r1 its path): the lock starts again from the setting; so does,
-    push {r3, r4, r5, lr}           @ unless the version step itself reselects (vk_busy), the number memory
-    mov r4, r1
-    mov r5, r0
-    adr r3, vk_bound
+vk_sel:                             @ (r0 the block, r1 its path): the locks start again from the settings and the
+    push {r3, r4, r5, lr}           @ number memory ends, unless the version step itself reselects (vk_busy: review 4,
+    mov r4, r1                      @ the Model lock and its padlock survive the step's own reselect, as the Version
+    mov r5, r0                      @ lock always did)
     mov r12, #0
-    strb r12, [r3]
-    strb r12, [r3, #3]              @ vk_padon: no padlock until the new block's knob 1 is drawn
     adr r3, vk_busy
     ldrb r3, [r3]
     cbnz r3, 1f
-    bl vk_vsel                      @ the Version lock likewise, but not at the step's own reselect (r12 kept)
+    adr r3, vk_bound
+    strb r12, [r3]
+    strb r12, [r3, #3]              @ vk_padon: no padlock until the new block's knob 1 is drawn
+    bl vk_vsel                      @ the Version lock likewise (r12 kept)
     adr r3, vk_mem
     strb r12, [r3, #5]
 1:  adr r3, vk_pend                 @ T 0B: a selection store while a restore is pending (block, path, the flag);

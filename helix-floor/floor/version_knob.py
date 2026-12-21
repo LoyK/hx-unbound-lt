@@ -62,7 +62,8 @@ list's NAMES). A build without NAM_VERSION_KNOB=1 is byte for byte as before.
 
     python version_knob.py --assemble [--update-symbols]   write m4/version_knob.bin and m4/version_knob.json
     python version_knob.py --check                         verify them without changing them
-    python version_knob.py --l6ia IN.l6ia OUT.l6ia         the patch step on a built image
+    python version_knob.py --l6ia IN.l6ia OUT.l6ia [--sb SB] the patch step on a built image (SB: vk_sb, the build's;
+                                                           else read from the image: store_sb_of)
 """
 import json
 import os
@@ -120,6 +121,21 @@ def lb_status():
     got = {int(b["symbols"]["lb_status"], 16) for b in man["boot"].values()}
     assert len(got) == 1, f"lb_status differs between layouts: {sorted(map(hex, got))}"
     return got.pop()
+
+
+DELAY_SLOT = 0x28156AF4                 # stage_look.DELAY_SLOT: Look A's boot code's delay word (lb_delay | 1) in an image
+
+
+def lbs_of(rd):
+    """vk_lbs for an image (rd(va, n) -> bytes): Look A's lb_status when the image carries Look A's boot code (its delay
+    word at DELAY_SLOT is one of look_a.json's lb_delay | 1), else 0: the padlock's step then waits for nothing (review
+    4: in a build without Look A, 0x29F60F58 is nobody's RAM)."""
+    man = json.load(open(os.path.join(HERE, "m4", "look_a.json")))
+    word = struct.unpack("<I", rd(DELAY_SLOT, 4))[0]
+    for b in man["boot"].values():
+        if word == int(b["symbols"]["lb_delay"], 16) | 1:
+            return int(b["symbols"]["lb_status"], 16)
+    return 0
 NPARAM = 8
 
 KEY_TABLE, KEY_CODE = 0x280B0148, 12
@@ -334,10 +350,11 @@ def keep_mask(env=None):
     return mask
 
 
-def build(anc, old, code=None, syms=None, mask=None, ret4=0, sb=None):
+def build(anc, old, code=None, syms=None, mask=None, ret4=0, sb=0, lbs=None):
     """The module's bytes with its words written: anc the folder's NAM A2 Lite / Lite 16 / Lite 14 items (0: none), old
     the amp list's old assign target, mask vk_emask (None: keep_mask()), ret4 vk_ret4 (the amp list's D_RET4: Browsing's
-    call of the assign stub, 0 none), sb vk_sb (None: store_sb()). -> (code, syms)."""
+    call of the assign stub, 0 none), sb vk_sb (store_sb_of(the image's rd): the Lite store's
+    state block; 0 none), lbs vk_lbs (None: Look A's lb_status; apply_e0 passes lbs_of(the image's rd)). -> (code, syms)."""
     if code is None:
         code, syms = load()
     check_layout(code, syms)
@@ -348,16 +365,37 @@ def build(anc, old, code=None, syms=None, mask=None, ret4=0, sb=None):
     struct.pack_into("<I", c, syms["vk_ret4"], ret4)
     struct.pack_into("<I", c, syms["vk_old"], old)
     struct.pack_into("<3I", c, syms["vk_anc"], *anc)
-    struct.pack_into("<I", c, syms["vk_lbs"], lb_status())
-    struct.pack_into("<I", c, syms["vk_sb"], store_sb() if sb is None else sb)
+    struct.pack_into("<I", c, syms["vk_lbs"], lb_status() if lbs is None else lbs)
+    struct.pack_into("<I", c, syms["vk_sb"], sb)
     return bytes(c), syms
 
 
-def store_sb(env=None):
-    """vk_sb: the Lite store's state block (nam_store.SB) in a NAM_STORE_LITE build (its name cache and nam_afb's version
-    tables: the versions a number has, vk_versions), else 0 (every version offered)."""
-    import nam_store as NS
-    return NS.SB if (os.environ if env is None else env).get("NAM_STORE_LITE") == "1" else 0
+def module_base(rd):
+    """-> the base of this commit's module in an image (rd(va, n) -> bytes), from the release table's word for code 12
+    (vk_key) and the module's code up to its data (vk_on); None when the image has none or another version."""
+    code, syms = load()
+    word = struct.unpack("<I", rd(KEY_WORD, 4))[0]
+    base = (word & ~1) - syms["vk_key"]
+    try:
+        same = rd(base, syms["vk_on"]) == code[:syms["vk_on"]]
+    except Exception:
+        return None
+    return base if same else None
+
+
+def store_sb_of(rd):
+    """vk_sb for an image (rd(va, n) -> bytes): the Lite store's state block when the image carries ir_filter's lite
+    variant (NAM_STORE_LITE: its step veneer 0x2814ae30 jumps to the lite module's if_step, the module's code is the
+    lite filter's, its if_sb the store's), else 0 (every version offered). Read from the image itself, not from the
+    environment: build_floor2 drops NAM_STORE_LITE before this stage runs, and the live tool patches an image."""
+    import ir_filter as IFL
+    if rd(IFL.WINDOW, 4) != bytes.fromhex("dff800f0"):
+        return 0
+    code, syms = IFL.load(lite=True)
+    base = (struct.unpack("<I", rd(IFL.WINDOW + 4, 4))[0] & ~1) - syms["if_step"]
+    if rd(base, syms["if_on"]) != code[:syms["if_on"]]:
+        return 0
+    return struct.unpack("<I", rd(base + syms["if_sb"], 4))[0]
 
 
 def tramp(target):
@@ -455,7 +493,7 @@ def check_params(e4):
     return [n for n, _ in first]
 
 
-def apply_e0(e0, e4=None):
+def apply_e0(e0, e4=None, sb=None):
     """Entry 0 -> (Entry 0 with the version knob, info, log)."""
     import stage_main as sm
     import amp_list as AL
@@ -484,7 +522,8 @@ def apply_e0(e0, e4=None):
     ret4 = im.u32(al_data + AL.D["RET4"])
     code, syms = load()
     base = place(im, len(code))
-    mod, syms = build(anc[:3], old, code, syms, ret4=ret4)
+    mod, syms = build(anc[:3], old, code, syms, ret4=ret4, sb=store_sb_of(im.rd) if sb is None else sb,
+                      lbs=lbs_of(im.rd))
     patches = {base: mod, **site_patches(base, syms), old_word: struct.pack("<I", (base + syms["vk_assign"]) | 1)}
     for va, b in patches.items():
         im.wr(va, b)
@@ -495,7 +534,8 @@ def apply_e0(e0, e4=None):
            f"; al_data old assign {old_word:#x}: {old:#x} -> vk_assign; lock settings "
            f"{LOCK.key} (vid {settings.vid(LOCK.key):#x}), {VLOCK.key} (vid {settings.vid(VLOCK.key):#x}); entries kept "
            f"across a version step: controllers "
-           f"{struct.unpack_from('<I', mod, syms['vk_emask'])[0]:#x} ({KEEP_ENV})"]
+           f"{struct.unpack_from('<I', mod, syms['vk_emask'])[0]:#x} ({KEEP_ENV}); vk_sb "
+           f"{struct.unpack_from('<I', mod, syms['vk_sb'])[0]:#x} (the Lite store's state block, 0 none)"]
     if e4 is not None:
         log.append(f"Version knob: NAM A2 Lite / Lite 16 / Lite 14 parameters {check_params(e4)}")
     out = l6ia.fix_internal_crcs(bytes(im.b))
@@ -519,14 +559,14 @@ def verify_e0(new, old, info):
     return f"version knob read back: {changed} bytes changed in Entry 0's segments, all in the module and its patches"
 
 
-def apply_l6ia(src, dst):
+def apply_l6ia(src, dst, sb=None):
     """A built L6IA (with the amp list) -> the same with the version knob (only Entry 0 changes, as the amp list's
     step). -> log lines."""
     import stage_main as sm
     pa, l6ia = sm.pa, sm.l6ia
     data, _ = pa.load_l6ia_from_any(src)
     e0 = pa.get_entry_swapped(data, 0)
-    new, info, log = apply_e0(e0, pa.get_entry_swapped(data, sm.E_DB))
+    new, info, log = apply_e0(e0, pa.get_entry_swapped(data, sm.E_DB), sb=sb)
     log.append(verify_e0(new, e0, info))
     img, _, _ = l6ia.rebuild_archive(data, {0: new})
     assert pa.get_entry_swapped(img, 0) == new
@@ -540,7 +580,7 @@ if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
         code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv)
         print(f"{len(code)} bytes; {syms}")
-    elif sys.argv[1:2] == ["--l6ia"] and len(sys.argv) == 4:
-        print("\n".join(apply_l6ia(sys.argv[2], sys.argv[3])))
+    elif sys.argv[1:2] == ["--l6ia"] and len(sys.argv) in (4, 6) and sys.argv[4:5] in ([], ["--sb"]):
+        print("\n".join(apply_l6ia(sys.argv[2], sys.argv[3], int(sys.argv[5], 0) if len(sys.argv) == 6 else None)))
     else:
         sys.exit(__doc__)

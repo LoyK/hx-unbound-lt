@@ -116,6 +116,7 @@ class Floor:
         self.later, self.queued = False, None              # later: the type change lands after the call returns
         self.filter, self.a2only = False, (9,)              # the filter's stand-in: number 9 holds an A2 Lite capture only
         self.stuck = 0                                      # Model stores that do not take (a write lost)
+        self.real_reselect = False                          # the reselect goes on to the selection store (as the stock's
         self.select(5, 0, 380)
         for a in STUBS:
             u.hook_add(UC_HOOK_CODE, self._stub, begin=a, end=a)
@@ -225,6 +226,9 @@ class Floor:
             self.calls.append(("old",) + tuple(r))
         if kind in ("redraw", "reset", "adjust", "assign", "page", "reselect", "lock", "unlock"):
             self.calls.append((kind,) + tuple(r))
+        if kind == "reselect" and self.real_reselect:       # 0x281043ec always calls the selection store (0x2810440a):
+            u.reg_write(UC_ARM_REG_PC, vk.SEL_STORE | 1)    # its tail, with the block and path, back to the caller
+            return
         u.reg_write(UC_ARM_REG_R0, ret & 0xFFFFFFFF)
         u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
 
@@ -737,7 +741,25 @@ class TestVersionStep(unittest.TestCase):
         self.assertEqual(k.count("lock"), k.count("unlock"))
         self.assertIn("reselect", k)
         self.assertEqual(k[-1], "redraw")
-        self.assertEqual(f.state(), None, "the step's own reselect: the lock starts again from the setting")
+        self.assertEqual(f.state(), None, "(the reselect stubbed: nothing bound the lock in this test)")
+
+    def test_the_lock_survives_the_steps_own_reselect_stubbed_body(self):
+        """Review 4, finding 2: the stock reselect goes through the selection store (vk_sel); at the step's own reselect
+        (vk_busy) the Model lock, its padlock and the Version lock stay; a selection after it starts them again."""
+        f = Floor()
+        f.panel()
+        f.short_press()
+        f.draw(0, 380)
+        self.assertEqual(f.state(), "locked")
+        self.assertTrue(f.byte(f.base + f.syms["vk_padon"]))
+        f.real_reselect = True
+        f.step(1)
+        self.assertEqual(f.blocks[5], 516)
+        self.assertIn("reselect", kinds(f.calls))
+        self.assertEqual(f.state(), "locked", "the Model lock stays through the step")
+        self.assertTrue(f.byte(f.base + f.syms["vk_padon"]), "its padlock too")
+        f.store(5, 0)
+        self.assertEqual(f.state(), None, "a selection after it: from the setting again")
 
     def test_steps_stop_at_the_ends_stubbed_body(self):
         f = self.version(380)
@@ -931,9 +953,21 @@ class TestVersionStep(unittest.TestCase):
         f = Floor()
         f.u.mem_write(f.base + f.syms["vk_sb"], bytes(4))
         self.assertEqual([f.call(f.base + f.syms["vk_versions"], n) for n in (1, 9, 128)], [7, 7, 7])
-        self.assertEqual(vk.store_sb({}), 0)
-        import nam_store as NS
-        self.assertEqual(vk.store_sb({"NAM_STORE_LITE": "1"}), NS.SB)
+        im, _ = segs()
+        self.assertEqual(vk.store_sb_of(im.rd), 0, "the stock image: no lite filter")
+
+    def test_lbs_only_with_look_a(self):
+        """Review 4, finding 6: vk_lbs is Look A's lb_status only when the image's delay word is Look A's (lb_delay | 1),
+        else 0 (the padlock's step then waits for nothing)."""
+        import json
+        im, _ = segs()
+        self.assertEqual(vk.lbs_of(im.rd), 0, "the stock image")
+        man = json.load(open(os.path.join(os.path.dirname(os.path.abspath(vk.__file__)), "m4", "look_a.json")))
+        for b in man["boot"].values():
+            delay = int(b["symbols"]["lb_delay"], 16) | 1
+            rd = lambda va, n, d=delay: struct.pack("<I", d) if va == vk.DELAY_SLOT else im.rd(va, n)
+            self.assertEqual(vk.lbs_of(rd), int(b["symbols"]["lb_status"], 16))
+        self.assertEqual(vk.lbs_of(im.rd), 0)
 
     def test_windows_free_of_branch_targets(self):
         im, _ = segs()
