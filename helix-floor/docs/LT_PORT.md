@@ -271,13 +271,38 @@ BOOT_FUNC `0x2811ae24`, BOOT_CALL `0x2811ae6a`, BOOT_SITE `0x2811ae70`
 `(0x28000000, 0x2807bd98)`, MD5 `4c43964b…` verified against stock. Implemented
 as `NAM_LT`-conditional constants in `nam_store.py`/`nam_afb.py`/`stage_main.py`
 (verified: `check_stock` passes on stock LT; Floor constants unchanged).
-Not located: `IR_MUTEX_A` (`0x2818f8b8` Floor; LT SDRAM data layout), `RC_DSP`
-records, `REPAIR_BLOCK`, `nam_title`'s join sites, and most of `nam_afb.STOCK`
-(dsp_model_lock literal, app-started getter, `ui_addListenerNamed`, DSP
-records at `0x2815c1ac`/`0x28166654`…). Store module bins are **not** split for
-LT yet (`nam_store.assemble` refuses under `NAM_LT`); the store stays refused
-under `--lt`. Next: LT bin variants for cmd/emmc (+lite/host), then a
-store-on LT build for the device test in the roadmap.
+Not located at that point: `IR_MUTEX_A`, `RC_DSP` records, `REPAIR_BLOCK`,
+`nam_title`'s join sites, and most of `nam_afb.STOCK`. Store module bins were
+**not** split for LT yet (`nam_store.assemble` refused under `NAM_LT`); the
+store stayed refused under `--lt`. (Superseded by the next paragraph.)
+
+**3c complete (static): store-on LT image built.** Remaining twins found by
+pattern+semantics: `RC_DSP` `(0x28162abc, 0x2816cf64)` (bring-up passes both to
+the record fn; exact Floor 0xA4A8 spacing), `IR_MUTEX_A 0x28196c5c`
+(moderate-high confidence: the mutex locked around the 128-slot IR table copy
+in stock IR code, lock/unlock pair — the one constant implemented on
+semantic evidence rather than an exact-pattern delta), `nam_afb.STOCK`
+(app/busy getters `0x28093508`/`0x28093514` + literals, `dsp_model_lock`
+`0x28144fd4` → core ptr `0x284ee4e0`, cork/lookup/release/upload and
+`dspCtl_msg11` unique seg0 hits at the −0x5c8 seg0 delta, `ui_addListenerNamed`
+`0x2808c228` on prologue+name-copy semantics); `nam_title` joins
+(NAMED_JOIN `0x280ac816`, EMPTY_JOIN `0x280ac93e` — beq target with exact
+empty-text semantics) and `ir_title` EMPTY/B_REDRAW/CTX_FN/PARAM_FN.
+Not located: the DSP client vtable's msg11 slot instruction and
+`REPAIR_BLOCK` (test-counted, never runs; neither is on the store-on path).
+LT bins built (`nam_store` cmd/emmc +lite LT, AFB host LT, `nam_title` +lite
+LT, info LT-FN6c with the store table; `--check` passes for both targets,
+Floor bins byte-identical). `--lt` allows the store switch set
+(BUILD: `NAM_STORE_CMD/EMMC/TABLES_SDRAM` + lite set; incomplete sets refuse
+cleanly in `stage_store`). Images (KernelCheck/`l6ia_verify`/partition
+guard/round-trip OK): plain store **`758d7fb5c30ed2464caa9f8499e8e3b5`**,
+plain+mirror store **`4aa8582598420836f5d1699ea403a2e0`** (placement in the
+cave hole: cmd `0x100113dc` 6052 B, emmc `0x10012b80` 3356 B, host
+`0x1001389c` 3392 B, table `0x100145dc`, title `0x100146dc`, boot hook
+`0x2811ae70 → 0x100143a1`, nc_feat 9; hole 55312 B with 40748 B free below
+the info/filter rooms; Entry 2 unchanged at 5360 B spare). Non-store LT
+images unchanged (`d09f772f…`/`65ac8f07…`). **Device test pending** (see
+roadmap): flash, editor Put on Floor, play, reboot, confirm survival.
 
 ## Phase 4: settings / Look A inventory (nothing implemented)
 

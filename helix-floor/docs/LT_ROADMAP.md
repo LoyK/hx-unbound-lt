@@ -32,7 +32,7 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | `mf` enabled in LT 0x4f (MFBUF `0x29C04000`, static-verified, device validation pending); store constants mostly proven, bins/build pending; write-probe tool built, **not yet run on device** |
+| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); **store-on LT image built static-verified, device test pending** (plain store `758d7fb5…`, +mirror store `4aa85825…`) |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
@@ -56,18 +56,22 @@ manifest; the editor's `detect()` answers from the unit (`source=floor`), and
 `floorFirmwareAsk` is back on. Remaining: a long-session soak across preset
 switches for extra MFBUF confidence (opportunistic, not gating 3c).
 
-### 3c. NAM store core (command 0x13) — groundwork done, bins pending
-Proven LT twins (unique exact patterns, verified by `check_stock`): all
-`nam_store` FW sites (RJFS×6/CRC +0x6b08, memcpy/memset, veneers, reply
-writers, micros/register, EMMC read/write same VA) as `NAM_LT`-conditional
-constants; AFB boot hook (site `0x2811ae70`); tables-in-SDRAM Entry 2 copy
-(`0x2807bd98`, MD5 verified). Not located: `IR_MUTEX_A`, `RC_DSP` records,
-`REPAIR_BLOCK`, most `nam_afb.STOCK`, `nam_title` joins. Store module bins are
-not split for LT yet (assemble refuses under `NAM_LT`; store still refused
-under `--lt`). Next: LT bins for cmd/emmc (+lite/host), a store-on LT build,
-then device-test: install a capture with the editor (Put on Floor), play it
-from the store, reboot, confirm it survives. Store layout on the LT eMMC:
-capture store `0x3c0000..0x3c8100` (blank, inside the `0x720000`-sector card).
+### 3c. NAM store core (command 0x13) — built static, device test pending
+All twins found and implemented as `NAM_LT` constants (verified by
+`check_stock` on stock LT): `nam_store` FW (RJFS×6/CRC +0x6b08, memcpy/memset,
+veneers, reply writers, micros/register, EMMC same VA), AFB boot hook
+(`0x2811ae70`), `nam_afb.STOCK` (getters, model lock → core `0x284ee4e0`,
+cork/lookup/release/upload, msg11, listener), `RC_DSP` records
+(`0x28162abc`/`0x2816cf64`), `IR_MUTEX_A` (`0x28196c5c`, moderate-high
+confidence), `nam_title` joins. Not located (not on the path):
+`REPAIR_BLOCK`, the vtable msg11-slot instruction. LT bins built (cmd/emmc
++lite, AFB host, title +lite, info LT-FN6c store table); `--lt` allows the
+store switch set. Store-on images built (plain `758d7fb5…`, +mirror
+`4aa85825…`; hole 55312 B, 40748 B free; Entry 2 still 5360 B spare).
+**Device test pending:** flash a store image, editor Put on Floor a capture,
+play it from the store, reboot, confirm survival. Store layout: capture
+store `0x3c0000..0x3c8100` (blank, inside the `0x720000`-sector card, write
+path proven by 3a).
 
 ### 3d. Lite pool and feed
 `NAM_LITE_POOL` + AFB feed (`nam_afb`, lite kernels F0L) on LT: retarget the feed's
