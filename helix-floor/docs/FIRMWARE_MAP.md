@@ -2895,12 +2895,12 @@ carries a tested mark [code] (the Floor builds table below).
 | C | `34bc67293ba55638eb2af19230cbce26` | no |
 | SPMC | `1d4662591608f2944ff57b51247dd625` | no |
 | F | `9ede80118661128708402024d5847c49` | no |
-| SMNLF | `858b85c09bd279b7952c9ada69b3141d` | no |
+| SMNLF | `5487de3c312c96e89aa88719d0a9acb1` | no |
 | SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
-| MNLFI | `5bc9a9ae3c86e6e3a5b1c47d2837710d` | no |
+| MNLFI | `f61bdf2c914d4ae87102df0b128e239b` | no |
 | SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
 | PMNLCIV | `53db975b90042c166d7f2dcbc1433851` | no |
-| SMNLFIV | `287a0bafa7c69b186138665c7634d7e5` | no |
+| SMNLFIV | `e40c610d4755d2e498507f20d1bf6dab` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
