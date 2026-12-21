@@ -116,13 +116,13 @@ def test_registry_lines():
     assert S.PACK_WORDS == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132)
     assert S.MARKER_ID == 57 and S.MARKER2_ID == 60 and sorted(S.WORD_IDS) == sorted((57, 60) + S.PACK_WORDS)
     S.check_registry()
-    assert [S.vid(k) for k, *_ in LINES] == list(range(0xCC, 0xE1))
+    assert [S.vid(k) for k, *_ in LINES] == list(range(0xCC, 0xE2))
     assert [p.key for p in S.REGISTRY if p.word == 59 and p.lsb <= 11 < p.lsb + p.width] == ["version_knob.lock"]
     assert S.next_place(1, S.REGISTRY[:16]) == (59, 11, 0xDD), "and so is vid 0xDC: never given out"
     assert S.next_place(1) == NEXT, "a new setting: the next free bits and vid"
     assert S.next_place(22, S.REGISTRY[:5]) == (59, 0, 0xD1), "the next word when it does not fit"
     assert S.STORAGE_ORDER == (58, 59, 62, 63, 120, 121, 123, 124, 125, 129, 130, 131, 132, 61, 74, 122, 118, 119)
-    assert S.next_place(2) == (62, 0, 0xE1), "past word 59: the next ID in the storage order"
+    assert S.next_place(2) == (62, 1, 0xE2), "past word 59: the next ID in the storage order (62 bit 0 taken)"
     full_up = S.REGISTRY + tuple(S.Place(f"x.{w}", "x", w, 0, 27, 0x180 + w, None) for w in S.PACK_WORDS[2:])
     assert raises(lambda: S.next_place(1, full_up)), "every pack word full: the shipped IDs are not taken"
     no129 = tuple(p for p in full_up if p.word not in (129, 130))

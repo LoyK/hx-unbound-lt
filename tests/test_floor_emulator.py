@@ -51,7 +51,7 @@ HAND_RUN_SCRIPTS = [
     # HX_FLOOR_NAMRAIL, HX_FLOOR_NOTE, HX_FLOOR_TRIAL, BROWSE_IMAGE_HXF; see each file's head) and skips without it
     "test_amp_list", "test_amp_list_live", "test_amp_list_picker", "test_full_note", "test_nam_rail", "test_nam_violet",
     # the Version knob's (HX_FLOOR_HXF; the image's and the trial's HX_VK_IMAGE / HX_VK_TRIAL) and cb_log's
-    "test_version_knob", "test_version_knob_v7", "test_version_knob_guard", "test_version_knob_v9", "test_version_knob_live",
+    "test_version_knob", "test_version_knob_v7", "test_version_knob_guard", "test_version_knob_v9", "test_version_knob_live", "test_version_knob_knob3",
     "test_version_knob_image",
     "test_cb_log_live",
 ]
