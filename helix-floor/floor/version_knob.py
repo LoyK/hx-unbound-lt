@@ -113,7 +113,8 @@ out (controller, slot, the word); 36 a draw waited for the step's drop (draws, t
 38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done
 (entries, rows found); 39 p=reason refused (block, the first snapshot entry's slot, the target; v9 reasons: 1 the
 keep off, 2 more than 8 rows, 3 a snapshot record without an entry for its row (v9.2: found by row among the list's
-COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 this block's keep still pending (states 1..3)); 3A i a
+COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 a keep still pending (states 1..3; any block's,
+any entries: v9.3, v9.4)); 3A i a
 snapshot entry saved (slot, row, the playing snapshot); v9.2: 3C i snapshot values written or waited for in the
 step's draw (slot, the row or -1, written | waiting << 8 | playing << 16), 3E i the same in a later draw (an entry
 appended late), 3B i v9.3: the stock's 0x280d9c34 called for a re-made row still without its entry after 4 draws

@@ -410,6 +410,51 @@ class TestKeep(unittest.TestCase):
         f.draw(0, 516)
         self.assertEqual(f.values(1, block=5), INPUTS)
 
+    def test_an_exp_only_keep_pending_refuses_another_step_stubbed_body(self):
+        """Review 4, finding 5: block 5's keep with an EXP entry only (no snapshot entries) pending; block 6's card is
+        refused (T 39 6) instead of saving over it."""
+        f = floor([v7.EXP_BASS], {})
+        f.turn(delta=1)
+        self.assertNotEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 0, "pending")
+        f.select(6, 0, 380)
+        frame = tvk.STACK - 0x100
+        f.u.mem_write(frame + 116, struct.pack("<I", 0x280CA499))
+        key = 0x20005000
+        k = bytearray(20)
+        k[0xC], k[0xD] = 12, 2
+        struct.pack_into("<I", k, 0x10, 1)
+        f.u.mem_write(key, bytes(k))
+        f.call(tvk.BASE + f.syms["vk_assign"], tvk.OBJ, 6, key, 0, sp=frame)
+        self.assertEqual(f.blocks[6], 380, "refused")
+        self.assertEqual([x[2] for x in codes(f, 0x39)], [6])
+
+    def test_an_unsaved_model_edit_keeps_playing_stubbed_body(self):
+        """Review 4, finding 3: Snapshot Edits = Discard: the Model turned to 12 on snapshot 1 is not in its record (9).
+        A version change leaves 12 playing (the live value), the records as they were (the playing one's 9 too)."""
+        f = floor([SNAP_MODEL], {0: MODELS}, now=0)
+        f.params[5][0] = (2, 12)                            # the unsaved edit: the record keeps 9
+        f.turn(delta=1)
+        settle(f, 516, 4)
+        self.assertEqual(f.params[5][0], (2, 12), "what plays is what played")
+        self.assertEqual(f.values(0), MODELS)
+
+    def test_a_full_list_takes_no_append_stubbed_body(self):
+        """Review 4, finding 4: at the give-up, COUNT is past T_N (64, ent_find's bound: every entry "not found"):
+        vk_sapp appends nothing (no 0x280d9c34 call, COUNT kept) and the keep gives up (T 37 6)."""
+        f = floor([SNAP_MODEL, SNAP_INPUT], {0: MODELS, 1: INPUTS}, lag=True)
+        f.turn(delta=1)
+        draw = f.draw
+
+        def never(knob, pid, **kw):
+            f.queue.clear()
+            f.set_cnt(65)
+            return draw(knob, pid, **kw)
+        f.draw = never
+        settle(f, 516, 6)
+        self.assertEqual(f.puts, [])
+        self.assertEqual(f.cnt(), 65)
+        self.assertEqual([x[3] for x in codes(f, 0x37)], [6])
+
     def test_nothing_written_after_the_keep_ended_stubbed_body(self):
         """v9.1: once done (T 3D, in the step's draw) the keep writes nothing more: a later change of a record (a knob
         turn on another snapshot) stays."""

@@ -77,7 +77,7 @@
 .equ P_HELD, 0x90                   @ another key held
 .equ DESC, 0x34
 .equ BUF, 32                        @ the value text's room (the setter takes 0x20)
-.equ BUF_OFF, 1516                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
+.equ BUF_OFF, 1492                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
 .equ S_AMP, 0
 .equ S_LOCKED, 1
 .equ S_VERSION, 2
@@ -612,10 +612,8 @@ vk_keep:
     cbz r2, 0f
     cmp r2, #4                      @ v9.2: the re-check after the keep (state 4) never holds a step
     beq 0f
-    adr r0, vk_sact                 @ v9.3: any block's step, not only this block's (its save would drop the pending one)
-    ldrb r0, [r0, #1]
-    cbz r0, 0f
-    movs r0, #6
+    movs r0, #6                     @ v9.3: any block's step, not only this block's (its save would drop the pending one);
+                                    @ review 4: any pending keep, EXP / footswitch entries only too
 1:  mov r2, r1
     lsls r0, r0, #8
     orr r0, r0, #0x39
@@ -1930,7 +1928,7 @@ vk_sdone:   .space ENT_N                @ v9.2: entry i's records done (bit k), 
 @ vk_idx), so a filtered number no longer runs it out of looks; the snapshot records keep their own numbers. A step
 @ refused by vk_keep draws the panel again.
 @ Trace: T 39 p=reason a refusal (1 keep off, 2 more rows than ENT_N, 3 a record without its row's entry, 4 a Model
-@ outside 1..127, 5 the snapshot byte, 6 this block's keep still pending); T 3A i saved (slot, row, the playing
+@ outside 1..127, 5 the snapshot byte, 6 a keep still pending, any block's); T 3A i saved (slot, row, the playing
 @ snapshot); T 3C i written or waiting in the step's draw (slot, the row or -1, written | waiting << 8 | playing << 16);
 @ T 3E i the same in a later draw; T 3F i the re-check's writes; T 3D done (draws, entries, block); T 37 6 an entry
 @ not in its records after SFIX_WAIT draws.
@@ -2270,6 +2268,10 @@ sval:                               @ r7 an entry's number, r10 a snapshot -> r1
 @ (slot, row, its result). Keeps r4-r12.
 vk_sapp:
     push {r4-r11, lr}
+    movw r0, #SNAP_CNT              @ review 4: a full list (COUNT T_N or more: ent_find's bound) takes no append: the
+    ldrb r0, [r11, r0]              @ keep then gives up (T 37 6), the list as it is
+    cmp r0, #T_N
+    bhs 9f
     adr r0, vk_sact
     ldrb r10, [r0]
     movs r7, #0
@@ -2311,11 +2313,12 @@ vk_sapp:
     b 1b
 9:  pop {r4-r11, pc}
 
-@ v9.3 (review 3, finding 1): r0 vk_keep's saved records -> r0 1 when the Model (slot 0) has a saved snapshot entry: its
-@ record gets the playing snapshot's own number (vk_svals, vk_sact) for the late restore; else 0. (r1-r3, r12)
+@ v9.3 (review 3, finding 1; review 4, finding 3): r0 vk_keep's saved records -> r0 1 when the Model (slot 0) has a
+@ saved snapshot entry: the late restore then gives it the value that plays now (the record vk_keep read), never the
+@ number memory's (another snapshot's maybe) nor the playing record's (with Snapshot Edits = Discard an unsaved Model
+@ edit is not in it): a version change never changes what the playing snapshot plays; else 0. (r1-r3, r12)
 vk_smodel:
     push {r4-r7, lr}
-    mov r4, r0
     adr r5, vk_ents
     ldrb r6, [r5, #2]
     ldrb r0, [r5]
@@ -2333,20 +2336,6 @@ vk_smodel:
     bne 2f
     ldr r1, [r0, #24]
     cbnz r1, 2f
-    ldrb r1, [r0, #3]
-    strb r1, [r4]
-    adr r2, vk_svals
-    add r2, r2, r7, lsl #5
-    adr r3, vk_sact
-    ldrb r3, [r3]
-    ldr r1, [r2, r3, lsl #2]
-    strb r1, [r4, #1]
-    lsrs r1, r1, #8
-    strb r1, [r4, #2]
-    lsrs r1, r1, #8
-    strb r1, [r4, #3]
-    lsrs r1, r1, #8
-    strb r1, [r4, #4]
     movs r0, #1
     pop {r4-r7, pc}
 2:  adds r7, #1
