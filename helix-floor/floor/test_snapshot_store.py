@@ -108,12 +108,12 @@ def test_the_stand_ins_replay_recording_f():
     t1, r1 = dump(1)
     ss.set_value(r0, 2, 1, 0x3EA8F5C2)                  # 3.3 on the dial, as the Floor stores it
     assert r0 == r1 and t0 == t1
-    assert ss.drop(t1, r1, 1) == [0, 1]
+    assert ss.drop(t1, r1, 1, 2) == ([0, 1], 0), "both removed: COUNT 2 -> 0"
     t2, r2 = dump(2)
     assert r1 == r2, "the records after the step"
     assert same_rows(t1, t2), "the table after the step"
-    j = ss.recreate(t2, r2, 0x13, 4, 1, 1, 0, 0, 3, 0x3F199999, 0, 0x3F800000)
-    assert j == 0
+    j, n = ss.recreate(t2, r2, 0, 0x13, 4, 1, 1, 0, 0, 3, 0x3F199999, 0, 0x3F800000)
+    assert (j, n) == (0, 1), "appended at index 0 (COUNT 0), row 0"
     ss.set_value(r2, 0, j, 0x3F1EB852)
     t3, r3 = dump(3)
     assert r2 == r3, "the records after the re-create and the turn"
@@ -125,3 +125,67 @@ def test_plan_is_a_dry_run(capsys):
     sl.main()
     out = capsys.readouterr().out
     assert "dry run: nothing connected" in out and "0x2818df15" in out
+
+
+def store(order, n=None):
+    """Records whose lists hold `order`'s rows (index i: row order[i], type 2, value 100 k + row) and COUNT n."""
+    b = bytearray(records())
+    for k in range(ss.NSNAP):
+        for i, row in enumerate(order):
+            o = ss.entry_addr(k, i) - ss.REC0
+            b[o:o + ss.ENT] = bytes([row, 2]) + struct.pack("<I", 100 * k + row) + bytes([0x55])
+    return b, len(order) if n is None else n
+
+
+def test_entries_are_found_by_their_row_not_their_index():
+    b, n = store([7, 2, 5])
+    assert ss.find(b, n, 4, 5) == 2 and ss.find(b, n, 4, 0) is None
+    assert ss.find(b, 2, 4, 5) is None, "past COUNT: never read"
+    assert ss.entries(b, n)[3][2] == (2, 2, 302)
+
+
+def test_append_puts_the_row_at_count_in_all_eight_records():
+    """0x280d9c34's not-found path (0x280d9d42..0x280d9ec8): index COUNT of each record, COUNT + 1."""
+    b, n = store([7, 2])
+    before = bytes(b)
+    n = ss.append(b, n, 0, 2, 9)
+    assert n == 3
+    for k in range(ss.NSNAP):
+        o = ss.entry_addr(k, 2) - ss.REC0
+        assert b[o:o + 6] == bytes([0, 2]) + struct.pack("<I", 9)
+        assert b[o + 6] == before[o + 6], "the +6 byte not written for the snapshot controller"
+    assert [ss.entry(b, n, k, 7) for k in range(8)] == [ss.entry(before, 2, k, 7) for k in range(8)]
+
+
+def test_update_writes_the_playing_record_only():
+    b, n = store([7, 2])
+    before = bytes(b)
+    assert ss.update(b, n, 3, 2, 3, 0xAB) == n
+    diff = [i for i in range(len(b)) if b[i] != before[i]]
+    o = ss.entry_addr(3, 1) - ss.REC0
+    assert diff and all(o + 1 <= i < o + 6 for i in diff)
+    assert ss.update(b, n, 3, 9, 3, 1) == n + 1, "not in the playing record: appended"
+
+
+def test_remove_shifts_the_list_down():
+    """0x280da8d4: the index from record 0, entries after it one down in every record, the last row byte 0x18."""
+    b, n = store([7, 2, 5])
+    n = ss.remove(b, n, 7)
+    assert n == 2
+    for k in range(ss.NSNAP):
+        assert [ss.decode_entry(b[ss.entry_addr(k, i) - ss.REC0:][:7])[0] for i in range(3)] == [2, 5, ss.DROPPED]
+        assert b[ss.entry_addr(k, 2) - ss.REC0 + 6] == 0
+        assert ss.entry(b, n, k, 5)[2:6] == struct.pack("<I", 100 * k + 5)
+    assert ss.remove(b, n, 7) == n, "no entry: nothing"
+
+
+def test_drop_removes_in_row_order_as_recording_f():
+    """Rows 0 and 1 (Model, Input): both entries end 0x18 with Input's value (rec-2)."""
+    b, n = store([0, 1])
+    t = table()
+    rows, n = ss.drop(bytearray(t), b, 1, n)
+    assert (rows, n) == ([0, 1], 0)
+    for k in range(ss.NSNAP):
+        for i in (0, 1):
+            e = b[ss.entry_addr(k, i) - ss.REC0:][:7]
+            assert e[0] == ss.DROPPED and e[2:6] == struct.pack("<I", 100 * k + 1)

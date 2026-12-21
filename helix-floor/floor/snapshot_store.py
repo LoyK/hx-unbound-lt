@@ -1,17 +1,29 @@
 """The Floor's per-snapshot store as the UI keeps it (firmware 3.80.0), read from session 1 / recording F dumps
-(firmware-tests\\snapshot-keep-20261220\\floor1, floorF; KEEP-DESIGN.md). Offline helpers only: no hardware.
+(firmware-tests\\snapshot-keep-20261220\\floor1, floorF; KEEP-DESIGN.md) and from the disassembly of the stock's own
+writers. Offline helpers only: no hardware.
 
-Eight snapshot records of REC bytes from REC0 (UI model 0x28180750 + 0xd49a). Record k: at +ENT_OFF an array of
-NENT entries of ENT bytes, entry j belonging to row j of the UI's controller table (UI model + 0x14c, 0x48 B a row):
-{row j (or FREE 0x40, or DROPPED 0x18 once a type change removed the entry), the value's type (2 int, 3 float, ...),
-u32 value little-endian (unaligned), 0}; at +NAME_OFF the snapshot's name. The active snapshot (0-based) is the byte
-SNAP_NOW, the one before it SNAP_NOW + 1.
+Eight snapshot records of REC bytes from REC0 (UI model 0x28180750 + 0xd49a). Record k: at +ENT_OFF a COMPACT list of
+entries of ENT bytes, its length the byte COUNT (one count for all eight records), and at +NAME_OFF the snapshot's name.
+An entry: {the controller-table row it belongs to (row byte), the value's type (2 int, 3 float, ...), u32 value
+little-endian (unaligned), a byte (+6; a footswitch's, untouched for the snapshot controller)}. The entry for row j is
+found by its row byte among the first COUNT entries, never at index j. The active snapshot (0-based) is the byte
+SNAP_NOW. The stock's writers (3.80.0 disassembly):
+- 0x280d9c34(store, row, {type, value}): looks for the row in the PLAYING record (SNAP_NOW); found: writes type and value
+  there only; not found: appends {row, type, value} at index COUNT in all eight records, COUNT + 1 (no bound check: the
+  64 table rows bound it). Called by the Controller knob's assignment 0x280a8d68 (a snapshot row: at once, in the call)
+  and by the knob turn path (0x280a852c). -> update / append.
+- 0x280da8d4(store, row): finds the row's index i in record 0; in all eight records shifts entries i+1..COUNT-1 down one
+  (row byte, the +6 byte, then type and value), the last entry's row byte 0x18 and +6 0; COUNT - 1. -> remove.
+Bytes past COUNT are stale (0x40 from a blank preset, 0x18 after a removal, old values): never read.
 
 What the recordings show (whole-SDRAM diff D0 / D1 of recording F): a knob turn on snapshot 3 changed only snapshot 3's
-entry here (and transient stack / message buffers): no other copy of the value in SDRAM. A type change (the Version
-step) marks every entry of the block's rows DROPPED and compacts the values (row 1's values land in entry 0: Model's
-per-snapshot numbers are overwritten); a press-and-turn re-creates the entry at the first free row with the value of
-the moment in all eight records.
+entry (update, found). The type change (the Version step) removes the block's rows in row order (recording F: rows 0
+and 1, both entries end 0x18 with Input's value: remove(0), then remove(1)); a press-and-turn re-creates the row at the
+first free table row and appends its entry with the value of the moment in all eight records (recording F: COUNT was 0,
+so index 0 = row 0, which is why the first model, entry j = row j, matched).
+Still assumptions (not recorded on a unit): the removal order with more than two rows (row order assumed), that nothing
+else reorders the list (a snapshot copy / swap, a block move), the COUNT byte's address (from the disassembly: store +
+0x16d5 = 0x2818f2b1; no dump covers it: rec-N.bin end at 0x2818f28c).
 """
 import struct
 
@@ -23,13 +35,14 @@ REC, NSNAP = 0x2D4, 8
 ENT_OFF, ENT, NENT = 0x4E, 7, 64
 NAME_OFF = 0x2C4
 SNAP_NOW = 0x2818F2B3                   # REC0 + 8 REC + 0x29
+COUNT = 0x2818F2B1                      # REC0 + 8 REC + 0x27: the entries in each record's list (store + 0x16d5)
 FREE, DROPPED = 0x40, 0x18
 SNAP_CTL = 0x13
 SPAN = NSNAP * REC                      # 0x16a0: all eight records
 
 
 def entry_addr(k, j):
-    """Snapshot k's (0-based) entry for controller-table row j."""
+    """Snapshot k's (0-based) entry at index j of its list (not row j: find)."""
     assert 0 <= k < NSNAP and 0 <= j < NENT
     return REC0 + REC * k + ENT_OFF + ENT * j
 
@@ -54,19 +67,71 @@ def name(recs, k, base=REC0):
     return recs[o:o + 16].split(b"\0")[0].decode("ascii", "replace")
 
 
-def entries(recs, base=REC0):
-    """recs: the bytes read from `base` (covering REC0 .. REC0 + SPAN) -> {k: {j: (row, type, value)}} of the entries
-    that are not FREE."""
+def entries(recs, n=None, base=REC0):
+    """recs: the bytes read from `base` (covering REC0 .. REC0 + SPAN). n the COUNT -> {k: {row: (row, type, value)}}
+    of the list's first n entries. n None (a raw dump without its COUNT): {k: {index: ..}} of the entries that are
+    not FREE."""
     out = {}
     for k in range(NSNAP):
         d = {}
-        for j in range(NENT):
+        for j in range(NENT if n is None else n):
             o = entry_addr(k, j) - base
-            e = recs[o:o + ENT]
-            if e[0] != FREE:
-                d[j] = decode_entry(e)
+            e = decode_entry(recs[o:o + ENT])
+            if n is None:
+                if e[0] != FREE:
+                    d[j] = e
+            else:
+                d.setdefault(e[0], e)
         out[k] = d
     return out
+
+
+def find(recs, n, k, row):
+    """The index of record k's entry for `row` among the first n, else None (as 0x280d9c34 / 0x280da8d4 look)."""
+    for i in range(n):
+        if recs[entry_addr(k, i) - REC0] == row:
+            return i
+    return None
+
+
+def entry(recs, n, k, row):
+    """Record k's 7 bytes for `row`, else None."""
+    i = find(recs, n, k, row)
+    return None if i is None else bytes(recs[entry_addr(k, i) - REC0:entry_addr(k, i) - REC0 + ENT])
+
+
+def append(recs, n, row, rtype, value):
+    """0x280d9c34 when the row is not in the playing record: {row, type, value} at index n of all eight records (the
+    +6 byte left as it was), -> n + 1."""
+    for k in range(NSNAP):
+        o = entry_addr(k, n) - REC0
+        recs[o:o + 6] = bytes([row, rtype]) + struct.pack("<I", value)
+    return n + 1
+
+
+def update(recs, n, now, row, rtype, value):
+    """0x280d9c34: the row found in the playing record `now`: its type and value there only; else append. -> n."""
+    i = find(recs, n, now, row)
+    if i is None:
+        return append(recs, n, row, rtype, value)
+    o = entry_addr(now, i) - REC0 + 1
+    recs[o:o + 5] = bytes([rtype]) + struct.pack("<I", value)
+    return n
+
+
+def remove(recs, n, row):
+    """0x280da8d4: the row's index i in record 0; every record's entries i+1..n-1 one down, the last one's row byte
+    DROPPED (0x18) and +6 0. -> n - 1 (n when the row has no entry)."""
+    i = find(recs, n, 0, row)
+    if i is None:
+        return n
+    for k in range(NSNAP):
+        for m in range(i, n - 1):
+            d, s = entry_addr(k, m) - REC0, entry_addr(k, m + 1) - REC0
+            recs[d:d + ENT] = recs[s:s + ENT]
+        o = entry_addr(k, n - 1) - REC0
+        recs[o], recs[o + 6] = DROPPED, 0
+    return n - 1
 
 
 def block_rows(table, block):
@@ -80,37 +145,32 @@ def block_rows(table, block):
 
 
 # ---- the stock's own changes, as recording F saw them (floorF rec-N / tab-N; test_snapshot_store replays them) ----
-def drop(table, recs, block):
+def drop(table, recs, block, n):
     """The stock type change on `block` (rec-1 -> rec-2, tab-1 -> tab-2): its rows freed (links, controller, both bounds
-    cleared; +0x44 FREE, +0x45 0; the slot and the rest stay) and, in every record, the block's entries marked DROPPED
-    with the values moved down one place (entry of the i-th row = the (i+1)-th row's type and value; the last its own):
-    with Model in row 0 and Input in row 1 both entries end on Input's value, Model's numbers are gone. (Seen with two
-    rows; more rows are this rule's guess.) table, recs: bytearrays (TABLE.., REC0..)."""
+    cleared; +0x44 FREE, +0x45 0; the slot and the rest stay) and each one's entry removed (remove), in row order
+    (recording F's two rows; more rows: assumed). table, recs: bytearrays (TABLE.., REC0..). -> (rows, n)."""
     rows = block_rows(table, block)
-    for k in range(NSNAP):
-        old = {j: bytes(recs[entry_addr(k, j) - REC0:entry_addr(k, j) - REC0 + ENT]) for j in rows}
-        for i, j in enumerate(rows):
-            src = old[rows[min(i + 1, len(rows) - 1)]]
-            o = entry_addr(k, j) - REC0
-            recs[o:o + ENT] = bytes([DROPPED]) + src[1:]
+    for j in rows:
+        n = remove(recs, n, j)
     for j in rows:
         o = ROW * j
-        for a, n in ((0x00, 8), (0x10, 4), (0x18, 16)):
-            table[o + a:o + a + n] = bytes(n)
+        for a, m in ((0x00, 8), (0x10, 4), (0x18, 16)):
+            table[o + a:o + a + m] = bytes(m)
         table[o + 0x44], table[o + 0x45] = FREE, 0
-    return rows
+    return rows, n
 
 
-def recreate(table, recs, ctl, word, block, slot, byte, x, rtype, value, lo, hi):
+def recreate(table, recs, n, ctl, word, block, slot, byte, x, rtype, value, lo, hi, fill=True):
     """The Controller knob's assignment 0x280a8d68 (press-and-turn: tab-2 -> tab-3, rec-2 -> rec-3 before the turn's own
-    write): the first free row j gets the entry ({rtype, lo} {rtype, hi} its bounds, +0x44 j, +0x45 1) and every
-    record's entry j the value of the moment {j, rtype, value}. -> j (None: no free row). value / lo / hi: u32 words."""
+    write): the first free row j gets the entry ({rtype, lo} {rtype, hi} its bounds, +0x44 j, +0x45 1) and its entry is
+    appended to every record with the value of the moment {j, rtype, value} (0x280a8f98: 0x280d9c34 in the call; fill
+    False leaves that out, for a stand-in of a late fill). -> (j, n) (j None: no free row). value / lo / hi: u32 words."""
     for j in range(NROW):
         o = ROW * j
         if table[o + 0x44] == FREE:
             break
     else:
-        return None
+        return None, n
     r = bytearray(table[o:o + ROW])
     r[0:8] = struct.pack("<II", TABLE + o, TABLE + o)        # the links: the list's own (not compared)
     r[0x10:0x14] = struct.pack("<I", ctl)
@@ -122,15 +182,14 @@ def recreate(table, recs, ctl, word, block, slot, byte, x, rtype, value, lo, hi)
     struct.pack_into("<I", r, 0x3C, x)
     r[0x44], r[0x45], r[0x46] = j, 1, 0
     table[o:o + ROW] = r
-    for k in range(NSNAP):
-        e = entry_addr(k, j) - REC0
-        recs[e:e + ENT] = bytes([j, rtype]) + struct.pack("<I", value) + b"\0"
-    return j
+    if fill:
+        n = append(recs, n, j, rtype, value)
+    return j, n
 
 
 def set_value(recs, k, j, value):
-    """A knob turn on snapshot k (playing): its record's entry j follows (rec-0 -> rec-1, and the turn after rec-3's
-    re-create)."""
+    """A knob turn on snapshot k (playing): its record's entry at index j follows (rec-0 -> rec-1, and the turn after
+    rec-3's re-create; update finds it by row)."""
     o = entry_addr(k, j) - REC0 + 2
     recs[o:o + 4] = struct.pack("<I", value)
 

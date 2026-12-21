@@ -18,11 +18,14 @@ their Min / Max and a footswitch's Momentary type. NOT kept: a footswitch's own 
 the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of a block with more than 8.
 Snapshot controller entries (v9, the keep): a block with one (a snapshot-controlled Model, "[9]", or Input, Bass ..)
 keeps every snapshot's value across a version change. Before the type change vk_snapped checks that each such entry
-can be kept (the keep on, vk_skeep; at most 8 rows to keep; every snapshot record's entry for its row as the row; a
-Model 1..127 in each); vk_esave saves the row as v7 saves an EXP row and vk_ssave the 8 records' values; after the
-late restore the row is re-created as press-and-turn makes it (0x280a8d68 with 0x13, at the first free row: looked up,
-never assumed) and vk_sfix writes the saved values into every record but the playing snapshot's, checking them on the
-next draws. The records: the UI's snapshot store (snapshot_store.py; session 2 showed a recall plays what they hold).
+can be kept (the keep on, vk_skeep; at most 8 rows to keep; every snapshot record has an entry for its row, of one
+type; a Model 1..127 in each); vk_esave saves the row as v7 saves an EXP row and vk_ssave the 8 records' values; after
+the late restore the row is re-created as press-and-turn makes it (0x280a8d68 with 0x13, at the first free row: looked
+up, never assumed; the stock appends its entry to every record's list) and vk_sfix writes the saved values into every
+record but the playing snapshot's. v9.2: the records are compact lists (snapshot_store.py: the stock's append / remove
+from the disassembly); every entry is found by its row byte among the list's COUNT, only the keep's own re-made rows'
+entries are written, nothing is appended or moved; an entry not there yet is waited for (4 draws), then 2 draws
+re-check. Session 2 showed a recall plays what the records hold.
 Where the keep cannot (v8's guard, kept): the value text reads "SNAP " in front of the version's name, and a turn, or a
 NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser (the same vk_keep), is refused as the stock refuses a
 change when the DSP is full (T 39, its reason). Design and Floor readings: KEEP-DESIGN.md in the owner's
@@ -106,14 +109,15 @@ out (controller, slot, the word); 36 a draw waited for the step's drop (draws, t
 (controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
 38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done
 (entries, rows found); 39 p=reason refused (block, the first snapshot entry's slot, the target; v9 reasons: 1 the
-keep off, 2 more than 8 rows, 3 a snapshot record not as its row, 4 a Model outside 1..127, 5 the snapshot byte, 6
-this block's keep still pending); 3A i a snapshot entry saved (slot, row, the playing snapshot); 3C i snapshot values
-not in place in the write pass (slot, the row or -1, written | waiting << 8 | playing << 16); v9.1: 3E i the same
-for the roll forward (entries the re-create left unfilled, written whole); 3D the snapshot values all in place, in
-the draw that made the entries again (passes: 1, or 2 after a roll forward; entries, block); 37 gave up (1 more than
-8 rows, 2 another preset or the block not of the target type, 3 the late restore ran out of looks without the new
-type, 4 the block's rows still there after 16 draws, 5 the type change failed, 6 a snapshot entry without its row
-after the re-create, 7 the block changed after its new type showed; then the entries, the block)."""
+keep off, 2 more than 8 rows, 3 a snapshot record without an entry for its row (v9.2: found by row among the list's
+COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 this block's keep still pending (states 1..3)); 3A i a
+snapshot entry saved (slot, row, the playing snapshot); v9.2: 3C i snapshot values written or waited for in the
+step's draw (slot, the row or -1, written | waiting << 8 | playing << 16), 3E i the same in a later draw (an entry
+appended late), 3F i the re-check put a saved value back over a fill's; 3D the snapshot values all in place (draws
+including the step's, entries, block); 37 gave up (1 more than 8 rows, 2 another preset or the block not of the
+target type, 3 the late restore ran out of looks without the new type, 4 the block's rows still there after 16
+draws, 5 the type change failed, 6 a snapshot entry not in its records after 4 draws, 7 the block changed after its
+new type showed; then the entries, the block)."""
 
 
 def decode_trace(b):

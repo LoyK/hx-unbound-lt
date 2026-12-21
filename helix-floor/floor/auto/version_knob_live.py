@@ -93,9 +93,11 @@ V9_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text
            "vk_old": 3944, "vk_anc": 3948, "vk_fld": 3968, "vk_buf": 5292, "vk_emask": 4164, "vk_ret4": 4160}
 V91_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 494, "vk_on": 4088,
             "vk_old": 4092, "vk_anc": 4096, "vk_fld": 4116, "vk_buf": 5484, "vk_emask": 4320, "vk_ret4": 4316}
+V92_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 494, "vk_on": 4184,
+            "vk_old": 4188, "vk_anc": 4192, "vk_fld": 4212, "vk_buf": 5724, "vk_emask": 4416, "vk_ret4": 4412}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
-              ("v9.1 (the keep in the step's draw)", V91_SYMS))
+              ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),

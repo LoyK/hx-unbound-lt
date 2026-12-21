@@ -107,6 +107,7 @@ class Floor:
         self.refuse = False
         self.later, self.queued = False, None              # later: the type change lands after the call returns
         self.filter, self.a2only = False, (9,)              # the filter's stand-in: number 9 holds an A2 Lite capture only
+        self.stuck = 0                                      # Model stores that do not take (a write lost)
         self.select(5, 0, 380)
         for a in STUBS:
             u.hook_add(UC_HOOK_CODE, self._stub, begin=a, end=a)
@@ -187,8 +188,12 @@ class Floor:
             rec = bytes(u.mem_read(recp, 8))                # the inner form: {u8 type, 3 pad, u32 value at +4}
             ps = self.params[self.resolved]
             assert 1 <= rec[0] <= 5 and rec[0] == ps[r[3]][0], rec
-            ps[r[3]] = (rec[0], struct.unpack_from("<I", rec, 4)[0])
-            self.calls.append(("set", r[3], ps[r[3]]))
+            if self.stuck and r[3] == 0:
+                self.stuck -= 1
+                self.calls.append(("stuck", r[3]))
+            else:
+                ps[r[3]] = (rec[0], struct.unpack_from("<I", rec, 4)[0])
+                self.calls.append(("set", r[3], ps[r[3]]))
         elif kind == "recin":                               # 0x281439b4 (outer, inner out): the stock's converter
             o = bytes(u.mem_read(r[0], 5))
             v = o[1] if o[0] == 1 else struct.unpack_from("<I", o, 1)[0] if o[0] in (2, 3) else 0
@@ -579,6 +584,18 @@ class TestVersionStep(unittest.TestCase):
         f.draw(0, 516)
         f.turn(delta=-1)
         self.assertEqual((f.blocks[5], f.params[5][0][1]), (380, 1), "a new selection: the number it has now")
+
+    def test_a_number_write_that_did_not_take_is_written_again_stubbed_body(self):
+        """v9.2 (review 2, LOW 3): the step's Model write lost (read back: the new type's default 1), then settled: the
+        settle's number is not taken as in place (v9.1 took it, and the block stayed on 1); the late restore writes 9
+        again in the next draw."""
+        f = self.version(380)
+        f.stuck = 1
+        f.turn(delta=1)
+        self.assertIn("stuck", kinds(f.calls))
+        self.assertEqual(f.params[5][0], (2, 1), "the write did not take")
+        f.draw(0, 516)
+        self.assertEqual(f.params[5][0], (2, 9), "written again")
 
     def test_filter_off_keeps_the_number_stubbed_body(self):
         f = self.version(380)
