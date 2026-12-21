@@ -362,6 +362,32 @@ store **`f2aae9db3be0cc10f5be7d011ac09be0`**, +mirror store
 store image, fresh boot, editor closed → diag should show LDSP with cleared
 bits (`0x505`) within seconds, then Put/play/reboot as before.
 
+**Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
+Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
+for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
+BUSY470=0 stable — the ARM feed (boot → tick → idle classify → READ →
+flag-off/data/flag-on pushes) works end to end on LT. Slot 119's CE headers
+parse clean in both copies (fmt 2, kind 2, idx 119, plen 8192, LITE_SIG
+payload). The built image's kernel carries the pool immediate (pool kernel
+confirmed in-image; non-store image carries only IR_FLAG). Prime remaining
+suspect: the DSP cache base (`CACHE_BASE 0xEE64FC` in `nam_floor.py`, from
+the Floor DSP program's msg11 handler) differs on LT — the kernel would read
+pool flags/data at the Floor DM base while the LT DSP cache manager places
+uploads at its own base. Searched and **not found** in stock LT Entry 2:
+imm24 BE/LE of the Floor base ±0x800, u32LE data words in the same window,
+neighbours of `0x400000` words, and IR_FLAG-relative delta immediates
+(`CACHE_BASE−IR_FLAG`, `POOL_FLAG−IR_FLAG`). The DSP program has no
+disassembler in the repo, so the manager's base constant couldn't be read
+off directly. Decisive device experiment (next round, do not clear IR slots
+first): an IR-kernel A/B build (store-on image with the pool kernel off —
+needs a rule bypass in `stage_store` for the experiment only): if NAM_Test
+plays from its still-present IR slot 119, the pool read path (cache base /
+pool format) is at fault; if still silent, the fault is wider (kernel
+placement/block path). IR-slot UX from the same session is intended editor
+behaviour, not firmware: migration copies and never clears IR slots; freeing
+them is Workbench Floor slots → tick migrated slots → Clear… (held only
+while the store's last LIST doesn't show the capture at that number).
+
 **Round 3 (device diag after the BUSY fix): feed runs, captures still silent.**
 Diag on the fixed image: LDSP=`0x505` (both capped + flag-tables cleared),
 BUSY(…470)=0, counts grew 770→848, valid=1 — so `fd_cap`/`fd_clear` and the
