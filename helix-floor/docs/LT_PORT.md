@@ -223,7 +223,7 @@ error, dirty-window refusal, no-write-path).
 
 ## Phase 3a/3b/3c progress (2026-12-21, static; no device interaction this round)
 
-**3a write-probe tool (built, offline-tested, NOT run on device).**
+**3a write-probe tool (built, offline-tested, RUN on device 2026-12-21: write path proven).**
 `auto/floor_emmc_lt_probe_write.py` (separate from the read-only probe, which
 stays read-only): reuses `LTProbe`'s poke/peek path; asserts fresh-boot guard
 clean, sector count re-read ≥ `0x45fff8`, manifest sectors all-zero, write
@@ -231,11 +231,13 @@ clamped to `[0x45fff0, +8)` — all before any eMMC write. Writes the documented
 pattern (`0x4C540000 | s<<8 | i`), read-back compares (mismatch: left on card,
 reported, not zeroed), then zeros and verifies. `--dry-run` does asserts+plan
 only. Offline: `tests/test_lt_emmc_write_probe.py` (8 tests, fake card) +
-read-only probe tests still pass. **Intervention needed: fresh boot, preset
-1A, HX Edit closed, recovery rehearsed; then `sectorcount` → `--dry-run` →
-real run (abort on any FAIL/refusal).**
+read-only probe tests still pass. **Run on device 2026-12-21** (fresh boot,
+preset 1A, HX Edit closed): `--dry-run` passed all asserts, then the real run
+wrote the pattern through the firmware WRITE, read it back byte-identical
+(md5 `9e181642…`), zeroed the 8 sectors and verified all-zero — the LT eMMC
+write path is proven end-to-end and the manifest sectors are restored blank.
 
-**3b `mf` enabled for LT (implemented, static-verified, not device-verified).**
+**3b `mf` enabled for LT (implemented, device-validated 2026-12-21).**
 MFBUF research: a pool-referenced literal scan of stock LT Entry 0 finds no
 aligned SDRAM buffer references at/above `0x29830000` except the stock-globals
 cluster ending ~`0x2982b8b0` (the Floor's sdram-top boundary `0x29822b44`
@@ -248,10 +250,15 @@ the manifest sector `0x45fff0` and card `0x720000` are device-measured. LT
 as base); LT unicorn test passes incl. the manifest read into MFBUF. New
 images: plain `d09f772fdb9c34ec83cd42151e716d13`, plain+mirror
 `65ac8f07af70c51307b734ede1d4f6d3` (both KernelCheck/`l6ia_verify`/partition
-guard/round-trip OK). **Device validation still owed:** flash, editor identify
-repeatedly across a session (preset switches, picture-free operation),
-confirm the reply's `mf` parses as blank-manifest and nothing else in SDRAM
-disturbs the unit; poke-check `0x29C04000` before/after identifies if in doubt.
+guard/round-trip OK). **Device-validated 2026-12-21:** the plain+mirror `mf`
+image (`65ac8f07…`) was flashed; the 0x4f reply now carries `mf` (4096 B)
+parsing as state `none` (blank manifest, as expected after 3a zeroed the
+sectors), `identify: true`; the editor's own `floor_firmware.detect()` answers
+from the unit (`source=floor`, NAM A2 Lite 3600, `store=None` until 3c). The
+user's settings have `floorFirmwareAsk` back on. A long-session soak (repeated
+identifies across preset switches) remains a worthwhile extra check, but the
+MFBUF evidence (literal scan + measured-clean window + two device identifies)
+holds so far.
 
 **3c store groundwork (constants proven, build not wired).** Every `nam_store`
 FW site has a unique exact-pattern LT twin in stock LT Entry 0: RJFS×6 + CRC

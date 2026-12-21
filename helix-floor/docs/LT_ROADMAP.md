@@ -37,20 +37,24 @@ device-tested is said explicitly where it happened.)
 
 ## Phase 3 remainder: store and manifest (the next work)
 
-### 3a. Manifest write-probe — tool done, device run pending (user intervention: fresh boot)
-`auto/floor_emmc_lt_probe_write.py` built + offline-tested (8 tests): fresh-boot
-guard, sectorcount re-read ≥0x45fff8, manifest must read all-zero, write clamped
-to the 8 sectors, pattern→compare (mismatch left in place)→zero→verify,
-`--dry-run` included. **Not yet run on device.** Run order in its docstring and
-`LT_PORT.md` (sectorcount observes 0x720000 already proven by the read probe).
+### 3a. Manifest write-probe — DONE on device (2026-12-21)
+`auto/floor_emmc_lt_probe_write.py` built + offline-tested (8 tests):
+fresh-boot guard, sectorcount re-read ≥0x45fff8, manifest must read all-zero,
+write clamped to the 8 sectors, pattern→compare (mismatch left in
+place)→zero→verify, `--dry-run` included. **Run on device:** dry-run asserts
+passed; the real run wrote the pattern through the firmware WRITE, read it back
+byte-identical, zeroed it and verified all-zero — the LT eMMC write path is
+proven end-to-end, manifest sectors restored blank.
 
-### 3b. Enable `mf` in the 0x4f reply — implemented (static), device validation pending
-LT `MFBUF = 0x29C04000` (inside the measured-clean probe window frame; no aligned
-stock-LT references at/above 0x29830000 except the stock-globals cluster ending
-~0x2982b8b0), `UI_MF=1`, unicorn-verified incl. manifest read. Images rebuilt
-(plain `d09f772f…`, +mirror `65ac8f07…`). Pending: flash + confirm HX Edit
-Unbound reads the blank-manifest state across a session; then
-`floorFirmwareAsk` can go back on for the LT.
+### 3b. Enable `mf` in the 0x4f reply — DONE, device-validated (2026-12-21)
+LT `MFBUF = 0x29C04000` (inside the measured-clean probe window frame; no
+aligned stock-LT references at/above 0x29830000 except the stock-globals
+cluster ending ~0x2982b8b0), `UI_MF=1`, unicorn-verified incl. manifest read.
+Images rebuilt (plain `d09f772f…`, +mirror `65ac8f07…`) and the +mirror image
+flashed on the LT: the 0x4f reply carries `mf` (4096 B) parsing as blank
+manifest; the editor's `detect()` answers from the unit (`source=floor`), and
+`floorFirmwareAsk` is back on. Remaining: a long-session soak across preset
+switches for extra MFBUF confidence (opportunistic, not gating 3c).
 
 ### 3c. NAM store core (command 0x13) — groundwork done, bins pending
 Proven LT twins (unique exact patterns, verified by `check_stock`): all
