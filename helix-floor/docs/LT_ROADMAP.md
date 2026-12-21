@@ -32,7 +32,7 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); **store-on LT image built static-verified, device test pending** (plain store `758d7fb5…`, +mirror store `4aa85825…`) |
+| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); store-on image device-tested: silent (BUSY byte off-by-one, root-caused via diag) → **fixed BUSY=0x2818b470, rebuilt (`f2aae9db…`/`4d82618d…`), retest pending** |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)

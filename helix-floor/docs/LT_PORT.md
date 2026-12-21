@@ -334,7 +334,33 @@ builds). Ranked hypotheses after static analysis:
   `MAGIC=0` → boot hook; `APP_STARTED=0` → tick gate; listener handler
   mismatch → registration; capacity/valid bad → `fd_cap`/`fd_rec`;
   `TREADY=0`+DIRTY → idle classify; mutex owner stuck → IR_MUTEX_A.
-  No fix was statically provable this round; no image change.
+  No fix was statically provable this round; no image change. (Resolved in
+  round 2 below.)
+
+**Round 2 (device diag run, then static): root cause proven — BUSY byte was
+the wrong neighbour.** Diag readings (fresh boot, `4aa85825…`): SB_MAGIC/FN_LITE/
+MOUNT/TREADY all correct, APP_STARTED=1, listener exact, `nc_boot="BOOT"`,
+both DSP capacities already capped to POOL_CAP (`0x3bca80`, so `fd_cap` ran
+and RC_DSP records are right), counts 770/848 entries, valid=1, IR_MUTEX_A
+free, LDSP=`0x101` (both capped, neither flag-table-cleared). Slot 119's
+sector is the rJFS record area (`len 0x2080` = HDR+8192 ✓, seq 1); the CE
+header sits at +0x18 in the current copy, which the editor's verified
+read-back already proved. The gate that never opens is in `fd_msg` →
+`core_enter`: it requires the BUSY byte == 0, and our LT host bin read byte
+`0x2818b471` — a never-cleared init latch (setter `strb 1` only, no clearer,
+measured 1 at idle). The real busy byte is its neighbour **`0x2818b470`**:
+getter at `0x2809352c` plus a set-value accessor at `0x28093550` whose
+callers set 0/1 around work (textbook busy guard). With 471 baked in,
+`fd_msg` always returned core-busy: CLEAR never sent (LDSP cleared bits
+stayed 0), feed starved, total silence — while editor ops (no `core_enter`)
+worked. Fix: `LT_EQUS` BUSY `0x2818b471 → 0x2818b470` (and the STOCK busy
+getter/literal), LT host bin rebuilt, diag tool now reads both bytes. New
+images (KernelCheck/`l6ia_verify`/partition guard/round-trip OK): plain
+store **`f2aae9db3be0cc10f5be7d011ac09be0`**, +mirror store
+**`4d82618dc802b8b1fcd3439927316448`**; non-store images unchanged
+(`d09f772f…`/`65ac8f07…`). **Device retest pending:** flash the +mirror
+store image, fresh boot, editor closed → diag should show LDSP with cleared
+bits (`0x505`) within seconds, then Put/play/reboot as before.
 
 ## Phase 4: settings / Look A inventory (nothing implemented)
 
