@@ -30,7 +30,8 @@ import floor_emmc_lt as le  # noqa: E402
 import nam_store as ns  # noqa: E402
 
 APP_STARTED = 0x2818640C
-BUSY = 0x2818B471
+BUSY = 0x2818B470
+LATCH471 = 0x2818B471        # the neighbour byte mistaken for BUSY in the first LT host bin (never cleared)
 IR_MUTEX_A_LT = 0x28196C5C
 RC_DSP_LT = (0x28162ABC, 0x2816CF64)
 D_LSN_HOST = 0x20
@@ -78,7 +79,8 @@ class Diag:
             f"MOUNT={self.u32(ns.SB + sb['MOUNT'])} TREADY={self.u32(ns.SB + sb['TREADY'])} "
             f"DIRTY={[hex(self.u32(ns.SB + sb['DIRTY'] + 4 * k)) for k in range(4)]} "
             f"LDSP={self.u32(ns.SB + sb['LDSP']):#x} WGATE={self.u32(ns.SB + sb.get('WGATE', 0x34)):#x}")
-        log(f"[flags] APP_STARTED={self.peek(APP_STARTED, 1)[0]} BUSY={self.peek(BUSY, 1)[0]}")
+        log(f"[flags] APP_STARTED={self.peek(APP_STARTED, 1)[0]} BUSY={self.peek(BUSY, 1)[0]} "
+            f"LATCH471={self.peek(LATCH471, 1)[0]}")
         import nam_afb as na
         hsyms = na.load(host=True, lt=True)[1]
         data_va = host_va + hsyms["afb_data"]

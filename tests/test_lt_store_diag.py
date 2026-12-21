@@ -80,6 +80,7 @@ def test_diag_reads(monkeypatch):
     put(ns.SB + sb["LDSP"], 0x55)
     poke.mem[dg.APP_STARTED - BASE] = 1
     poke.mem[dg.BUSY - BASE] = 0
+    poke.mem[dg.LATCH471 - BASE] = 1
     struct.pack_into("<2I", poke.mem, dg.IR_MUTEX_A_LT - BASE, 0, 0)
     for rc in dg.RC_DSP_LT:
         put(rc + 4, 0x400000)
