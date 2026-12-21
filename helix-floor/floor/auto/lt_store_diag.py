@@ -46,6 +46,12 @@ class Diag:
     def __init__(self, poke=None, ctl=None):
         self.p = le.LTProbe(poke=poke, ctl=ctl)
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.p.close()
+
     def peek(self, addr, n):
         pk = le.floor_peek.Peek(self.p.ctl)
         try:
