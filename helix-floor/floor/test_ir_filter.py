@@ -653,8 +653,7 @@ class TestLiteStore(unittest.TestCase):
     CACHE = {1: (1, 0, "NAMED"), 2: (2, 0, "NAMED"), 3: (2, 1, "NAMED"), 4: (2, 2, "NAMED"), 5: (3, 0, "NAMED"),
              7: (1, 0, "NONAME"), 8: (2, 0, "NONAME"), 9: (1, 0, "NAMED"), 10: (2, 2, "NAMED"), 11: (3, 0, "NONAME"),
              12: (2, 1, "NAMED"), 20: (2, 1, "NONAME"), 30: (2, 2, "NONAME"), 128: (1, 0, "NAMED")}
-    WANT = {FULL: [1, 7, 9, 128], A2: [2, 3, 4, 8, 10, 12, 20, 30], L16: [3, 4, 10, 12, 20, 30], L14: [4, 10, 30],
-            PEDAL: [5, 11]}
+    WANT = {FULL: [1, 7, 9, 128], A2: [2, 8], L16: [3, 12, 20], L14: [4, 10, 30], PEDAL: [5, 11]}    # (2026-12-21: own class)
 
     def setUp(self):
         self.m = FullMachine(lite=True)
@@ -712,14 +711,37 @@ class TestLiteStore(unittest.TestCase):
         self.assertEqual(self.at(self.L14, 10, 11), 30)
         self.assertEqual(self.at(self.PEDAL, 5, 6), 11)
 
-    def test_lite_16_steps_onto_lite_14_and_not_onto_original(self):
-        """User decision: the Lite 16 knob may step onto Lite 14 captures (its kernel plays them: one mask bit)."""
-        self.assertEqual(self.at(self.L16, 3, 4), 4)                     # 16 -> 14
-        self.assertEqual(self.at(self.L16, 8, 9), 10)
-        self.assertEqual(self.at(self.L14, 3, 2, -1), 3)                 # the Lite 14 knob: its own class only (3 is a 16)
+    def test_each_lite_knob_lands_only_on_its_own_version(self):
+        """2026-12-21 (the lead, with headnoodle; replaces the earlier decision that the Lite 16 knob steps onto Lite 14
+        captures): the Model knob lands only on amps the block's current version has."""
+        self.assertEqual(self.at(self.L16, 3, 4), 12)                    # over the Lite 14 (4) and 10
+        self.assertEqual(self.at(self.L16, 8, 9), 12)
+        self.assertEqual(self.at(self.A2, 2, 3), 8)                      # over the Lite 16 (3) and Lite 14 (4)
+        self.assertEqual(self.at(self.L14, 3, 2, -1), 3)                 # (3 is a 16: nothing of its own below: stays)
         self.assertEqual(self.at(self.L14, 12, 11, -1), 10)
-        self.assertEqual(f.KTAB[516], (2, 0b110))
+        self.assertEqual(f.KTAB[380], (2, 0b001))
+        self.assertEqual(f.KTAB[516], (2, 0b010))
         self.assertEqual(f.KTAB[572], (2, 0b100))
+
+    def test_stored_version_places_count(self):
+        """A number whose file n is another version, or nothing, lands when its version place for the block's version is
+        stored (nam_afb's VMASK byte n - 1: bit 1 + c a Lite of class c, bit 4 a Pedal); places of other versions do not;
+        a Full never by them. VMASK 0 (not scanned yet): file n only."""
+        import nam_afb as NA
+        m, NS = self.m, self.m.NS
+        self.assertEqual(NA.VT - NS.SB, f.VT_OFF)
+        m.u.mem_write(NA.VT + 4 - 1, bytes([1 << 2]))                    # number 4 (a Lite 14 file): a Lite 16 place
+        m.u.mem_write(NA.VT + 6 - 1, bytes([1 << 1 | 1 << 4]))           # number 6 (empty): A2 Lite and Pedal places
+        m.u.mem_write(NA.VT + 9 - 1, bytes([1 << 3]))                    # number 9 (a Full): a Lite 14 place
+        m.u.mem_write(NA.VT + 13 - 1, bytes([1 << 2 | 1 << 3]))          # number 13: Lite 16 and Lite 14 places
+        self.assertEqual(self.sweep(self.L16), [3, 4, 12, 13, 20])
+        self.assertEqual(self.sweep(self.A2), [2, 6, 8])
+        self.assertEqual(self.sweep(self.L14), [4, 9, 10, 13, 30])
+        self.assertEqual(self.sweep(self.PEDAL), [5, 6, 11])
+        self.assertEqual(self.sweep(self.FULL), self.WANT[self.FULL])
+        self.assertEqual(self.sweep(self.L16, up=False), [20, 13, 12, 4, 3])
+        self.assertEqual(self.at(self.L16, 2, 2, 0), 3)                  # the settle: the first of its version
+        self.assertEqual(m.sdram_writes, [])
 
     def test_traps_are_nobodys(self):
         for pid in self.WANT:
@@ -782,14 +804,14 @@ class TestLiteStore(unittest.TestCase):
         r0, calls = m.assign(ret=0)
         self.assertEqual([c[0] for c in calls], ["body"])
         m.set_switch(1)
-        self.assertEqual(self.at(self.A2, 3, 4), 4)
+        self.assertEqual(self.at(self.A2, 3, 4), 8)
         self.assertEqual(self.at(self.PEDAL, 1, 2), 5)
 
     def test_never_by_the_slot_classes(self):
         m = self.m
         for cls in ([2] * 128, [1] * 128, [0] * 128, [3] * 128):
             m.set_classes(cls)
-            self.assertEqual(self.at(self.A2, 2, 3), 3)
+            self.assertEqual(self.at(self.A2, 2, 3), 8)
             self.assertEqual(self.at(self.PEDAL, 4, 5), 5)
             self.assertEqual(self.at(self.FULL, 1, 2), 7)
 
@@ -825,15 +847,17 @@ class TestLiteStore(unittest.TestCase):
         self.assertEqual(set(m.sdram_reads), {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4), (NS.TITLE + NS.TITLE_ENTRY, 4)})
         m.sdram_reads.clear()
         self.assertEqual(self.at(self.PEDAL, 3, 3, 0), 5)
+        import nam_afb as NA
         self.assertEqual(set(m.sdram_reads), {(NS.SB, 4), (NS.SB + NS.SB_OFF["TREADY"], 4)} |
-                         {(NS.TITLE + NS.TITLE_ENTRY * (n - 1), 4) for n in (3, 1, 2, 3, 4, 5)})
+                         {(NS.TITLE + NS.TITLE_ENTRY * (n - 1), 4) for n in (3, 1, 2, 3, 4, 5)} |
+                         {(NA.VT + n - 1, 1) for n in (3, 1, 2, 4)})               # (the version places of each miss)
         self.assertEqual(m.sdram_writes, [])
 
     def test_the_build_writes_the_table(self):
         import nam_store as NS
         code, syms = f.build([], 0, sb=NS.SB, ktab=[383, 380, 516, 572, 768])
         rows = [struct.unpack_from("<HBB", code, syms["if_ktab"] + 4 * i) for i in range(8)]
-        self.assertEqual(rows, [(383, 1, 1), (380, 2, 7), (516, 2, 6), (572, 2, 4), (768, 3, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)])
+        self.assertEqual(rows, [(383, 1, 1), (380, 2, 1), (516, 2, 2), (572, 2, 4), (768, 3, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)])
         self.assertEqual(struct.unpack_from("<I", code, syms["if_sb"])[0], NS.SB)
         self.assertEqual(struct.unpack_from("<I", code, syms["if_on"])[0], SWITCH)
         self.assertEqual(struct.unpack_from("<6B", code, syms["if_fld"]), SWITCH_FIELD)

@@ -10,7 +10,9 @@
 @           Global Settings > Unbound "Model Knob / Lock" (Off, the default: unlocked; On: locked).
 @   Version (step 2) knob 3 on the second page of a NAM A2 Lite / Lite 16 / Lite 14 block, a slot the stock leaves
 @           empty (hidden): vk_slot draws it ("Version", the version's name, the slider at 0 / 0.5 / 1). A turn steps
-@           the block to the next version that way (vk_step); a short press toggles its own lock (default: locked,
+@           the block to the next version that way (vk_step) that every Model number of the block has (each
+@           snapshot's with snapshot control; vk_svers, from the store's RAM: vk_versions), stopping at the ends; none:
+@           nothing happens. A browser card to a version some of them lack is refused (T 39 7). A short press toggles its own lock (default: locked,
 @           Global Settings > Unbound "Version Knob / Lock"); press-and-turn does nothing; locked, a turn does nothing
 @           and a closed padlock is drawn right of its label. RAM only, from the setting at every selection.
 @           The browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards on a block of that family (vk_assign) go
@@ -66,6 +68,13 @@
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
 .equ FOLDER_PTR, 0x281342e8         @ the NAM folder's list pointer (amp_list.s), its count at +0x130
 .equ CNT_OFF, 0x130
+.equ SB_MAGIC_V, 0x43364E46         @ the store's state block word 0 once its boot init ran (nam_store.FN6C_MAGIC)
+.equ SB_TREADY, 0x5C                @ 1 once the name cache holds every number (nam_store.SB_OFF)
+.equ T_OFF, 0x36000                 @ the name cache (nam_store.TITLE_OFF), 64 B an entry
+.equ T_SHIFT, 6
+.equ T_TAG, 0x4E
+.equ VT_OFF, 0x19E00                @ nam_afb's version tables (VMASK first) from the state block
+.equ NCAP, 128
 .equ AL_RET1, 0x280ca499            @ the browser's three calls of the assign stub (their return addresses)
 .equ AL_RET2, 0x280caab3
 .equ AL_RET3, 0x280cab8f
@@ -292,7 +301,7 @@ vk_step:                            @ r0 the delta (its sign)
     lsrs r0, r0, #8
     ldrb r1, [sp, #24]
     orr r0, r0, r1, lsl #24
-    bl vk_versions                  @ -> the versions this number offers
+    bl vk_svers                     @ -> the versions every Model number of the block has
     mov r7, r0
     bl vk_present                   @ the versions this image has a folder item for
     and r7, r7, r0
@@ -402,14 +411,6 @@ step_ret:
     add sp, #104
     pop {r4-r8, pc}
 
-@ ---- vk_versions: THE HOOK FOR THE STORE ------------------------------------------------------------------------------
-@ r0 a capture number -> r0 a mask of the versions to offer for it (bit 0 A2 Lite, 1 Lite 16, 2 Lite 14). Today every
-@ version the image has (vk_present cuts it). With "one capture, one number" (the store's versions, issue 76) this asks
-@ the store which versions the number holds. Keeps r1-r12.
-vk_versions:
-    movs r0, #7
-    bx lr
-
 vk_present:                         @ -> r0 the versions with a folder item (vk_anc not 0) (r0-r3)
     adr r1, vk_anc
     movs r0, #0
@@ -454,6 +455,8 @@ vk_keep:
     mov r8, r12
     mov r0, r5                      @ v8, the guard; v9: only where the keep cannot keep the block's snapshot entries
     bl vk_snapped                   @ (vk_snapped's reasons), or while this block's last keep is still pending (6):
+    cbnz r0, 1f
+    bl vk_vok                       @ (step 2: 7 a version some snapshot's Model number lacks)
     cbnz r0, 1f                     @ the caller sees a refusal, as the stock's when the DSP is full (T 39 p=the
     adr r0, vk_ents                 @ reason: block, the first snapshot entry's slot, the target)
     ldrb r2, [r0]
@@ -1737,6 +1740,7 @@ vk_mem:     .word 0                     @ the number memory: the block, its path
             .space 16
 vk_busy:    .byte 0, 0, 0, 0            @ 1: inside a version step
 vk_lockb:   .byte 0, 0, 0, 0            @ 1: inside vk_keep or vk_late (no late restore)
+vk_sb:      .word 0                     @ the Lite store's state block (the build writes it), 0 none: every version
 vk_tgt:     .word 0                     @ the type change's target preset id
 vk_idx:     .word 0, 0                  @ the number as vk_restore left it
 vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the late looks, pad; the block; the target;
@@ -1778,7 +1782,8 @@ vk_sdone:   .space ENT_N                @ v9.2: entry i's records done (bit k), 
 @ vk_idx), so a filtered number no longer runs it out of looks; the snapshot records keep their own numbers. A step
 @ refused by vk_keep draws the panel again.
 @ Trace: T 39 p=reason a refusal (1 keep off, 2 more rows than ENT_N, 3 a record without its row's entry, 4 a Model
-@ outside 1..127, 5 the snapshot byte, 6 this block's keep still pending); T 3A i saved (slot, row, the playing
+@ outside 1..127, 5 the snapshot byte, 6 a keep still pending (any block's), 7 a version some snapshot's Model
+@ number lacks (vk_vok, step 2)); T 3A i saved (slot, row, the playing
 @ snapshot); T 3C i written or waiting in the step's draw (slot, the row or -1, written | waiting << 8 | playing << 16);
 @ T 3E i the same in a later draw; T 3F i the re-check's writes; T 3D done (draws, entries, block); T 37 6 an entry
 @ not in its records after SFIX_WAIT draws.
@@ -2201,6 +2206,150 @@ vk_smodel:
     b 1b
 8:  movs r0, #0
     pop {r4-r7, pc}
+
+@ ---- vk_versions: the versions a number has ----------------------------------------------------------------------------
+@ r0 a capture number -> r0 the versions it has (bit 0 A2 Lite, 1 Lite 16, 2 Lite 14), read lock-free from the store's
+@ RAM (the build writes vk_sb, the state block; 0: a build without the Lite store, every version): its file n's class
+@ (the name cache's word, as ir_filter's if_okn reads it) and its stored version places (nam_afb's VMASK, bits 1..3;
+@ 0 until the feed's scan read the number). Until the store's boot init ran and the cache holds every number
+@ (SB_TREADY), every version (as the filter steps as stock then); a number outside 1..NCAP: none. Keeps r1-r12.
+vk_versions:
+    push {r1-r3, lr}
+    adr r1, vk_sb
+    ldr r1, [r1]
+    cmp r1, #0
+    beq 7f
+    ldr r2, [r1]
+    ldr r3, =SB_MAGIC_V
+    cmp r2, r3
+    bne 7f
+    ldr r2, [r1, #SB_TREADY]
+    cmp r2, #0
+    beq 7f
+    subs r0, #1
+    cmp r0, #NCAP
+    bhs 8f
+    add.w r2, r1, #T_OFF
+    lsls r3, r0, #T_SHIFT
+    ldr r2, [r2, r3]
+    movs r3, #0
+    lsrs r12, r2, #24
+    cmp r12, #T_TAG
+    bne 2f
+    lsls r12, r2, #31               @ state bit 0: a named capture or one without a name
+    bpl 2f
+    ubfx r12, r2, #2, #2
+    cmp r12, #1                     @ kind 2 (a Lite)
+    bne 2f
+    ubfx r12, r2, #4, #2
+    cmp r12, #3
+    beq 2f
+    movs r3, #1
+    lsl r3, r3, r12
+2:  add.w r1, r1, #VT_OFF
+    ldrb r0, [r1, r0]
+    ubfx r0, r0, #1, #3
+    orrs r0, r3
+    pop {r1-r3, pc}
+7:  movs r0, #7
+    pop {r1-r3, pc}
+8:  movs r0, #0
+    pop {r1-r3, pc}
+
+@ r0 the block's number now, r5 the block -> r0 the versions every Model number of the block has (2026-12-21, the
+@ lead: a version some snapshot's amp lacks is not offered): the number now's, and with snapshot control of the Model
+@ each record's entry for that row (vk_versions of each). (r0-r3, r12)
+vk_svers:
+    push {r4-r11, lr}
+    bl vk_versions
+    mov r4, r0
+    adr r0, vk_sb                   @ (no store in the build: every version, no table read)
+    ldr r0, [r0]
+    cmp r0, #0
+    beq 6f
+    ldr r3, =UI_MODEL
+    blx r3
+    mov r11, r0
+    add r6, r0, #T_ROWS
+    movs r9, #0
+1:  bl erow_of
+    bne 5f
+    ldrb r0, [r6, #0x10]
+    cmp r0, #SNAP_CTL
+    bne 5f
+    ldr r0, [r6, #0x34]
+    cmp r0, #0
+    bne 5f                          @ not the Model
+    movs r7, #0
+2:  mov r1, r7
+    bl ent_find
+    cmp r0, #0
+    beq 3f
+    bl rd_val
+    mov r0, r2
+    bl vk_versions
+    ands r4, r0
+3:  adds r7, #1
+    cmp r7, #NSNAP
+    blo 2b
+5:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+6:  mov r0, r4
+    pop {r4-r11, pc}
+
+@ r4 ctx, r5 the block -> r0 7 (r1 0, the Model's slot) when the type change's target (vk_tgt) is a version not among
+@ vk_svers' for the block's number now; else 0. The browser's cards meet it in vk_keep (the Version knob never steps
+@ to such a version). (r0-r3, r12)
+vk_vok:
+    push {r4-r6, lr}
+    sub sp, #24
+    adr r0, vk_sb                   @ (no store in the build: nothing to refuse, nothing read)
+    ldr r0, [r0]
+    cmp r0, #0
+    beq 8f
+    movs r0, #0
+    movs r1, #0
+1:  str r0, [sp, r1]
+    adds r1, #4
+    cmp r1, #24
+    blo 1b
+    mvn r0, #1                      @ the query: parameter 0
+    str r0, [sp]
+    mov r0, r4
+    mov r1, r5
+    mov r2, sp
+    add r3, sp, #12
+    ldr r12, =GET_PARAM
+    blx r12
+    cmp r0, #0
+    blt 8f
+    ldr r0, [sp, #12]
+    lsrs r0, r0, #8
+    ldrb r1, [sp, #16]
+    orr r0, r0, r1, lsl #24
+    bl vk_svers
+    adr r2, vk_tgt
+    ldr r2, [r2]
+    adr r3, vk_pids
+    movs r1, #0
+2:  ldrh r12, [r3, r1, lsl #1]
+    cmp r12, r2
+    beq 3f
+    adds r1, #1
+    cmp r1, #3
+    blo 2b
+    b 8f
+3:  lsrs r0, r1
+    lsls r0, r0, #31
+    bmi 8f
+    movs r0, #7
+    movs r1, #0
+    b 9f
+8:  movs r0, #0
+9:  add sp, #24
+    pop {r4-r6, pc}
 
 vk_code2:
     .ltorg

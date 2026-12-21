@@ -77,6 +77,8 @@
 .equ T_TAG, 0x4E                    @ an entry word's top byte once read (nam_store.TITLE_TAG)
 .equ T_KSHIFT, 2                    @ the state byte's kind - 1 field, 2 bits (nam_store.TITLE_KIND_SHIFT)
 .equ T_CSHIFT, 4                    @ its layer class field, 2 bits (nam_store.TITLE_CLASS_SHIFT)
+.equ VT_OFF, 0x19E00               @ nam_afb's version tables from the state block (nam_afb.VT - nam_store.SB): VMASK
+                                    @ first, byte n - 1 the places number n holds (2026-12-21)
 .equ NCAP, 128                      @ store numbers 1..NCAP (nam_store.NCAP)
 
     .text
@@ -322,9 +324,11 @@ if_fstep:                           @ a served block's Model (Full store: the NA
     b 3b
 .if LITE
 if_okn:                             @ r0 the name cache, r2 the entry (0-based), r7 kind - 1, r3 the class mask
-    lsls r2, r2, #T_SHIFT           @ -> NE when the entry holds a capture of that kind in a class of the mask
-    ldr r1, [r0, r2]
-    lsrs r2, r1, #24
+    push {r4}                       @ -> NE when the number holds a capture of that kind in a class of the mask: file n
+    mov r4, r2                      @ (the name cache's word), or (2026-12-21, the lead: the Model knob lands only on
+    lsls r2, r2, #T_SHIFT           @ amps the block's current version has) a version place of the number that is one
+    ldr r1, [r0, r2]                @ of them: VMASK (nam_afb's version tables: bit 1 + c a Lite of class c, bit 4 a
+    lsrs r2, r1, #24                @ Pedal; 0 until the feed's scan read the number)
     cmp r2, #T_TAG
     bne 1f
     lsls r2, r1, #31                @ state bit 0: a named capture or one without a name (EMPTY has none)
@@ -335,8 +339,20 @@ if_okn:                             @ r0 the name cache, r2 the entry (0-based),
     ubfx r2, r1, #T_CSHIFT, #2
     lsr.w r2, r3, r2                @ the class bit (class 3 reaches the mask's bit 3: never set)
     ands r1, r2, #1
-    bx lr
-1:  movs r1, #0
+    bne 9f
+1:  cmp r7, #1
+    bne 2f
+    lsls r2, r3, #1                 @ a Lite (kind 2): places 1 + c of the mask's classes
+    b 3f
+2:  cmp r7, #2
+    bne 8f
+    movs r2, #(1 << 4)              @ a Pedal (kind 3): place 4
+3:  sub.w r1, r0, #(T_OFF - VT_OFF)
+    ldrb r1, [r1, r4]
+    ands r1, r2
+    b 9f
+8:  movs r1, #0
+9:  pop {r4}
     bx lr
 .endif
 

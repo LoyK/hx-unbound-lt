@@ -84,7 +84,7 @@ LOCK = version_knob_settings.SETTINGS[0]     # Global Settings > Unbound "Model 
 VLOCK = version_knob_settings.SETTINGS[1]    # Global Settings > Unbound "Version Knob / Lock" (step 2)
 SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "vk_keep", "vk_step",
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_padon", "vk_selw",
-           "vk_fld", "vk_pids", "vk_mem", "vk_busy", "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt",
+           "vk_fld", "vk_pids", "vk_sb", "vk_mem", "vk_busy", "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt",
            "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
            "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_skeep", "vk_sact",
            "vk_svals", "vk_ssave", "vk_sfix", "vk_kid", "vk_same",
@@ -152,7 +152,8 @@ out (controller, slot, the word); 36 a draw waited for the step's drop (draws, t
 38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done
 (entries, rows found); 39 p=reason refused (block, the first snapshot entry's slot, the target; v9 reasons: 1 the
 keep off, 2 more than 8 rows, 3 a snapshot record without an entry for its row (v9.2: found by row among the list's
-COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 this block's keep still pending (states 1..3)); 3A i a
+COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 a keep still pending (states 1..3; v9.3: any block's), 7 (step 2) a
+version some snapshot's Model number lacks (vk_vok: a browser card)); 3A i a
 snapshot entry saved (slot, row, the playing snapshot); v9.2: 3C i snapshot values written or waited for in the
 step's draw (slot, the row or -1, written | waiting << 8 | playing << 16), 3E i the same in a later draw (an entry
 appended late), 3B i v9.3: the stock's 0x280d9c34 called for a re-made row still without its entry after 4 draws
@@ -333,10 +334,10 @@ def keep_mask(env=None):
     return mask
 
 
-def build(anc, old, code=None, syms=None, mask=None, ret4=0):
+def build(anc, old, code=None, syms=None, mask=None, ret4=0, sb=None):
     """The module's bytes with its words written: anc the folder's NAM A2 Lite / Lite 16 / Lite 14 items (0: none), old
     the amp list's old assign target, mask vk_emask (None: keep_mask()), ret4 vk_ret4 (the amp list's D_RET4: Browsing's
-    call of the assign stub, 0 none). -> (code, syms)."""
+    call of the assign stub, 0 none), sb vk_sb (None: store_sb()). -> (code, syms)."""
     if code is None:
         code, syms = load()
     check_layout(code, syms)
@@ -348,7 +349,15 @@ def build(anc, old, code=None, syms=None, mask=None, ret4=0):
     struct.pack_into("<I", c, syms["vk_old"], old)
     struct.pack_into("<3I", c, syms["vk_anc"], *anc)
     struct.pack_into("<I", c, syms["vk_lbs"], lb_status())
+    struct.pack_into("<I", c, syms["vk_sb"], store_sb() if sb is None else sb)
     return bytes(c), syms
+
+
+def store_sb(env=None):
+    """vk_sb: the Lite store's state block (nam_store.SB) in a NAM_STORE_LITE build (its name cache and nam_afb's version
+    tables: the versions a number has, vk_versions), else 0 (every version offered)."""
+    import nam_store as NS
+    return NS.SB if (os.environ if env is None else env).get("NAM_STORE_LITE") == "1" else 0
 
 
 def tramp(target):

@@ -118,8 +118,8 @@ V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_tex
             "size": 5352}
 # two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
 V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 270, "vk_text7": 274, "vk_on": 3860, "vk_old": 3864,
-            "vk_anc": 3868, "vk_fld": 3888, "vk_emask": 4036, "vk_ret4": 4032, "vk_key3": 6314, "vk_slot": 6064,
-            "size": 6656}
+            "vk_anc": 3868, "vk_fld": 3888, "vk_emask": 4040, "vk_ret4": 4036, "vk_key3": 6650, "vk_slot": 6400,
+            "size": 6992}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
               ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS),

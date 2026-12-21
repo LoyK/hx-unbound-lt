@@ -926,11 +926,14 @@ class TestVersionStep(unittest.TestCase):
             self.assertNotIn("change", kinds(f.step(1)))
             self.assertNotIn("change", kinds(f.vturn(1)))
 
-    def test_versions_hook(self):
-        self.assertEqual(vk.assemble.__name__, "assemble")
-        code, syms = vk.load()
-        self.assertEqual(code[syms["vk_versions"]:syms["vk_versions"] + 4], bytes.fromhex("07207047"),
-                         "vk_versions: every version (movs r0, #7; bx lr) until the store answers")
+    def test_versions_without_the_store_every_version(self):
+        """vk_sb 0 (a build without the Lite store: store_sb()): vk_versions offers every version, nothing read."""
+        f = Floor()
+        f.u.mem_write(f.base + f.syms["vk_sb"], bytes(4))
+        self.assertEqual([f.call(f.base + f.syms["vk_versions"], n) for n in (1, 9, 128)], [7, 7, 7])
+        self.assertEqual(vk.store_sb({}), 0)
+        import nam_store as NS
+        self.assertEqual(vk.store_sb({"NAM_STORE_LITE": "1"}), NS.SB)
 
     def test_windows_free_of_branch_targets(self):
         im, _ = segs()

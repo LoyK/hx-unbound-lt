@@ -230,6 +230,9 @@ def floor(rows, snaps, now=1, **kw):
     return f
 
 
+kinds = tvk.kinds
+
+
 def codes(f, *want):
     return [x for x in f.trace() if x[1] in want]
 
@@ -740,6 +743,94 @@ class TestRecordingG(unittest.TestCase):
         for slot, vals in want.items():
             self.assertEqual(f.values(slot, block=1), vals, slot)
         self.assertEqual(codes(f, 0x37, 0x39), [])
+
+
+def store(f, places, ready=1):
+    """The Lite store in the unit's RAM as vk_versions reads it, vk_sb written: `places` {n: the versions n has (bit 0
+    A2 Lite, 1 Lite 16, 2 Lite 14)}: the lowest as file n's class in the name cache, the rest as nam_afb's VMASK
+    places; every other number EMPTY."""
+    import nam_afb as NA
+    import nam_store as NS
+    u = f.u
+    u.mem_write(f.base + f.syms["vk_sb"], struct.pack("<I", NS.SB))
+    u.mem_write(NS.SB, struct.pack("<I", NS.FN6C_MAGIC))
+    u.mem_write(NS.SB + NS.SB_OFF["TREADY"], struct.pack("<I", ready))
+    for n in range(1, NS.NCAP + 1):
+        m = places.get(n, 0)
+        word = NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["EMPTY"]
+        if m:
+            c = (m & -m).bit_length() - 1
+            word = NS.TITLE_TAG << 24 | 1 << 8 | NS.TITLE_STATE["NAMED"] | 1 << NS.TITLE_KIND_SHIFT | c << NS.TITLE_CLASS_SHIFT
+            m &= ~(1 << c)
+        u.mem_write(NS.TITLE + NS.TITLE_ENTRY * (n - 1), struct.pack("<I", word))
+        u.mem_write(NA.VT + n - 1, bytes([m << 1]))
+
+
+@unittest.skipUnless(tvk.HAVE, "needs HX_FLOOR_HXF (the stock 3.80.0 .hxf)")
+class TestVersionsOffered(unittest.TestCase):
+    """Step 2, the lead's rule (2026-12-21): the Version knob offers only versions every snapshot's amp of the block has
+    (no per-snapshot Model: the amp now's), read from the store's RAM at knob time (vk_versions: the name cache's file n
+    class and nam_afb's VMASK places); a version some amp lacks is skipped both ways; at the ends and with none left
+    the turn does nothing; a browser card to such a version is refused (T 39 7)."""
+    def plain(self, places, pid=380, **kw):
+        f = tvk.Floor()
+        f.panel()
+        f.select(5, 0, pid)
+        f.draw(0, pid)
+        store(f, places, **kw)
+        return f
+
+    def test_the_store_answers_for_the_number(self):
+        f = self.plain({9: 0b101})
+        for n, m in ((9, 0b101), (10, 0)):
+            self.assertEqual(f.call(f.base + f.syms["vk_versions"], n), m, n)
+        store(f, {9: 0b110, 10: 0b111, 128: 0b010})
+        self.assertEqual([f.call(f.base + f.syms["vk_versions"], n) for n in (9, 10, 128, 0, 129)], [6, 7, 2, 0, 0])
+
+    def test_skips_a_version_the_amp_lacks_both_ways_stubbed_body(self):
+        f = self.plain({9: 0b101})                          # 9: A2 Lite and Lite 14, no Lite 16
+        f.step(1)
+        self.assertEqual(f.blocks[5], 572, "over Lite 16")
+        self.assertNotIn("change", kinds(f.step(1)), "Lite 14 is the last: no wrap")
+        f.step(-1)
+        self.assertEqual(f.blocks[5], 380, "back over Lite 16")
+        self.assertNotIn("change", kinds(f.step(-1)), "A2 Lite is the first: no wrap")
+
+    def test_nothing_qualifies_the_turn_does_nothing_stubbed_body(self):
+        f = self.plain({9: 0b001})
+        before = list(f.params[5])
+        self.assertEqual(kinds(f.step(1))[:1], ["get"])
+        self.assertNotIn("change", kinds(f.calls))
+        self.assertEqual((f.blocks[5], f.params[5]), (380, before))
+        self.assertEqual(codes(f, 0x39), [], "no error")
+
+    def test_store_not_ready_every_version_stubbed_body(self):
+        f = self.plain({9: 0b001}, ready=0)
+        f.step(1)
+        self.assertEqual(f.blocks[5], 516)
+
+    def test_every_snapshots_amp_is_considered_stubbed_body(self):
+        models = [9, 10, 11, 9, 9, 9, 9, 12]
+        f = floor([SNAP_MODEL], {0: models}, now=0)
+        store(f, {9: 0b111, 10: 0b111, 11: 0b101, 12: 0b101})
+        f.step(1)
+        self.assertEqual(f.blocks[5], 572, "Lite 16 skipped: snapshots 3 and 8 lack it")
+        settle(f, 572)
+        self.assertEqual(f.values(0), models)
+        f = floor([SNAP_MODEL], {0: models}, now=0)
+        store(f, {9: 0b111, 10: 0b111, 11: 0b101, 12: 0b011})   # snapshot 8's amp lacks Lite 14 only
+        self.assertNotIn("change", kinds(f.step(1)), "nothing every amp has")
+        self.assertEqual(f.blocks[5], 380)
+
+    def test_a_card_to_a_version_some_amp_lacks_is_refused_stubbed_body(self):
+        f = self.plain({9: 0b101})
+        before = list(f.params[5])
+        f.card(1, change=False)                             # Lite 16
+        self.assertEqual([(x[2], x[3]) for x in codes(f, 0x39)], [(7, 5)])
+        self.assertNotIn("old", kinds(f.calls))
+        self.assertEqual((f.blocks[5], f.params[5]), (380, before))
+        f.card(2, change=False)                             # Lite 14: goes on
+        self.assertIn("old", kinds(f.calls))
 
 
 class TestLayout(unittest.TestCase):
