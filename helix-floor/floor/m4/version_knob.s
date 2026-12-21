@@ -2268,10 +2268,6 @@ sval:                               @ r7 an entry's number, r10 a snapshot -> r1
 @ (slot, row, its result). Keeps r4-r12.
 vk_sapp:
     push {r4-r11, lr}
-    movw r0, #SNAP_CNT              @ review 4: a full list (COUNT T_N or more: ent_find's bound) takes no append: the
-    ldrb r0, [r11, r0]              @ keep then gives up (T 37 6), the list as it is
-    cmp r0, #T_N
-    bhs 9f
     adr r0, vk_sact
     ldrb r10, [r0]
     movs r7, #0
@@ -2294,6 +2290,10 @@ vk_sapp:
     bl ent_find
     cmp r0, #0
     bne 5f
+    movw r0, #SNAP_CNT              @ review 4 / 5: before each append, a full list (COUNT T_N or more: ent_find's
+    ldrb r0, [r11, r0]              @ bound) takes none: the keep then gives up (T 37 6), the list as it is
+    cmp r0, #T_N
+    bhs 9f
     ldr r12, =STORE_GET
     blx r12
     bl sval
