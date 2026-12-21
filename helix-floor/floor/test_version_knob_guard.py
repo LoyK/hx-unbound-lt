@@ -1,7 +1,7 @@
-"""version_knob v8, the guard: in Version mode a turn on a block that has a snapshot entry (controller 0x13 on any of its
-parameters, a row of the UI's controller table) changes nothing, and knob 1's value text says so ("SNAP " in front of
-the version's name). The browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards on such a block go through the same
-vk_keep and are refused the same way. test_version_knob_v7's Floor (the stock knob panel, turn step and draw windows of
+"""version_knob v8, the guard: a version change (two knobs, step 1: the browser's NAM A2 Lite / Lite 16 / Lite 14
+block-type cards, vk_assign -> vk_keep; Floor.vturn picks the card a version step would) on a block that has a snapshot
+entry (controller 0x13 on any of its parameters, a row of the UI's controller table) the keep cannot carry changes
+nothing (T 39 says why; knob 1's value text stays the stock one). test_version_knob_v7's Floor (the stock knob panel, turn step and draw windows of
 3.80.0 in unicorn, the UI's controller table a stand-in at MODEL + 0x14c, the type change a stand-in that drops the
 block's rows as the Floor does). What it cannot show: that the Floor fills a snapshot-controlled Model's row like the
 Input row the v7 trial saw (T 31: 0x13, slot 1, word 4); that is the Floor check's.
@@ -39,9 +39,8 @@ class TestGuard(unittest.TestCase):
     def held(self, rows, slot):
         f = v7.version(rows)
         before = list(f.params[5])
-        self.assertEqual(f.draw(0, 380), (b"SNAP A2 Lite", 0), "the value text says why")
-        self.assertEqual(f.name(0, 380), b"Version", "still Version")
-        calls = f.turn(delta=1)
+        self.assertEqual(f.draw(0, 380), (b"12", 0x3E800000), "the value text: the stock one")
+        calls = f.vturn(1)
         self.assertEqual(changes(calls), [], "no type change, no set")
         self.assertNotIn("reselect", tvk.kinds(calls))
         self.assertEqual(f.blocks[5], 380)
@@ -50,9 +49,9 @@ class TestGuard(unittest.TestCase):
         r = refusals(f)
         self.assertEqual(len(r), 1)
         self.assertEqual(r[0][3:6], (5, slot, 516), "T 39: block, the entry's slot, the target")
-        f.turn(delta=-1)                                    # the other way: A2 Lite is the end
+        f.vturn(-1)                                    # the other way: A2 Lite is the end
         self.assertEqual(f.blocks[5], 380)
-        self.assertEqual(f.state(), "version", "the knob stays in Version")
+        self.assertIsNone(f.state(), "the lock untouched")
         for _ in range(3):
             f.draw(0, 380)
         self.assertEqual(f.assigned, [], "nothing re-created later")
@@ -68,19 +67,17 @@ class TestGuard(unittest.TestCase):
         f = v7.FloorE(rows=[SNAP_INPUT])
         f.panel()
         f.select(5, 0, 516)
-        while f.state() != "version":
-            f.short_press()
-        self.assertEqual(f.draw(0, 516), (b"SNAP Lite 16", 0x3F000000))
-        f.turn(delta=1)
-        f.turn(delta=-1)
+        f.draw(0, 516)
+        f.vturn(1)
+        f.vturn(-1)
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual(len(refusals(f)), 2)
 
     def test_exp_only_still_changes_stubbed_body(self):
         f = v7.version([EXP_BASS])
-        self.assertEqual(f.draw(0, 380), (b"A2 Lite", 0))
+        f.draw(0, 380)
         before = list(f.params[5])
-        f.turn(delta=1)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
         f.draw(0, 516)
         f.draw(0, 516)
@@ -90,17 +87,17 @@ class TestGuard(unittest.TestCase):
 
     def test_plain_block_still_changes_stubbed_body(self):
         f = v7.version([])
-        self.assertEqual(f.draw(0, 380), (b"A2 Lite", 0))
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
         f.draw(0, 516)
-        self.assertEqual(f.draw(0, 516), (b"Lite 16", 0x3F000000))
+        f.draw(0, 516)
         self.assertEqual(refusals(f), [])
 
     def test_another_blocks_snapshot_entry_does_not_hold_stubbed_body(self):
         f = v7.version([SNAP_OTHER, EXP_BASS])
-        self.assertEqual(f.draw(0, 380), (b"A2 Lite", 0))
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual(refusals(f), [])
 
@@ -108,32 +105,31 @@ class TestGuard(unittest.TestCase):
         """A row marked free (0x40) or of another kind (+0x28 not 0) is not the block's entry."""
         f = v7.version([SNAP_INPUT, (0x13, 4, 5, 0, 0, 0, 0, 0, 1)])
         f.u.mem_write(v7.ROWS + 0x44, b"\x40")                  # the Input row freed
-        self.assertEqual(f.draw(0, 380), (b"A2 Lite", 0))
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
 
-    def test_entry_made_while_in_version_holds_at_once_stubbed_body(self):
-        """The table is read at each draw and turn, not at the selection: a snapshot entry made in Amp mode (or from
-        HX Edit) while the block stays selected holds the next turn."""
+    def test_entry_made_while_selected_holds_at_once_stubbed_body(self):
+        """The table is read at each change, not at the selection: a snapshot entry made with press-and-turn (or from
+        HX Edit) while the block stays selected holds the next card."""
         f = v7.version([])
         f.u.mem_write(v7.ROWS, v7.row_bytes(0, *SNAP_MODEL))
-        self.assertEqual(f.draw(0, 380), (b"SNAP A2 Lite", 0))
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 380)
         f.u.mem_write(v7.ROWS + 0x44, b"\x40")                  # the entry removed: the version turns again
-        self.assertEqual(f.draw(0, 380), (b"A2 Lite", 0))
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
 
-    def test_locked_and_amp_texts_unchanged_stubbed_body(self):
-        f = v7.FloorE(rows=[SNAP_MODEL])
+    def test_locked_and_unlocked_texts_stock_stubbed_body(self):
+        f = v7.FloorE(rows=[SNAP_MODEL], lock=1)
         f.panel()
         f.select(5, 0, 380)
-        self.assertEqual(f.draw(0, 380, text=b"[9]")[0], b"LOCK [9]", "Locked: the lock's mark only")
+        self.assertEqual(f.draw(0, 380, text=b"[9]")[0], b"[9]", "Locked: the stock text (the padlock is the mark)")
         f.short_press()
-        self.assertEqual(f.state(), "amp")
-        self.assertEqual(f.draw(0, 380, text=b"[9]")[0], b"[9]", "Amp: the stock text")
-        self.assertEqual(f.name(0, 380), b"Model")
+        self.assertEqual(f.state(), "unlocked")
+        self.assertEqual(f.draw(0, 380, text=b"[9]")[0], b"[9]")
 
     def test_version_card_on_a_snapshot_block_refused_stubbed_body(self):
         """The browser's Lite 16 card on an A2 Lite block with a snapshot entry: vk_keep refuses (result < 0, the old
@@ -152,11 +148,6 @@ class TestGuard(unittest.TestCase):
         """The Full card and capture cards are not vk_keep's: the guard does not touch them."""
         f = v7.FloorE(rows=[SNAP_MODEL])
         self.assertEqual(tvk.kinds(tvk.TestBrowserCard.run_assign(None, f, 3, 380)), ["old"])
-
-    def test_layout(self):
-        code, syms = vk.load()
-        self.assertEqual(code[syms["vk_smark"]:syms["vk_smark"] + 6], b"SNAP \0")
-        self.assertEqual(len(vk.SMARK), len(vk.MARK), "the same room as the lock's mark")
 
 
 if __name__ == "__main__":

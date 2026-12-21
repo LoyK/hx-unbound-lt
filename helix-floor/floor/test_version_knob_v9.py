@@ -1,6 +1,7 @@
 """version_knob v9, the snapshot keep: a version change keeps each snapshot's amp and each snapshot's value of every
 snapshot-controlled knob of the block; everything else is as v7 / v8 (plain values kept, never reset; where the keep
-cannot, v8's guard refuses with "SNAP " on the value text).
+cannot, v8's guard refuses, T 39). Two knobs, step 1: the change is the browser's block-type card (Floor.vturn picks the
+card a version step would: vk_assign -> vk_keep, the same keep).
 
 test_version_knob_v7's Floor (the stock knob panel, turn step and draw windows of 3.80.0 in unicorn, the UI's
 controller table a stand-in at MODEL + 0x14c) with the UI's snapshot store added at MODEL + 0xd49a (8 records of
@@ -152,15 +153,13 @@ SNAP_BASS = (0x13, 4, 5, 2)
 
 
 def floor(rows, snaps, now=1, **kw):
-    """Block 5 (A2 Lite) selected on snapshot `now` (its values playing), knob 1 in Version."""
+    """Block 5 (A2 Lite) selected on snapshot `now` (its values playing), its knob 1 drawn."""
     f = FloorS(rows=rows, snaps=snaps, now=now, **kw)
     f.panel()
     f.select(5, 0, 380)
     for j, vals in snaps.items():                           # the playing snapshot's values are the block's now
         slot = rows[j][3]
         f.params[5][slot] = (bounds(slot)[0], vals[now])
-    while f.state() != "version":
-        f.short_press()
     f.draw(0, 380)
     return f
 
@@ -178,9 +177,9 @@ def settle(f, pid, n=3):
 class TestKeep(unittest.TestCase):
     def keep(self, rows, snaps, now=1, **kw):
         f = floor(rows, snaps, now=now, **kw)
-        self.assertEqual(f.draw(0, 380)[0], b"A2 Lite", "keepable: no SNAP mark")
+        self.assertEqual(f.draw(0, 380)[0], b"12", "the value text: the stock one")
         plain = list(f.params[5])
-        f.turn(delta=1)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual(f.snap_rows(), {}, "the step dropped the rows (the Floor's drop)")
         settle(f, 516)
@@ -215,7 +214,7 @@ class TestKeep(unittest.TestCase):
         last = -1
         for delta, pid in ((1, 516), (1, 572), (-1, 516), (-1, 380)):
             f.recall(1)
-            f.turn(delta=delta)
+            f.vturn(delta)
             self.assertEqual(f.blocks[5], pid)
             settle(f, pid)
             done = [x[0] for x in codes(f, 0x3D) if x[0] > last]
@@ -230,7 +229,7 @@ class TestKeep(unittest.TestCase):
         rows = [(2, 4, 7, 0), (0x13, 4, 7, 3), v7.EXP_BASS, SNAP_INPUT, SNAP_BASS]
         f = floor(rows, {1: BASS, 3: INPUTS, 4: BASS})
         other = [f.recs()[ss.entry_addr(k, 1) - ss.REC0:][:ss.ENT] for k in range(8)]
-        f.turn(delta=1)
+        f.vturn(1)
         settle(f, 516)
         self.assertEqual(f.snap_rows(), {3: 1, 4: 2}, "Input and Bass at rows 3 and 4 again (EXP back at 2)")
         self.assertEqual(f.values(1), INPUTS)
@@ -244,7 +243,7 @@ class TestKeep(unittest.TestCase):
         rows = [(2, 4, 7, 0), SNAP_MODEL, SNAP_INPUT]
         f = floor(rows, {1: MODELS, 2: INPUTS})
         f.u.mem_write(TAB + 0x44, b"\x40")                  # the other block's row removed: row 0 free
-        f.turn(delta=1)
+        f.vturn(1)
         settle(f, 516)
         self.assertEqual(f.snap_rows(), {0: 0, 1: 1})
         self.assertEqual(f.values(0), MODELS)
@@ -254,7 +253,7 @@ class TestKeep(unittest.TestCase):
         """The re-create's records come a draw later: the first pass waits (T 3C waiting), the next writes, the next
         finds all in place."""
         f = floor([SNAP_INPUT], {0: INPUTS}, lag=1)
-        f.turn(delta=1)
+        f.vturn(1)
         settle(f, 516, 4)
         self.assertEqual(f.values(1), INPUTS)
         t3c = codes(f, 0x3C)
@@ -264,7 +263,7 @@ class TestKeep(unittest.TestCase):
 
     def test_overwritten_values_are_written_again_stubbed_body(self):
         f = floor([SNAP_INPUT], {0: INPUTS})
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)                                      # re-created, written
         r = f.recs()
@@ -279,7 +278,7 @@ class TestKeep(unittest.TestCase):
         """The re-made entry never of the saved type: no write, T 37 6 after 16 draws (nothing half written)."""
         f = floor([SNAP_INPUT], {0: INPUTS})
         f.retype = 2
-        f.turn(delta=1)
+        f.vturn(1)
         settle(f, 516, 20)
         g = codes(f, 0x37)
         self.assertEqual([x[3] for x in g], [6])
@@ -287,7 +286,7 @@ class TestKeep(unittest.TestCase):
 
     def test_another_block_selected_stops_it_stubbed_body(self):
         f = floor([SNAP_INPUT], {0: INPUTS}, lag=1)
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)                                      # re-created, waiting
         f.select(6, 0, 380)
@@ -296,8 +295,8 @@ class TestKeep(unittest.TestCase):
 
     def test_second_step_while_pending_refused_stubbed_body(self):
         f = floor([SNAP_INPUT], {0: INPUTS})
-        f.turn(delta=1)
-        f.turn(delta=1)                                     # before the draws re-made the entry
+        f.vturn(1)
+        f.vturn(1)                                     # before the draws re-made the entry
         self.assertEqual(f.blocks[5], 516)
         r = codes(f, 0x39)
         self.assertEqual([(x[2], x[3], x[5]) for x in r], [(6, 5, 572)])
@@ -317,10 +316,10 @@ class TestRefused(unittest.TestCase):
         f = floor(rows, snaps, now=now)
         if setup:
             setup(f)
-        self.assertEqual(f.draw(0, 380)[0], b"SNAP A2 Lite", "the guard's text")
+        self.assertEqual(f.draw(0, 380)[0], b"12", "the value text: the stock one")
         before = list(f.params[5])
         recs = f.recs()
-        f.turn(delta=1)
+        f.vturn(1)
         self.assertEqual(f.blocks[5], 380, "no type change")
         self.assertEqual(f.params[5], before)
         self.assertEqual(f.recs(), recs, "the records untouched")
@@ -385,10 +384,8 @@ class TestRecordingF(unittest.TestCase):
         f.select(1, 0, 380)
         f.params[1][0] = (2, 9)
         f.params[1][1] = (3, 0x3F199999)
-        while f.state() != "version":
-            f.short_press()
-        self.assertEqual(f.draw(0, 380)[0], b"A2 Lite")
-        f.turn(delta=1)
+        f.draw(0, 380)
+        f.vturn(1)
         self.assertEqual(f.blocks[1], 516)
         settle(f, 516)
         got = f.recs()
@@ -404,7 +401,7 @@ class TestLayout(unittest.TestCase):
     def test_layout(self):
         code, syms = vk.load()
         self.assertEqual(code[syms["vk_skeep"]], 1, "the keep on by default")
-        self.assertEqual(syms["vk_svals"] + 8 * 8 * 4, syms["vk_buf"])
+        self.assertLessEqual(syms["vk_svals"] + 8 * 8 * 4, syms["vk_frame"], "the values, then the padlock's part")
         self.assertLessEqual(len(code), vk.HOME_END - vk.HOME)
 
 

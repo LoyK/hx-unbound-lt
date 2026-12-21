@@ -1,16 +1,22 @@
-"""Version knob on the Floor (env NAM_VERSION_KNOB=1, off by default; needs NAM_AMP_LIST=1): knob 1 of a NAM block, on
-the first page where it is the Model, as Lock / Amp / Version (layout C of the design note).
+"""Version knob on the Floor (env NAM_VERSION_KNOB=1, off by default; needs NAM_AMP_LIST=1): two knobs, Model on the
+first page and Version alone on the second (layout A). Step 1 (this module): the Model knob's lock and the version keep.
 
-- Amp: the stock Model knob (turn, press-and-turn, hold).
-- Version (NAM A2 Lite, NAM Lite 16, NAM Lite 14 only): a turn changes the block's type to the next version (A2 Lite ->
-  Lite 16 -> Lite 14, stopping at the ends), keeping the capture number and the other knob values (vk_keep: the stock
-  type change of the joystick, 0x28148a8c, with the 8 parameters read before and written back after). The label reads
-  "Version", the value text the version's name, Look A's dial the version's place. Press-and-turn is refused.
-- Locked: a turn and a press-and-turn change nothing; the value text has a mark in front ("LOCK ", a placeholder).
-A short press cycles the state: Global Settings > Unbound "Model Knob / Lock" On (default) Locked -> Amp -> Version ->
-Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp); Off Amp <-> Version (Full / Pedal: the stock press). Hold stays stock.
-Every block selection (a preset load's too) starts again in Locked (On) or Amp (Off). The block-type cards NAM A2 Lite /
-Lite 16 / Lite 14 picked from the browser on a block of that family keep the number and values the same way.
+- Model: knob 1 on the first page of a NAM block (NAM A2 Lite, Lite 16, Lite 14, A2 Full, Pedal) is the stock Model knob
+  (a turn, press-and-turn: the stock per-snapshot assign, "[9]"; hold). A short press (a release with no turn since the
+  press) toggles its lock in place of the stock reset. Locked: a turn and a press-and-turn change nothing, and a closed
+  padlock is drawn right of the "Model" label (x 101, y 448; the value keeps reading "9" / "[9]"); unlocked: nothing.
+- The padlock: savedadodo's drawing (model_lock.s, savedadodo/hx-unbound-floor 9585c39: the glyph, its place, the
+  label's pixel check, the wipe), in its own part at the module's end (vk_padblit / vk_padhide take the place, for step
+  2's Version knob). vk_frame goes in front of the frame present (the trampoline 0x28156870's literal 0x28156874, Look
+  A's lp_present behind it) at run time, from knob 1's draw or the press, once Look A's boot code is done with that
+  literal (its lb_status, vk_lbs). Drawn only on the home screen (not the Action menu / move mode, not a menu, not the
+  tuner), on a NAM block's first page, where the "Model" label is in the frame.
+- The lock is RAM only: every block selection (a preset load's too) starts again from Global Settings > Unbound "Model
+  Knob / Lock" (Off, the default: unlocked; On: locked). No setting, no preset or snapshot holds the lock itself.
+- Version: in step 1 only through the browser's block-type cards NAM A2 Lite / Lite 16 / Lite 14 picked on a block of
+  that family (vk_assign -> vk_keep: the stock type change, 0x28148a8c's, with the 8 parameters read before and written
+  back after). vk_step, the knob's version step (the number memory, the ends), stays for step 2's Version knob on the
+  second page; nothing calls it on the unit in step 1.
 
 Kept by a version change (v7.3; the stock type change drops them, vk_esave / vk_erun make them again): the block's
 EXP 1 / EXP 2 and footswitch controller entries, at most 8 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
@@ -23,17 +29,18 @@ Model 1..127 in each); vk_esave saves the row as v7 saves an EXP row and vk_ssav
 late restore the row is re-created as press-and-turn makes it (0x280a8d68 with 0x13, at the first free row: looked up,
 never assumed) and vk_sfix writes the saved values into every record but the playing snapshot's, checking them on the
 next draws. The records: the UI's snapshot store (snapshot_store.py; session 2 showed a recall plays what they hold).
-Where the keep cannot (v8's guard, kept): the value text reads "SNAP " in front of the version's name, and a turn, or a
-NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser (the same vk_keep), is refused as the stock refuses a
-change when the DSP is full (T 39, its reason). Design and Floor readings: KEEP-DESIGN.md in the owner's
-firmware-tests/snapshot-keep-20261220.
+Where the keep cannot (v8's guard, kept): a NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser (vk_keep)
+is refused as the stock refuses a change when the DSP is full (T 39, its reason). Design and Floor readings:
+KEEP-DESIGN.md in the owner's firmware-tests/snapshot-keep-20261220.
 
 m4/version_knob.s (position independent; bytes and symbols checked in) holds the code. Patches:
 - the word 0x280b0170 of the knob panel key listener's release table (code 12, knob 1; stock 0x280b01a3) -> vk_key;
 - the first 8 bytes of the knob turn step 0x280ab060 -> vk_turn (it replays them);
 - the first 8 bytes of the selection store 0x28105694 -> vk_sel (it replays them and the bl they cut);
-- the 8-byte windows 0x280ad368 / 0x280ad4c4 (value text) -> vk_text8 / vk_text7, 0x280ad3b4 (name) -> vk_name;
-- the amp list's al_data old-assign word -> vk_assign (which goes on to the old target for everything not its own).
+- the 8-byte windows 0x280ad368 / 0x280ad4c4 (value text) -> vk_text8 / vk_text7 (the name window 0x280ad3b4 is stock
+  again: step 1 never renames knob 1);
+- the amp list's al_data old-assign word -> vk_assign (which goes on to the old target for everything not its own);
+- at run time (vk_padhook), not in the image: the frame present literal 0x28156874 -> vk_frame.
 Each checked against its stock bytes; no branch lands inside a window. The code goes in last (apply_l6ia, after the amp
 list and the full note) at HOME in segment 2's unused DSP-program copy (v7.3; before: the tables' hole, below the amp
 list's NAMES). A build without NAM_VERSION_KNOB=1 is byte for byte as before.
@@ -59,12 +66,14 @@ BIN = os.path.join(HERE, "m4", "version_knob.bin")
 SYMS = os.path.join(HERE, "m4", "version_knob.json")
 ENABLED = version_knob_settings.ENABLED
 LOCK = version_knob_settings.SETTINGS[0]     # Global Settings > Unbound "Model Knob / Lock" (declared apart)
-SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk_assign", "vk_keep", "vk_step",
-           "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
-           "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
-           "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
-           "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_smark", "vk_skeep", "vk_sact",
-           "vk_svals", "vk_ssave", "vk_sfix")
+SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "vk_keep", "vk_step",
+           "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_padon", "vk_selw",
+           "vk_fld", "vk_pids", "vk_mem", "vk_busy", "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt",
+           "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
+           "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_skeep", "vk_sact",
+           "vk_svals", "vk_ssave", "vk_sfix",
+           "vk_frame", "vk_padhook", "vk_padnow", "vk_padblit", "vk_padhide", "vk_label", "vk_opres", "vk_lbs", "vk_pad",
+           "vk_sig")
 # Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
 # 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
 # boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
@@ -75,8 +84,20 @@ HOME, HOME_END = 0x28043000, 0x28048000
 HOME_MD5 = "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME..HOME_END (the DSP-program copy)
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
-VNAMES = (b"A2 Lite", b"Lite 16", b"Lite 14")
-MARK, VLABEL, SMARK = b"LOCK ", b"Version", b"SNAP "
+PAD = (0x07C, 0x0C6, 0x082, 0x082, 0x1FF, 0x1FF, 0x1EF, 0x1EF, 0x1FF, 0x1FF)   # the padlock, 9 bits a row (savedadodo's)
+PAD_X, PAD_Y = 101, 448                 # its place: 9 x 10 cells of 2 x 2 pixels right of the "Model" label
+PRESENT_LITERAL = 0x28156874            # the frame present trampoline's literal (vk_padhook)
+# the "Model" label's pixels ((x, y): 8 bright, then 4 dark), savedadodo's ml_sig
+SIG = ((33, 447), (34, 463), (48, 447), (49, 463), (77, 446), (78, 455), (95, 446), (96, 462),
+       (40, 446), (65, 447), (86, 446), (50, 468))
+
+
+def lb_status():
+    """Look A's boot code's lb_status (m4/look_a.json, the same for every layout): vk_padhook waits for it to reach 2."""
+    man = json.load(open(os.path.join(HERE, "m4", "look_a.json")))
+    got = {int(b["symbols"]["lb_status"], 16) for b in man["boot"].values()}
+    assert len(got) == 1, f"lb_status differs between layouts: {sorted(map(hex, got))}"
+    return got.pop()
 NPARAM = 8
 
 KEY_TABLE, KEY_CODE = 0x280B0148, 12
@@ -213,6 +234,8 @@ def check_adr(code, labels, text):
     md.detail = True
     got = []
     spans = [(0, labels["vk_code1"]), (labels["vk_snapped"], labels["vk_code2"])]
+    if "vk_padcode" in labels:                              # the padlock's part, last in the module
+        spans.append((labels["vk_padcode"], labels["vk_code3"]))
     for lo, hi in spans:                                    # the code (its pools and the data between not decoded)
         for i in md.disasm(code[lo:hi], lo):
             ops = i.operands
@@ -244,11 +267,10 @@ def check_layout(code, syms):
     assert syms["vk_path"] == syms["vk_bound"] + 2 and syms["vk_selw"] == syms["vk_bound"] + 4
     assert syms["vk_fld"] == syms["vk_selw"] + 4
     assert struct.unpack_from("<6H", code, syms["vk_pids"]) == PIDS + (0,), "vk_pids is not PIDS"
-    assert code[syms["vk_mark"]:syms["vk_mark"] + len(MARK) + 1] == MARK + b"\0"
-    assert code[syms["vk_vlabel"]:syms["vk_vlabel"] + len(VLABEL) + 1] == VLABEL + b"\0"
-    for i, n in enumerate(VNAMES):
-        assert code[syms["vk_vnames"] + 8 * i:syms["vk_vnames"] + 8 * i + 8] == n + b"\0"
-    assert syms["vk_buf"] + 32 == len(code), "the text buffer is the module's last 32 bytes"
+    assert syms["vk_padon"] == syms["vk_bound"] + 3
+    assert struct.unpack_from("<10H", code, syms["vk_pad"]) == PAD, "vk_pad is not PAD"
+    assert struct.unpack_from("<12I", code, syms["vk_sig"]) == tuple((y * 800 + x) * 2 for x, y in SIG), "vk_sig"
+    assert syms["vk_lbs"] == syms["vk_opres"] + 4 and syms["vk_opres"] % 4 == 0
 
 
 def switch_words(c, syms):
@@ -286,6 +308,7 @@ def build(anc, old, code=None, syms=None, mask=None, ret4=0):
     struct.pack_into("<I", c, syms["vk_ret4"], ret4)
     struct.pack_into("<I", c, syms["vk_old"], old)
     struct.pack_into("<3I", c, syms["vk_anc"], *anc)
+    struct.pack_into("<I", c, syms["vk_lbs"], lb_status())
     return bytes(c), syms
 
 
@@ -302,11 +325,10 @@ def site_patches(base, syms):
         SEL_STORE: tramp(base + syms["vk_sel"]),
         TEXT8: tramp(base + syms["vk_text8"]),
         TEXT7: tramp(base + syms["vk_text7"]),
-        NAME: tramp(base + syms["vk_name"]),
     }
 
 
-WINDOWS = ((TURN, 8), (SEL_STORE, 10), (TEXT8, 8), (TEXT7, 8), (NAME, 8))
+WINDOWS = ((TURN, 8), (SEL_STORE, 10), (TEXT8, 8), (TEXT7, 8))
 
 
 def branch_targets(rd, lo=0x28000000, hi=0x28156D20):
@@ -406,8 +428,8 @@ def apply_e0(e0, e4=None):
         im.wr(va, b)
     log = [f"Version knob: module {len(code)} B at {base:#x} (segment 2's DSP-program copy, {HOME:#x}..{HOME_END:#x}; "
            f"Browsing's pick {ret4:#x}); release table "
-           f"{KEY_WORD:#x} -> vk_key, turn {TURN:#x}, selection store {SEL_STORE:#x}, value text {TEXT8:#x} / {TEXT7:#x}, "
-           f"name {NAME:#x}; al_data old assign {old_word:#x}: {old:#x} -> vk_assign; lock setting "
+           f"{KEY_WORD:#x} -> vk_key, turn {TURN:#x}, selection store {SEL_STORE:#x}, value text {TEXT8:#x} / {TEXT7:#x}"
+           f"; al_data old assign {old_word:#x}: {old:#x} -> vk_assign; lock setting "
            f"{LOCK.key} (vid {settings.vid(LOCK.key):#x}); entries kept across a version step: controllers "
            f"{struct.unpack_from('<I', mod, syms['vk_emask'])[0]:#x} ({KEEP_ENV})"]
     if e4 is not None:

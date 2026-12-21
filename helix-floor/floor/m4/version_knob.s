@@ -1,28 +1,24 @@
-@ version_knob.s: knob 1 of a NAM block as Lock / Amp / Version (env NAM_VERSION_KNOB=1, version_knob.py).
+@ version_knob.s: the Model knob's lock and the version keep of NAM blocks (env NAM_VERSION_KNOB=1, version_knob.py).
 @
-@ On a NAM block, knob 1 on the first page of its parameters (the Model) has up to three states:
-@   Amp     the stock Model knob: turn, press-and-turn (snapshot control), hold all stock.
-@   Version (NAM A2 Lite / Lite 16 / Lite 14 only) a plain turn changes the block's type to the next version of the
-@           same amp (A2 Lite, Lite 16, Lite 14 in that order, stopping at the ends, only versions vk_versions offers),
-@           keeping the capture number and the knob values (vk_keep). The label reads "Version", the value text the
-@           version's name, the slider (Look A's dial) its place. Press-and-turn is refused; hold stays stock.
-@           v9, the snapshot keep: a block's snapshot entries (its parameters on the snapshot controller 0x13) are
-@           kept with every snapshot's value (see "v9" at the end). v8's guard stays where that cannot be done
-@           (vk_snapped's reasons): the value text reads "SNAP " + the version's name and a turn changes nothing
-@           (vk_keep refuses, T 39; a block-type card from the browser too).
-@   Locked  a turn and a press-and-turn change nothing; the value text gets the mark (vk_mark) in front. Hold stock.
-@ A short press cycles the state. Global Settings > Unbound "Model Knob / Lock" On (default): Locked -> Amp -> Version
-@ -> Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp). Off: Amp <-> Version (Full / Pedal: the stock press). On the
-@ blocks it takes, the press no longer resets the Model. Every block selection (a preset load's too: the selection
-@ store) starts again in Locked (On) or Amp (Off).
+@ Two knobs, step 1 (the layout: Model on page 1, Version alone on page 2; step 2 adds the Version knob):
+@   Model   knob 1 on the first page of a NAM block (A2 Lite, Lite 16, Lite 14, A2 Full, Pedal) is the stock Model
+@           knob: a turn changes the amp, press-and-turn is the stock per-snapshot assign ("[9]"), hold stays stock.
+@           A short press (a release with no turn since the press) toggles its lock instead of the stock reset.
+@           Locked: a turn and a press-and-turn change nothing; the value text reads with the lock mark (vk_lockmark,
+@           the one place a padlock drawing can replace the text "LOCK ").
+@           The lock is RAM only: every block selection (a preset load's too: the selection store) starts again from
+@           Global Settings > Unbound "Model Knob / Lock" (Off, the default: unlocked; On: locked).
+@   Version in step 1 only through the browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards on a block of that
+@           family (vk_assign): the type change keeps the capture number and the knob values (vk_keep), the block's
+@           EXP / footswitch entries (v7) and each snapshot's values (v9); v8's guard refuses where that cannot be done
+@           (vk_snapped's reasons; T 39). vk_step, the knob's version step, stays for step 2's Version knob.
 @
 @ Hooks (version_knob.py checks each against its stock bytes; no branch lands inside a window):
 @ vk_key: the knob panel key listener's release table word for code 12 (0x280b0170, stock 0x280b01a3).
 @ vk_turn: the first 8 bytes of the knob turn step 0x280ab060 (panel, knob, delta, r3: 1 = press-and-turn).
 @ vk_sel: the first 8 bytes of the selection store 0x28105694 (replayed with the bl they cut).
-@ vk_text8 / vk_text7: the 8-byte windows 0x280ad368 / 0x280ad4c4 of the knob draw (knob r4's value text).
-@ vk_name: the 8-byte window 0x280ad3b4 of the knob draw (mov r0, r4; bl 0x280cd804: knob r4's name, r1 = sl set
-@   at 0x280ad3b2; then b 0x280ad37c), word aligned for the jump.
+@ vk_text8 / vk_text7: the 8-byte windows 0x280ad368 / 0x280ad4c4 of the knob draw (knob r4's value text); knob 1's
+@   draws also run the keep's late restore and the v7 / v9 re-creation (vk_late, vk_erun).
 @ vk_assign: the amp list's al_data old-assign word (al_assign's call for every folder entry that is not one of its
 @   captures): a NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser on a block of that family goes
 @   through vk_keep; everything else goes on to the old target as it came.
@@ -35,14 +31,12 @@
 .equ TURN_REST, 0x280ab069          @ 0x280ab060 after its first 8 bytes
 .equ SEL_REST, 0x2810569f           @ 0x28105694 after its first 10 bytes (its bl replayed here)
 .equ TEXT_RET, 0x280ad371           @ after the value text's bl (it sets the slider from [sp, #0xb0] next)
-.equ NAME_RET, 0x280ad37d           @ where the draw goes after the name (the b at 0x280ad3ba)
 .equ PRESET_OBJ, 0x28114a1d         @ the current preset object (ctx)
 .equ SEL_BLOCK, 0x281043e9          @ the selected block (r0 -> its path byte)
 .equ RESELECT, 0x281043ed           @ (block, path): the joystick's selection after its type change
 .equ BLOCK_DESC, 0x28148ccd         @ (ctx, block, out 52 B) -> < 0 none; preset id at +1
 .equ REDRAW, 0x280adca9             @ the knob panel's redraw (panel, 1)
 .equ VALUE_TEXT, 0x280cde31         @ a knob's value text (knob, text)
-.equ NAME_TEXT, 0x280cd805          @ a knob's name (knob, text)
 .equ GET_PARAM, 0x2813aab9          @ (ctx, block, query, out): out byte 0 the type, bytes 1..4 the value
 .equ ASSIGN1, 0x28148a8d            @ the joystick's model assignment (ctx, block, key)
 .equ ITEM_MODEL, 0x28134ed1         @ (an item's word +4, &u16) -> the model a key carries
@@ -74,13 +68,9 @@
 .equ P_TURNS, 0x88                  @ turns while pressed (+k)
 .equ P_HELD, 0x90                   @ another key held
 .equ DESC, 0x34
-.equ BUF, 32                        @ the value text's room (the setter takes 0x20)
-.equ BUF_OFF, 1124                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
 .equ S_AMP, 0
 .equ S_LOCKED, 1
-.equ S_VERSION, 2
 .equ NPARAM, 8                      @ the Lite-family blocks' parameters (version_knob.py checks Entry 4's tables)
-.equ SLIDER, 0xb0                   @ the knob draw's slider value (float 0..1) on its stack
 .equ TRACE, 0x29f04000              @ the trace ring (1 KB to 0x29f04400): sdram-top between trace_send's log and
 .equ TR_MAGIC, 0x52544b56           @ floor_sharc's control block; the v1 dumps show it untouched (the power-on 0x55 noise)
 .equ TR_N, 63
@@ -108,21 +98,24 @@ vk_key:                             @ the listener: r2 the code (12), r4 the eve
     bl vk_selkind                   @ r0 0 none, 1 Full / Pedal, 2 Lite family
     cmp r0, #0
     beq key_stock
-    mov r4, r0
-    bl vk_lockon
-    cmp r4, #2
-    beq 1f
-    cmp r0, #0
-    beq key_stock                   @ Full / Pedal with the lock Off: the stock press
-1:  movs r0, #0                     @ ours: knob 1 disarmed, as the stock does after a release
+    movs r0, #0                     @ ours: knob 1 disarmed, as the stock does after a release
     strb r0, [r5, #P_ARM]
     ldrb r1, [r5, #P_TURNS]
     strb r0, [r5, #P_TURNS]
     cmp r1, #0
-    bne key_done                    @ turned a little while pressed: nothing
-    bl vk_now
-    bl vk_next
+    bne key_done                    @ turned while pressed (a press-and-turn): nothing more
+    bl vk_now                       @ a short press: the lock toggles (Locked <-> Amp)
+    eor r0, r0, #(S_LOCKED ^ S_AMP)
     bl vk_bind
+    bl vk_now
+    cmp r0, #S_LOCKED
+    ite eq
+    moveq r0, #1
+    movne r0, #0
+    adr r1, vk_bound
+    strb r0, [r1, #3]               @ vk_padon (the press is on a NAM block's knob 1, first page)
+    bl vk_padhook
+    bl vk_padnow                    @ the padlock into (or out of) both frame buffers now: a toggle repaints nothing
     mov r0, r5
     movs r1, #1
     ldr r3, =REDRAW
@@ -133,30 +126,6 @@ key_done:
 key_stock:
     pop {r0-r5, r12, lr}
     ldr pc, =KEY_STOCK
-
-vk_next:                            @ r0 the state, r4 the kind (1 / 2) -> r0 the next state (r0-r3)
-    push {r0, lr}
-    bl vk_lockon
-    mov r1, r0
-    pop {r0, lr}
-    cmp r1, #0
-    beq 2f
-    cmp r0, #S_AMP                  @ lock On: Locked -> Amp -> Version (Lite family) -> Locked
-    bne 4f
-    cmp r4, #2
-    bne 3f
-    movs r0, #S_VERSION
-    bx lr
-4:  cmp r0, #S_LOCKED
-    beq 5f
-3:  movs r0, #S_LOCKED
-    bx lr
-2:  cmp r0, #S_AMP                  @ lock Off: Amp <-> Version
-    bne 5f
-    movs r0, #S_VERSION
-    bx lr
-5:  movs r0, #S_AMP
-    bx lr
 
 @ ---- the turn --------------------------------------------------------------------------------------------------------
 vk_turn:                            @ r0 the panel, r1 the knob, r2 the delta, r3 1 for press-and-turn
@@ -172,33 +141,10 @@ vk_turn:                            @ r0 the panel, r1 the knob, r2 the delta, r
     bl vk_selkind
     cmp r0, #0
     beq turn_go
-    mov r4, r0
     bl vk_now
     cmp r0, #S_LOCKED
-    beq turn_no                     @ locked: neither a turn nor a press-and-turn
-    cmp r0, #S_VERSION
-    bne turn_go
-    cmp r4, #2
-    bne turn_go
-    ldr r3, [sp, #12]
-    cmp r3, #0
-    bne turn_no                     @ Version: no press-and-turn (a snapshot cannot change a block's type)
-    ldr r0, [sp]                    @ the version step's own door: the panel shown, knob 1 not pressed, no key held,
-    ldrb r1, [r0, #P_SHOWN]         @ and knob 1 last drawn as "Version" for this very selection (vk_drawn)
-    cmp r1, #0
-    beq turn_no
-    ldrb r1, [r0, #P_ARM]
-    cmp r1, #0
-    bne turn_no
-    ldrb r1, [r0, #P_HELD]
-    cmp r1, #0
-    bne turn_no
-    bl vk_shown
-    cmp r0, #0
-    beq turn_no
-    ldr r0, [sp, #8]
-    bl vk_step
-turn_no:
+    bne turn_go                     @ unlocked: the stock turn and press-and-turn
+turn_no:                            @ locked: neither a turn nor a press-and-turn
     pop {r0-r5, r12, lr}
     bx lr
 turn_go:
@@ -210,15 +156,14 @@ turn_stock:
     ldr pc, =TURN_REST
 
 @ ---- the selection store ---------------------------------------------------------------------------------------------
-vk_sel:                             @ (r0 the block, r1 its path): the state starts again; so do the drawn mark and,
+vk_sel:                             @ (r0 the block, r1 its path): the lock starts again from the setting; so does,
     push {r3, r4, r5, lr}           @ unless the version step itself reselects (vk_busy), the number memory
     mov r4, r1
     mov r5, r0
     adr r3, vk_bound
     mov r12, #0
     strb r12, [r3]
-    adr r3, vk_drawn
-    strb r12, [r3]
+    strb r12, [r3, #3]              @ vk_padon: no padlock until the new block's knob 1 is drawn
     adr r3, vk_busy
     ldrb r3, [r3]
     cbnz r3, 1f
@@ -243,51 +188,8 @@ vk_text7:
     mov r1, r7
 vk_text:                            @ r1 the text, r4 the knob, r5 its block's descriptor; sp the draw's frame
     push {r1}
-    bl vk_drawstate                 @ r0 0 stock, 1 locked, 2 version, 3 version held (r1 its place); keeps r4, r5
+    bl vk_drawstate                 @ (knob 1's draws: the keep's late restore and the v7 / v9 re-creation); keeps r4, r5
     pop {r12}
-    cmp r0, #0
-    beq text_set
-    cmp r0, #1
-    beq text_lock
-    adr r2, vk_vnames               @ version (2) or held by a snapshot entry (3): its name, the slider at its place
-    add r12, r2, r1, lsl #3         @ (0, 0.5, 1)
-    movs r2, #0
-    cmp r1, #0
-    beq 5f
-    mov r2, #0x3f000000
-    cmp r1, #1
-    beq 5f
-    mov r2, #0x3f800000
-5:  str r2, [sp, #SLIDER]
-    cmp r0, #3
-    bne text_set
-    adr r1, vk_smark                @ v8, held: the snapshot mark in front of the version's name
-    b text_cat
-text_lock:
-    adr r1, vk_mark                 @ locked: the mark, then the stock text, cut to the setter's room
-text_cat:
-    adr r0, vk_ents                 @ v9: vk_buf is out of adr's reach from here; vk_ents + its distance
-    addw r0, r0, #BUF_OFF
-    movs r3, #BUF - 1
-1:  ldrb r2, [r1], #1
-    cmp r2, #0
-    beq 2f
-    strb r2, [r0], #1
-    subs r3, #1
-    b 1b
-2:  mov r1, r12
-3:  cmp r3, #0
-    beq 4f
-    ldrb r2, [r1], #1
-    cmp r2, #0
-    beq 4f
-    strb r2, [r0], #1
-    subs r3, #1
-    b 3b
-4:  movs r2, #0
-    strb r2, [r0]
-    adr r12, vk_ents
-    addw r12, r12, #BUF_OFF
 text_set:
     mov r1, r12
     mov r0, r4
@@ -295,30 +197,20 @@ text_set:
     blx r3
     ldr pc, =TEXT_RET
 
-vk_name:                            @ sl the name, r4 the knob, r5 its block's descriptor
-    bl vk_drawstate
-    mov r1, r10
-    cmp r0, #2                      @ version (2) and held (3): "Version"
-    blo 1f
-    adr r1, vk_vlabel
-1:  mov r0, r4
-    ldr r3, =NAME_TEXT
-    blx r3
-    ldr pc, =NAME_RET
-
-vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1 locked / 2 version / 3 version held
-    push {r4, lr}                   @ (the selected block has a snapshot entry: vk_snapped), r1 its place (r0-r3, r12)
+vk_drawstate:                       @ r4 the knob, r5 the descriptor; knob 1 on a first page: the keep's late steps, the
+    push {r4, lr}                   @ padlock's step put in front of the frame present, vk_padon set (r0-r3, r12)
     cmp r4, #0
-    bne 0f
+    bne 1f
     ldr r1, =PANEL
     ldrb r0, [r1, #P_KIND]
     cmp r0, #0
-    bne 0f
+    bne 1f
     ldrb r0, [r1, #P_PAGE]
     cmp r0, #0
-    bne 0f
+    bne 1f
     bl vk_erun                      @ v7: armed controller entries re-created (a draw after the late restore ended)
     bl vk_late                      @ a pending restore, once the new type shows
+    bl vk_padhook
     ldr r0, [r5]                    @ the block's preset id: bytes 1..4
     lsrs r0, r0, #8
     ldrb r1, [r5, #4]
@@ -326,72 +218,19 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1
     bl vk_kind                      @ r0 kind, r1 place
     cmp r0, #0
     beq 0f
-    mov r4, r0
-    push {r1}
     bl vk_now
-    pop {r1}
     cmp r0, #S_LOCKED
-    beq 1f
-    cmp r0, #S_VERSION
-    bne 8f
-    cmp r4, #2
-    bne 8f
-    push {r1}
-    bl vk_markdrawn                 @ knob 1 shows "Version": marked for this selection (the turn's door)
-    ldr r0, =SEL_WORD               @ v8: held when the selected block has a snapshot entry (vk_keep refuses its step)
-    ldr r0, [r0]
-    bl vk_snapped
-    pop {r1}
-    cmp r0, #0
     ite eq
-    moveq r0, #2
-    movne r0, #3
-    pop {r4, pc}
-1:  bl vk_undraw
-    movs r0, #1
-    pop {r4, pc}
-8:  bl vk_undraw                    @ knob 1 of the first page drawn as anything else: no mark
-0:  movs r0, #0
-    pop {r4, pc}
-
-vk_markdrawn:                       @ (r0-r3)
-    adr r2, vk_drawn
-    ldr r3, =SEL_WORD
-    ldr r0, [r3]
-    str r0, [r2, #4]
-    ldrb r0, [r3, #4]
-    strb r0, [r2, #1]
-    movs r0, #1
-    strb r0, [r2]
-    bx lr
-
-vk_undraw:                          @ (r0) keeps r1-r3
-    adr r0, vk_drawn
-    push {r1}
-    movs r1, #0
-    strb r1, [r0]
-    pop {r1}
-    bx lr
-
-vk_shown:                           @ -> r0 1 when knob 1 was last drawn as "Version" for the selection now (r0-r3)
-    adr r2, vk_drawn
-    ldrb r0, [r2]
-    cbz r0, 2f
-    ldr r3, =SEL_WORD
-    ldr r0, [r2, #4]
-    ldr r1, [r3]
-    cmp r0, r1
-    bne 1f
-    ldrb r0, [r2, #1]
-    ldrb r1, [r3, #4]
-    cmp r0, r1
-    bne 1f
-    movs r0, #1
-    bx lr
-1:  movs r0, #0
-2:  bx lr
+    moveq r0, #1
+    movne r0, #0
+0:  adr r1, vk_bound
+    strb r0, [r1, #3]               @ vk_padon
+1:  pop {r4, pc}
 
 @ ---- the version step ------------------------------------------------------------------------------------------------
+@ The selected Lite-family block to the next version that way (A2 Lite, Lite 16, Lite 14, stopping at the ends, only
+@ versions vk_versions offers) through vk_keep, with the number memory, then selected again and redrawn. Step 1 has no
+@ knob for it (nothing calls it on the unit; the tests do): step 2's Version knob on page 2 turns it.
 @ frame: sp+0 the key (20 B), sp+20 get_param's out (12 B), sp+32 the query (12 B), sp+44 the path byte (4 B), sp+48
 @ the descriptor (52 B), sp+100 the model (u16)
 vk_step:                            @ r0 the delta (its sign)
@@ -529,9 +368,6 @@ vk_step:                            @ r0 the delta (its sign)
     mov r0, r5
     ldr r3, =RESELECT
     blx r3
-    movs r0, #S_VERSION             @ still in Version on this block
-    bl vk_bind
-    bl vk_markdrawn
     ldr r0, =PANEL
     movs r1, #1
     ldr r3, =REDRAW
@@ -1743,21 +1579,13 @@ vk_anc:     .word 0, 0, 0           @ the folder's NAM A2 Lite / Lite 16 / Lite 
 vk_bound:   .byte 0                 @ 1: vk_state is for the selection below
 vk_state:   .byte 0
 vk_path:    .byte 0
-            .byte 0
+vk_padon:   .byte 0                 @ 1: the padlock belongs on the Model's label (a NAM block, Model locked; knob 1's draw
+                                    @ and the press set it, a selection clears it): what the frame step reads
 vk_selw:    .word 0
 vk_fld:     .byte 0, 0, 0, 0, 0, 0  @ the field: lsb, mask, default - min, min, max, default (the build writes them)
             .align 1
 vk_pids:    .hword 380, 516, 572, 383, 768, 0   @ A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
-vk_mark:    .asciz "LOCK "
-vk_vlabel:  .asciz "Version"
-vk_smark:   .asciz "SNAP "              @ v8: Version held by a snapshot entry (in front of the version's name)
-            .align 3
-vk_vnames:  .asciz "A2 Lite"            @ 8 bytes each
-            .asciz "Lite 16"
-            .asciz "Lite 14"
     .align 2
-vk_drawn:   .byte 0, 0, 0, 0            @ 1: knob 1 last drawn as "Version"; its path; then the selection word
-            .word 0
 vk_mem:     .word 0                     @ the number memory: the block, its path, 1 = set, pad, the number from before
             .byte 0, 0, 0, 0            @ the first step (8 B), the number the last step left it on (8 B)
             .space 16
@@ -2050,4 +1878,204 @@ vk_code2:
 vk_skeep:   .byte 1, 0, 0, 0            @ v9: 1 the block's snapshot entries are kept across a step; 0 v8's guard
 vk_sact:    .byte 0, 0, 0, 0            @ v9: the snapshot playing at the save; snapshot entries saved
 vk_svals:   .space ENT_N * NSNAP * 4    @ v9: entry i's 8 values (the records' words) at 32 i
-vk_buf:     .space BUF
+
+@ ---- the padlock ------------------------------------------------------------------------------------------------------
+@ The lock's mark: a closed padlock right of knob 1's "Model" label while the selected NAM block's Model is locked;
+@ nothing while it is not (no open padlock: there is none in the source, and one on every NAM block would be noise).
+@ The drawing (the glyph, its place, the label's signature, the wipe that finds it by its pixels) is savedadodo's, from
+@ model_lock.s (savedadodo/hx-unbound-floor, branch savedadodo/nam-padlock, 9585c39); the lock is ours (vk_key).
+@ vk_frame: a step in front of the frame present: the trampoline 0x28156870's literal 0x28156874 points here and the
+@ old target (Look A's lp_present, which chains to the meters and the stock) is vk_opres. vk_padhook puts it there, at
+@ run time from knob 1's draw and the press, once Look A's boot code is done with the literal (its lb_status, vk_lbs,
+@ at 2 or more; its check 8 wants the literal in local SRAM, so the step goes in after it, never before). Each finished
+@ frame buffer gets the padlock when vk_padwant says so, else a padlock still in it is wiped. vk_padnow does the same
+@ to both buffers at a press. Last in the module, so the other parts' adr distances stay as they were. vk_padblit / vk_padhide take the place as an offset (PAD1: the Model's), so step 2's Version knob can use them.
+.equ SCREEN0, 0x281737d8            @ the screens list's first node: bit 0 = the home screen is the active one
+.equ STATE60, 0x281852b4            @ the home screen's byte +0x60: 1 in the Action menu / move mode
+.equ FB0, 0x285a3f50                @ the two frame buffers (800 x 480, 2 B a pixel)
+.equ FB_SIZE, 0xbb800
+.equ ROW, 1600                      @ bytes a frame row
+.equ PAD_COLOUR, 0x7fff
+.equ PRESENT_LIT, 0x28156874        @ the frame present trampoline's literal (after its ldr.w pc, [pc])
+.equ LDR_PC, 0xf000f85f
+.equ PAD1, ((448 * 800 + 101) * 2)  @ the Model's padlock: x 101, y 448 (9 x 10 cells of 2 x 2 pixels), right of the
+                                    @ "Model" label (x 31..99, y 446..470)
+
+vk_padcode:
+vk_frame:                           @ r0 the finished frame the paint task is about to show
+    push {r0-r6, lr}
+    mov r4, r0
+    bl vk_padone
+    pop {r0-r6, lr}
+    ldr.w pc, vk_opres              @ the old present
+
+vk_padhook:                         @ the step in front of the frame present, once (r0-r3, r12)
+    ldr r0, =PRESENT_LIT
+    ldr r1, [r0]
+    adr r2, vk_frame
+    orr r2, r2, #1
+    cmp r1, r2
+    beq 1f                          @ in already
+    ldr r3, [r0, #-4]
+    ldr r12, =LDR_PC
+    cmp r3, r12
+    bne 1f                          @ not the trampoline as known: left alone
+    ldr r3, vk_lbs
+    cbz r3, 0f                      @ no Look A boot code named (the tests)
+    ldr r3, [r3]
+    cmp r3, #2
+    blo 1f                          @ Look A's boot not done yet: it still reads the literal
+0:  adr r3, vk_opres
+    str r1, [r3]
+    dsb
+    str r2, [r0]
+    dsb
+    isb
+1:  bx lr
+
+vk_padnow:                          @ both frame buffers, now (r0-r3, r12)
+    push {r4-r6, lr}
+    ldr r4, =FB0
+    bl vk_padone
+    ldr r4, =(FB0 + FB_SIZE)
+    bl vk_padone
+    pop {r4-r6, pc}
+
+vk_padone:                          @ r4 a frame: the padlock drawn in it or wiped (r0-r3, r5, r6, r12)
+    push {lr}
+    bl vk_padwant
+    movw r1, #(PAD1 & 0xffff)
+    movt r1, #(PAD1 >> 16)
+    cbz r0, 1f
+    movs r2, #1
+    bl vk_padblit
+    pop {pc}
+1:  bl vk_padhide
+    pop {pc}
+
+@ vk_padwant: r4 a frame -> r0 1 when the padlock belongs in it: one of the two buffers, vk_padon (the selected block a
+@ NAM block, its Model locked), the home screen on top and not in the Action menu / move mode, the knob panel shown on
+@ a block's first page, the "Model" label in this frame. Nothing of the core is read here (the paint task). (r0-r3)
+vk_padwant:
+    push {r4, lr}
+    ldr r0, =FB0
+    cmp r4, r0
+    beq 1f
+    ldr r0, =(FB0 + FB_SIZE)
+    cmp r4, r0
+    bne 0f
+1:  adr r1, vk_bound
+    ldrb r1, [r1, #3]               @ vk_padon
+    cbz r1, 0f
+    ldr r1, =SCREEN0
+    ldr r1, [r1]
+    lsls r1, r1, #31
+    bpl 0f
+    ldr r1, =STATE60
+    ldrb r1, [r1]
+    cbnz r1, 0f
+    ldr r1, =PANEL
+    ldrb r0, [r1, #P_SHOWN]
+    cbz r0, 0f
+    ldrb r0, [r1, #P_KIND]
+    cbnz r0, 0f
+    ldrb r0, [r1, #P_PAGE]
+    cbnz r0, 0f
+    bl vk_label
+    pop {r4, pc}
+0:  movs r0, #0
+    pop {r4, pc}
+
+@ vk_label: r4 a frame -> r0 1 when knob 1's "Model" label is drawn in it: 8 of its pixels bright, 4 around them dark
+@ (the green field). (r1-r3)
+vk_label:
+    adr r1, vk_sig
+    movs r2, #0
+1:  ldr r3, [r1, r2, lsl #2]
+    ldrh r3, [r4, r3]
+    ubfx r3, r3, #5, #5
+    cmp r2, #8
+    bhs 2f
+    cmp r3, #10
+    blo 4f
+    b 3f
+2:  cmp r3, #4
+    bhs 4f
+3:  adds r2, #1
+    cmp r2, #12
+    bne 1b
+    movs r0, #1
+    bx lr
+4:  movs r0, #0
+    bx lr
+
+@ vk_padhide: r4 a frame, r1 the place -> the padlock wiped (black) if the frame holds a whole one there exactly as drawn;
+@ anything else there is left alone. (r0-r3, r5, r6, r12)
+vk_padhide:
+    push {r1, r7, lr}
+    add r7, r4, r1
+    movs r5, #0                     @ row
+1:  adr r0, vk_pad
+    ldrh r6, [r0, r5, lsl #1]
+    movs r3, #0                     @ column
+2:  rsb r0, r3, #8
+    lsr r0, r6, r0
+    ands r0, r0, #1
+    it ne
+    movwne r0, #PAD_COLOUR
+    ldrh.w r2, [r7, r3, lsl #2]
+    cmp r2, r0
+    bne 3f
+    adds r3, #1
+    cmp r3, #9
+    bne 2b
+    add.w r7, r7, #(2 * ROW)
+    adds r5, #1
+    cmp r5, #10
+    bne 1b
+    ldr r1, [sp]
+    movs r2, #0
+    bl vk_padblit
+3:  pop {r1, r7, pc}
+
+@ vk_padblit: r4 a frame, r1 the place, r2 1 the padlock / 0 its rectangle black. (r0, r3, r5, r6, r12)
+vk_padblit:
+    push {r7, lr}
+    add r7, r4, r1                  @ the cell row's first pixel
+    movs r5, #0                     @ row
+1:  adr r0, vk_pad
+    ldrh r6, [r0, r5, lsl #1]
+    movs r3, #0                     @ column
+2:  movs r0, #0
+    cbz r2, 3f
+    rsb r12, r3, #8
+    lsr r12, r6, r12
+    tst r12, #1
+    beq 3f
+    movw r0, #PAD_COLOUR
+3:  add r12, r7, r3, lsl #2
+    strh r0, [r12]
+    strh r0, [r12, #2]
+    strh r0, [r12, #ROW]
+    strh r0, [r12, #(ROW + 2)]
+    adds r3, #1
+    cmp r3, #9
+    bne 2b
+    add.w r7, r7, #(2 * ROW)
+    adds r5, #1
+    cmp r5, #10
+    bne 1b
+    pop {r7, pc}
+
+vk_code3:                           @ the pad code's end (check_adr)
+    .ltorg
+    .align 2
+vk_opres:   .word 0                     @ the frame present's old target (vk_padhook writes it: the literal it found)
+vk_lbs:     .word 0                     @ Look A's lb_status (the build writes it), 0 none
+vk_pad:     .hword 0x07c, 0x0c6, 0x082, 0x082, 0x1ff, 0x1ff, 0x1ef, 0x1ef, 0x1ff, 0x1ff   @ the padlock: 9 bits a row
+                                        @ (bit 8 the left column), 10 rows (savedadodo's ml_pad)
+    .align 2
+vk_sig:     .word (447 * 800 + 33) * 2, (463 * 800 + 34) * 2, (447 * 800 + 48) * 2, (463 * 800 + 49) * 2
+            .word (446 * 800 + 77) * 2, (455 * 800 + 78) * 2, (446 * 800 + 95) * 2, (462 * 800 + 96) * 2
+            .word (446 * 800 + 40) * 2, (447 * 800 + 65) * 2, (446 * 800 + 86) * 2, (468 * 800 + 50) * 2
+                                        @ the "Model" label's pixels in a frame ((y * 800 + x) * 2): 8 bright, 4 dark

@@ -115,8 +115,6 @@ def version(rows, **kw):
     f = FloorE(rows=rows, **kw)
     f.panel()
     f.select(5, 0, 380)
-    while f.state() != "version":
-        f.short_press()
     f.draw(0, 380)
     return f
 
@@ -129,7 +127,7 @@ def codes(f):
 class TestEntries(unittest.TestCase):
     def test_exp_entry_back_with_its_bounds_stubbed_body(self):
         f = version([EXP_BASS, OTHER_BLOCK, (0x20, 0, 5, 3)])  # (v8: a snapshot entry on the block refuses the step:
-        f.turn(delta=1)                                         # test_version_knob_guard)
+        f.vturn(1)                                         # test_version_knob_guard)
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual([r[0x10] for r in f.rows()], [2], "the step dropped the block's rows (the stand-in)")
         self.assertEqual(f.assigned, [], "nothing re-created in the step itself")
@@ -155,7 +153,7 @@ class TestEntries(unittest.TestCase):
 
     def test_the_word_comes_back_stubbed_body(self):
         f = version([(1, 4, 5, 0, F0, F1), (2, 4, 5, 2, F012, F1)])   # factory EXP 1 / EXP 2 entries carry 4
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual([(a[1], a[2], a[4]) for a in f.assigned], [(1, 4, 0), (2, 4, 2)])
@@ -164,7 +162,7 @@ class TestEntries(unittest.TestCase):
 
     def test_rows_not_dropped_waits_then_gives_up_stubbed_body(self):
         f = version([EXP_BASS], drop=False)
-        f.turn(delta=1)
+        f.vturn(1)
         for _ in range(20):
             f.draw(0, 516)
         self.assertEqual(f.assigned, [])
@@ -176,7 +174,7 @@ class TestEntries(unittest.TestCase):
 
     def test_another_block_selected_drops_them_stubbed_body(self):
         f = version([EXP_BASS])
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.select(6, 0, 380)                                 # the selection word now another block's
         f.draw(0, 380)
@@ -188,7 +186,7 @@ class TestEntries(unittest.TestCase):
         f = version([EXP_BASS])
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], bytes(4))
         f.u.mem_write(tvk.BASE + f.syms["vk_skeep"], bytes(1))   # (v9: and the snapshot keep off)
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(f.assigned, [])
@@ -196,7 +194,7 @@ class TestEntries(unittest.TestCase):
 
     def test_more_rows_than_room_gives_up_stubbed_body(self):
         f = version([(1, 0, 5, s) for s in range(9)])
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(f.assigned, [])
@@ -205,7 +203,7 @@ class TestEntries(unittest.TestCase):
 
     def test_eight_rows_fit_stubbed_body(self):
         f = version([(1, 0, 5, s) for s in range(8)])
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual([a[4] for a in f.assigned], list(range(8)))
@@ -219,7 +217,7 @@ class TestEntries(unittest.TestCase):
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", 0x3FFC6))
         f.u.mem_write(FS_OBJ + 0x28 + 0x20 * 4, b"\x01")   # FS5 Momentary
         f.u.mem_write(FS_OBJ + 0x28, b"\x00")              # FS1 Latching
-        f.turn(delta=1)
+        f.vturn(1)
         f.u.mem_write(FS_OBJ + 0x28 + 0x20 * 4, b"\x00")   # the step frees the switch: its type back to Latching
         f.draw(0, 516)
         self.assertEqual(f.typed, [])
@@ -242,7 +240,7 @@ class TestEntries(unittest.TestCase):
         f = version([EXP_BASS])
         for i in range(12):
             f.u.mem_write(FS_OBJ + 0x28 + 0x20 * i, b"\x01")
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(len(f.assigned), 1)
@@ -252,7 +250,7 @@ class TestEntries(unittest.TestCase):
         f = version([(10, 0, 5, 2), (1, 0, 5, 3)])
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", 0x3FFC6))
         f.refuse_ctl = (10,)
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         t32 = [x for x in f.trace() if x[1] == 0x32]
@@ -263,7 +261,7 @@ class TestEntries(unittest.TestCase):
     def test_refused_change_drops_them_stubbed_body(self):
         f = version([EXP_BASS])
         f.refuse = True
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 380)
         f.draw(0, 380)
         self.assertEqual(f.assigned, [])
@@ -273,13 +271,13 @@ class TestEntries(unittest.TestCase):
     def test_footswitch_only_when_its_bit_is_set_stubbed_body(self):
         f = version([(8, 0, 5, 3)])                         # a footswitch: outside an EXP-only mask
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", 0x6))
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual(f.assigned, [])
         f = version([(8, 0, 5, 3)])
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], struct.pack("<I", (1 << 1) | (1 << 2) | (1 << 8)))
-        f.turn(delta=1)
+        f.vturn(1)
         f.draw(0, 516)
         f.draw(0, 516)
         self.assertEqual([a[1] for a in f.assigned], [8])
@@ -306,12 +304,12 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
 
     def test_live_tool_knows_this_module(self):
-        """version_knob_live's V9_SYMS is this module's map (a v9 image's hooks and words are found by it)."""
+        """version_knob_live's V10_SYMS is this module's map (a two-knob image's hooks and words are found by it)."""
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
         import version_knob_live as vkl
-        _, syms = vk.load()
-        self.assertEqual(vkl.V9_SYMS, {k: syms[k] for k in vkl.V9_SYMS})
-        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V9_SYMS)
+        code, syms = vk.load()
+        self.assertEqual(vkl.V10_SYMS, {**{k: syms[k] for k in vkl.V10_SYMS if k != "size"}, "size": len(code)})
+        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V10_SYMS)
 
 
 if __name__ == "__main__":
