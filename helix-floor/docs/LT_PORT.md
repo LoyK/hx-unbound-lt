@@ -445,6 +445,38 @@ loud). Report the beep count/pattern and whether amp sound follows. All four
 production images rebuilt byte-identical after the bypass (`d09f772f…`,
 `65ac8f07…`, `f2aae9db…`, `4d82618d…`); suite green (probe subset 64).
 
+**Round 8 (device beep result + static derivation attempt).** Device
+(beep-diag `f010b756…`, NAM_Test): **5 beeps** (+1 quieter) = nam_floor5d
+code 5, "no model": the kernel's pool flag check read flag word 0 for slot
+119. That rules in a kernel-side flag-read miss (base/window/descriptor) and
+rules out data-format-only faults (those reach code 9 or play garbage).
+Flag-check site located precisely (`tools/sharc/nam_multi_kernel.asm`
+n_chk, lines 311-324): `R1 = IR_FLAG; R1 += R0 (Model−1); I3 = R1;
+R1 = DM(0, I3); if 0 → n_none`, then `IR_TOP + (Model−1)<<11` sig checks
+(0.5 / 3.0 / 1871/1024). In the pool build IR_FLAG/IR_TOP are
+`POOL_FLAG=0x12A2F7C` / `POOL_TOP=0x12A37FB` (from `CACHE_BASE=0xEE64FC` +
+`POOL_CAP=0x3BCA80`); the LT kernel blob carries the same immediates
+(build-time `pool_entry2_check` confirms exactly those two words differ from
+the IR kernel). Host side agrees by construction (push offsets are
+cache-relative; manager adds its own base). Searches for the LT manager base
+in stock LT Entry 2, all empty: imm24 BE/LE ±0x800 around `0xEE64FC`,
+u32LE data words in the window, ±64 B neighbours of all `0x400000` words,
+IR-relative deltas and cache-end/gap immediates. Every DM layout anchor that
+*is* present matches Floor (`0x297318` Heap6, `0x2af64c` Heap7, `0x2af982`
+IR_FLAG ×5, `0x328000`/`0xed7000` Heap C in the manager-init region), so the
+base is most likely *computed* (page/bank setup) rather than a literal —
+not derivable without a SHARC disassembler (none in repo; ssim's decoder is
+execution-bound). **Recommended single experiment (next round, one flash):**
+a multi-probe beep kernel (nam_floor5d + one patch at the n_chk flag load,
+gated on Model−1 == 118): try flag bases {current 0x12A2F7C, −0xA words
+(heap-A delta), −0xE words (heap-B delta)} in order; first nonzero sets
+DIAG = 21/22/23 (that many beeps, repeating) then jumps n_none; none →
+existing code 5. Read: 21 = flag present at current base (data-side fault —
+next: TOP/format), 22/23 = base found (patch production `CACHE_BASE` by that
+Δ — kernel and pool constants only, host offsets are cache-relative and
+unaffected), 5 = none of the three (window/page configuration hunt next).
+Do not guess-patch production on weaker evidence.
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
