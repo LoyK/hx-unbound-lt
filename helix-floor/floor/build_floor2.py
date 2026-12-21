@@ -47,6 +47,8 @@ switch set (NAM_STORE_CMD + NAM_STORE_EMMC + NAM_TABLES_SDRAM + the lite store's
 NAM_LITE_POOL: stage_store refuses anything less, cleanly); NAM_SCREEN_MIRROR (the LT mirror variant, the poke channel the
 LT eMMC probe uses), NAM_PEDAL / NAM_LAYERS / NAM_PAIR / NAM_NOSENT / NAM_DSP_COST (the Phase 2 kernel variants)
 stay allowed. Default output build/Helix_LT_v3.80.0_NAM2_PERSONAL.hxf.
+HX_LT_DIAG_BEEP=1 (--lt store builds only): the nam_floor5d beep kernel instead of nam_floor5 (DIAG experiment:
+the pool flag check beeps code 5 when no model is found; KernelCheck skipped as for --diag). Name the output *_DIAG.hxf.
 
 --meter (a TEST image, never in the builder's REFERENCE; off, every build is unchanged): the cycles meter, each NAM
 block plays meter frames instead of audio (no KernelCheck). Alone it is the meter kernel (nam_floor5m) in the personal
@@ -908,6 +910,10 @@ def _main():
                            "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET", "NAM_VERSION_KNOB",
                            "NAM_VERSION_KNOB_KEEP") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
+        if os.environ.get("HX_LT_DIAG_BEEP") == "1":   # DIAG ONLY: the beep-code pool kernel (nam_floor5d) in a store build
+            assert os.environ.get("NAM_STORE_CMD") == "1", "HX_LT_DIAG_BEEP needs a store build (NAM_STORE_CMD=1)"
+            os.environ["NAM_DIAG"] = "1"               # (no KernelCheck: the diag precedent, nam_floor5d)
+            print("build_floor2 DIAG: HX_LT_DIAG_BEEP=1: nam_floor5d beep kernel (flag word beeps at block init)")
         os.environ["NAM_LT"] = "1"
         print("build_floor2: --lt (Helix LT target: NAM_LT=1; plain NAM A2 Lite + editor command 0x4f, no manifest)")
     mix = None                               # --mix: the web builder's mix (the docstring)
@@ -1074,12 +1080,13 @@ def _main():
     profile2 = "--profile2" in argv          # the compute split by section (nam_floor5q)
     cal = "--cal" in argv                    # the DMA / core contention calibration image (nam_floor5c)
     ch1 = "--ch1" in argv                    # weights on EP DMA channel 1 (exp_ch1_nomask: nam_floor4, no LRPTL)
-    if diag or meter or probe or profile or profile2 or cal or fn6c:
+    beep_diag = lt and os.environ.get("HX_LT_DIAG_BEEP") == "1"   # DIAG ONLY (above): nam_floor5d in a store build
+    if diag or meter or probe or profile or profile2 or cal or fn6c or beep_diag:
         os.environ["NAM_DIAG"] = "1"         # (no KernelCheck: the output is a code / the meter)
         out = out.replace("NAM2_PERSONAL", "NAM2_DIAG" if diag else "NAM2_CAL" if cal else "NAM2_PROBE" if probe else "NAM2_PROFILE" if profile else "NAM2_PROFILE2" if profile2 else "NAM2_METER")
         out = out.replace("NAM2_CH1", "NAM2_CH1_METER") if meter and "METER" not in out else out
     os.environ["NAM_KERNEL"], os.environ["NAM_MAX_BLOCKS"] = \
-        (FN3_KERNEL if fn6c else "nam_floor5d" if diag else "nam_floor5c" if cal else "nam_floor5t" if probe else "nam_floor5p" if profile else "nam_floor5q" if profile2 else "exp_ch1_meter" if (meter and ch1) else "nam_floor5m" if meter
+        (FN3_KERNEL if fn6c else "nam_floor5d" if diag or beep_diag else "nam_floor5c" if cal else "nam_floor5t" if probe else "nam_floor5p" if profile else "nam_floor5q" if profile2 else "exp_ch1_meter" if (meter and ch1) else "nam_floor5m" if meter
          else "exp_ch1_nomask" if ch1 else "nam_floor5"), "16"
     os.environ["NAM_MAX_STEADY"] = "60000"           # (bit-exact still checked; speed judged on the unit)
     bf.run(os.path.join(HERE, "stage_slots2.py"), s0, s1)
