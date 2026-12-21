@@ -205,3 +205,56 @@ def snap_rows(table, block):
         if struct.unpack_from("<I", r, 0x2C)[0] == block and r[0x10] == SNAP_CTL:
             out[j] = struct.unpack_from("<I", r, 0x34)[0]
     return out
+
+
+# ---- recording G (a dump of TABLE .. SNAP_NOW; floor_peek dump 0x2818089c 0xea18) ---------------------------------------
+DUMP_LEN = SNAP_NOW + 1 - TABLE
+
+
+def load_dump(data):
+    """A dump's bytes -> (table, recs, COUNT, the playing snapshot)."""
+    assert len(data) == DUMP_LEN, len(data)
+    return (bytearray(data[:ROW * NROW]), bytearray(data[REC0 - TABLE:REC0 - TABLE + SPAN]), data[COUNT - TABLE],
+            data[SNAP_NOW - TABLE])
+
+
+def used_rows(table):
+    return {j for j in range(NROW) if table[ROW * j + 0x44] != FREE}
+
+
+def replay(a, b):
+    """What the stock's writers make of dump a, given what changed by dump b: the rows freed in b removed in row
+    order (remove), the rows new in b appended in row order with the value b holds in a record not playing (append:
+    the value of the moment, the same in all eight), then each entry b's playing record holds otherwise written there
+    (update: a turn). -> (recs, n, the ops). Compare with b's lists (same_lists)."""
+    ta, ra, n, _ = a
+    tb, rb, nb, now = b
+    r, ops = bytearray(ra), []
+    for j in sorted(used_rows(ta) - used_rows(tb)):
+        n = remove(r, n, j)
+        ops.append(("remove", j))
+    other = (now + 1) % NSNAP
+    for j in sorted(used_rows(tb) - used_rows(ta)):
+        e = entry(rb, nb, other, j)
+        if e is not None:
+            n = append(r, n, j, e[1], struct.unpack_from("<I", e, 2)[0])
+            ops.append(("append", j))
+    for i in range(n):
+        o = entry_addr(now, i) - REC0
+        e = entry(rb, nb, now, r[o])
+        if e is not None and e[1:6] != bytes(r[o + 1:o + 6]):
+            n = update(r, n, now, r[o], e[1], struct.unpack_from("<I", e, 2)[0])
+            ops.append(("update", r[o]))
+    return r, n, ops
+
+
+def same_lists(r, n, rb, nb):
+    """None when the counts and every record's first n entries (bytes 0..5) match, else the first difference."""
+    if n != nb:
+        return f"COUNT {n} vs {nb}"
+    for k in range(NSNAP):
+        for i in range(n):
+            o = entry_addr(k, i) - REC0
+            if r[o:o + 6] != rb[o:o + 6]:
+                return f"snapshot {k + 1} index {i}: model {bytes(r[o:o + 6]).hex()} Floor {bytes(rb[o:o + 6]).hex()}"
+    return None
