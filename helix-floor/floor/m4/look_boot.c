@@ -22,6 +22,16 @@ typedef unsigned int u32;
 
 #define SETTLE 3000
 #define STACK_BYTES 0x1800
+#ifdef LT_LOOK
+#define TASK_CREATE ((int (*)(void (*)(void), u32, void *, u32, u32))0x2815d259u)
+#define TASK_START ((int (*)(int))0x2815d089u)  /* a task is made stopped */
+#define TASK_PRIORITY 0x10              /* the foot switch task's */
+#define DELAY ((void (*)(u32))0x2815d029u)
+#define TCB 0x10086258u                 /* forty tasks of 48 bytes, +0x14 bit 0: taken */
+#define SCREEN0 R32(NODE_PTR)           /* bit 0: the home screen is the active one (via its node ptr) */
+#define STATE60 0x2818b404u             /* 1 in the Action menu / move mode */
+#define POST ((void (*)(const u32 *))0x2808b4fdu)   /* the UI's event post */
+#else
 #define TASK_CREATE ((int (*)(void (*)(void), u32, void *, u32, u32))0x28156771u)
 #define TASK_START ((int (*)(int))0x28156ac9u)  /* a task is made stopped */
 #define TASK_PRIORITY 0x10              /* the foot switch task's */
@@ -30,6 +40,7 @@ typedef unsigned int u32;
 #define SCREEN0 0x281737d8u             /* bit 0: the home screen is the active one */
 #define STATE60 0x281852b4u             /* 1 in the Action menu / move mode */
 #define POST ((void (*)(const u32 *))0x2808b669u)   /* the UI's event post */
+#endif
 #define HOME_KEY 2
 #define LDR_PC 0xf000f85fu              /* ldr.w pc, [pc] */
 
@@ -139,6 +150,18 @@ static void reposition(void)
         settle(moves[i][0], (int)moves[i][3]);
 }
 
+#ifdef LT_LOOK
+static u32 paint_slot(u32 n)
+{
+    u32 node = R32(PAINT[n][0]);
+    if (node < 0x28100000u || node >= 0x28200000u || (node & 3))
+        return 0;
+    return node + (PAINT[n][2] ? 4u : 8u);
+}
+#else
+static u32 paint_slot(u32 n) { return PAINT[n][0]; }
+#endif
+
 static int check(void)
 {
     u32 node = R32(NODE_PTR);
@@ -167,8 +190,9 @@ static int check(void)
     if (R32(HOME_VIEW) != 1) return 14;
     if (R32(POST_LITERAL - 4) != LDR_PC || !local_code(R32(POST_LITERAL))) return 15;
     for (u32 n = 0; n < PAINTS; n++) {
-        if (R32(PAINT[n][0]) != PAINT[n][1]) return 16;
-        if (PAINT[n][2] && R32(PAINT[n][0] + 8) != PAINT[n][2]) return 17;
+        u32 slot = paint_slot(n);
+        if (!slot || R32(slot) != PAINT[n][1]) return 16;
+        if (PAINT[n][2] && R32(slot + 8) != PAINT[n][2]) return 17;
     }
     if (R32(FILL_AT) >> 16 != (FILL_OLD & 0xffff) || (R32(FILL_AT + 4) & 0xffff) != FILL_OLD >> 16) return 18;
     stock_positions();
@@ -221,7 +245,7 @@ static void switch_on(void)
     R32(PANEL_VA + OLD_TEXT_AT) = R32(TEXT_LITERAL);
     R32(PANEL_VA + OLD_HANDLER_AT) = HANDLER_STOCK;
     for (u32 n = 0; n < PAINTS; n++)
-        R32(PANEL_VA + PAINT[n][4]) = R32(PAINT[n][0]);
+        R32(PANEL_VA + PAINT[n][4]) = R32(paint_slot(n));
     __asm__ volatile("dsb\n isb" ::: "memory");
     patch1(PROBE_AT, PROBE_NEW);
     for (u32 n = 0; n < HOOKS; n++) {
@@ -233,7 +257,7 @@ static void switch_on(void)
     patch1(node + 4, (PANEL_VA + HOME_AT) | 1);
     patch1(POST_LITERAL, (PANEL_VA + POST_AT) | 1);
     for (u32 n = 0; n < PAINTS; n++)
-        patch1(PAINT[n][0], (PANEL_VA + PAINT[n][3]) | 1);
+        patch1(paint_slot(n), (PANEL_VA + PAINT[n][3]) | 1);
     reposition();
     patch1(TEXT_LITERAL, (PANEL_VA + TEXT_AT) | 1);          /* before the switch shows */
     for (int e = 0; e < 2; e++) {                            /* the switches' vids (settings.py labels them) */
@@ -289,7 +313,11 @@ __attribute__((used)) static void tick(void)
 {
     if (lb_status)
         return;
+#ifdef LT_LOOK
+    if (!NODE_PTR || !R32(NODE_PTR) || R32(HOME_VIEW) != 1 || !(R32(SCREEN0) & 1) || R8(STATE60)) {
+#else
     if (R32(HOME_VIEW) != 1 || !(R32(SCREEN0) & 1) || R8(STATE60)) {
+#endif
         lb_ticks = 0;
         return;
     }

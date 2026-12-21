@@ -22,11 +22,12 @@ import floor_peek  # noqa: E402
 import floor_poke  # noqa: E402
 import look_header as lh  # noqa: E402
 
-NODE_PTR = 0x2818DBD8               # the home view's node, as the boot registered it
-HOME_PAINT = 0x1001F2DD             # dm_paint (thumb): the paint the installed build registers
-HANDLER, OBJECT = 0x280D735D, 0x2818C21C
+LT = os.environ.get("NAM_LT") == "1"
+NODE_PTR = 0x28194F7C if LT else 0x2818DBD8               # the home view's node, as the boot registered it
+HOME_PAINT = 0x1001F82D if LT else 0x1001F2DD             # dm_paint (thumb): the paint the installed build registers
+HANDLER, OBJECT = (0x280D7A59, 0x281935C0) if LT else (0x280D735D, 0x2818C21C)
 ENTRY = lh.VA | 1
-FE_CFG = 0x1008ba38 + 0x880         # the installed block picture module's literals (main's, since #20): +0 the meter's dm_cfg
+FE_CFG = (0x1008BA18 if LT else 0x1008BA38) + 0x880       # the installed block picture module's literals (main's, since #20): +0 the meter's dm_cfg
 DIM = {1: FE_CFG + 0x14, 3: FE_CFG + 0x24}    # dimming (shift, mask) by state; 1 and 3 are the bypassed blocks
 HALF = struct.pack("<2I", 1, 0x3def)          # half as bright
 STUB, COPY = 0x29F02200, 0x29F40000     # the read-back's copy loop and its buffer, free SDRAM

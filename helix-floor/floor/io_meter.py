@@ -10,6 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "io_meter.c")
 BIN = os.path.join(HERE, "m4", "io_meter.bin")
 SYMS = os.path.join(HERE, "m4", "io_meter.json")      # the data's addresses, for the loader's status
+BIN_LT = os.path.join(HERE, "m4", "io_meter_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "io_meter_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
 VA = 0x29F70000                 # SDRAM under the header's font; above the block pictures' cache (0x29a00000..0x29f00000)
 LIMIT = 0x2000
 PRESENT_AT, OLD_PRESENT_AT, TICK_AT, OLD_TICK_AT = 0, 4, 8, 12
@@ -45,30 +48,33 @@ def elf_symbols(e):
     return out
 
 
-def symbols():
-    return json.load(open(SYMS))
+def symbols(lt=None):
+    lt = LT if lt is None else bool(lt)
+    return json.load(open(SYMS_LT if lt else SYMS))
 
 
-def build():
-    """Compile and link at VA -> the code bytes (also written to m4/io_meter.bin)."""
+def build(lt=None):
+    """Compile and link at VA -> the code bytes (also written to m4/io_meter.bin or _lt.bin)."""
+    lt = LT if lt is None else bool(lt)
     with tempfile.TemporaryDirectory() as d:
         ld, elf, binf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf"), os.path.join(d, "m.bin")
         open(ld, "w").write(LD % VA)
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
+        defs = [f"-DVA={VA:#x}u"] + (["-DLT_LOOK=1"] if lt else [])
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-mfloat-abi=soft", "-O2",
                               "-ffreestanding", "-fno-builtin", "-fno-sanitize=undefined", "-fno-unwind-tables",
-                              "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-nostdlib", "-g0", f"-DVA={VA:#x}u",
+                              "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-nostdlib", "-g0", *defs,
                               "-Wall", "-Werror", "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf],
                        check=True, timeout=180, env=env)
         subprocess.run(zig + ["objcopy", "-O", "binary", elf, binf], check=True, timeout=60, env=env)
         code = open(binf, "rb").read()
         found = elf_symbols(open(elf, "rb").read())
         assert sorted(found) == sorted(NAMES), found
-        json.dump(found, open(SYMS, "w"), indent=1)
+        json.dump(found, open(SYMS_LT if lt else SYMS, "w"), indent=1)
     code += bytes(-len(code) % 4)
     assert len(code) <= LIMIT, f"code {len(code)} bytes, limit {LIMIT}"
-    open(BIN, "wb").write(code)
+    open(BIN_LT if lt else BIN, "wb").write(code)
     return code
 
 

@@ -703,7 +703,7 @@ editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
     (`fs_dim7`/`fs_lit7`/`fs_icons7`) match LT verbatim.
   - `LIMITS = 0x281553c4`, `RESET = 0x28101414`, `TEXT = 0x28094784`,
     `SAVED = 0x28157e04`, `BOOT_STATE = 0x282ce4d8`, `RECORDS = 0x284ef980`,
-    `MENU = 0x2818e99c`, `CTX = 0x2812cae1`, `SET_STEP = 0x28128ff1`,
+    `MENU = 0x2818e99c`, `CTX = 0x2812cae1`, `SET_STEP = 0x28129591` (fixed from `0x28128ff1` in V2 below),
     `SETTER = 0x28157275`, `REDRAW = 0x2808a49d`, `SET_TITLE = 0x280cd8e5`,
     `GRID_MAP = 0x280c48a8`, `GRID_X/ICON_Y/LABEL_Y = 0x28083714/2c/44`.
   - All 9 `TAB_HOOKS` are **4-byte aligned** with zero interior branch targets
@@ -772,7 +772,7 @@ editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
     (Image `371` is `HelixRack_Splash`, `372` is `Helix_Splash`.)
 - `build_floor2.py --lt` now allows `NAM_FOCUS_VIEW`, `NAM_EMMC_ART`, and
   `NAM_SPLASH` (`NAM_BLOCK_LOOK`, `NAM_ART`, `NAM_BRIDGE_PORT`, Look A stay refused).
-- **Combined image built (no Look A; device test pending):**
+- **Combined image built (no Look A; device-tested 2026-12-22):**
   `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART.hxf` — MD5
   **`30c9bd9a9d0f64fd96a3bb49b7bcc0bd`** (payload `24187fd1cd2c3e80be8526a15adbf25e`,
   47,844,515 B). Store + Lite pool + Mirror + DSP-Meter + fixed Settings +
@@ -780,6 +780,33 @@ editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
   `KernelCheck` PASS (steady mean `34,877`), `test_arm_guards`, `test_ir_title`,
   partition guard, `stage_splash`, `settings.read_blob`, Entry 9 image `370` &
   padlock `435`, and `POST` Focus hook all PASS.
+  Device feedback on `30c9bd9a…`: splash, art, Focus View, DSP meter, and NAM
+  sound look good; **Unbound Settings still could not be changed** (open padlock
+  remains intentional as the Unbound tab logo) and user requested **"HELIX LT"**
+  on the boot splash.
+
+**Settings `SET_STEP` fix + LT boot splash (`ART_V2`, 2026-12-22):**
+- **`SET_STEP` fix in `settings.py` `LT_PRELUDE`:**
+  - Previously `0x28128ff1`, which is the 4-stack-arg wrapper called at
+    `0x2815773e` for `r4 >= 0x100` (reads uninitialized `[sp+0xc]`).
+  - Corrected to **`0x28129591`**, the real 3-stack-arg `SET_STEP` called at
+    `0x281576bc` (matches `m4/settings.s`). Reassembled `m4/settings_lt.bin`
+    (`2,672 B`, identical symbol map); Floor `settings.py --check` PASS.
+  - Note: the open padlock icon over stock Info pictures `690`/`691`/`435` is
+    intentional (Unbound tab icon, not a read-only lock). Also note `0x28129590`
+    keeps the stock detent accumulator (`flag=1` only steps once accumulated
+    `|delta| >= 4`); pressing the knob resets to default. If values still resist
+    on hardware, inspect `RECORDS[58]` (`0x284f029c`) live via HX Unbound /
+    screen mirror.
+- **LT-branded boot splash (`splash/make_unbound_boot.py --lt`):**
+  - Added `--lt` flag rendering **"HELIX LT"** instead of **"HX FLOOR"** above
+    **"UNBOUND"** (800×350), saved to `splash/unbound_boot_lt.png` and patched
+    into Entry 9 image `370`.
+- **Rebuilt without-Look-A image (`ART_V2`, device test pending):**
+  `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_V2.hxf` — MD5
+  **`1af53a87b0472ddb9e6b0367c3a07ccd`** (`47,844,094 B`, payload
+  `67ebfd9fc2c60ddda46e2607a47b3b7d`). Verified `0x28129591` present in Entry 0,
+  container/HEAD/dinf MD5 & partition guard PASS.
 
 ## Phase 7: Look A audit (not started; scope quantified)
 
@@ -792,6 +819,85 @@ alone. Additional blockers before porting Look A to LT:
    LT-specific UI layout (no scribble strips, different switch/I/O strip).
 3. `m0_idle.s` hooks Segment 3 (audio core) — requires careful LT Segment 3
    verification.
+
+### Look A LT port — BUILT & Unicorn-verified (2026-12-22, device test pending)
+
+Every earlier blocker resolved cleanly:
+1. **`m4/look_font.bin` (56,096 B) is already committed** (pure glyph bitmaps,
+   zero firmware addresses), and `look_panel.py` extracts the drawings and
+   name font from the committed `m4/look_panel_far.bin` via `prebuilt_tables()`
+   — **`Roboto-Bold.ttf` (`LOOK_FONT`) is not required** for LT builds.
+2. **Segment 3 (`m4/m0_idle.s`, audio core) matches LT 100% byte-identically:**
+   `M0_START_CALL = 0x200034b4` (`bl 0x200007a8`),
+   `M0_STOP_LITERAL = 0x200009b8` (`0x200045c9`),
+   `M0_END_AT = 0x200009a6` (`012003b0`), and all four RAM literals (`ctx`,
+   `ring`, `ring_end`, `data`) match Floor unchanged. `RESET_CALL =
+   (0x10000118, 0x10000144)` is also identical on LT.
+3. **Runtime heap nodes resolved dynamically:** instead of hardcoding Floor's
+   malloc'd linked-list node addresses (`0x28175328..0x281753c0`), LT Look A
+   reads each view's `NODE_PTR` global at runtime:
+   - `HOME`: `NODE_PTR = 0x28194f7c` (`view = 0x281935c0`, `handler = 0x280d7a59`, `paint = 0x280d72e5`)
+   - `MODELS`: `NODE_PTR = 0x28190434` (`view = 0x2818f008`, `handler = 0x280cbf95`, `paint = 0x280cbdd5`)
+   - `PRESETS`: `NODE_PTR = 0x281934a4` (`view = 0x28192128`, `handler = 0x280d1a0d`, `paint = 0x280d1935`)
+   - `SETTINGS`: `NODE_PTR = 0x2818eef8` (`view = 0x2818e99c`, `handler = 0x280c4569`, `paint = 0x280c44e9`)
+   - `EDIT`: `NODE_PTR = 0x28191fb8` (`view = 0x28191724`, `EDIT_KEYS_SLOT = 0x2819174c`, `EDIT_KEYS_STOCK = 0x280cfdfd`)
+   - `TUNER`: `NODE_PTR = 0x28196b44` (`view = 0x28196ae0`, `TUNER_RECTS = 0x29726550`)
+   - `COMMAND`: `NODE_PTR = 0x281867c0` (`COMMAND_ICONS = 0x2819e750`, `TITLES[0] = 0x2819e720`)
+   - `GEQ`: `NODE_PTR = 0x2818e948` (`view = 0x2818e860`, `GEQ_RACK = 0x2818e8f8`, `TITLES[1] = 0x2818e91c`, `GEQ_VALUES = 0x284ef720`)
+4. **All `#ifdef LT_LOOK` constants verified against stock LT bytes:**
+   - `look_header.c`: `SNAP_NOW = 0x28196655`, `SNAP_NAMES = 0x28195252`,
+     `IO_PICTURES = 0x280d7fec` (all 30×6 groups match), `IN_TYPE = 0x281403bd`,
+     `OUT_TYPE = 0x28140549`, `TICK = 0x2815d2c9`, `FB0 = 0x285accd8`,
+     `DSP_MODEL = 0x284ee4e0`, `DSP_LOCK/UNLOCK = 0x28144fd5/0x28144fed`,
+     `GET_VALUE = 0x28157189`, `WLOCK/WUNLOCK/DIRTY = 0x2808ef1d/0x2808ef29/0x2808ef0d`,
+     `SEL_BLOCK = 0x2810afc9`, `PRESET_OBJ = 0x2811b525`, `BLOCK_DESC = 0x2814f665`.
+   - `io_meter.c`: `LOOP_A = LOOP_B = 0x280a22bf` (single 1 ms delay call in LT's
+     footswitch loop at `0x280a22ba: bl 0x2815d028`).
+   - `look_boot.c`: `TASK_CREATE = 0x2815d259`, `TASK_START = 0x2815d089`,
+     `DELAY = 0x2815d029`, `TCB = 0x10086258`, `SCREEN0 = R32(NODE_PTR)` (with
+     NULL guard in `tick()`), `STATE60 = 0x2818b404`, `POST = 0x2808b4fd`,
+     `DELAY_SLOT = 0x2815d02c` (`0x100896fd`), `PRESENT_LITERAL = 0x2815d3e4`
+     (`0x100032f9`), `TEXT_LITERAL = 0x28094788`, `VALUE_FN = 0x28157188`,
+     `SLOT_AT = 0x280c42d8`.
+   - `look_panel.c`: all 8 setter prologues verified verbatim (`text 0x2808e0e8`,
+     `image 0x2808e75c`, `rect 0x2808eb98`, `size 0x2808ec08`,
+     `slider 0x2808db48`, `fill 0x2808cff8`, `picture 0x2808e650`,
+     `window 0x280d12f4`); `PANEL = 0x281bfca4..0x281c0b64`; `PAGE_BYTE = 0x2818b406`;
+     `REDRAW = 0x2808a49d`; `FAV_COUNT/GET/OBJ = 0x280b1f85/0x280b2065/0x280b2c71`;
+     `MODEL_TABLE/COUNTS = 0x2813abb8/0x2813ace8`; `TYPE_COUNTS/NAMES = 0x2813ae18/0x2813ae64`;
+     `TYPE_BITS = 0x284ef3e8`; `EDIT_CHAR/DELETE = 0x280cfb95/0x280cfcd5`;
+     `INPUT/OUTPUT_NAMES = 0x28082efc/0x2808333c`; `GS_PLACES = 0x28083714`;
+     `GS_MAP = 0x280c48a8`; `PACK_AT = 0x284ef980 + 0x28*58 + 0xc`.
+   - `stage_look.py` / `look_layout.py`: `SEG01_BASES = (0x10000000, 0x10088A10)`,
+     `SEG23 = ((0x28000000, 0x15D630), (0x20000000, 0x66C4))`,
+     `BLOB_AT = 0x2815D630`, `look_layout.find()` matches `30c9bd9a…`
+     (`FE_CFG = 0x1008c298`, `FILL_AT = 0x1001fc54`, `PROBE_AT = 0x1008c464`,
+     `WIPE_AT = 0x1008c440`, `WIPE_WORD = 0x1008c40c`, `PICTURE_AT = 0x1008c09c`).
+
+5. **Compiled binaries & byte-identity:**
+   - Floor (verified against `m4/look_a.json`): `header 6,096 B` (`15adbb37…`),
+     `meter 4,272 B` (`c70b8dd3…`), `panel 10,884 B` (`6de909e2…`),
+     `far 53,012 B` (`98a0c26a…`) — **all 4/4 byte-identical**.
+   - LT (`-DLT_LOOK=1`, `-Wall -Werror`, zero Floor address leaks):
+     `m4/look_header_lt.bin` (`6,096 / 6,208 B`, `02cf7236…`),
+     `m4/io_meter_lt.bin` (`4,292 / 8,192 B`, `30457629…`),
+     `m4/look_panel_lt.bin` (`10,808 / 10,944 B`, `cf758389…`),
+     `m4/look_panel_far_lt.bin` (`53,068 / 65,536 B`, `cb3b92e8…`).
+
+6. **Images built & verified:**
+   - Superseded pre-`SET_STEP` / `HX FLOOR`-splash build:
+     `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA.hxf`
+     (MD5 `8201529659076bfb0fd987c8068500ad`, built on `30c9bd9a…`).
+   - **Current Look A LT image (`ART_LOOKA_V2`):**
+     `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V2.hxf`
+     — **MD5 `e7750c9685d441387418ee678df354fb`** (`47,919,895 B`; payload MD5
+     `3a8541919568636edad2a48a0c1481a2`), built via `NAM_LT=1 LOOK_COMPILE=1
+     stage_look.py` on top of `ART_V2` (`1af53a87…`: Store + Mirror + DSP-Meter +
+     `SET_STEP`-fixed Settings + Focus View + eMMC Gear Art + `unbound_boot_lt.png`
+     splash img 370 + Look A).
+   - Segments: `0x10000000: 0x1fff0`, `0x10088a10: 0x8568` (ends `0x10090f78`, `136 B` below `RESERVE`), `0x28000000: 0x17c570` (`126,784 B` SDRAM parts blob), `0x20000000: 0x6754`.
+   - Verification: container/HEAD/dinf MD5 & partition guard PASS; Entries 1..15 byte-identical to `ART_V2`; `0x28129591` (`SET_STEP`) present in Entry 0; `settings.mark_shown(look_a)` (`0xcf` → `0xd0`, `0xd1` → `0xd2` at `0x1001e629`/`0x1001e639`) PASS; Unicorn `look_reset` copied all 4 SDRAM parts byte-identically and called `ZERO(0x2815d630, 0x285accd8)`; Unicorn M4 (`UC_MODE_THUMB | UC_MODE_MCLASS`) `lb_delay` non-FS passthrough + `NODE_PTR=0` guard + tick-3000 `TASK_CREATE` + full `check()` (0 errors) + `switch_on()` (all 4 nodes, 8 setters, `PRESENT`, `POST`, `TEXT`, `SLOT_AT`, Focus View patches, `io_meter`, 4 Home redraw events) all PASS.
+   - **Device test pending:** verify header/cards/tiles/I/O meters, knob dials, preset/model/settings screens, keyboard, Focus View crop (rows 52..299), and Settings switches (`Model List / View`, `Name Entry / Keyboard`).
 
 ## Phase 4 (original inventory — Settings/Meter above superseded)
 

@@ -22,6 +22,19 @@ typedef unsigned int u32;
 #define STR_(x) #x
 #define STR(x) STR_(x)
 
+#ifdef LT_LOOK
+#define FB0 0x285accd8u
+#define FB_SIZE 0xbb800u
+#define HOME_VIEW 0x281935c0u
+#define IO_FIRST (HOME_VIEW + 0x9e4)    /* eight picture widgets, 0x4c apart: inputs 1A 1B 2A 2B, then outputs */
+#define IO_ARROW (HOME_VIEW + 0x1908)
+#define IO_PICTURES ((const volatile u32 *)0x280d7fecu)
+#define PRESET_OBJ ((u32 (*)(void))0x2811b525)
+#define IN_TYPE ((int (*)(u32, u32, u8 *))0x281403bd)
+#define OUT_TYPE ((int (*)(u32, u32, u8 *))0x28140549)
+#define MODELS_NODE R32(0x28190434u)
+#define KEYS_VIEW 0x2818f008u
+#else
 #define FB0 0x285a3f50u
 #define FB_SIZE 0xbb800u
 #define HOME_VIEW 0x2818c21cu
@@ -33,6 +46,7 @@ typedef unsigned int u32;
 #define OUT_TYPE ((int (*)(u32, u32, u8 *))0x28139bb1)
 #define MODELS_NODE 0x28175358u
 #define KEYS_VIEW 0x28188eb8u
+#endif
 
 #define RING 0x20007ba0u                /* eight entries of 32 bytes: +0x10 data, +0x18 its bytes */
 #define DATA_LO 0x200058c4u
@@ -49,8 +63,13 @@ typedef unsigned int u32;
 #define TRACK C5(5, 6, 9)
 
 #define DRAW_EVERY 33
+#ifdef LT_LOOK
+#define LOOP_A 0x280a22bf              /* the foot switch loop's delay call: its return address */
+#define LOOP_B 0x280a22bf
+#else
 #define LOOP_A 0x280a1f95              /* the foot switch loop's two delay calls: their return addresses */
 #define LOOP_B 0x280a1fff
+#endif
 #define FULL 160                        /* the bar's range: 16 steps an octave, 10 octaves (60 dB) */
 #define FALL 5                          /* steps a drawing: about 55 dB a second */
 #define HOLD 30                         /* drawings red stays: about a second */

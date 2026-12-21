@@ -60,7 +60,7 @@ def contours(seed, levels):
     return a.reshape(H, SS, W, SS, 3).mean(axis=(1, 3))
 
 
-def render():
+def render(lt=False):
     a = contours(7, 40)
     y, x = np.mgrid[0:H, 0:W]
     m = np.clip(1.35 - np.hypot((x - 400) / 410, (y - 178) / 160), 0, 1)
@@ -69,7 +69,7 @@ def render():
     img = Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)).convert("RGBA")
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    tracked(d, 118, "HX FLOOR", font(34, 600), (0, 230, 215, 255), 14)
+    tracked(d, 118, "HELIX LT" if lt else "HX FLOOR", font(34, 600), (0, 230, 215, 255), 14)
     tracked(d, 224, "UNBOUND", font(112, 700), (255, 255, 255, 255), 8)
     halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
     halo.putalpha(layer.getchannel("A").filter(ImageFilter.GaussianBlur(9)).point(lambda v: min(255, int(v * 2.2))))
@@ -83,6 +83,9 @@ def render():
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "unbound_boot.png")
-    render().save(out, optimize=True)
+    args = [a for a in sys.argv[1:] if a != "--lt"]
+    lt = "--lt" in sys.argv
+    default = "unbound_boot_lt.png" if lt else "unbound_boot.png"
+    out = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), default)
+    render(lt=lt).save(out, optimize=True)
     print("wrote", out)

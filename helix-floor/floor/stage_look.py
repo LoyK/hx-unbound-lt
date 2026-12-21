@@ -59,10 +59,11 @@ def variant_tag():
     return "nam_note" if nam and note else "nam" if nam else "note" if note else None
 # Segments 0 and 1 are the builds' own (NAM Pedal / Lite and the options change their sizes); Look A starts above
 # segment 1's end. Segments 2 and 3 must be these, since Look A's parts follow them at fixed addresses.
-SEG01_BASES = (0x10000000, 0x10088A30)
-SEG23 = ((0x28000000, 0x156D20), (0x20000000, 0x66C4))
+LT = os.environ.get("NAM_LT") == "1"
+SEG01_BASES = (0x10000000, 0x10088A10) if LT else (0x10000000, 0x10088A30)
+SEG23 = ((0x28000000, 0x15D630), (0x20000000, 0x66C4)) if LT else ((0x28000000, 0x156D20), (0x20000000, 0x66C4))
 RESET_CALL = (0x10000118, 0x10000144)       # the instruction, and the zeroing it calls
-DELAY_SLOT, DELAY_STOCK = 0x28156AF4, 0x1008971D
+DELAY_SLOT, DELAY_STOCK = (0x2815D02C, 0x100896FD) if LT else (0x28156AF4, 0x1008971D)
 RESERVE = 0x10091000                        # the top 4 KB of the spare local SRAM: Look A leaves it free (a build's own)
 M0_START_CALL, M0_START_STOCK = 0x200034B4, 0x200007A8          # the stream start's mutex take
 M0_STOP_LITERAL, M0_STOP_STOCK = 0x200009B8, 0x200045C9         # the I2S stop pointer the start-up hands out
@@ -249,7 +250,7 @@ def add(e0, live, p=None):
     assert all(x[1] <= y[0] for x, y in zip(spans, spans[1:])), spans
     assert all(len(b) % 4 == 0 and a % 4 == 0 and 0x29F00000 <= a < 0x2A000000 for a, b in sdram)
     blob = struct.pack("<2I", p["magic"], len(sdram)) + b"".join(struct.pack("<2I", a, len(b) // 4) + b for a, b in sdram)
-    assert p["blob_at"] == SEG23[0][0] + SEG23[0][1] and p["blob_at"] + len(blob) < 0x285A3210
+    assert p["blob_at"] == SEG23[0][0] + SEG23[0][1] and p["blob_at"] + len(blob) < (0x285AC000 if LT else 0x285A3210)
     data[2] += blob
     # segment 3: the audio core's hooks
     append(3, p["m0_at"], m0, p["m0_end"])
@@ -308,7 +309,8 @@ def main():
     raw = open(base, "rb").read()
     assert hashlib.md5(raw).hexdigest() == live["hxf_md5"], "the live.json is not this base build's"
     donor = open(stock, "rb").read()
-    assert hashlib.md5(donor).hexdigest() == floor_hxf.FLOOR_MD5, "the donor must be the stock Floor 3.80.0 .hxf"
+    assert hashlib.md5(donor).hexdigest() == (floor_hxf.LT_MD5 if LT else floor_hxf.FLOOR_MD5), (
+        "the donor must be the stock LT 3.80.0 .hxf" if LT else "the donor must be the stock Floor 3.80.0 .hxf")
     data, _ = pa.load_l6ia_from_any(base)
     img = with_look(data, live)
     packed = floor_hxf.pack(img, donor)

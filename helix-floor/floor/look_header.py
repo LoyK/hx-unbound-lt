@@ -19,6 +19,9 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "look_header.c")
 BIN = os.path.join(HERE, "m4", "look_header.bin")
+BIN_LT = os.path.join(HERE, "m4", "look_header_lt.bin")
+FONT_BIN = os.path.join(HERE, "m4", "look_font.bin")
+LT = os.environ.get("NAM_LT") == "1"
 VA = 0x1008CD00                 # the spare local SRAM range stage 0 tested (accepted for live trials), 0x40
                                 # above where it was tried: NAM Lite's builds end segment 1 at 0x1008CCCC
 CODE_LIMIT = 0x1008E540 - 0x1008CD00    # up to the screen module (look_panel.py)
@@ -151,6 +154,9 @@ def offsets_for(at):
 
 
 def font_blob(at=None):
+    if at is None and not os.environ.get("LOOK_FONT") and os.path.exists(FONT_BIN) and not os.path.exists(
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts", "Roboto-Bold.ttf")):
+        return open(FONT_BIN, "rb").read()
     at = at or atlases()
     digits, centres = offsets_for(at)
     head = 8 + 8 + 8 + 4 * (len(at) + 1)
@@ -223,22 +229,24 @@ def tile_tables():
             + table("u8", "dot", [[coverage(i, j, 6, 6, 3) for i in range(6)] for j in range(6)]))
 
 
-def build():
-    """Compile and link at VA -> the code bytes (also written to m4/look_header.bin)."""
+def build(lt=None):
+    """Compile and link at VA -> the code bytes (also written to m4/look_header.bin or _lt.bin)."""
+    lt = LT if lt is None else bool(lt)
     with tempfile.TemporaryDirectory() as d:
         ld, elf, binf = os.path.join(d, "m.ld"), os.path.join(d, "m.elf"), os.path.join(d, "m.bin")
         open(ld, "w").write(LD % VA)
         open(os.path.join(d, "look_tiles.h"), "w").write(tile_tables())
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "l"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "g"))
+        defs = [f"-DVA={VA:#x}u"] + (["-DLT_LOOK=1"] if lt else [])
         subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-Os", "-ffreestanding", "-fno-builtin",
                               "-fno-sanitize=undefined", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-nostdlib", "-g0",
-                              f"-DVA={VA:#x}u", "-Wall", "-Werror", "-I", d, "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf], check=True, timeout=180, env=env)
+                              *defs, "-Wall", "-Werror", "-I", d, "-Wl,-T," + ld, "-Wl,-e,entry", SRC, "-o", elf], check=True, timeout=180, env=env)
         subprocess.run(zig + ["objcopy", "-O", "binary", elf, binf], check=True, timeout=60, env=env)
         code = open(binf, "rb").read()
     code += bytes(-len(code) % 4)
     assert len(code) <= CODE_LIMIT, f"code {len(code)} bytes, limit {CODE_LIMIT}"
-    open(BIN, "wb").write(code)
+    open(BIN_LT if lt else BIN, "wb").write(code)
     return code
 
 

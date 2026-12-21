@@ -18,8 +18,11 @@ sys.path.insert(0, HERE)
 import stage_main  # noqa: E402
 
 # the installed build the screens were tried on (aee26983), as auto/look_panel_live.py and auto/look_header_live.py have it
-INSTALLED = {"HOME_PAINT": 0x1001F2DD, "FILL_AT": 0x1001F704, "FE_CFG": 0x1008C2B8, "PROBE_AT": 0x1008C484,
-             "WIPE_AT": 0x1008C460, "WIPE_WORD": 0x1008C42C, "PICTURE_AT": 0x1008C0BC}
+LT = os.environ.get("NAM_LT") == "1"
+INSTALLED = ({"HOME_PAINT": 0x1001F82D, "FILL_AT": 0x1001FC54, "FE_CFG": 0x1008C298, "PROBE_AT": 0x1008C464,
+              "WIPE_AT": 0x1008C440, "WIPE_WORD": 0x1008C40C, "PICTURE_AT": 0x1008C09C} if LT else
+             {"HOME_PAINT": 0x1001F2DD, "FILL_AT": 0x1001F704, "FE_CFG": 0x1008C2B8, "PROBE_AT": 0x1008C484,
+              "WIPE_AT": 0x1008C460, "WIPE_WORD": 0x1008C42C, "PICTURE_AT": 0x1008C0BC})
 FILL_OLD = bytes.fromhex("40f22013")                   # movw r3, #288 (the meter module's black fill, at FILL_AT + 2)
 WIPE_OLD = bytes.fromhex("4ff4e122")                   # mov.w r2, #288 * 1600 (fe_pre's cleanup)
 PICTURE_OLD = bytes.fromhex("c422a2eb")                # movs r2, #196 (focus_emmc's centre row), and what follows

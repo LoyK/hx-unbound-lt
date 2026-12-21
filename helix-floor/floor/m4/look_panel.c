@@ -109,7 +109,35 @@ typedef unsigned int u32;
 #define NEAR __attribute__((noinline))  /* a pixel loop FAR code calls: kept in the fast memory */
 #define R8(a) (*(volatile u8 *)(a))
 #define R32(a) (*(volatile u32 *)(a))
+#ifdef LT_LOOK
+#define PACK_AT (0x284ef980u + 0x28u * 58u + 0xcu)  /* pack word 58's value (settings.py): the two switches' bits */
+#define FN_WLOCK 0x2808ef1du
+#define FN_WUNLOCK 0x2808ef29u
+#define FN_DIRTY 0x2808ef0du
+#define FN_SIZE 0x2808ec09u
+#define FN_REDRAW 0x2808a49du
+#define FN_TEXT_CLEAR 0x2808e311u
+#define FN_TEXT_DRAW 0x2808e361u
+#define FN_IMG_CLEAR 0x2808e8a3u
+#define FN_IMG_DRAW 0x2808e8f7u
+#define FN_FAV_COUNT 0x280b1f85u
+#define FN_FAV_GET 0x280b2065u
+#define FN_FAV_OBJ 0x280b2c71u
+#else
 #define PACK_AT (0x284e80acu + 0x28u * 58u + 0xcu)  /* pack word 58's value (settings.py): the two switches' bits */
+#define FN_WLOCK 0x2808ee39u
+#define FN_WUNLOCK 0x2808ee45u
+#define FN_DIRTY 0x2808ee29u
+#define FN_SIZE 0x2808eb25u
+#define FN_REDRAW 0x2808a061u
+#define FN_TEXT_CLEAR 0x2808e22du
+#define FN_TEXT_DRAW 0x2808e27du
+#define FN_IMG_CLEAR 0x2808e7bdu
+#define FN_IMG_DRAW 0x2808e811u
+#define FN_FAV_COUNT 0x280b20f1u
+#define FN_FAV_GET 0x280b21d1u
+#define FN_FAV_OBJ 0x280b2dd9u
+#endif
 
 /* a switch's value: its one-bit field of pack word 58 at `lsb`, stored as value XOR its default 1; a word without the
  * pack magic (bits 31..27 = 0b01010) reads as the default. A plain load: no lock, safe from any code */
@@ -119,6 +147,22 @@ static inline __attribute__((always_inline)) u32 setting(u32 lsb)
     return (w >> 27) == 0xau ? ((w >> lsb) & 1u) ^ 1u : 1u;
 }
 
+#ifdef LT_LOOK
+#define HOME_VIEW 0x281935c0u
+#define HOME_SIZE 0x16c0u               /* the title widgets start here */
+#define ARROW (HOME_VIEW + 0x1908u)     /* path 2's input hook arrow: a picture 48 above its row */
+#define SCREEN0 R32(0x28194f7cu)        /* bit 0: the home screen is the active one (via home node ptr) */
+#define STATE60 0x2818b404u             /* 1 in the Action menu / move mode */
+#define PANEL_LO 0x281bfca4u
+#define PANEL_HI 0x281c0b64u
+#define TITLE_PICTURES 0x281bfd40u      /* four image widgets, 0x24 apart */
+#define TITLE_TEXTS 0x281bfe70u         /* three text widgets, 0x30 apart */
+#define VALUES 0x281c0394u              /* six text widgets, 0x30 apart */
+#define SLIDERS 0x281c05a4u             /* six slider widgets, 0x5c apart: +4 y, +0x1c colour, +0x30 value, +0x3d shown */
+#define FB0 0x285accd8u
+#define FB_SIZE 0xbb800u
+#define TICK ((u32 (*)(void))0x2815d2c9)
+#else
 #define HOME_VIEW 0x2818c21cu
 #define HOME_SIZE 0x16c0u               /* the title widgets start here */
 #define ARROW (HOME_VIEW + 0x1908u)     /* path 2's input hook arrow: a picture 48 above its row */
@@ -133,6 +177,7 @@ static inline __attribute__((always_inline)) u32 setting(u32 lsb)
 #define FB0 0x285a3f50u
 #define FB_SIZE 0xbb800u
 #define TICK ((u32 (*)(void))0x28156c79)
+#endif
 
 #define DRAWN R32(VA + 28)
 #define LAST_TICKS R32(VA + 32)
@@ -147,9 +192,15 @@ static inline __attribute__((always_inline)) u32 setting(u32 lsb)
 #define GRID_LSB 4                      /* its bit in pack word 58 (settings.py REGISTRY) */
 #define GRID (setting(GRID_LSB) != 0)    /* the model list as a grid of pictures */
 #define PL_TITLE_LIFT 354               /* the title row from y 359 into the preset list's header */
+#ifdef LT_LOOK
+#define SETTINGS_NODE R32(0x2818eef8u)  /* Global Settings' layer node: +0 bit 0 shown */
+#define C5(r, g, b) ((r) << 10 | (g) << 5 | (b))
+#define GS_VIEW 0x2818e99cu             /* Global Settings' widgets, to the model list's view */
+#else
 #define SETTINGS_NODE 0x281753b8u       /* Global Settings' layer node: +0 bit 0 shown */
 #define C5(r, g, b) ((r) << 10 | (g) << 5 | (b))
 #define GS_VIEW 0x2818884cu             /* Global Settings' widgets, to the model list's view */
+#endif
 #define GS_SIZE 0x66cu
 
 #define LIFT 24
@@ -157,7 +208,11 @@ static inline __attribute__((always_inline)) u32 setting(u32 lsb)
 #define TOP_BELOW 380
 #define TITLE_LIFT 56
 #define TITLE_STOCK 359
+#ifdef LT_LOOK
+#define TOP_RECTS 0x281bfcb8u           /* the panel's top line and its page marker, two rect widgets 0x1c apart */
+#else
 #define TOP_RECTS 0x281b8914u           /* the panel's top line and its page marker, two rect widgets 0x1c apart */
+#endif
 #define TOP_STOCK 350
 #define VALUE_Y 411                     /* menus use the same widgets with two-line names from 434: end above them */
 #define SLIDER_Y 369                    /* the stock slider clears 40 rows from here: all above the values */
@@ -183,7 +238,11 @@ static int unrow(int y) { return 90 + ((y - 88) * 27 + (y >= 88 ? 11 : -11)) / 2
 static int in_home(u32 w) { return w - HOME_VIEW < HOME_SIZE; }
 
 enum { TEXT, SLIDER, IMAGE, RECT };            /* a panel widget's kind: its setter, where it keeps x and its surface */
+#ifdef LT_LOOK
+static const u32 SETTER[4] = { 0x2808e0e9, 0x2808db49, 0x2808e75d, 0x2808eb99 };
+#else
 static const u32 SETTER[4] = { 0x2808e009, 0x2808db29, 0x2808e679, 0x2808eab5 };
+#endif
 static const u8 X_AT[4] = { 8, 0, 0xc, 4 }, SURFACE_AT[4] = { 0x2c, 0x58, 0x20, 0x18 };
 
 #define KNOWN 64
@@ -271,6 +330,19 @@ __attribute__((used)) static int move_h(u32 w, int h)
                 " ldr.w pc, 1f\n .p2align 2\n 1: .word " #back "\n");                                                 \
     }
 
+#ifdef LT_LOOK
+HOOK(hook_text, 0, 0x1c, "add r5, sp, #0x10", 0x2808e0f1)
+HOOK(hook_image, 2, 0x1c, "add r5, sp, #0x10", 0x2808e765)
+HOOK(hook_rect, 3, 0x1c, "add r5, sp, #0x10", 0x2808eba1)
+HOOK(hook_slider, 1, 0xc, "mov r5, sp", 0x2808db51)
+
+__attribute__((naked, used)) void hook_size(void)   /* r1 width, r2 height */
+{
+    __asm__("push {r0, r1, r3, lr}\n mov r1, r2\n bl move_h\n mov r2, r0\n pop.w {r0, r1, r3, lr}\n"
+            " push {r4, r5, lr}\n mov r4, r0\n sub sp, #0x1c\n add r5, sp, #0x10\n ldr.w pc, 1f\n .p2align 2\n"
+            " 1: .word 0x2808ec11\n");
+}
+#else
 HOOK(hook_text, 0, 0x1c, "add r5, sp, #0x10", 0x2808e011)
 HOOK(hook_image, 2, 0x1c, "add r5, sp, #0x10", 0x2808e681)
 HOOK(hook_rect, 3, 0x1c, "add r5, sp, #0x10", 0x2808eabd)
@@ -282,6 +354,7 @@ __attribute__((naked, used)) void hook_size(void)   /* r1 width, r2 height */
             " push {r4, r5, lr}\n mov r4, r0\n sub sp, #0x1c\n add r5, sp, #0x10\n ldr.w pc, 1f\n .p2align 2\n"
             " 1: .word 0x2808eb2d\n");
 }
+#endif
 
 /* a widget set through its stock setter (the hooks may move it on). Its surface keeps the area it repaints (twice: w, h,
  * x, y), which the setter grows over the old place and the new, and the next paint would wipe all of it: set it to the
@@ -305,13 +378,13 @@ FAR static void set(u32 w, int kind, u32 x, int y)
 /* every panel widget set again from its stock y, so the hooks place it for LIFTED and PL_ON now */
 FAR static void replace(void)
 {
-    ((void (*)(void))0x2808ee39)();             /* the UI's lock for the whole move (recursive: the setters take it too): */
+    ((void (*)(void))FN_WLOCK)();             /* the UI's lock for the whole move (recursive: the setters take it too): */
     for (int k = 0; k < KNOWN; k++) {           /* no paint comes between a setter and its area being set right */
         u32 e = known[k], w = PANEL_LO + (e & 0xffff), kind = e >> 30;
         if (e)
             set(w, (int)kind, R32(w + X_AT[kind]), (int)(e >> 16 & 0x3fff));
     }
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 /* in place of the home view's handler (event 0: being shown or hidden), which it calls. The panel goes back to stock
@@ -332,6 +405,16 @@ FAR __attribute__((used)) static u32 lp_handler(u32 event, u32 shown, u32 view)
     return result;
 }
 
+#ifdef LT_LOOK
+#define GS_TITLE 0x2818ea40u            /* its title and version texts: +0x14 height, +0x18 font style */
+#define GS_VERSION 0x2818e9c0u
+#define GS_LABELS 0x2818ec60u           /* the six category names, 0x30 apart, and their pictures, 0x24 apart */
+#define GS_PICTURES 0x2818ea98u
+#define GS_PLACES 0x28083714u           /* the stock's grid places by category: u32[6] x, picture y (+0x18), name y
+                                         * (+0x30) */
+#define GS_MAP 0x280c48a8u              /* the stock's grid: a category per cell; its 7th byte (padding, 0) is 6 when
+                                         * the settings module made it 4 x 2 with its Unbound category in that cell */
+#else
 #define GS_TITLE 0x281888f0u            /* its title and version texts: +0x14 height, +0x18 font style */
 #define GS_VERSION 0x28188870u
 #define GS_LABELS 0x28188b10u           /* the six category names, 0x30 apart, and their pictures, 0x24 apart */
@@ -340,6 +423,7 @@ FAR __attribute__((used)) static u32 lp_handler(u32 event, u32 shown, u32 view)
                                          * (+0x30) */
 #define GS_MAP 0x280c4450u              /* the stock's grid: a category per cell; its 7th byte (padding, 0) is 6 when
                                          * the settings module made it 4 x 2 with its Unbound category in that cell */
+#endif
 #define SEVEN (R8(GS_MAP + 6) == 6)
 #define TABS (SEVEN ? 7 : 6)
 #define TAB_X(i) (SEVEN ? 16 + 195 * ((i) % 4) : 16 + 260 * ((i) % 3))
@@ -361,7 +445,7 @@ static void set_font(u32 w, u32 height, u32 style, int x, int y)
 /* the settings view's widgets as design A places them (ours 1), or back where the stock has them */
 FAR static void place_gs(int ours)
 {
-    ((void (*)(void))0x2808ee39)();
+    ((void (*)(void))FN_WLOCK)();
     for (int i = 0; i < 6; i++) {
         u32 x = R32(GS_PLACES + 4 * i);
         int y = (int)R32(GS_PLACES + 0x18 + 4 * i), name_y = (int)R32(GS_PLACES + 0x30 + 4 * i);
@@ -370,7 +454,7 @@ FAR static void place_gs(int ours)
     }
     set_font(GS_TITLE, ours ? 30 : 50, ours ? 1 : 4, ours ? 44 : 4, ours ? 12 : 4);
     set_font(GS_VERSION, ours ? 23 : 30, ours ? 0 : 3, ours ? 788 : 780, ours ? 16 : 20);
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 /* in place of Global Settings' show / hide handler, which it calls: its widgets placed, the panel lifted there too */
@@ -425,6 +509,24 @@ FAR __attribute__((used)) static u32 lp_ml(u32 event, u32 shown, u32 view)
  * 9 down, 10 left, 11 right; turning the joystick is another routine, one step at a time, left as it is. */
 enum { UP = 8, DOWN, LEFT, RIGHT };
 #define JOY_PRESS 19                    /* the joystick's press */
+#ifdef LT_LOOK
+#define HOME_KEYS_SLOT 0x281935ecu      /* the home view's key routine */
+#define HOME_KEYS_STOCK 0x280d588du
+#define SPLITS 3                        /* the model list's columns for the pickers of a split, an input and an output */
+#define INPUTS 4
+#define OUTPUTS 5
+#define KEYS_SLOT 0x2818f02cu           /* the model list view's key routine: set once the list has shown */
+#define KEYS_STOCK 0x280cb7bdu
+#define KEYS_VIEW 0x2818f008u           /* that view: +0x43 the column the joystick is in */
+#define PKEYS_SLOT 0x28192150u          /* the preset list view's likewise */
+#define PKEYS_STOCK 0x280d1609u
+static int chosen(int side, int i);
+
+#define SEL_BLOCK ((u32 (*)(u32 *))0x2810afc9)
+
+#define MODEL_COUNT ((int (*)(int, int))0x2814e1b5)    /* models in a category's type */
+#define FAVORITE_COUNT (((int (*)(u32))FN_FAV_COUNT)(((u32 (*)(void))FN_FAV_OBJ)()))
+#else
 #define HOME_KEYS_SLOT 0x2818c248u      /* the home view's key routine */
 #define HOME_KEYS_STOCK 0x280d5215u
 #define SPLITS 3                        /* the model list's columns for the pickers of a split, an input and an output */
@@ -440,7 +542,8 @@ static int chosen(int side, int i);
 #define SEL_BLOCK ((u32 (*)(u32 *))0x281043e9)
 
 #define MODEL_COUNT ((int (*)(int, int))0x2814781d)    /* models in a category's type */
-#define FAVORITE_COUNT (((int (*)(u32))0x280b20f1)(((u32 (*)(void))0x280b2dd9)()))
+#define FAVORITE_COUNT (((int (*)(u32))FN_FAV_COUNT)(((u32 (*)(void))FN_FAV_OBJ)()))
+#endif
 
 FAR static void send(u32 old, u32 event, u32 view, int key, int times)
 {
@@ -485,12 +588,12 @@ FAR __attribute__((used)) static void lp_keys(u32 event, u32 view)
     int key = R8(event + 1), col = R8(view + 0x43);
     if (slid) {
         slid = 0;
-        ((void (*)(int, int))0x2808a061)(1, 0);
+        ((void (*)(int, int))FN_REDRAW)(1, 0);
         return;
     }
     if ((key == 6 || key == 7) && R32(event + 4) == 2 && col >= SPLITS && col <= OUTPUTS) {
         send(old, event, view, key, 1);         /* the panel's page keys: a paint can run between its widgets' change */
-        ((void (*)(int, int))0x2808a061)(1, 0); /* and the page's, leaving the old row's layout: ask for one after */
+        ((void (*)(int, int))FN_REDRAW)(1, 0); /* and the page's, leaving the old row's layout: ask for one after */
         return;
     }
 #ifdef NAM_RAIL
@@ -609,10 +712,26 @@ FAR __attribute__((used)) static void window_top(u32 view)
 /* in front of that stock routine: window_top, then its first two instructions and on into it */
 __attribute__((naked, used)) void lp_window(void)
 {
+#ifdef LT_LOOK
+    __asm__("push {r0, lr}\n bl window_top\n pop.w {r0, lr}\n push.w {r4, r5, r6, r7, r8, sb, sl, lr}\n"
+            " add.w r6, r0, #0x12e0\n ldr.w pc, 1f\n .p2align 2\n 1: .word 0x280d12fd\n");
+#else
     __asm__("push {r0, lr}\n bl window_top\n pop.w {r0, lr}\n push.w {r4, r5, r6, r7, r8, sb, sl, lr}\n"
             " add.w r6, r0, #0x12e0\n ldr.w pc, 1f\n .p2align 2\n 1: .word 0x280d0c81\n");
+#endif
 }
 
+#ifdef LT_LOOK
+#define MODELS_NODE R32(0x28190434u)    /* the model list's layer node */
+#define PRESETS_NODE R32(0x281934a4u)   /* the preset list's layer node: +0 bit 0 shown */
+#define KB_ID 0xd0
+#define KB_LSB 5
+#define KB_ON (setting(KB_LSB) != 0)
+#define EDIT_NODE R32(0x28191fb8u)      /* the name editor's layer node (Rename and Save): +0 bit 0 shown */
+#define EDIT_VIEW 0x28191724u           /* its view: +1 the cursor, +0x3c the name's longest, +0x48 the name, */
+#define EDIT_KEYS_SLOT (EDIT_VIEW + 0x28)       /* and its key routine, set as it opens */
+#define EDIT_KEYS_STOCK 0x280cfdfdu
+#else
 #define MODELS_NODE 0x28175358u         /* the model list's layer node */
 #define PRESETS_NODE 0x28175370u        /* the preset list's layer node: +0 bit 0 shown */
 #define KB_ID 0xd0                      /* the vid of "Name Entry / Keyboard" (look_a.name_entry), default 1: 1 the keyboard,
@@ -623,6 +742,7 @@ __attribute__((naked, used)) void lp_window(void)
 #define EDIT_VIEW 0x2818a380u           /* its view: +1 the cursor, +0x3c the name's longest, +0x48 the name, */
 #define EDIT_KEYS_SLOT (EDIT_VIEW + 0x28)       /* and its key routine, set as it opens */
 #define EDIT_KEYS_STOCK 0x280cf791u
+#endif
 
 #ifdef NAM_RAIL
 #define TURN_SLOT 0x28188ec0u           /* the model list view's routine for the joystick's turn (event 7, the steps) */
@@ -674,8 +794,13 @@ __attribute__((used)) static u32 recolour(u32 w, u32 h, u32 colour)
     return colour;
 }
 
+#ifdef LT_LOOK
+#define SET_ROWS 0x28192a94u            /* the eight setlist name widgets, 0x30 apart: +0x18 style, 1 bold */
+#define PRESET_ROWS 0x2819315cu         /* the eight preset name widgets, likewise */
+#else
 #define SET_ROWS 0x2818b6f0u            /* the eight setlist name widgets, 0x30 apart: +0x18 style, 1 bold */
 #define PRESET_ROWS 0x2818bdb8u         /* the eight preset name widgets, likewise */
+#endif
 #define BOLD 1
 #define C888(c) ((u32)(((c) >> 10 & 31) << 19 | ((c) >> 5 & 31) << 11 | ((c) & 31) << 3))
 #define CARD C5(2, 3, 4)                /* HX Edit Unbound's cards */
@@ -688,6 +813,15 @@ __attribute__((used)) static u32 recolour(u32 w, u32 h, u32 colour)
 #define MUTED C5(12, 12, 14)
 
 #define PL_BAR 40                       /* the header's rows */
+#ifdef LT_LOOK
+#define SET_NUMBERS 0x28192450u         /* the setlists' numbers, 0x30 apart like their names */
+#define PRESET_NUMBERS 0x28192dc4u
+#define PL_ICONS 0x28192198u            /* the eight folder pictures, 0x24 apart */
+#define PL_ARROW 0x28192740u            /* the selected setlist's arrow, then the scroll arrows up and down */
+#define PL_UP 0x28192788u
+#define PL_DOWN 0x281927acu
+#define PL_LINE 0x28193484u             /* the upright line between setlists and presets, a rect widget */
+#else
 #define SET_NUMBERS 0x2818b0acu         /* the setlists' numbers, 0x30 apart like their names */
 #define PRESET_NUMBERS 0x2818ba20u
 #define PL_ICONS 0x2818adf4u            /* the eight folder pictures, 0x24 apart */
@@ -695,6 +829,7 @@ __attribute__((used)) static u32 recolour(u32 w, u32 h, u32 colour)
 #define PL_UP 0x2818b3e4u
 #define PL_DOWN 0x2818b408u
 #define PL_LINE 0x2818c0e0u             /* the upright line between setlists and presets, a rect widget */
+#endif
 
 /* row i of side 0 (setlists) or 1 (presets, four rows of two, read across): its card's box */
 static void box_of(int side, int i, int *x, int *y, int *w, int *h)
@@ -708,7 +843,7 @@ static void box_of(int side, int i, int *x, int *y, int *w, int *h)
 /* the list's widgets into the rail and the cards (the stock places them as it builds the view) */
 FAR static void place_presets(void)
 {
-    ((void (*)(void))0x2808ee39)();
+    ((void (*)(void))FN_WLOCK)();
     for (int i = 0; i < 8; i++) {
         int x, y, w, h;
         box_of(0, i, &x, &y, &w, &h);
@@ -721,8 +856,8 @@ FAR static void place_presets(void)
     set(PL_UP, IMAGE, 506, 41);
     set(PL_DOWN, IMAGE, 506, 330);
     set(PL_LINE, RECT, 232, PL_BAR);
-    ((void (*)(u32, int, int))0x2808eb25)(PL_LINE, 1, 350 - PL_BAR);
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(u32, int, int))FN_SIZE)(PL_LINE, 1, 350 - PL_BAR);
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 static int chosen(int side, int i) { return R8((side ? PRESET_ROWS : SET_ROWS) + 0x30 * i + 0x18) == BOLD; }
@@ -751,8 +886,13 @@ FAR static u16 ground(int side, int i)
 static u16 ground(int side, int i) { return side ? chosen(1, i) ? CHOSEN : CARD : chosen(0, i) ? RAIL : 0; }
 #endif
 
+#ifdef LT_LOOK
+#define LABELS 0x2818ec60u              /* its six category names, 0x30 apart: +0x1c colour, white for the chosen */
+#define PICTURES 0x2818ea98u            /* their pictures, 0x24 apart: +0xc centre x, +0x10 centre y, +0x14 w, +0x18 h */
+#else
 #define LABELS 0x28188b10u              /* its six category names, 0x30 apart: +0x1c colour, white for the chosen */
 #define PICTURES 0x28188948u            /* their pictures, 0x24 apart: +0xc centre x, +0x10 centre y, +0x14 w, +0x18 h */
+#endif
 #define TOPBAR C5(2, 2, 3)
 #define BAR_ROWS 55
 
@@ -774,9 +914,15 @@ FAR static u16 tab_ground(int i)
     return CHOSEN;
 }
 
+#ifdef LT_LOOK
+#define CATEGORIES 0x2818f91cu          /* its text widgets, eight rows 0x30 apart: +0x18 style (1 chosen), +0x1c colour, */
+#define TYPES 0x2818fd64u               /* +0x2a shown, +0x2c surface */
+#define MODELS 0x28190144u
+#else
 #define CATEGORIES 0x281897ccu          /* its text widgets, eight rows 0x30 apart: +0x18 style (1 chosen), +0x1c colour, */
 #define TYPES 0x28189c14u               /* +0x2a shown, +0x2c surface */
 #define MODELS 0x28189ff4u
+#endif
 
 #define TINTS 8
 static u16 tint[TINTS] __attribute__((section(".data"))) = { 0 };   /* each category's dim and full colour, as last read */
@@ -925,8 +1071,13 @@ __attribute__((used)) static void fill(u32 *regs)
 
 __attribute__((naked, used)) void hook_fill(void)
 {
+#ifdef LT_LOOK
+    __asm__("push {r0, r1, r2, r3, r4, lr}\n mov r0, sp\n bl fill\n pop.w {r0, r1, r2, r3, r4, lr}\n sub sp, #8\n"
+            " push.w {r4, r5, r6, r7, r8, sb, sl, lr}\n sub sp, #8\n ldr.w pc, 1f\n .p2align 2\n 1: .word 0x2808d001\n");
+#else
     __asm__("push {r0, r1, r2, r3, r4, lr}\n mov r0, sp\n bl fill\n pop.w {r0, r1, r2, r3, r4, lr}\n sub sp, #8\n"
             " push.w {r4, r5, r6, r7, r8, sb, sl, lr}\n sub sp, #8\n ldr.w pc, 1f\n .p2align 2\n 1: .word 0x2808cfe1\n");
+#endif
 }
 
 static int ours(u16 c, int border)
@@ -1136,7 +1287,11 @@ FAR static void settings_cards(u16 *fb)
 #define FONT 0x29f80000u                /* the header module's font ("LAF5"): +16 + k atlas k's capital centre row, +24 + 4k
                                          * its place; an atlas: 4 bytes, then per character from ' ' 8: advance, width,
                                          * first row, rows, u32 place of its pixels (4 bits each, 8 a word) */
+#ifdef LT_LOOK
+#define MARKER 0x281bfcd4u              /* the knob panel's page marker, a rect widget: +4 x, +0xc width (800 / pages) */
+#else
 #define MARKER 0x281b8930u              /* the knob panel's page marker, a rect widget: +4 x, +0xc width (800 / pages) */
+#endif
 
 NEAR static void plain(u16 *p, int w, int h, u16 c);
 
@@ -1170,7 +1325,7 @@ FAR static void page_letters(u16 *fb, int right, int mid, u32 marker, int erase)
     }
 }
 
-/* the settings' page number as each frame last had it (x << 16 | w, 0 none), and the frames that may still show one */
+</* the settings' page number as each frame last had it (x << 16 | w, 0 none), and the frames that may still show one */
 static u32 page_drawn[2] __attribute__((section(".far.data"))) = { 0 };
 static u32 page_left __attribute__((section(".far.data"))) = 0;
 
@@ -1203,12 +1358,20 @@ FAR static void page_number(u16 *fb, int left, int right, int mid, int half, int
         page_letters(fb, right, mid, (u32)x << 16 | (u32)w, 0);
 }
 
+#ifdef LT_LOOK
+#define COMMAND_NODE R32(0x281867c0u)   /* the Command Center's, Global EQ's and Rename's layer nodes: +0 bit 0 shown */
+#define GEQ_NODE R32(0x2818e948u)
+#define RENAME_NODE R32(0x28191fb8u)
+#define COMMAND_ICONS 0x2819e750u       /* its 24 pictures, 0x24 apart, 347..356: the chosen one's is the even one */
+static const u32 TITLES[5] = { 0x2819e720, 0x2818e91c, 0x28191780, HOME_VIEW + 0x1720, HOME_VIEW + 0x1750 };
+#else
 #define COMMAND_NODE 0x28175388u        /* the Command Center's, Global EQ's and Rename's layer nodes: +0 bit 0 shown */
 #define GEQ_NODE 0x281753a0u
 #define RENAME_NODE 0x28175328u
 #define COMMAND_ICONS 0x281973acu       /* its 24 pictures, 0x24 apart, 347..356: the chosen one's is the even one */
 /* the titles of those screens, then Bypass Assign's and Controller Assign's (home view texts) */
 static const u32 TITLES[5] = { 0x2819737c, 0x28188778, 0x2818a3dc, HOME_VIEW + 0x1720, HOME_VIEW + 0x1750 };
+#endif
 
 /* each title where Global Settings' is, and as small: only while it is as the stock builds it (big, in the corner) */
 FAR static void place_titles(void)
@@ -1216,9 +1379,9 @@ FAR static void place_titles(void)
     for (int i = 0; i < 5; i++) {
         u32 w = TITLES[i];
         if (R32(w + 8) == 4 && R32(w + 0xc) == 4 && R32(w + 0x14) == 50 && R32(w + 0x18) == 4) {
-            ((void (*)(void))0x2808ee39)();
+            ((void (*)(void))FN_WLOCK)();
             set_font(w, 30, 1, 44, 12);
-            ((void (*)(void))0x2808ee45)();
+            ((void (*)(void))FN_WUNLOCK)();
         }
     }
 }
@@ -1239,9 +1402,15 @@ FAR static void command_cards(u16 *fb)
     }
 }
 
+#ifdef LT_LOOK
+#define TUNER_NODE R32(0x28196b44u)
+#define TUNER_RECTS 0x29726550u         /* its bars: 20 rect widgets 0x1c apart: +0 colour, +4 x, +8 bottom y, +0xc w,
+                                         * +0x10 h, +0x14 anchor (6 left, 7 centred) */
+#else
 #define TUNER_NODE 0x28175340u
 #define TUNER_RECTS 0x2971d7e4u         /* its bars: 20 rect widgets 0x1c apart: +0 colour, +4 x, +8 bottom y, +0xc w,
                                          * +0x10 h, +0x14 anchor (6 left, 7 centred) */
+#endif
 
 /* a bar the stock has just painted (its top left pixel has its own colour): corners rounded, a grey one bluish */
 NEAR static void pill(u16 *fb, int x, int y, int w, int h, u16 was, u16 to)
@@ -1281,8 +1450,13 @@ FAR static void tuner(u16 *fb)
 /* Global EQ's curve, in the place of the stock's rack picture. The twelve values are global settings 0xbe..0xc9, 44
  * bytes each, a float at +8: low, mid and high frequency, Q and gain, the cuts and the level; 0xcb: on. The curve is an
  * estimate, in integers (no float routines here): octaves in 1/256 from the floats' own bits, gains in 1/256 dB */
+#ifdef LT_LOOK
+#define GEQ_VALUES 0x284ef720u
+#define GEQ_RACK 0x2818e8f8u            /* the rack picture's widget: drawn as hidden */
+#else
 #define GEQ_VALUES 0x284e6998u
 #define GEQ_RACK 0x28188754u            /* the rack picture's widget: drawn as hidden */
+#endif
 #define GEQ_STATE 0x29fa0000u           /* SDRAM the watch left alone: what each frame's columns show, a word each */
 #define PLOT_X 18
 #define PLOT_N 764
@@ -1490,8 +1664,13 @@ FAR static u32 stored_picture(u32 id, int *side)
     return ICONS + 5120 + p * *(volatile u16 *)(ICONS + 14) * 512;
 }
 
+#ifdef LT_LOOK
+#define MODEL_TABLE 0x2813abb8u         /* the stock's models: a list per category and type (19 x 4) of 48-byte entries, */
+#define MODEL_COUNTS 0x2813ace8u        /* +0xc u16 preset id, +0xe the name; and the lists' lengths */
+#else
 #define MODEL_TABLE 0x28134220u         /* the stock's models: a list per category and type (19 x 4) of 48-byte entries, */
 #define MODEL_COUNTS 0x28134350u        /* +0xc u16 preset id, +0xe the name; and the lists' lengths */
+#endif
 #define NAME_X 524                      /* the model names, moved from 483 to make room for the pictures */
 #define NAME_STOCK 483
 
@@ -1738,6 +1917,15 @@ FAR static void model_pictures(u16 *fb)
 }
 
 /* the stock's names of a category's types, 26 bytes each, and how many it has: read for while it takes them away */
+#ifdef LT_LOOK
+#define TYPE_NAMES 0x2813ae64u
+#define TYPE_COUNTS 0x2813ae18u
+#define CATEGORY_COUNT 19
+#define FAVORITES 1                     /* the Favorites' category: its models are the favorites' own */
+
+#define FITS 0x28                       /* in a model's entry: the stock's own answer, 0 when the DSP has no room */
+#define TYPE_BITS 0x284ef3e8u           /* 19 words a DSP, a bit for each of a category's types with room for one */
+#else
 #define TYPE_NAMES 0x281344ccu
 #define TYPE_COUNTS 0x28134480u
 #define CATEGORY_COUNT 19
@@ -1745,6 +1933,7 @@ FAR static void model_pictures(u16 *fb)
 
 #define FITS 0x28                       /* in a model's entry: the stock's own answer, 0 when the DSP has no room */
 #define TYPE_BITS 0x284e6660u           /* 19 words a DSP, a bit for each of a category's types with room for one */
+#endif
 
 FAR static int type_fits(int cat, int type)
 {
@@ -1772,7 +1961,7 @@ FAR static u32 favorite_entry(int row)
         out[k] = 0;
     if (row < 0 || row >= FAVORITE_COUNT)
         return 0;
-    ((void (*)(u32, int, volatile u32 *))0x280b21d1)(((u32 (*)(void))0x280b2dd9)(), row, out);
+    ((void (*)(u32, int, volatile u32 *))FN_FAV_GET)(((u32 (*)(void))FN_FAV_OBJ)(), row, out);
     u32 cat = ((volatile u8 *)out)[12], type = ((volatile u8 *)out)[13], at = out[4];
     if (cat >= CATEGORY_COUNT || type >= 4 || at >= R32(MODEL_COUNTS + 4 * (4 * cat + type)))
         return 0;
@@ -1843,7 +2032,7 @@ FAR static int row_fits(int row)
     if (cat == 0)
         return 1;                       /* None: the stock draws it bright either way */
     if (cat == FAVORITES)
-        return ((u32 (*)(u32))0x280b2115)(((u32 (*)(void))0x280b2dd9)()) != 0;
+        return ((u32 (*)(u32))0x280b2115)(((u32 (*)(void))FN_FAV_OBJ)()) != 0;
     u32 bits = room_bits(cat);
     return cat != AMP_CAT ? bits != 0 : row == NAM_ROW ? (int)(bits >> NAM_TYPE & 1) : (bits & 3) != 0;
 }
@@ -1877,7 +2066,7 @@ FAR static void nam_rail(void)
     top = top > RAIL_ROWS - 8 ? RAIL_ROWS - 8 : top < 0 ? 0 : top;
     nam_top = (u32)top;
     u32 names = KEYS_VIEW + 0xbd4, pictures = KEYS_VIEW + 0x50c;
-    ((void (*)(void))0x2808ee39)();
+    ((void (*)(void))FN_WLOCK)();
     for (int k = 0; k < 8; k++) {
         int row = top + k, c = rail_cat(row), fits = row_fits(row), chosen = row == now;
         u32 info = CAT_INFO + 0x2c * c, text = row == NAM_ROW ? (u32)nam_label : info, w = CATEGORIES + 0x30 * k;
@@ -1895,7 +2084,7 @@ FAR static void nam_rail(void)
         if (chosen)
             ((void (*)(u32, int))0x2808e3f5)(names, k);
     }
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 /* a joystick press as the stock's key routine gets one */
@@ -2162,7 +2351,7 @@ FAR static void nam_place(u32 view, int dsp, int moved)
     if (!moved && !nam_win_e)
         return;
     ((void (*)(u32))0x280c9acd)(view);
-    ((void (*)(int, int))0x2808a061)(1, 0);
+    ((void (*)(int, int))FN_REDRAW)(1, 0);
 }
 
 /* before each of the list's paints: the folder's words the whole list's off NAM's models (any way the joystick left
@@ -2238,7 +2427,7 @@ FAR static void nam_into(u32 view, int t, int from_rail)
         R32(at) = to;
         R8(view + 0x49) = (u8)nam_page((int)to & ~3, (int)to);
         ((void (*)(u32))0x280c9acd)(view);
-        ((void (*)(int, int))0x2808a061)(1, 0);
+        ((void (*)(int, int))FN_REDRAW)(1, 0);
     }
 }
 
@@ -2300,7 +2489,7 @@ FAR static int nam_keys(u32 view, int key, int col, int cat, int type, int turn)
         }
         if ((u32)t != nam_tab) {        /* the bar's highlight moved: no stock key asks for that paint, so ask here */
             nam_tab = (u32)t;
-            ((void (*)(int, int))0x2808a061)(1, 0);
+            ((void (*)(int, int))FN_REDRAW)(1, 0);
         }
         return 1;
     }
@@ -2397,7 +2586,7 @@ FAR static void model_grid(u16 *fb, int n)
                 picture = side == 36 ? picture : 0;
                 ground = CARD;
                 if (cat == FAVORITES)                       /* by the name it was saved under */
-                    s = ((u32 (*)(void))0x280b2dd9)() + 0x150 * i + 1;
+                    s = ((u32 (*)(void))FN_FAV_OBJ)() + 0x150 * i + 1;
                 hash = s;
                 can = R8(m + FITS) != 0;
             }
@@ -2555,15 +2744,21 @@ FAR static void grid_bar(u16 *fb, int n)
 
 static void place_models(void);
 
+#ifdef LT_LOOK
+#define CATEGORY_ICONS 0x2818f2b4u      /* eight pictures, 0x24 apart: +0xc x, +0x10 y */
+#define MODEL_ARROWS 0x2818f0ecu        /* the columns' scroll arrows and the chosen ones' marks, six pictures */
+#define TYPE_ICONS 0x2818f53cu
+#else
 #define CATEGORY_ICONS 0x28189164u      /* eight pictures, 0x24 apart: +0xc x, +0x10 y */
 #define MODEL_ARROWS 0x28188f9cu        /* the columns' scroll arrows and the chosen ones' marks, six pictures */
 #define TYPE_ICONS 0x281893ecu
+#endif
 
 /* the model list's widgets where the shown layout has them: each is set when it is elsewhere. Before each of the list's
  * paints, and with the frames shown: the stock draws some names before the first paint */
 FAR static void place_models(void)
 {
-    ((void (*)(void))0x2808ee39)();
+    ((void (*)(void))FN_WLOCK)();
     for (int i = 0; i < 8; i++) {
         int low = 25 + 39 * i, grid = GRID != 0;
         for (int k = 0; k < 4; k++) {
@@ -2581,11 +2776,11 @@ FAR static void place_models(void)
                 set(w, kind, (u32)x, y);
                 u32 sf = R32(w + SURFACE_AT[kind]);
                 if (w < sf && sf <= w + 0x400)
-                    ((void (*)(u32))0x2808ee29)(sf);    /* drawn again: the layout may have changed since it last was */
+                    ((void (*)(u32))FN_DIRTY)(sf);    /* drawn again: the layout may have changed since it last was */
             }
         }
     }
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 FAR static void wipes_nothing(u32 w);
@@ -2627,19 +2822,25 @@ FAR static void label(u16 *fb, u32 s, int len, int cx, int y, int wide, u16 colo
 FAR static void paint_rail(u32 canvas)
 {
     u32 pictures = KEYS_VIEW + 0x50c, names = KEYS_VIEW + 0xbd4;
-    ((void (*)(void))0x2808ee39)();
-    ((void (*)(u32, u32, u32))0x2808e7bd)(canvas, canvas, pictures);        /* cleared, */
-    ((void (*)(u32, u32, u32))0x2808e22d)(canvas, canvas, names);
-    ((void (*)(u32, u32, u32))0x2808e811)(canvas, canvas, pictures);        /* then drawn */
-    ((void (*)(u32, u32, u32))0x2808e27d)(canvas, canvas, names);
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WLOCK)();
+    ((void (*)(u32, u32, u32))FN_IMG_CLEAR)(canvas, canvas, pictures);        /* cleared, */
+    ((void (*)(u32, u32, u32))FN_TEXT_CLEAR)(canvas, canvas, names);
+    ((void (*)(u32, u32, u32))FN_IMG_DRAW)(canvas, canvas, pictures);        /* then drawn */
+    ((void (*)(u32, u32, u32))FN_TEXT_DRAW)(canvas, canvas, names);
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 /* ---- the input, output, split and merge settings as channel strips ------------------------------------------- */
 
+#ifdef LT_LOOK
+#define INPUT_NAMES 0x28082efcu         /* the stock's names of the inputs and outputs, 0x40 apart, by the picker's */
+#define OUTPUT_NAMES 0x2808333cu        /* index (view +0x4f; 0 "None", where a path offers it) */
+#define NAMES 0x281bff00u               /* the knobs' name widgets, 0x30 apart like their values' */
+#else
 #define INPUT_NAMES 0x28082e00u         /* the stock's names of the inputs and outputs, 0x40 apart, by the picker's */
 #define OUTPUT_NAMES 0x28083240u        /* index (view +0x4f; 0 "None", where a path offers it) */
 #define NAMES 0x281b8b5cu               /* the knobs' name widgets, 0x30 apart like their values' */
+#endif
 #define STRIP_Y 60
 #define STRIP_H 416
 #define MERGED 6                        /* strips() for the merge, which has no column */
@@ -2660,7 +2861,11 @@ static u32 row_sub __attribute__((section(".data"))) = 0;      /* page 0's secon
 static u32 row_extra __attribute__((section(".data"))) = 0;    /* page 0 has that row */
 static u32 row_key[2] __attribute__((section(".data"))) = { 0 };    /* what joystick up / down stand for, held */
 
+#ifdef LT_LOOK
+#define PAGE_BYTE 0x2818b406u           /* the knob panel's page, from 0 */
+#else
 #define PAGE_BYTE 0x281852b6u           /* the knob panel's page, from 0 */
+#endif
 #define PAGE_LEFT 6                     /* its keys */
 #define PAGE_RIGHT 7
 #define NO_KNOB 63                      /* a knob no routine acts on */
@@ -2673,22 +2878,22 @@ FAR static int pages_now(void)
     return w >= 89 && w <= 400 ? (800 + w / 2) / w : 1;
 }
 
-#define REPAINT ((void (*)(int, int))0x2808a061)    /* the stock's keys ask for a paint with (1, 0) */
+#define REPAINT ((void (*)(int, int))FN_REDRAW)    /* the stock's keys ask for a paint with (1, 0) */
 
 /* the knob panel's widgets marked to be drawn again: the stock draws them only when they change */
 FAR static void panel_again(void)
 {
-    static const u32 sets[][4] = { { 0x281b899cu, 4, 0x24, IMAGE }, { 0x281b8accu, 3, 0x30, TEXT },
+    static const u32 sets[][4] = { { TITLE_PICTURES, 4, 0x24, IMAGE }, { TITLE_TEXTS, 3, 0x30, TEXT },
                                    { NAMES, 6, 0x30, TEXT }, { VALUES, 6, 0x30, TEXT }, { TOP_RECTS, 2, 0x1c, RECT },
                                    { SLIDERS, 6, 0x5c, SLIDER } };
-    ((void (*)(void))0x2808ee39)();
+    ((void (*)(void))FN_WLOCK)();
     for (int k = 0; k < 6; k++)
         for (u32 i = 0; i < sets[k][1]; i++) {
             u32 w = sets[k][0] + sets[k][2] * i, surface = R32(w + SURFACE_AT[sets[k][3]]);
             if (w < surface && surface <= w + 0x400)
-                ((void (*)(u32))0x2808ee29)(surface);
+                ((void (*)(u32))FN_DIRTY)(surface);
         }
-    ((void (*)(void))0x2808ee45)();
+    ((void (*)(void))FN_WUNLOCK)();
 }
 
 /* the screen drawn whole from the next paint; down: from black, the strips having covered what the stock does not
@@ -3441,9 +3646,15 @@ FAR __attribute__((used)) static u32 lp_pl(u32 event, u32 shown, u32 view)
     return result;
 }
 
+#ifdef LT_LOOK
+#define METER_SCALE 0x281c08bcu         /* the level meter's scale, a picture beside the knobs' title */
+#define BUTTONS 0x281c01ccu             /* the six button picture widgets, 0x24 apart: +0xc x, +0x10 y, +0x14 w,
+                                         * +0x18 h, +0x1c anchor, +0x1d shown, +0x20 surface (+0x24 to be drawn) */
+#else
 #define METER_SCALE 0x281b9518u         /* the level meter's scale, a picture beside the knobs' title */
 #define BUTTONS 0x281b8e28u             /* the six button picture widgets, 0x24 apart: +0xc x, +0x10 y, +0x14 w,
                                          * +0x18 h, +0x1c anchor, +0x1d shown, +0x20 surface (+0x24 to be drawn) */
+#endif
 #define GREY(l) ((u16)((l) << 10 | (l) << 5 | ((l) < 30 ? (l) + 2 : 31)))  /* no pure grey but white, none of the dial's */
 #define BORDER ((u16)(6 << 10 | 6 << 5 | 8))
 
@@ -3499,8 +3710,13 @@ static void card(u16 *fb, int x, int y)
 
 __attribute__((naked, used)) static void stock_picture(u32 canvas, u32 clip, u32 w)
 {
+#ifdef LT_LOOK
+    __asm__("push {r4, r5, r6, lr}\n mov r4, r2\n sub sp, #0x18\n mov r5, r0\n ldr.w pc, 1f\n .p2align 2\n"
+            " 1: .word 0x2808e659\n");
+#else
     __asm__("push {r4, r5, r6, lr}\n mov r4, r2\n sub sp, #0x18\n mov r5, r0\n ldr.w pc, 1f\n .p2align 2\n"
             " 1: .word 0x2808e575\n");
+#endif
 }
 
 #define SOFT C5(9, 9, 11)               /* the signal paths' colour (recolour's 0x4a4e59) */
@@ -3762,8 +3978,13 @@ static void gone(u16 *fb, int n, int i, u32 here)
             dial(fb, DIAL_X(i), DIAL_Y, (int)(seen[m][i][0] >> 16), (u16)seen[m][i][0], 0, DIAL_ROWS - 1, 1);
 }
 
+#ifdef LT_LOOK
+#define PRESET_OBJ ((u32 (*)(void))0x2811b525)
+#define BLOCK_DESC ((int (*)(u32, u32, void *))0x2814f665)
+#else
 #define PRESET_OBJ ((u32 (*)(void))0x28114a1d)
 #define BLOCK_DESC ((int (*)(u32, u32, void *))0x28148ccd)
+#endif
 #define THUMB_X 8
 #define THUMB_Y 303
 
@@ -3811,9 +4032,9 @@ static void unthumb(u16 *fb, int n)
                 at[j * 800 + i] = 0;
     thumbed[n] = 0;
     if (R32(HOME_VIEW) == 1) {
-        ((void (*)(void))0x2808ee39)();
-        ((void (*)(u32))0x2808ee29)(R32(TITLE_PICTURES + 0x20));
-        ((void (*)(void))0x2808ee45)();
+        ((void (*)(void))FN_WLOCK)();
+        ((void (*)(u32))FN_DIRTY)(R32(TITLE_PICTURES + 0x20));
+        ((void (*)(void))FN_WUNLOCK)();
     }
 }
 
@@ -3937,8 +4158,13 @@ static void timed(u32 began)
 /* ---- the keyboard on the Rename and Save screens ----------------------------------------------------------------- */
 
 #define SLOW_CONST __attribute__((section(".far.rodata")))
+#ifdef LT_LOOK
+#define EDIT_CHAR ((void (*)(int, u32))0x280cfb95)      /* the character under the cursor moved on by r0, shown */
+#define EDIT_DELETE ((void (*)(u32))0x280cfcd5)         /* the character under the cursor taken out */
+#else
 #define EDIT_CHAR ((void (*)(int, u32))0x280cf529)      /* the character under the cursor moved on by r0, shown */
 #define EDIT_DELETE ((void (*)(u32))0x280cf669)         /* the character under the cursor taken out */
+#endif
 
 #define KB_SHIFT 1                      /* the keys that are no character */
 #define KB_CAPS 2

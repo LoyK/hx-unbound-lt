@@ -33,8 +33,8 @@ device-tested is said explicitly where it happened.)
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
 | NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
-| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings fix built** — `0ce6f35a…` fixes `REPAINT_DONE`/`REPAINT_NONE`/`ERASE_LABEL`/`PAINT_LABEL` in `LT_PRELUDE` (Unicorn PASS; device retest pending) |
-| Focus View, eMMC art, Boot Splash | **Built statically (2026-12-21), device test pending** — `30c9bd9a…` (`NAM_FOCUS_VIEW`, `NAM_EMMC_ART` / `focus_emmc_lt.bin` at `0x1008ba18`, `NAM_SPLASH` image `370`, plus fixed Settings); Look A / `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
+| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings `SET_STEP` fix built (2026-12-22)** — `SET_STEP` fixed (`0x28128ff1` → `0x28129591`) in `LT_PRELUDE` (Unicorn PASS; included in `ART_V2` `1af53a87…` and `ART_LOOKA_V2` `e7750c96…`; device retest pending) |
+| Focus View, eMMC art, Boot Splash | **Base `30c9bd9a…` device-tested OK (2026-12-22); `ART_V2` built** — `1af53a87…` adds `SET_STEP` fix + LT splash `splash/unbound_boot_lt.png` (**"HELIX LT / UNBOUND"** on image `370`); Look A built in `ART_LOOKA_V2` (`e7750c96…`); `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
@@ -120,9 +120,17 @@ and `REPAINT_NONE` was mid-instruction (`0x280c39b5` instead of `0x280c3991`);
 also fixed `ERASE_LABEL` (`0x2808de71`) and `PAINT_LABEL` (`0x2808dea5`).
 Rebuilt `m4/settings_lt.bin` (Unicorn `fs_repaint`/`fs_paint7` PASS) and
 `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_FIX.hxf` (MD5
-**`0ce6f35a3a0e15dc7b7365786c1e024a`**). Remaining: device retest (toggle
-Blocks/Paths, reboot persistence, `0x4f` `"set"`) plus an LT-specific
-`settings_list.json` for the editor if needed.
+**`0ce6f35a3a0e15dc7b7365786c1e024a`**).
+**Follow-up (2026-12-22) after `30c9bd9a…` device test:** values still could not
+be changed (open padlock remains the intentional Unbound tab icon). Fixed
+`SET_STEP` in `LT_PRELUDE` from `0x28128ff1` (4-stack-arg wrapper for `r4 >= 0x100`)
+to **`0x28129591`** (real 3-stack-arg `SET_STEP` called at `0x281576bc`).
+Note `0x28129590` keeps the stock `flag=1` detent accumulator (`|delta| >= 4`);
+knob press resets to default. Rebuilt into `ART_V2` (**`1af53a87…`**, with
+`unbound_boot_lt.png` **"HELIX LT / UNBOUND"** splash) and `ART_LOOKA_V2`
+(**`e7750c96…`**). Remaining: device retest (firm turn / press, Blocks/Paths,
+reboot persistence, `0x4f` `"set"`, or live `RECORDS[58]` check via mirror if
+needed) plus an LT-specific `settings_list.json` for the editor if needed.
 
 ## Phase 6: DSP meter display — DONE on device (2026-12-21)
 Implemented in `dsp_meter.py` / `m4/floor_dsp_meter.s` (`m4/floor_dsp_meter_lt.bin`,
@@ -133,13 +141,23 @@ now allows `NAM_DSP_METER=1`. Combined image:
 the LT Home View. Remaining optional: calibrate real LT NAM DSP cost vs
 declared `3600`.
 
-## Phase 7: Look A screens — audited (2026-12-21), not started
-Depends on Phase 6 (device-validated) and Focus View (`focus_emmc.py` LT sites).
-Audit: 236 firmware address lines across `look_header.c` / `io_meter.c` /
-`look_boot.c` / `look_reset.s` / `m0_idle.s` + 124 unique literals in
-`look_panel.c`; requires `LOOK_FONT` (`Roboto-Bold.ttf`, not in workspace),
-Segment 3 (`m0_idle.s`) LT check, and LT layout (no scribble strips, different
-switch/I/O layout). Largest remaining phase.
+## Phase 7: Look A screens — BUILT & Unicorn-verified (2026-12-22), device test pending
+Implemented via `#ifdef LT_LOOK` guards across `m4/look_header.c`,
+`m4/io_meter.c`, `m4/look_boot.c`, and `m4/look_panel.c` plus `NAM_LT=1`
+support in `look_header.py`, `io_meter.py`, `look_panel.py`, `look_layout.py`,
+`look_boot.py`, `stage_look.py`, and `auto/*_live.py`. Reuses committed
+`m4/look_font.bin` and `m4/look_panel_far.bin` (`prebuilt_tables()`) — no
+`Roboto-Bold.ttf` needed; `m4/m0_idle.s` (Seg 3) and `RESET_CALL` match LT
+byte-identically; runtime view nodes are dereferenced from their `NODE_PTR`
+globals instead of hardcoded heap addresses. All 4 Floor binaries remain
+byte-identical (`m4/look_a.json`); all 4 LT binaries compile cleanly with zero
+Floor address leaks. Full image (`ART_LOOKA_V2`, includes `SET_STEP` fix and
+`unbound_boot_lt.png`):
+`scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V2.hxf` (MD5
+**`e7750c9685d441387418ee678df354fb`**; supersedes `82015296…`), Unicorn M4
+verified (`look_reset`, `lb_delay`, `check()`, `switch_on()`). Remaining: device
+test (header, block tiles, I/O meters, knob dials, preset/model/settings screens,
+keyboard, Focus View crop, and Preferences switches).
 
 ## Phase 8: NAM Full (FN6c)
 Depends on Phase 3d (store + Lite pool working on device; the built-in table is

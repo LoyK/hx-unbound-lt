@@ -32,6 +32,31 @@ typedef unsigned int u32;
 #define R8(a) (*(volatile u8 *)(a))
 #define R32(a) (*(volatile u32 *)(a))
 
+#ifdef LT_LOOK
+#define HOME_VIEW 0x281935c0u
+#define W_NUMBER (HOME_VIEW + 0x16c0)   /* text widgets: +0 string, +0x2a shown, +0x2c surface */
+#define W_NAME (HOME_VIEW + 0x16f0)
+#define W_BYPASS (HOME_VIEW + 0x1720)
+#define W_CONTROL (HOME_VIEW + 0x1750)
+#define I_EDITED (HOME_VIEW + 0x1820)   /* image widgets: +0x1d visible, +0x20 surface */
+#define I_SNAPCAM (HOME_VIEW + 0x1870)
+#define I_SNAPNUM (HOME_VIEW + 0x18bc)
+#define SNAP_NOW 0x28196655u            /* the current snapshot, 0..7 (0x28194f80 + 0x16d5) */
+#define SNAP_NAMES 0x28195252u          /* 0x28194f80 + 0xc + 0x2c6 */
+#define SNAP_STRIDE 0x2d4u
+#define FB0 0x285accd8u
+#define DSP_MODEL 0x284ee4e0u
+#define NODES 0x5060u
+#define ID_PATHS 0xcd                   /* the vid of "DSP Meter / Paths" (settings.py): 0 Off */
+
+#define DSP_LOCK ((void (*)(int))0x28144fd5)
+#define DSP_UNLOCK ((void (*)(int))0x28144fed)
+#define GET_VALUE ((int (*)(int, u32 *))0x28157189)
+#define WLOCK ((void (*)(void))0x2808ef1d)
+#define WUNLOCK ((void (*)(void))0x2808ef29)
+#define DIRTY ((void (*)(u32))0x2808ef0d)
+#define TICK ((u32 (*)(void))0x2815d2c9)
+#else
 #define HOME_VIEW 0x2818c21cu
 #define W_NUMBER (HOME_VIEW + 0x16c0)   /* text widgets: +0 string, +0x2a shown, +0x2c surface */
 #define W_NAME (HOME_VIEW + 0x16f0)
@@ -55,6 +80,7 @@ typedef unsigned int u32;
 #define WUNLOCK ((void (*)(void))0x2808ee45)
 #define DIRTY ((void (*)(u32))0x2808ee29)
 #define TICK ((u32 (*)(void))0x28156c79)
+#endif
 
 #define OLD_PAINT R32(VA + 4)
 #define FONT R32(VA + 8)
@@ -67,9 +93,15 @@ typedef unsigned int u32;
 #define DM_CFG R32(VA + 76)
 #define TILE_TICKS R32(VA + 80)
 
+#ifdef LT_LOOK
+#define SEL_BLOCK ((u32 (*)(u32 *))0x2810afc9)
+#define PRESET_OBJ ((u32 (*)(void))0x2811b525)
+#define BLOCK_DESC ((int (*)(u32, u32, void *))0x2814f665)
+#else
 #define SEL_BLOCK ((u32 (*)(u32 *))0x281043e9)
 #define PRESET_OBJ ((u32 (*)(void))0x28114a1d)
 #define BLOCK_DESC ((int (*)(u32, u32, void *))0x28148ccd)
+#endif
 #define ICONS 0x29a00000u               /* the block picture store in RAM: "HXPI", +4 u16 size, +6 u16 preset ids, +16 the */
 #define ICONS_MAGIC 0x49505848u         /* bypassed frames' bitmap by image index, +144 u16 picture[preset id], */
 #define ICONS_OFF (ICONS + 16)          /* +1912 the NAM marker (a NAM preset id), +2304 u16 category colour by frame image */
@@ -470,9 +502,15 @@ __attribute__((used, noinline)) static void header(u16 *fb)
 
 #define IO_FIRST (HOME_VIEW + 0x9e4)    /* eight picture widgets, 0x4c apart: inputs 1A 1B 2A 2B, then outputs */
 #define IO_ARROW (HOME_VIEW + 0x1908)   /* path 2's hook arrows (rows A, B), 0x24 apart */
+#ifdef LT_LOOK
+#define IO_PICTURES ((const volatile u32 *)0x280d7fecu)     /* the stock's: 17 inputs and 13 outputs, 6 pictures each */
+#define IN_TYPE ((int (*)(u32, u32, u8 *))0x281403bd)       /* a block id's input type, 0..16 */
+#define OUT_TYPE ((int (*)(u32, u32, u8 *))0x28140549)      /* ... output type, 0..12 */
+#else
 #define IO_PICTURES ((const volatile u32 *)0x280d794cu)     /* the stock's: 17 inputs and 13 outputs, 6 pictures each */
 #define IN_TYPE ((int (*)(u32, u32, u8 *))0x28139a25)       /* a block id's input type, 0..16 */
 #define OUT_TYPE ((int (*)(u32, u32, u8 *))0x28139bb1)      /* ... output type, 0..12 */
+#endif
 #define FROM_1 30                       /* the entry after the 30 types */
 
 /* [k + 8 buffer]: the centre row of tile k in that buffer, 0 none */

@@ -27,6 +27,9 @@ CODE_LIMIT = 0x10091000 - 0x1008E540    # up to the reserve at the top of the sp
 FAR_VA = 0x29F90000             # the part in SDRAM: watched unchanged through use before it was taken (watch_range.py)
 FAR_LIMIT = 0x10000
 FAR_BIN = os.path.join(HERE, "m4", "look_panel_far.bin")
+BIN_LT = os.path.join(HERE, "m4", "look_panel_lt.bin")
+FAR_BIN_LT = os.path.join(HERE, "m4", "look_panel_far_lt.bin")
+LT = os.environ.get("NAM_LT") == "1"
 # the NAM_AMP_LIST builds' own pair (-DNAM_RAIL: NAM as a row of the grid's category rail, the amp list's names and
 # pictures through its veneers), compiled from the same source; the plain pair above stays as it is
 NAM_BIN = os.path.join(HERE, "m4", "look_panel_nam.bin")
@@ -54,10 +57,14 @@ FROM, LEN = 11, 25              # the pointer, from the centre
 # the face from its top to its bottom: HX Edit Unbound's domed knob, as a colour per row
 FACE_STOPS = ((0.0, (80, 84, 96)), (0.55, (42, 45, 53)), (1.0, (22, 23, 28)))
 # the setters a hook covers: address, the hook's offset in the module
-HOOKS = {"text": (0x2808E008, 0), "image": (0x2808E678, 4), "rect": (0x2808EAB4, 8), "size": (0x2808EB24, 12),
-         "slider": (0x2808DB28, 16),
-         "fill": (0x2808CFD8, 52), "picture": (0x2808E56C, 56),
-         "window": (0x280D0C78, 172)}
+HOOKS = ({"text": (0x2808E0E8, 0), "image": (0x2808E75C, 4), "rect": (0x2808EB98, 8), "size": (0x2808EC08, 12),
+          "slider": (0x2808DB48, 16),
+          "fill": (0x2808CFF8, 52), "picture": (0x2808E650, 56),
+          "window": (0x280D12F4, 172)} if LT else
+         {"text": (0x2808E008, 0), "image": (0x2808E678, 4), "rect": (0x2808EAB4, 8), "size": (0x2808EB24, 12),
+          "slider": (0x2808DB28, 16),
+          "fill": (0x2808CFD8, 52), "picture": (0x2808E56C, 56),
+          "window": (0x280D0C78, 172)})
 PRESETS_AT, OLD_PRESETS_AT = 60, 64                    # the preset list's paint and the old one
 SETTINGS_AT, OLD_SETTINGS_AT = 68, 72                  # Global Settings' paint and the old one
 MODELS_AT, OLD_MODELS_AT = 76, 80                      # the model list's paint and the old one
@@ -69,7 +76,7 @@ ML_AT, OLD_ML_AT, ML_ON_AT = 116, 120, 124              # the model list's show 
 KEYS_AT, PKEYS_AT = 128, 136                            # the model list's and the preset list's key routines
 EKEYS_AT = 176                  # the name editor's key routine
 KB_ID = 0xD0                    # the keyboard's switch's vid (look_a.name_entry): 1 (its default) QWERTY, 0 the wheel
-EDIT_KEYS_SLOT, EDIT_KEYS_STOCK = 0x2818A380 + 0x28, 0x280CF791
+EDIT_KEYS_SLOT, EDIT_KEYS_STOCK = (0x28191724 + 0x28, 0x280CFDFD) if LT else (0x2818A380 + 0x28, 0x280CF791)
 HOME_AT, OLD_HOME_AT, SETTINGS_BYTES_AT = 144, 148, 152  # the home view's paint, the old one, the meter's settings
 POST_AT, OLD_POST_AT, HKEYS_AT = 156, 160, 164          # the event post's branch, the old target, the home view's keys
 # The two switches (look_settings.py: settings.py reads them there in every build)
@@ -589,18 +596,21 @@ def browsing():
     return code, far
 
 
-def build(nam=False, tag=None):
-    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin; a variant (tag, or nam: "nam") to
+def build(nam=False, tag=None, lt=None):
+    """Compile and link at VA -> the code bytes (also written to m4/look_panel.bin or _lt.bin; a variant (tag, or nam: "nam") to
     its own pair, variant_paths(tag))."""
+    lt = LT if lt is None else bool(lt)
     tag = tag or ("nam" if nam else None)
     browsing_too = bool(tag) and tag.endswith(BROWSE_SUFFIX)        # a variant with browsing settings' waiting card
     defines = VARIANTS[tag[:-len(BROWSE_SUFFIX)] if browsing_too else tag] if tag else ()
     symbols = ((NAM_PLACES if "NAM_RAIL" in defines else ()) + (NOTE_PLACES if "FULL_NOTE" in defines else ()) +
                (VIOLET_PLACES if "NAM_VIOLET" in defines else ())) if tag else ()
-    code, far = compiled([f"-D{x}=1" for x in defines] + (browsing_defs() if browsing_too else []), symbols=symbols,
-                         debug=bool(tag))
+    extra = (["-DLT_LOOK=1"] if lt else [])
+    tables = prebuilt_tables() if (lt and not os.environ.get("LOOK_FONT") and os.path.exists(FAR_BIN)) else None
+    code, far = compiled([f"-D{x}=1" for x in defines] + extra + (browsing_defs() if browsing_too else []),
+                         tables=tables, symbols=symbols, debug=bool(tag))
     assert len(code) <= CODE_LIMIT, f"the screen module ({tag}): {len(code)} bytes, room {CODE_LIMIT}"
-    near_bin, far_bin = variant_paths(tag)[:2] if tag else (BIN, FAR_BIN)
+    near_bin, far_bin = variant_paths(tag)[:2] if tag else ((BIN_LT, FAR_BIN_LT) if lt else (BIN, FAR_BIN))
     open(near_bin, "wb").write(code)
     open(far_bin, "wb").write(far)
     return code

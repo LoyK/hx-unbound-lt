@@ -35,11 +35,12 @@ VA = 0x29F60000                 # SDRAM, beside the live tools' stubs and under 
 LIMIT = 0x8000
 METER_VA = im.VA
 RESET_VA, RESET_END = 0x1008E4E0, lp.VA                 # the gap the header module leaves
-BLOB_AT = 0x28156D20            # the end of segment 2, and the start of what the reset code zeroes
+LT = os.environ.get("NAM_LT") == "1"
+BLOB_AT = 0x2815D630 if LT else 0x28156D20  # the end of segment 2, and the start of what the reset code zeroes
 ZERO = 0x10000145               # the reset code's zeroing routine (thumb)
 MAGIC = 0x3141414C              # "LAA1"
 M0_AT, M0_END = 0x200066D0, 0x20006800                  # up to the audio core's zeroed data
-LOOPS = (0x280A1F95, 0x280A1FFF)                        # as m4/io_meter.c: the foot switch loop's delay calls
+LOOPS = (0x280A22BF, 0x280A22BF) if LT else (0x280A1F95, 0x280A1FFF)  # as m4/io_meter.c: the foot switch loop's delay calls
 SYMBOLS = ("lb_status", "lb_ticks", "lb_background", "lb_delay")
 
 LD = """ENTRY(entry)
@@ -56,12 +57,13 @@ def word(data):
     return struct.unpack_from("<I", data, 0)[0]
 
 
-def parts():
+def parts(lt=None):
     """The modules the build carries, built now: name -> (address, bytes)."""
-    header, font = lh.build(), lh.font_blob()
-    panel = lp.build()
-    far = open(lp.FAR_BIN, "rb").read()
-    meter = im.build()
+    lt = LT if lt is None else bool(lt)
+    header, font = lh.build(lt=lt), lh.font_blob()
+    panel = lp.build(lt=lt)
+    far = open(lp.FAR_BIN_LT if lt else lp.FAR_BIN, "rb").read()
+    meter = im.build(lt=lt)
     return {"header": (lh.VA, header), "font": (lh.FONT_VA, font), "panel": (lp.VA, panel), "far": (lp.FAR_VA, far),
             "meter": (METER_VA, meter)}
 
@@ -173,14 +175,16 @@ def compile_(src, flags, at, names=(), ld=LD):
     return data + bytes(-len(data) % 4), found
 
 
-def boot(dm_cfg, built):
+def boot(dm_cfg, built, lt=None):
     """-> (the boot module's bytes, its symbols)."""
+    lt = LT if lt is None else bool(lt)
     with tempfile.TemporaryDirectory() as d:
         open(os.path.join(d, "look_boot_cfg.h"), "w").write(config(dm_cfg, built))
         code, syms = compile_(os.path.join(M4, "look_boot.c"),
                               ["-mcpu=cortex_m4", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin",
                                "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-Wall", "-Werror",
-                               "-Wno-unused-const-variable", "-I", d, "-Wl,-e,entry"], VA, SYMBOLS)
+                               "-Wno-unused-const-variable", *(["-DLT_LOOK=1"] if lt else []), "-I", d, "-Wl,-e,entry"],
+                              VA, SYMBOLS)
     assert len(code) <= LIMIT and VA + LIMIT <= METER_VA, len(code)
     return code, syms
 

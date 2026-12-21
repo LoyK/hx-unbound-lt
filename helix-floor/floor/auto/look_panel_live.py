@@ -33,20 +33,31 @@ STOCK = {"text": "30b5044687b004ad", "image": "30b5044687b004ad", "rect": "30b50
          "size": "30b5044687b004ad", "slider": "30b5044683b06d46",
          "fill": "82b02de9f04782b0", "picture": "70b5144686b00546", "window": "2de9f04700f59756"}
 ORDER = ("window", "picture", "fill", "size", "rect", "image", "text", "slider")     # a line's size before its position can move
-PRESENT_LITERAL = 0x28156870 + 4
+LT = os.environ.get("NAM_LT") == "1"
+PRESENT_LITERAL = (0x2815D3E0 if LT else 0x28156870) + 4
 # the home view's layer node (its address at NODE_AT): flags, paint, show / hide handler (+8), the view
-NODE_AT, HANDLER_STOCK, HOME_VIEW = 0x2818DBD8, 0x280D735D, 0x2818C21C
+NODE_AT, HANDLER_STOCK, HOME_VIEW = (0x28194F7C, 0x280D7A59, 0x281935C0) if LT else (0x2818DBD8, 0x280D735D, 0x2818C21C)
 HOME_SIZE = 0x16C0
 # the preset list's layer node: its paint pointer (+4) and the view it must hold (+12)
-PRESETS_SLOT, PRESETS_PAINT, PRESETS_VIEW = 0x28175374, 0x280D12B9, 0x2818AD84
-# Global Settings' node likewise; both: (paint pointer, stock paint, view, the module's branch, its old-paint word)
-SETTINGS_SLOT, SETTINGS_PAINT, SETTINGS_VIEW = 0x281753BC, 0x280C40B1, 0x2818884C
-GS_SLOT, GS_STOCK = 0x281753C0, 0x280C4131              # Global Settings' show / hide handler pointer
-PL_SLOT, PL_STOCK = 0x28175378, 0x280D1391              # the preset list's show / hide handler pointer
-MODELS_SLOT, MODELS_PAINT, MODELS_VIEW = 0x2817535C, 0x280CB84D, 0x28188EB8
-ML_SLOT, ML_STOCK = 0x28175360, 0x280CBA0D             # the model list's show / hide handler pointer
-KEYS_SLOT, KEYS_STOCK = 0x28188EDC, 0x280CB231          # the model list view's key routine
-PKEYS_SLOT, PKEYS_STOCK = 0x2818ADAC, 0x280D0F8D        # the preset list view's
+if LT:
+    # On LT, PAINTS[n][0] holds each view's NODE_PTR global; m4/look_boot.c resolves node + (view ? 4 : 8) at runtime.
+    PRESETS_SLOT, PRESETS_PAINT, PRESETS_VIEW = 0x281934A4, 0x280D1935, 0x28192128
+    SETTINGS_SLOT, SETTINGS_PAINT, SETTINGS_VIEW = 0x2818EEF8, 0x280C44E9, 0x2818E99C
+    GS_SLOT, GS_STOCK = 0x2818EEF8, 0x280C4569
+    PL_SLOT, PL_STOCK = 0x281934A4, 0x280D1A0D
+    MODELS_SLOT, MODELS_PAINT, MODELS_VIEW = 0x28190434, 0x280CBDD5, 0x2818F008
+    ML_SLOT, ML_STOCK = 0x28190434, 0x280CBF95
+    KEYS_SLOT, KEYS_STOCK = 0x2818F02C, 0x280CB7BD
+    PKEYS_SLOT, PKEYS_STOCK = 0x28192150, 0x280D1609
+else:
+    PRESETS_SLOT, PRESETS_PAINT, PRESETS_VIEW = 0x28175374, 0x280D12B9, 0x2818AD84
+    SETTINGS_SLOT, SETTINGS_PAINT, SETTINGS_VIEW = 0x281753BC, 0x280C40B1, 0x2818884C
+    GS_SLOT, GS_STOCK = 0x281753C0, 0x280C4131              # Global Settings' show / hide handler pointer
+    PL_SLOT, PL_STOCK = 0x28175378, 0x280D1391              # the preset list's show / hide handler pointer
+    MODELS_SLOT, MODELS_PAINT, MODELS_VIEW = 0x2817535C, 0x280CB84D, 0x28188EB8
+    ML_SLOT, ML_STOCK = 0x28175360, 0x280CBA0D             # the model list's show / hide handler pointer
+    KEYS_SLOT, KEYS_STOCK = 0x28188EDC, 0x280CB231          # the model list view's key routine
+    PKEYS_SLOT, PKEYS_STOCK = 0x2818ADAC, 0x280D0F8D        # the preset list view's
 PAINTS = ((MODELS_SLOT, MODELS_PAINT, MODELS_VIEW, lp.MODELS_AT, lp.OLD_MODELS_AT),
           (PRESETS_SLOT, PRESETS_PAINT, PRESETS_VIEW, lp.PRESETS_AT, lp.OLD_PRESETS_AT),
           (SETTINGS_SLOT, SETTINGS_PAINT, SETTINGS_VIEW, lp.SETTINGS_AT, lp.OLD_SETTINGS_AT),
@@ -55,58 +66,70 @@ PAINTS = ((MODELS_SLOT, MODELS_PAINT, MODELS_VIEW, lp.MODELS_AT, lp.OLD_MODELS_A
           (ML_SLOT, ML_STOCK, None, lp.ML_AT, lp.OLD_ML_AT))
 # the two lists' key routines: the module takes these over itself while a list shows (empty until one has); `off` puts
 # the stock's back
-POST_LITERAL = 0x2808B66C                               # the UI event post's trampoline (ldr.w pc, [pc]; .word)
-HKEYS_SLOT, HKEYS_STOCK = 0x2818C248, 0x280D5215        # the home view's key routine
+POST_LITERAL = 0x2808B500 if LT else 0x2808B66C         # the UI event post's trampoline (ldr.w pc, [pc]; .word)
+HKEYS_SLOT, HKEYS_STOCK = (0x281935EC, 0x280D588D) if LT else (0x2818C248, 0x280D5215)  # the home view's key routine
 KEY_SLOTS = ((KEYS_SLOT, KEYS_STOCK, lp.KEYS_AT), (PKEYS_SLOT, PKEYS_STOCK, lp.PKEYS_AT),
              (HKEYS_SLOT, HKEYS_STOCK, lp.HKEYS_AT), (lp.EDIT_KEYS_SLOT, lp.EDIT_KEYS_STOCK, lp.EKEYS_AT))
-PROBE_AT = 0x1008C484                                   # fe_pre's PROBE0 in the installed build (aee26983)
+PROBE_AT = 0x1008C464 if LT else 0x1008C484             # fe_pre's PROBE0 in the installed build
 PROBE_OLD = PROBE_NEW = 180 * 1600 + 300           # 180 lies between these closer rows too
 RELAY = 0x29F02300                                      # the repositioning stub, free SDRAM
 # the panel's widgets: (first address, stride, count, setter, offset of x in the widget; y follows)
-PANEL = ((0x281B899C, 0x24, 4, "image", 0xC), (0x281B8ACC, 0x30, 9, "text", 8), (0x281B8E28, 0x24, 6, "image", 0xC),
-         (0x281B8FF0, 0x30, 6, "text", 8), (0x281B9200, 0x5C, 6, "slider", 0), (0x281B9630, 0x5C, 3, "slider", 0),
-         (0x281B9518, 0x24, 1, "image", 0xC), (0x281B8914, 0x1C, 2, "rect", 4))   # the last two: the panel's top line
-ARROW = 0x2818C21C + 0x1908                            # path 2's input arrow picture (x +0xc), stock y 186
+PANEL = (((0x281BFD40, 0x24, 4, "image", 0xC), (0x281BFE70, 0x30, 9, "text", 8), (0x281C01CC, 0x24, 6, "image", 0xC),
+          (0x281C0394, 0x30, 6, "text", 8), (0x281C05A4, 0x5C, 6, "slider", 0), (0x281C09D4, 0x5C, 3, "slider", 0),
+          (0x281C08BC, 0x24, 1, "image", 0xC), (0x281BFCB8, 0x1C, 2, "rect", 4)) if LT else
+         ((0x281B899C, 0x24, 4, "image", 0xC), (0x281B8ACC, 0x30, 9, "text", 8), (0x281B8E28, 0x24, 6, "image", 0xC),
+          (0x281B8FF0, 0x30, 6, "text", 8), (0x281B9200, 0x5C, 6, "slider", 0), (0x281B9630, 0x5C, 3, "slider", 0),
+          (0x281B9518, 0x24, 1, "image", 0xC), (0x281B8914, 0x1C, 2, "rect", 4)))   # the last two: the panel's top line
+ARROW = HOME_VIEW + 0x1908                              # path 2's input arrow picture (x +0xc), stock y 186
 # the home view's path line rectangle widgets: per path four, each followed by its surface (x +4, y +8, w +0xc, h +0x10)
-LINES = tuple(0x2818C21C + 0xF94 + 0x110 * p + 0x44 * k for p in (0, 1) for k in range(4))
+LINES = tuple(HOME_VIEW + 0xF94 + 0x110 * p + 0x44 * k for p in (0, 1) for k in range(4))
 SURFACE = {"text": 0x2C, "image": 0x20, "rect": 0x18, "slider": 0x58}   # where a widget keeps its surface pointer
 SAVED = os.path.join(HERE, "look_panel_positions.json")  # the stock positions, from `on` for `off`
 # Focus View stops above the raised title: the meter module's black fill (its `movw r3, #288` at 0x1001F706, aee26983
 # only; rows 52..339) and the picture module's background section (its header in RAM: "HXBG", +12 y0, +14 rows)
-FILL_AT = 0x1001F704
+FILL_AT = 0x1001FC54 if LT else 0x1001F704
 FILL_OLD, FILL_NEW = bytes.fromhex("40f22013"), bytes.fromhex("40f2f803")   # movw r3, #288 / #248
 BG_AT = 0x29900800
 # and the picture module's cleanup on leaving Focus View (m4/fe_pre.s, aee26983): `mov.w r2, #288 * 1600` becomes
 # `ldr.w r2, [pc, #-0x38]`, which reads the spare word before fe_pre, set to 248 rows
-WIPE_AT, WIPE_WORD = 0x1008C460, 0x1008C42C
+WIPE_AT, WIPE_WORD = (0x1008C440, 0x1008C40C) if LT else (0x1008C460, 0x1008C42C)
 WIPE_OLD, WIPE_NEW = bytes.fromhex("4ff4e122"), bytes.fromhex("5ff83820")
 WIPE_SIZE = struct.pack("<I", 248 * 1600)
 # and its Focus View picture's centre row (m4/focus_emmc.s CENTRE_Y): `movs r2, #196` -> #177, the middle of rows 52..299
-PICTURE_AT = 0x1008C0BC
+PICTURE_AT = 0x1008C09C if LT else 0x1008C0BC
 PICTURE_OLD, PICTURE_NEW = bytes.fromhex("c422a2eb"), bytes.fromhex("b122a2eb")
 ROWS_OLD, ROWS_NEW = 288, 248
-BLOCKS = ((0x281B8900, 0xF00), (0x2818C21C, 0x1A00), (0x28188900, 0x600),   # panel, home view, Global Settings,
-          (0x2818AD84, 0x1380))                                              # the preset list
+BLOCKS = (((0x281BFCA4, 0xF00), (0x281935C0, 0x1A00), (0x2818EA50, 0x600),
+           (0x28192128, 0x1380)) if LT else
+          ((0x281B8900, 0xF00), (0x2818C21C, 0x1A00), (0x28188900, 0x600),   # panel, home view, Global Settings,
+           (0x2818AD84, 0x1380)))                                             # the preset list
 # Global Settings' six categories (names, pictures), placed at start-up: the same shape as PANEL's rows
-CATEGORY = ((0x28188B10, 0x30, 6, "text", 8), (0x28188948, 0x24, 6, "image", 0xC))
+CATEGORY = (((0x2818EC60, 0x30, 6, "text", 8), (0x2818EA98, 0x24, 6, "image", 0xC)) if LT else
+            ((0x28188B10, 0x30, 6, "text", 8), (0x28188948, 0x24, 6, "image", 0xC)))
 # the preset list's widgets the module places (first, stride, count, setter, offset of x), with their stock x
-PRESET_LIST = ((0x2818B0AC, 0x30, 8, "text", 8, 50), (0x2818B6F0, 0x30, 8, "text", 8, 77),
-               (0x2818BA20, 0x30, 8, "text", 8, 350), (0x2818BDB8, 0x30, 8, "text", 8, 414),
-               (0x2818B3E4, 0x24, 2, "image", 0xC, 350), (0x2818C0E0, 0x1C, 1, "rect", 4, 333))
+PRESET_LIST = (((0x28192450, 0x30, 8, "text", 8, 50), (0x28192A94, 0x30, 8, "text", 8, 77),
+                (0x28192DC4, 0x30, 8, "text", 8, 350), (0x2819315C, 0x30, 8, "text", 8, 414),
+                (0x28192788, 0x24, 2, "image", 0xC, 350), (0x28193484, 0x1C, 1, "rect", 4, 333)) if LT else
+               ((0x2818B0AC, 0x30, 8, "text", 8, 50), (0x2818B6F0, 0x30, 8, "text", 8, 77),
+                (0x2818BA20, 0x30, 8, "text", 8, 350), (0x2818BDB8, 0x30, 8, "text", 8, 414),
+                (0x2818B3E4, 0x24, 2, "image", 0xC, 350), (0x2818C0E0, 0x1C, 1, "rect", 4, 333)))
 # the titles the module places on the other titled screens (m4/look_panel.c TITLES): stock x 4, y 4, height 50, style 4
-TITLES = (0x2819737C, 0x28188778, 0x2818A3DC, 0x2818C21C + 0x1720, 0x2818C21C + 0x1750)
+TITLES = ((0x2819E720, 0x2818E91C, 0x28191780, HOME_VIEW + 0x1720, HOME_VIEW + 0x1750) if LT else
+          (0x2819737C, 0x28188778, 0x2818A3DC, HOME_VIEW + 0x1720, HOME_VIEW + 0x1750))
 # the model list's widgets the module places, eight of each (first, stride, kind, stock x; stock y 25 + 39 i): names,
 # categories, types, category pictures
-MODEL_WIDGETS = ((0x28189FF4, 0x30, "text", 483), (0x281897CC, 0x30, "text", 50), (0x28189C14, 0x30, "text", 265),
-                 (0x28189164, 0x24, "image", 25))
+MODEL_WIDGETS = (((0x28190144, 0x30, "text", 483), (0x2818F91C, 0x30, "text", 50), (0x2818FD64, 0x30, "text", 265),
+                  (0x2818F2B4, 0x24, "image", 25)) if LT else
+                 ((0x28189FF4, 0x30, "text", 483), (0x281897CC, 0x30, "text", 50), (0x28189C14, 0x30, "text", 265),
+                  (0x28189164, 0x24, "image", 25)))
 # Global Settings > Preferences, page 2: the model list's Grid switch and the keyboard's, the settings framework's vids
 # (settings.py: look_a.*), in two slots the stock (and the DSP meter's entries) leave empty (382: none). The framework
 # labels them, gives their values and steps them; a build without its vid hooks (GET_VALUE starts with a jump to it)
 # cannot show them.
 # the value-text routine starts with a jump (the DSP meter's hook, `ldr.w pc`): its target is the word at TEXT_LITERAL
-TEXT_FN, TEXT_LITERAL = 0x280941C0, 0x280941C4
-VALUE_FN = 0x28150828                                   # GET_VALUE: the framework's jump to its vid hook
-SLOT_AT, NO_SETTING = 0x280C3EA0, struct.pack("<H", 382)
+TEXT_FN, TEXT_LITERAL = (0x28094784, 0x28094788) if LT else (0x280941C0, 0x280941C4)
+VALUE_FN = 0x28157188 if LT else 0x28150828               # GET_VALUE: the framework's jump to its vid hook
+SLOT_AT, NO_SETTING = (0x280C42D8 if LT else 0x280C3EA0), struct.pack("<H", 382)
 ENTRIES = ((lp.GRID_ID, SLOT_AT), (lp.KB_ID, SLOT_AT + 2))
 KEPT = 24                                               # the module's words from here change while it runs (+24..+39)
 SEEN = 96 + 64 * 4 + 72                                 # and its tables (drawn dials, known widgets) and two words
