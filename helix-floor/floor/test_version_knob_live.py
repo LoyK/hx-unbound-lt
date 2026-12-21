@@ -367,6 +367,55 @@ class TestTrialOverKeep(unittest.TestCase):
         self.assertEqual(live.state(p, u.read)[0], "clean")
         self.assertTrue(live.reads(p, u.read)[0])
 
+    def left_foreign(self, module):
+        """A unit with `module` left at TBASE by a tool this one does not know, its words all off, Look A's present."""
+        import cb_log_live as cb
+        f, u = self.unit()
+        u.write_bulk(live.TBASE, module)
+        u.patch_atomic(vk.PRESENT_LITERAL, struct.pack("<I", 0x1008E555))
+        e = struct.unpack("<I", u.read(cb.ENGINE_PTR, 4))[0]
+        if not (e % 4 == 0 and 0x28000000 <= e < 0x29F00000):
+            u.write_bulk(cb.ENGINE_PTR, struct.pack("<I", 0x28400000))
+        return f, u
+
+    def foreign_refusals(self, module):
+        """Accepted with nothing pointing in; refused when any hook site, release table word, the stock store's word
+        or the frame present literal points into the range."""
+        p = self.plan
+        f, u = self.left_foreign(module)
+        ok, lines = live.reads(p, u.read)
+        self.assertTrue(ok, lines)
+        self.assertIn("bytes not known here, nothing pointing in", "\n".join(lines))
+        t = live.TBASE + 0x41
+        for a, word in ((vk.TURN + 4, struct.pack("<I", t)), (vk.KEY_WORD3, struct.pack("<I", t)),
+                        (live.REL_TABLE[0] + 4 * 15, struct.pack("<I", t)), (vk.SLOT_BL, vk.bl(vk.SLOT_BL, t - 1)),
+                        (live.STORE, live.bw(live.STORE, t - 1)), (vk.PRESENT_LITERAL, struct.pack("<I", t))):
+            old = u.read(a, 4)
+            u.patch_atomic(a, word)
+            ok, lines = live.reads(p, u.read)
+            self.assertFalse(ok, f"{a:#x}: {lines}")
+            u.patch_atomic(a, old)
+        self.assertTrue(live.reads(p, u.read)[0])
+        out = live.on(p, u.read, u)
+        self.assertEqual(u.read(live.TBASE, len(p.module)), p.module, out)
+
+    STEP1 = os.environ.get("HX_VK_STEP1_MODULE") or \
+        r"E:\Dev\HelixNam\firmware-tests\two-knobs-20261221\step1-module-938af1f.bin"
+
+    def test_step_1_module_left(self):
+        """The unit on 2026-12-21: the step-1 trial (commit 938af1f, 5352 B) left at TBASE by its `off`; this tool's
+        left_by does not know it, nothing points in: written over."""
+        if not os.path.isfile(self.STEP1):
+            self.skipTest("the step-1 module's bytes (HX_VK_STEP1_MODULE)")
+        m = open(self.STEP1, "rb").read()
+        self.assertEqual(len(m), 5352)
+        self.assertIsNone(live.left_by(self.plan, m + self.plan.range[len(m):]))
+        self.foreign_refusals(m)
+
+    def test_unknown_bytes_left(self):
+        import random
+        self.foreign_refusals(bytes(random.Random(7).randrange(256) for _ in range(6000)))
+
 
 if __name__ == "__main__":
     unittest.main()

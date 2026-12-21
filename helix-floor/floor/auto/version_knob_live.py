@@ -372,6 +372,57 @@ def left_by(plan, got):
     return None
 
 
+REL_TABLE = (0x280b0148, 16)            # the knob panel key listener's release table (ldr pc, [pc, r3, lsl #2]): 16 words
+
+
+def into(word, at=None):
+    """Whether a word (bytes as in memory) points into the trial's range: a code pointer (any bit 0), or, at `at`, a
+    bl / b.w there."""
+    w = struct.unpack("<I", word)[0]
+    if TBASE <= w & ~1 < TEND:
+        return True
+    if at is not None:
+        t = b_target(at, word)
+        if t is None:                               # a bl (hw2 bit 12 set too): b_target's form with the link bit
+            hw1, hw2 = struct.unpack("<HH", word)
+            t = b_target(at, struct.pack("<HH", hw1, hw2 & ~0x4000)) if hw2 & 0xD000 == 0xD000 else None
+        return t is not None and TBASE <= t < TEND
+    return False
+
+
+def unhooked(plan, rd):
+    """-> (ok, lines): nothing on the unit can run code in the trial's range, so any bytes there may be written over.
+    The set checked: every hook site any version_knob trial moves (HOOKS: selection store, value text r8 / r7, name,
+    empty slot bl, release table codes 14 and 12, turn; and the stock store's first word) reads the image's word; no
+    word of the release table (REL_TABLE) and no hook site points into the range (as a word, or as a bl / b.w); the
+    frame present literal does not point into it; and cb_log's words are clean (its callback words and store sites:
+    cb_log_live.state)."""
+    lines, ok = [], True
+    sites = [(what, a) for what, a, _, _ in HOOKS] + [("stock store", STORE)]
+    moved = [f"{what} {a:#x}" for what, a in sites if rd(a, 4) != plan.im.rd(a, 4)]
+    ok &= not moved
+    lines.append(f"{'ok ' if not moved else 'BAD'} hook sites: " + ("the image's words" if not moved else
+                                                                     "moved: " + ", ".join(moved)))
+    t0, n = REL_TABLE
+    words_ = [(a, rd(a, 4)) for a in range(t0, t0 + 4 * n, 4)] + [(a, rd(a, 4)) for _, a in sites]
+    bad = [f"{a:#x}" for a, g in words_ if into(g, a)]
+    ok &= not bad
+    lines.append(f"{'ok ' if not bad else 'BAD'} release table {t0:#x} ({n} words) and hook sites: " +
+                 ("none points into the range" if not bad else "into the range: " + " ".join(bad)))
+    pres = rd(vk.PRESENT_LITERAL, 4)
+    good = not into(pres)
+    ok &= good
+    lines.append(f"{'ok ' if good else 'BAD'} frame present literal {struct.unpack('<I', pres)[0]:#x}" +
+                 ("" if good else ": into the range"))
+    try:
+        good, line = cb_clean(plan, rd)
+    except Exception as e:                          # no cb_log plan for this image: its words unknown, refuse
+        good, line = False, f"BAD cb_log words: unknown ({e})"
+    ok &= good
+    lines.append(line)
+    return ok, lines
+
+
 def cb_clean(plan, rd):
     """-> (ok, line): no cb_log word points into the range (its ten callback words and every set's store sites as the
     image has them), so writing over a cb_log module there is safe."""
@@ -390,8 +441,13 @@ def reads(plan, rd):
     got = rd(TBASE, TEND - TBASE)
     left = left_by(plan, got)
     good = got == plan.range or left is not None
+    unk = []
+    if not good:                                # bytes no tool here knows: fine to write over when nothing runs there
+        good, unk = unhooked(plan, rd)
+        left = "bytes not known here, nothing pointing in" if good else None
     ok &= good
     lines.append(f"{'ok ' if good else 'BAD'} trial range {TBASE:#x}..{TEND:#x}" + (f" ({left}, left)" if left else ""))
+    lines += ["  " + x for x in unk]
     if left and left.startswith("cb_log"):
         good, line = cb_clean(plan, rd)
         ok &= good

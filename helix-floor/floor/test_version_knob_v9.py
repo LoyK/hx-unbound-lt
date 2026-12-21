@@ -902,6 +902,36 @@ class TestVersionsOffered(unittest.TestCase):
         f.u.mem_write(NS.SB, struct.pack("<I", NS.FN6C_MAGIC ^ 1))
         self.assertEqual(f.call(f.base + f.syms["vk_versions"], 3), 7, "no store yet: every version")
 
+    def unit_bytes(self, f):
+        """The unit's store as read on 2026-12-21 (installed 9fda59e2): nam_afb's 128 B at VT, 100 -> 0x02 (place 1,
+        A2 Lite), 101 and 102 -> 0x0e (places 1..3), all others 0; no file-n capture: every name-cache word EMPTY."""
+        import nam_afb as NA
+        store(f, {})
+        vt = bytearray(128)
+        vt[99], vt[100], vt[101] = 0x02, 0x0e, 0x0e
+        f.u.mem_write(NA.VT, bytes(vt))
+
+    def test_the_units_bytes(self):
+        """The coordinator's read of the unit: place 1 (VMASK bit 1) is A2 Lite and is read; 100 -> A2 Lite only, 101
+        and 102 -> all three, 99 and 103 -> none."""
+        f = self.plain({})
+        self.unit_bytes(f)
+        got = [f.call(f.base + f.syms["vk_versions"], n) for n in (99, 100, 101, 102, 103)]
+        self.assertEqual(got, [0, 0b001, 0b111, 0b111, 0])
+
+    def test_the_units_bytes_100_and_102_offer_nothing_stubbed_body(self):
+        """Snapshot 1 on 100 (A2 Lite only), snapshot 2 on 102 (all three): the knob offers nothing; with both on 101
+        and 102 it steps to Lite 16."""
+        for now in (0, 1):                                  # playing 100, then playing 102
+            f = floor([SNAP_MODEL], {0: [100, 102] * 4}, now=now)
+            self.unit_bytes(f)
+            self.assertNotIn("change", kinds(f.step(1)), now)
+            self.assertEqual(codes(f, 0x39), [], "no error")
+        f = floor([SNAP_MODEL], {0: [101, 102] * 4}, now=0)
+        self.unit_bytes(f)
+        f.step(1)
+        self.assertEqual(f.blocks[5], 516)
+
     def test_only_this_blocks_model_rows_count_stubbed_body(self):
         """Review 4: vk_svers takes this block's Model (slot 0) rows only: its Input row's values and another block's
         snapshot Model numbers do not cut the versions."""
