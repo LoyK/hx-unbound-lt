@@ -2750,6 +2750,7 @@ Memory section's table of measured sizes. Groups:
 | `HX_ART_DIR` | tool | unset | Replacement picture set for art_map |  | helix-floor/floor/art_map.py:28 |  |  |
 | `HX_VK_TRIAL` | tool | the v2 test image under firmware-tests | The version knob image a RAM trial runs on (test_version_knob_live.py) |  | helix-floor/floor/test_version_knob_live.py:25 |  |  |
 | `HX_VK_IMAGE` | tool |  | The version knob test image the emulator runs (test_version_knob_image.py; docs/TESTING-VERSION-KNOB.md's build) |  | helix-floor/floor/test_version_knob_image.py:27 |  |  |
+| `HX_SNAP_DUMPS` | tool |  | Recording F's Floor reads (rec-N.bin, tab-N.bin) that test_snapshot_store and test_version_knob_v9 replay the snapshot store's stand-ins against |  | helix-floor/floor/test_snapshot_store.py:86 |  |  |
 | `HX_CB_IMAGE` | tool | the v6 version knob image under firmware-tests | The image a notifier-log RAM trial runs on (test_cb_log_live.py) |  | helix-floor/floor/test_cb_log_live.py:28 |  |  |
 | `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:103 |  |  |
 | `HX_STORE_OFF_IMAGE` | tool | unset | An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF) |  | helix-floor/floor/test_store_off.py:84 |  |  |
@@ -2895,12 +2896,12 @@ carries a tested mark [code] (the Floor builds table below).
 | C | `34bc67293ba55638eb2af19230cbce26` | no |
 | SPMC | `1d4662591608f2944ff57b51247dd625` | no |
 | F | `9ede80118661128708402024d5847c49` | no |
-| SMNLF | `5487de3c312c96e89aa88719d0a9acb1` | no |
+| SMNLF | `361d295d81f04cab734ea89bf9302c74` | no |
 | SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
-| MNLFI | `f61bdf2c914d4ae87102df0b128e239b` | no |
+| MNLFI | `4b0baf1ba0d5382f85361455d68c61d3` | no |
 | SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
 | PMNLCIV | `53db975b90042c166d7f2dcbc1433851` | no |
-| SMNLFIV | `e40c610d4755d2e498507f20d1bf6dab` | no |
+| SMNLFIV | `9fda59e2a45894b1cc6a59b5e62bcb1b` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

@@ -1419,7 +1419,7 @@
    "kind": "fixed",
    "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/version_knob.s:82",
+   "source": "helix-floor/floor/m4/version_knob.s:84",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -19384,6 +19384,17 @@
    "floor_evidence": ""
   },
   {
+   "name": "HX_SNAP_DUMPS",
+   "default": "",
+   "what": "Recording F's Floor reads (rec-N.bin, tab-N.bin) that test_snapshot_store and test_version_knob_v9 replay the snapshot store's stand-ins against",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_snapshot_store.py:86",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
    "name": "HX_CB_IMAGE",
    "default": "the v6 version knob image under firmware-tests",
    "what": "The image a notifier-log RAM trial runs on (test_cb_log_live.py)",
@@ -20162,7 +20173,7 @@
   {
    "name": "NAM_VERSION_KNOB",
    "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
-   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. EXP and footswitch entries of the block are kept (v7); a block with a snapshot entry is not changed at all (v8, the guard: the value text reads SNAP in front of the version, a turn or a block-type card is refused). Needs NAM_AMP_LIST=1.",
+   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. EXP and footswitch entries of the block are kept (v7); so is each snapshot's value of every snapshot-controlled parameter (v9: saved from the UI's snapshot records before the type change, the entry re-made as press-and-turn makes it, the values written back into every record but the playing one); where that cannot be done the block is not changed (v8's guard: the value text reads SNAP in front of the version, a turn or a block-type card is refused). Needs NAM_AMP_LIST=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",
@@ -20680,7 +20691,7 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "5487de3c312c96e89aa88719d0a9acb1",
+   "reference_md5": "361d295d81f04cab734ea89bf9302c74",
    "tested_mark": false
   },
   {
@@ -20690,7 +20701,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "f61bdf2c914d4ae87102df0b128e239b",
+   "reference_md5": "4b0baf1ba0d5382f85361455d68c61d3",
    "tested_mark": false
   },
   {
@@ -20705,7 +20716,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "e40c610d4755d2e498507f20d1bf6dab",
+   "reference_md5": "9fda59e2a45894b1cc6a59b5e62bcb1b",
    "tested_mark": false
   }
  ],
