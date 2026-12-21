@@ -37,7 +37,7 @@ SRAM bank 0; the code is position independent). It owns the trampoline at the ed
 registrations, then registers 0x4f. Assembled with zig's clang like the mirror: `python unbound_info.py --assemble`
 writes m4/unbound_info.bin and checks m4/unbound_info.json (symbol offsets); `--check` verifies both without changing
 them. Both also do the FN6c variant below (m4/unbound_info_fn6c.bin / .json) and the LT variant (m4/unbound_info_lt.bin / .json:
-UI_MF = 0, the LT's addresses, no manifest: the LT's manifest sector is not proven, so the table has no "mf").
+the LT's addresses and MFBUF, with the manifest: its sector was measured blank on the device, card 0x720000).
 
 FN6c variant (UI_MORE = 1 in m4/unbound_info.s; build_fn6c, stage_full.fn6c_apply_e0): ui_regall calls the word
 ui_more after CMD's registration (the store's nc_register: command 0x13; 0 = none), and ui_cmd reads the table through
@@ -58,9 +58,9 @@ BIN = os.path.join(HERE, "m4", "unbound_info.bin")
 SYMS = os.path.join(HERE, "m4", "unbound_info.json")
 BIN_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.bin")      # UI_MORE = 1
 SYMS_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.json")
-BIN_LT = os.path.join(HERE, "m4", "unbound_info_lt.bin")      # the LT variant: no manifest (UI_MF = 0), LT addresses
+BIN_LT = os.path.join(HERE, "m4", "unbound_info_lt.bin")      # the LT variant (UI_MF = 1: MFBUF below, manifest at 0x45fff0)
 SYMS_LT = os.path.join(HERE, "m4", "unbound_info_lt.json")
-LT_PRELUDE = (".equ UI_MF, 0\n"
+LT_PRELUDE = (".equ MFBUF, 0x29C04000\n"
               ".equ REGISTER, 0x280ee745\n.equ NO_PARAMS, 0x280f7df5\n"
               ".equ REGALL_A, 0x280f0ad1\n.equ REGALL_B, 0x280f074d\n.equ REGALL_REST, 0x280eeb47\n"
               ".equ WRITER, 0x280edb19\n.equ PREFIX_LEN, 0x280edb3d\n.equ PREFIX, 0x280edb61\n"
@@ -75,7 +75,7 @@ VARIANTS = {(False, False): (BIN, SYMS, ""), (True, False): (BIN_FN6C, SYMS_FN6C
 ENABLED = os.environ.get("NAM_UNBOUND_INFO") != "0"      # on by default; NAM_UNBOUND_INFO=0 leaves it out
 CMD = 0x4f                              # stock uses 0x53; 0x50..0x52 are the mirror's
 FORMAT = 1
-LT = os.environ.get("NAM_LT") == "1"        # --lt (build_floor2.py): the LT variant (no "mf": the LT manifest sector is not proven)
+LT = os.environ.get("NAM_LT") == "1"        # --lt (build_floor2.py): the LT variant (with "mf": sector/card measured on the device 2026-12-21)
 REGALL = 0x280eeb3c if LT else 0x280ee594   # LT: the registrations trampoline site (Floor + 0x5a8, exact stock pattern)
 
 
@@ -107,8 +107,8 @@ MAX_TABLE_LITE = 256                    # a table whose `store` map has the kind
                                         # debug twin, 228 B with the "pair" feature too; the editor reads the table whole,
                                         # with no size limit of its own
 VERSION = 1                             # the HX Unbound firmware's release number for HX Edit (1: the identify query)
-MANIFEST = (0x45FFF0, 8) if not LT else (0, 0)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512); LT: unused
-MFBUF = 0x29904000 if not LT else 0     # m4/unbound_info.s: free SDRAM between Focus View's scene table and its picture cache; LT: unused (UI_MF=0)
+MANIFEST = (0x45FFF0, 8)                # auto/floor_manifest.py SECTOR, SECTORS (m4/unbound_info.s MFSEC, MFSIZE / 512); LT: measured blank, card 0x720000 covers it
+MFBUF = 0x29C04000 if LT else 0x29904000     # free SDRAM for the manifest's sectors: Floor between Focus View's scene table and picture cache; LT inside the measured-clean probe window frame (LT_PORT.md Phase 3b)
 
 # Build flags reported as features (the editor shows them; only "blocks" changes what it offers). "real": built with a
 # names list (NAM_NAMES is a path, not "1")
@@ -179,7 +179,7 @@ def pack(value):
 def table(blocks, env=None, mf=None):
     """The reply's map. blocks: [(preset id, DSP cost), ...] of the NAM blocks this image has. It ends with the key "mf"
     and the head of its value (bin 16, 4096 bytes), which the module sends after it; the map's head counts it.
-    mf: whether to end with "mf" (default: the Floor yes, the LT no: its manifest sector is not proven)."""
+    mf: whether to end with "mf" (default: yes on both targets now; the LT's sector/card were measured on the device)."""
     env = os.environ if env is None else env
     data = {"fmt": FORMAT, "blocks": [[int(pid), int(cost)] for pid, cost in blocks],
             "feat": [name for name, flag in FEATURES if env.get(flag) == "1"
@@ -188,10 +188,10 @@ def table(blocks, env=None, mf=None):
                     + (["blk"] if env.get("NAM_EMMC_ART") == "1" and env.get("NAM_BLOCK_LOOK") == "1" else []),
             "ver": VERSION}
     raw = pack(data)
-    if (not LT) if mf is None else mf:
+    if mf is None or mf:
         raw = bytes([raw[0] + tail_keys()]) + raw[1:] + mf_head()
     else:
-        raw = bytes([raw[0] + tail_keys() - 1]) + raw[1:]   # no "mf" head (the LT); "set" still counted if present
+        raw = bytes([raw[0] + tail_keys() - 1]) + raw[1:]   # no "mf" head; "set" still counted if present
     assert raw[0] <= 0x8F and len(raw) <= MAX_TABLE, f"the info table is {len(raw)} bytes"
     return raw
 

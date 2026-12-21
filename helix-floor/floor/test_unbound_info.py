@@ -18,9 +18,14 @@ import unbound_info  # noqa: E402
 
 BASE = 0x1008c544                       # after segment 1 (any 4-aligned local SRAM address)
 MIRROR = 0x1001f208
-STUB = dict(REGISTER=0x280ee19c, NO_PARAMS=0x280f77fc, WRITER=0x280ed570, PREFIX_LEN=0x280ed594, PREFIX=0x280ed5b8,
-            PREFIX_RESET=0x280ed5dc, REPLY_HEAD=0x280ed620, LOCK=0x10089148, UNLOCK=0x10089168,
-            REGALL_A=0x280f0528, REGALL_B=0x280f01a4, REGALL_REST=0x280ee59e, READ=0x1000504c,
+_LT = unbound_info.LT
+STUB = dict(REGISTER=0x280ee744 if _LT else 0x280ee19c, NO_PARAMS=0x280f7df4 if _LT else 0x280f77fc,
+            WRITER=0x280edb18 if _LT else 0x280ed570, PREFIX_LEN=0x280edb3c if _LT else 0x280ed594,
+            PREFIX=0x280edb60 if _LT else 0x280ed5b8, PREFIX_RESET=0x280edb84 if _LT else 0x280ed5dc,
+            REPLY_HEAD=0x280edbc8 if _LT else 0x280ed620, LOCK=0x10089128 if _LT else 0x10089148,
+            UNLOCK=0x10089148 if _LT else 0x10089168, REGALL_A=0x280f0ad0 if _LT else 0x280f0528,
+            REGALL_B=0x280f074c if _LT else 0x280f01a4, REGALL_REST=0x280eeb46 if _LT else 0x280ee59e,
+            READ=0x1000504c,
             S_WRITE=0x20001000, S_DONE=0x20001010, W_WRITE=0x20001020, CALLER=0x20001030)
 ADDR = {v: k for k, v in STUB.items()}
 STREAM, VTAB, WRITER_OBJ, PFX, PFX_LEN = 0x20002000, 0x20002100, 0x20002200, 0x20002300, 0x20002400
@@ -250,33 +255,34 @@ except AssertionError as e:
 # a build with the settings module (its _set variant): the reply ends with "set", the module's table, which the code
 # finds through fs_limits' trampoline and the descriptor before it; nil when the descriptor is not there
 LIMITS_AT, DESC = 0x2814EA2C, 0x10090000
-with_set, unbound_info.with_set = unbound_info.with_set, lambda: True
-try:
-    sset = unbound_info.load()[1]
-    module = unbound_info.build(BASE, blocks, None, ENV)
-    stab = module[sset["ui_table"]:sset["ui_table"] + struct.unpack_from("<I", module, sset["ui_len"])[0]]
-    assert stab[0] == tab[0] + 1, "the map's head counts \"set\" too"
-    for present in (True, False):
-        mu, call, st = machine(module)
-        payload = bytes(range(37)) * 3
-        if present:
-            blob = b"\xa3set\xc5" + struct.pack(">H", len(payload)) + payload
-            mu.mem_write(DESC, struct.pack("<3I", 0x53544553, 0x40, len(blob)))
-            mu.mem_write(DESC + 0x40, blob)
-            mu.mem_write(LIMITS_AT, bytes.fromhex("5ff800f0") + struct.pack("<I", (DESC + 12) | 1))
-        mu.mem_write(req, bytes(12) + struct.pack("<H", 0x0042))
-        assert call(BASE + sset["ui_cmd"], STREAM, req) == 0x55
-        m = bytes(st["out"])
-        assert m[:8] == struct.pack("<HHI", 0, 6, len(m) - 8) and m[8:8 + len(pfx)] == pfx, "the length word"
-        body = m[8 + len(pfx):]
-        assert body[:len(stab)] == stab
-        tail = body[len(stab) + 4096:]
-        assert tail == (blob if present else b"\xa3set\xc0"), tail[:16].hex()
-        if msgpack:
-            got = msgpack.unpackb(body)
-            assert got["set"] == (payload if present else None) and len(got["mf"]) == 4096 and got["fmt"] == 1
-finally:
-    unbound_info.with_set = with_set
+if not _LT:    # the LT variant has no 'set' form (settings gated off under --lt)
+    with_set, unbound_info.with_set = unbound_info.with_set, lambda: True
+    try:
+        sset = unbound_info.load()[1]
+        module = unbound_info.build(BASE, blocks, None, ENV)
+        stab = module[sset["ui_table"]:sset["ui_table"] + struct.unpack_from("<I", module, sset["ui_len"])[0]]
+        assert stab[0] == tab[0] + 1, "the map's head counts \"set\" too"
+        for present in (True, False):
+            mu, call, st = machine(module)
+            payload = bytes(range(37)) * 3
+            if present:
+                blob = b"\xa3set\xc5" + struct.pack(">H", len(payload)) + payload
+                mu.mem_write(DESC, struct.pack("<3I", 0x53544553, 0x40, len(blob)))
+                mu.mem_write(DESC + 0x40, blob)
+                mu.mem_write(LIMITS_AT, bytes.fromhex("5ff800f0") + struct.pack("<I", (DESC + 12) | 1))
+            mu.mem_write(req, bytes(12) + struct.pack("<H", 0x0042))
+            assert call(BASE + sset["ui_cmd"], STREAM, req) == 0x55
+            m = bytes(st["out"])
+            assert m[:8] == struct.pack("<HHI", 0, 6, len(m) - 8) and m[8:8 + len(pfx)] == pfx, "the length word"
+            body = m[8 + len(pfx):]
+            assert body[:len(stab)] == stab
+            tail = body[len(stab) + 4096:]
+            assert tail == (blob if present else b"\xa3set\xc0"), tail[:16].hex()
+            if msgpack:
+                got = msgpack.unpackb(body)
+                assert got["set"] == (payload if present else None) and len(got["mf"]) == 4096 and got["fmt"] == 1
+    finally:
+        unbound_info.with_set = with_set
 
 unbound_info.assemble(check=True) if "--assemble-check" in sys.argv else None
 print("unbound_info: registration alone and after the mirror, 0x4f reply and table, the manifest (identify), "
