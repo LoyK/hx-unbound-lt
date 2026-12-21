@@ -420,6 +420,31 @@ placement/format (manager offset semantics). Building that kernel variant is
 next round's work; do not guess-patch production constants on current
 evidence.
 
+**Round 7 (beep-diag kernel built, device listen pending).** No new kernel
+code: `HX_LT_DIAG_BEEP=1` (LT-scoped, store builds only) selects the existing
+`nam_floor5d` beep kernel in `build_floor2.py` (same selection point as the
+`--diag` test image; `NAM_DIAG=1` set early, so KernelCheck is skipped by the
+established diag precedent — the beeps replace silence by design, and the
+build's `pool_entry2_check` still ran and passed: "n_chk reads R1 = 0x12a2f7c,
+R2 = 0x12a37fb"). Image `Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_BEEP_DIAG.hxf`
+MD5 **`f010b75633f28473bf2713ab1d289615`** (scratch): production ARM modules/
+placements/0x4f table identical, Entry 2 0x7ece0 (4896 B spare vs 5360).
+Beeps (nam_floor5d SLOW_BEEPS): short 1.5 kHz beeps ~0.5 s apart, repeating
+the first failure since boot, ~1.4 s pause between repeats:
+**5 beeps** = no model (pool flag check failed: kernel-side base/window
+wrong); **9 beeps** = ran the model but output exactly 0.0 (flag read OK,
+data placement/format wrong); **1/2/4/6/7/8** = DMA/channel failures during
+load/play; **normal amp sound, no beeps** = capture plays (pool path works —
+then the production image's silence would implicate its kernel specifically,
+but the kernels differ only by the beep patches, so this outcome would point
+back at a production-build-specific difference); **no beep + silence** =
+kernel not called for the block. Protocol: flash with recovery rehearsed,
+load a non-NAM preset first, editor/updater closed at flash; then fresh boot
+→ NAM_Test (Model 119) → listen and count. Volume down first (beeps can be
+loud). Report the beep count/pattern and whether amp sound follows. All four
+production images rebuilt byte-identical after the bypass (`d09f772f…`,
+`65ac8f07…`, `f2aae9db…`, `4d82618d…`); suite green (probe subset 64).
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
