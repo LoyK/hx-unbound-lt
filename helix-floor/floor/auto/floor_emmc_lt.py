@@ -10,13 +10,18 @@ The poke writes RAM only (the stub and its buffer in SDRAM, below); the eMMC is 
 the firmware's own bounds-checked sector read (READ, the same address as the Floor's:
 emmc_read_blocks at 0x1000504c, card struct at 0x10080000, sector count at +0x250).
 
-The transfer window is SDRAM 0x29F00000..0x29F60000 (window base / stub / buffer / end), the same
-addresses floor_emmc.py uses on the Floor. On stock LT Entry 0 no live literal points into it (the
-few word-aligned hits are data coincidences, checked 2026-12-18) and the plain LT builds allocate
-nothing there (their modules are in the seg0 cave and after segment 1). That is not proof enough on
-its own, so the tool runtime-checks the window's top 64 KB, which it never writes: it must still
-hold the boot memory-test pattern (0xAAAAAAAA / 0x55555555 words, as on the Floor). If it does not,
-the tool refuses to touch the window at all.
+The transfer window is SDRAM 0x29C00000..0x29C60000 (window base / stub / buffer / end). The
+Floor's window (0x29F00000..0x29F60000, as in floor_emmc.py) does NOT work on the LT: measured
+2026-12-21 on a real LT running the INFO_MIRROR image, its guard region holds one deterministic
+boot header word (0xD5555555 at 0x29F53880), so the pattern check below always refuses there. A
+bad-word map of the LT's SDRAM right after boot (every 128 KB peek frame scanned) found this
+window's guard, stub and buffer areas pattern-clean, and no live LT literal points into it.
+Run the probe soon after a power-on: the LT's boot pattern decays with runtime (a frame that
+held 18 non-pattern words just after boot held ~20k single-bit flips after hours), so the guard
+check passes only while the unit is fresh; if it refuses, reboot the LT and retry promptly.
+The tool runtime-checks the window's top 64 KB, which it never writes: it must still hold the
+boot memory-test pattern (0xAAAAAAAA / 0x55555555 words, as on the Floor). If it does not, the
+tool refuses to touch the window at all.
 
   floor_emmc_lt.py sectorcount              the card's sector count (card struct +0x250, copied to
                                             the buffer by a stub: the peek windows only reach SDRAM,
@@ -39,11 +44,11 @@ PID = 0x424A                        # Helix LT USB PID (the Floor's is 0x4248)
 READ = 0x1000504D                   # (buffer, sector, count) -> >= 0 or < 0: emmc_read_blocks, LT = Floor VA
 CARD = 0x10080000                   # the eMMC card struct (sector count at +0x250), as on the Floor
 COUNT_WORD = CARD + 0x250
-WIN = 0x29F00000                    # peek window base (128 KB aligned)
-STUB = 0x29F02000
-BUF = 0x29F20000                    # the read buffer in the window, as floor_emmc.py
-END = 0x29F60000                    # the window's end; the top 64 KB (below) is never written
-PATTERN = (0x29F50000, END)         # boot-pattern guard region: BUF + MAX*512 ends where it starts
+WIN = 0x29C00000                    # peek window base (128 KB aligned); see docstring (Floor's 0x29F00000 refuses on LT)
+STUB = 0x29C02000
+BUF = 0x29C20000                    # the read buffer in the window
+END = 0x29C60000                    # the window's end; the top 64 KB (below) is never written
+PATTERN = (0x29C50000, END)         # boot-pattern guard region: BUF + MAX*512 ends where it starts
 RESULT = STUB + 0x40
 PENDING = 0x7FFFFFFF                # the result word before the call: still this afterwards = stub did not run
 MAX = (PATTERN[0] - BUF) // 512     # 384 sectors a transfer

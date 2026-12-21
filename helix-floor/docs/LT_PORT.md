@@ -201,11 +201,20 @@ frames, peek window, live poke, remote input.
 `auto/floor_emmc_lt.py` is the read-only probe above: LT PID `0x424A` through
 a shared `hx_ctl.HxCtl` into the unchanged `floor_poke`/`floor_peek` (byte-by-byte
 poke, no bulk/live.json needed), LT READ `0x1000504c`, card struct `0x10080000`.
-Window SDRAM `0x29F00000..0x29F60000` (stub `0x29F02000`, buffer `0x29F20000`):
-no live literal in stock LT Entry 0 points into it (word-aligned scan; the
-hits are data coincidences), the plain LT builds allocate nothing there, and
-the tool runtime-refuses unless the never-written top 64 KB
-(`0x29F50000..0x29F60000`) still holds the boot pattern. `sectorcount` copies
+Window SDRAM `0x29C00000..0x29C60000` (stub `0x29C02000`, buffer `0x29C20000`),
+measured on a real LT 2026-12-21: the Floor's window (`0x29F00000..`) does not
+work on the LT — its guard region holds a deterministic boot header word
+(`0xD5555555` at `0x29F53880`), so the pattern check always refuses there. A
+post-boot bad-word map of the LT's SDRAM (313 non-pattern words total) picked
+this window (guard, stub and buffer areas clean); run the probe soon after a
+power-on, because the pattern decays with runtime (18 bad words in a 768 KB
+frame fresh after boot, ~20k single-bit flips after hours). The tool
+runtime-refuses unless the never-written top 64 KB
+(`0x29C50000..0x29C60000`) still holds the boot pattern; a refusal means reboot
+and retry promptly, not poke anyway. Measured on two fresh boots (preset 1A):
+card sector count `0x720000`, and `0x3b7606`/`0x3b7607`/`0x3c0000`/`0x400000`/
+`0x45fff0` all blank (64 sectors each), sector 0 reads DATA as a sanity control.
+`sectorcount` copies
 card+0x250 into the buffer with a stub (peek windows reach SDRAM only; the
 card struct is in local SRAM). There is no write function and no eMMC write
 address in the tool (tested). Offline tests: `tests/test_lt_emmc_probe.py`
