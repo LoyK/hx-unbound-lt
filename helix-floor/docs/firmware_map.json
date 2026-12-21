@@ -19406,6 +19406,17 @@
    "floor_evidence": ""
   },
   {
+   "name": "HX_SNAP_DUMPS_G",
+   "default": "",
+   "what": "Recording G's Floor dumps (G0..G6.bin: the controller table .. SNAP_NOW) that test_snapshot_store replays snapshot_store's compact-list model against",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_snapshot_store.py:194",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
    "name": "HX_CB_IMAGE",
    "default": "the v6 version knob image under firmware-tests",
    "what": "The image a notifier-log RAM trial runs on (test_cb_log_live.py)",
@@ -20702,7 +20713,7 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "2c47e927ce9edd9a53695398322616fa",
+   "reference_md5": "2f4df45128e52d3ef12bb11bf0fae243",
    "tested_mark": false
   },
   {
@@ -20712,7 +20723,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "7689440d7f1c27940f448e95ec2bb14b",
+   "reference_md5": "6cb1a074a345b8a733a2a9b15bfca335",
    "tested_mark": false
   },
   {
@@ -20727,7 +20738,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "66f9f43652b3db911a8ea3c3dbe1b7eb",
+   "reference_md5": "f1e00046b5bbe31c673e32290e56d624",
    "tested_mark": false
   }
  ],
