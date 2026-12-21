@@ -121,9 +121,9 @@ DELAY_SLOT = 0x28156AF4                 # Look A's boot code's delay word in the
 V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_text7": 264, "vk_on": 3576, "vk_old": 3580, "vk_anc": 3584, "vk_fld": 3604, "vk_emask": 3748, "vk_ret4": 3744,
             "size": 5352}
 # two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
-V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 286, "vk_text7": 290, "vk_on": 3868, "vk_old": 3872,
-            "vk_anc": 3876, "vk_fld": 3896, "vk_emask": 4048, "vk_ret4": 4044, "vk_key3": 6634, "vk_slot": 6384,
-            "size": 6976}
+V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 220, "vk_text8": 314, "vk_text7": 318, "vk_on": 3956, "vk_old": 3960,
+            "vk_anc": 3964, "vk_fld": 3984, "vk_emask": 4136, "vk_ret4": 4132, "vk_key3": 6938, "vk_slot": 6688,
+            "size": 7280}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
               ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS),

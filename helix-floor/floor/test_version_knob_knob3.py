@@ -338,5 +338,142 @@ class TestPadlock2(unittest.TestCase):
         self.assertTrue(all(not (vk.PAD2_X <= x < vk.PAD2_X + 18) for x, _ in vk.SIG2))
 
 
+PAGE_NEXT, PAGE_PREV, PAGE_SAVED, REDRAW = 0x280AFDE4, 0x280AFCD0, 0x28185491, 0x280ADCA8
+
+
+class FloorP(Floor3):
+    """The unit's two defects (2026-12-21, trial of 50cf33b): `resets` redraws the stock makes on page 1 (P_PAGE 0, the
+    saved page left: as the unit's panel came back after a step from page 2); `keep_in_draw`: the step's own redraw is
+    where the keep re-made the rows (vk_tr's mark, as T 35 / 3D in knob 1's draw inside it). The stock page keys run
+    (0x280afde4 / 0x280afcd0, recorded); the reselect goes on to the selection store."""
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.resets, self.keep_in_draw = 0, False
+        self.real_reselect = True
+        for a in (PAGE_NEXT, PAGE_PREV):
+            self.u.hook_add(UC_HOOK_CODE, self._page, begin=a, end=a)
+
+    def _page(self, u, addr, size, _):
+        self.calls.append(("pagenext" if addr == PAGE_NEXT else "pageprev",))
+
+    def _stub(self, u, addr, size, _):
+        if addr == REDRAW:
+            busy = self.base + self.syms["vk_busy"]
+            if self.keep_in_draw and self.byte(busy):
+                self.keep_in_draw = False
+                u.mem_write(busy + 2, b"\1")
+            if self.resets:
+                self.resets -= 1
+                u.mem_write(PANEL + 0x62, b"\0")
+        return super()._stub(u, addr, size, _)
+
+    def page(self):
+        return self.byte(PANEL + 0x62)
+
+
+def stepper(**kw):
+    """Page 2 of block 5 (A2 Lite), the Version knob unlocked, two pages (P_PAGES), the saved page 2 (page 1 as 0-based)
+    as the stock's page key left it."""
+    f = FloorP(vlock=0, **kw)
+    f.select(5, 0, 380)
+    f.store(5, 0)
+    f.panel(page=1)
+    f.u.mem_write(PANEL + 0x63, b"\2")
+    f.u.mem_write(PAGE_SAVED, b"\1")
+    return f
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestAfterTheStep(unittest.TestCase):
+    """The unit (2026-12-21): A. after every Version step the panel came back on page 1 (its knob 3 then Bass); B. the
+    Model drawn without its snapshot brackets after the step (the rows re-made inside the step's own draw)."""
+    def test_page_reset_in_the_step_comes_back_by_the_page_key(self):
+        f = stepper()
+        f.resets = 1
+        calls = f.turn(2, 1)
+        self.assertEqual(f.blocks[5], 516)
+        k = kinds(calls)
+        self.assertIn("reselect", k)
+        self.assertEqual(f.page(), 1, "page 2 again")
+        self.assertIn("pagenext", k, "by the stock's own page key")
+        self.assertEqual(k[-1], "redraw", "the page key's redraw: Version under the hand")
+        self.assertEqual(f.byte(PAGE_SAVED), 1)
+        self.assertEqual(f.vstate(), None, "the Version lock as before (the setting's)")
+        self.assertIn("change", kinds(f.turn(2, 1)), "the next turn steps")
+        self.assertEqual(f.blocks[5], 572)
+
+    def test_page_reset_after_the_step_the_next_turn_is_dropped(self):
+        f = stepper()
+        f.turn(2, 1)
+        self.assertEqual((f.blocks[5], f.page()), (516, 1))
+        f.u.mem_write(PANEL + 0x62, b"\0")                 # the stock's page 1 after the step returned
+        k = kinds(f.turn(2, 1))
+        self.assertNotIn("adjust", k, "never page 1's knob 3 (Bass)")
+        self.assertNotIn("change", k)
+        self.assertIn("pagenext", k)
+        self.assertEqual((f.blocks[5], f.page()), (516, 1))
+        self.assertIn("change", kinds(f.turn(2, 1)), "then the turns step again")
+        self.assertEqual(f.blocks[5], 572)
+        f.u.mem_write(PANEL + 0x62, b"\0")                 # any knob's turn while the page is pending: dropped
+        self.assertNotIn("adjust", kinds(f.turn(1, 1)))
+        self.assertEqual(f.page(), 1)
+        self.assertEqual(kinds(f.turn(1, 1)), ["adjust"], "back on it: delivered")
+
+    def test_the_users_own_page_key_is_kept(self):
+        f = stepper()
+        f.turn(2, 1)
+        f.u.mem_write(PANEL + 0x62, b"\0")
+        f.u.mem_write(PAGE_SAVED, b"\0")                    # the user's page key: the saved page too
+        self.assertEqual(kinds(f.turn(2, 1)), ["adjust"], "page 1's knob 3, as the stock")
+        self.assertEqual(f.page(), 0)
+        f.u.mem_write(PAGE_SAVED, b"\1")
+        self.assertEqual(kinds(f.turn(2, 1)), ["adjust"], "nothing pending any more")
+
+    def test_another_selection_ends_it(self):
+        f = stepper()
+        f.turn(2, 1)
+        f.u.mem_write(PANEL + 0x62, b"\0")
+        f.real_reselect = False
+        f.select(6, 0, 380)
+        f.store(6, 0)
+        self.assertEqual(kinds(f.turn(2, 1)), ["adjust"])
+        self.assertEqual(f.page(), 0)
+
+    def test_page_2_turns_on_the_page_are_delivered(self):
+        f = stepper()
+        f.turn(2, 1)
+        self.assertEqual(kinds(f.turn(1, 1)), ["adjust"], "page 2's knob 2 (Polarity) after a clean step")
+
+    def test_no_page_count_no_key(self):
+        """A page count short of page 2 (the panel re-made with one page): no page key (at the last page the stock's
+        key selects the next block); the turn is dropped and the page waits."""
+        f = stepper()
+        f.resets = 1
+        f.u.mem_write(PANEL + 0x63, b"\1")
+        calls = f.turn(2, 1)
+        self.assertNotIn("pagenext", kinds(calls))
+        self.assertEqual(f.page(), 0)
+        self.assertEqual(kinds(f.turn(2, 1)), [], "dropped")
+        f.u.mem_write(PANEL + 0x63, b"\2")
+        self.assertIn("pagenext", kinds(f.turn(2, 1)))
+        self.assertEqual((f.page(), f.blocks[5]), (1, 516))
+
+    def test_rows_remade_in_the_steps_draw_drawn_again(self):
+        f = stepper()
+        f.keep_in_draw = True
+        calls = f.turn(2, 1)
+        self.assertEqual([c[:3] for c in calls if c[0] == "redraw"], [("redraw", PANEL, 1)] * 2,
+                         "the step's redraw, then one after the rows")
+        self.assertEqual(f.byte(f.base + f.syms["vk_busy"] + 2), 0)
+
+    def test_rows_remade_in_a_later_draw_drawn_again_at_the_next_turn(self):
+        f = stepper()
+        f.turn(2, 1)
+        f.call(f.base + f.syms["vk_tr"], 0x3D, 1, 2, 5)    # T 3D in a later knob 1 draw
+        self.assertEqual(f.byte(f.base + f.syms["vk_busy"] + 2), 1)
+        k = kinds(f.turn(1, 1))
+        self.assertEqual(k, ["redraw", "adjust"], "drawn again, then the turn")
+
+
 if __name__ == "__main__":
     unittest.main()
