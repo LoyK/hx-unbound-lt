@@ -32,7 +32,7 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); ARM feed device-proven healthy; IR-kernel A/B **plays**; beep-diag **code 5** (kernel flag read = 0) → **multi-probe beep kernel next (Δ ∈ {0, −0xA, −0xE} words)** |
+| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); ARM feed device-proven healthy; IR-kernel A/B **plays**; beep-diag **code 5** → **multi-probe beep image built (`bc5ca3ef…`), listen test next (21/22/23/5)** |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)

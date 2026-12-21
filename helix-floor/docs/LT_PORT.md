@@ -477,6 +477,34 @@ next: TOP/format), 22/23 = base found (patch production `CACHE_BASE` by that
 unaffected), 5 = none of the three (window/page configuration hunt next).
 Do not guess-patch production on weaker evidence.
 
+**Round 9 (multi-probe beep kernel built, device listen pending).**
+`nam_floor5mp.py`: nam_floor5d + one patch at the n_chk flag load
+(`nam_multi_kernel.asm:311-316` region), gated on Model−1 == 118 (slot 119):
+try `POOL_FLAG`, `POOL_FLAG−0xA` words, `POOL_FLAG−0xE` words (DM word
+units) in order; first nonzero sets DIAG 21/22/23 and jumps via `m_fail`
+(first-failure latch, nam_floor5d idiom); none → existing code 5. Other slots
+unchanged (`mp_keep`). Selection: `HX_LT_DIAG_MULTIPROBE=1` + LT + store
+switches (loud DIAG banner; `NAM_DIAG=1` early). `pool_entry2_check` adapted
+for the diag variant only (probe loads are n_chk's own instruction; the
+−10/−14 are separate arithmetic — accepted imm24 pairs documented in code;
+production check unchanged). KernelCheck skipped per diag precedent (the
+probe reads DM words the simulator does not populate with pool data; the
+check's equality proof is the adapted pool_entry2_check above). Image
+`Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_MULTIPROBE_DIAG.hxf` MD5
+**`bc5ca3efda50b80887662f7033115378`** (scratch): production ARM modules/
+placements/0x4f table identical, Entry 2 0x7edac (4692 B spare vs 5360),
+`l6ia_verify` ALL OK, partition guard fits, round-trip OK. Production images
+rebuilt byte-identical (`d09f772f…`, `65ac8f07…`, `f2aae9db…`, `4d82618d…`);
+suite green (probe subset 64). **Listen protocol:** flash multiprobe image
+(recovery rehearsed, non-NAM preset first, editor/updater closed at flash,
+volume down — 21–23 beeps at ~0.5 s spacing ≈ 12 s, repeating) → fresh boot →
+NAM_Test (Model 119) → count beeps. **21** = flag present at current base
+→ data-side fault next (TOP/format/manager offset). **22** = base −0xA words
+(heap-A delta): patch production `CACHE_BASE` by −0xA (kernel constants
+only). **23** = base −0xE words (heap-B delta): same fix at −0xE. **5** =
+none of the three → window/page hunt or DSP disassembler project. Report
+the count (+ any amp sound, expected none).
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
