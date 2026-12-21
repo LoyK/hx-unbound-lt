@@ -14,7 +14,10 @@ parameter from the playing record (session 2 on the Floor: what a recall plays i
 
 v9.1 (the review of v9): the keep ends in the draw that ends the late restore (the step's own on the Floor), follows its
 block whatever is selected, writes nothing past another preset's load (PRESET_IDX) or a change of the block, uses the
-snapshot playing at the save, rolls an unfilled record forward in that draw, and takes the filter's number as in place.
+snapshot playing at the save, and takes the filter's number as in place.
+v9.2 (the second review): the records are the stock's COMPACT lists (snapshot_store: append at COUNT, remove shifts
+down, from the disassembly); the keep finds each entry by its row byte, writes only its own re-made rows' entries,
+waits for an entry not there yet (at most SFIX_WAIT draws, else T 37 6), then re-checks SFIX_CHECK draws.
 
 What only a Floor can show: that 0x280a8d68 called from the step's own redraw (as v7 calls it for EXP rows) fills the
 records at once as press-and-turn did (floor3 says so for the draw after: T 3C waiting 0) and nothing refills them
@@ -42,6 +45,7 @@ from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_AR
 
 REC = v7.MODEL + (ss.REC0 - ss.UI_MODEL)
 NOW = v7.MODEL + (ss.SNAP_NOW - ss.UI_MODEL)
+CNT = v7.MODEL + (ss.COUNT - ss.UI_MODEL)
 TAB = v7.ROWS
 F1 = 0x3F800000
 
@@ -64,26 +68,57 @@ BASS = [f32(x) for x in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8)]
 @unittest.skipUnless(tvk.HAVE, "needs HX_FLOOR_HXF (the stock 3.80.0 .hxf)")
 class FloorS(v7.FloorE):
     """rows: v7 tuples (ctl, word, block, slot, ..) at rows 0, 1, ..; snaps {row: 8 values} the records of the
-    snapshot rows (their type from the parameter); now: the playing snapshot (0-based); free: rows left free first."""
+    snapshot rows (their type from the parameter), appended to the lists in `order` (rows; default row order) as the
+    stock appends them; now: the playing snapshot (0-based). lag: the slots whose re-create appends its entry only at
+    the next draw (True: all), a stand-in of a late fill."""
 
-    def __init__(self, rows=(), snaps=None, now=0, lag=0, **kw):
+    def __init__(self, rows=(), snaps=None, now=0, lag=(), order=None, **kw):
         super().__init__(rows=rows, **kw)
         self.lag, self.queue, self.retype = lag, [], None
         recs = bytearray(ss.SPAN)
         for k in range(ss.NSNAP):
             for j in range(ss.NENT):
                 recs[ss.entry_addr(k, j) - ss.REC0] = ss.FREE
-        for j, vals in (snaps or {}).items():
+        snaps = snaps or {}
+        n = 0
+        for j in (sorted(snaps) if order is None else order):
+            vals = snaps[j]
             slot = rows[j][3]
             t, lo, hi = bounds(slot)
             r = bytearray(self.u.mem_read(TAB + ss.ROW * j, ss.ROW))
             r[0x18:0x28] = bytes([t, 0, 0, 0]) + struct.pack("<I", lo) + bytes([t, 0, 0, 0]) + struct.pack("<I", hi)
             self.u.mem_write(TAB + ss.ROW * j, bytes(r))
             for k in range(ss.NSNAP):
-                o = ss.entry_addr(k, j) - ss.REC0
+                o = ss.entry_addr(k, n) - ss.REC0
                 recs[o:o + ss.ENT] = bytes([j, t]) + struct.pack("<I", vals[k]) + b"\0"
+            n += 1
         self.u.mem_write(REC, bytes(recs))
         self.u.mem_write(NOW, bytes([now]))
+        self.u.mem_write(CNT, bytes([n]))
+
+    def cnt(self):
+        return self.byte(CNT)
+
+    def set_cnt(self, n):
+        self.u.mem_write(CNT, bytes([n]))
+
+    def entry(self, k, row):
+        return ss.entry(self.recs(), self.cnt(), k, row)
+
+    def remove(self, row):
+        """A row removed as the stock removes it (0x280da8d4) and freed in the table."""
+        r = self.recs()
+        self.set_cnt(ss.remove(r, self.cnt(), row))
+        self.put(recs=r)
+        self.u.mem_write(TAB + ss.ROW * row + 0x44, bytes([ss.FREE]))
+
+    def edit(self, k, row, value):
+        """A knob turn on snapshot k playing (0x280d9c34's update)."""
+        self.u.mem_write(NOW, bytes([k]))
+        r = self.recs()
+        t = self.entry(k, row)[1]
+        self.set_cnt(ss.update(r, self.cnt(), k, row, t, value))
+        self.put(recs=r)
 
     def tab(self):
         return bytearray(self.u.mem_read(TAB, ss.ROW * ss.NROW))
@@ -98,7 +133,7 @@ class FloorS(v7.FloorE):
             self.u.mem_write(REC, bytes(recs))
 
     def entries(self):
-        return ss.entries(self.recs())
+        return ss.entries(self.recs(), self.cnt())
 
     def snap_rows(self, block=5):
         return ss.snap_rows(self.tab(), block)
@@ -108,8 +143,9 @@ class FloorS(v7.FloorE):
         self.u.mem_write(NOW, bytes([k]))
         e = self.entries()[k]
         for j, slot in self.snap_rows(block).items():
+            if j not in e:                                  # no entry (yet): nothing played (assumed)
+                continue
             row, t, v = e[j]
-            assert row == j, (k, j, row)
             word = v if t != 3 else f32(v)
             self.params[block][slot] = (t, word)
 
@@ -121,12 +157,10 @@ class FloorS(v7.FloorE):
         return out
 
     def draw(self, knob, pid, **kw):
-        q, self.queue = self.queue, []                      # a re-create whose records come late (lag): now
-        for j, vals in q:
+        q, self.queue = self.queue, []                      # a re-create whose entry comes late (lag): appended now
+        for j, rtype, value in q:
             r = self.recs()
-            for k in range(ss.NSNAP):
-                o = ss.entry_addr(k, j) - ss.REC0
-                r[o:o + ss.ENT] = vals[k]
+            self.set_cnt(ss.append(r, self.cnt(), j, rtype, value))
             self.put(recs=r)
         return super().draw(knob, pid, **kw)
 
@@ -134,8 +168,9 @@ class FloorS(v7.FloorE):
         r = [u.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
         if addr == 0x28148A8C and self.drop and not self.refuse and not self.later:
             t, rc = self.tab(), self.recs()                 # the stock type change: rows and entries as the Floor
-            ss.drop(t, rc, r[1])
+            _, n = ss.drop(t, rc, r[1], self.cnt())
             self.put(t, rc)
+            self.set_cnt(n)
         if addr == v7.ASSIGN and r[1] == ss.SNAP_CTL:       # press-and-turn's re-create, as the Floor's
             sp = u.reg_read(UC_ARM_REG_SP)
             w0, slot, byte, x = struct.unpack("<iIII", u.mem_read(sp, 16))
@@ -143,12 +178,13 @@ class FloorS(v7.FloorE):
             t, rc = self.tab(), self.recs()
             ptype, value = self.params[r[3]][slot]
             ty, lo, hi = bounds(slot)
-            before = bytes(rc)
-            j = ss.recreate(t, rc, r[1], r[2], r[3], slot, byte & 0xFF, x, self.retype or ptype, value, lo, hi)
-            if self.lag and j is not None:                  # the records filled one draw later
-                self.queue.append((j, [bytes(rc[ss.entry_addr(k, j) - ss.REC0:][:ss.ENT]) for k in range(8)]))
-                rc = bytearray(before)
+            late = self.lag is True or slot in self.lag
+            j, n = ss.recreate(t, rc, self.cnt(), r[1], r[2], r[3], slot, byte & 0xFF, x, self.retype or ptype, value,
+                               lo, hi, fill=not late)
+            if late and j is not None:                      # the entry appended one draw later
+                self.queue.append((j, self.retype or ptype, value))
             self.put(t, rc)
+            self.set_cnt(n)
             u.reg_write(UC_ARM_REG_R0, 1)
             u.reg_write(tvk.UC_ARM_REG_PC, u.reg_read(tvk.UC_ARM_REG_LR))
             return
@@ -166,6 +202,8 @@ def floor(rows, snaps, now=1, **kw):
     f.panel()
     f.select(5, 0, 380)
     for j, vals in snaps.items():                           # the playing snapshot's values are the block's now
+        if rows[j][2] != 5:
+            continue
         slot = rows[j][3]
         f.params[5][slot] = (bounds(slot)[0], vals[now])
     f.draw(0, 380)
@@ -200,7 +238,7 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.values(1), INPUTS, "each snapshot's Input")
         f.recall(1)
         self.assertEqual(f.params[5][2:], plain[2:], "the knobs without a snapshot entry: as before the step")
-        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(1, 2, 5)], "done after one checking draw")
+        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(1, 2, 5)], "done in the step's draw")
         self.assertEqual(codes(f, 0x39, 0x37), [])
         t3a = codes(f, 0x3A)
         self.assertEqual([x[3:] for x in t3a], [(0, 0, 1), (1, 1, 1)], "saved: slot, row, snapshot 2 playing")
@@ -236,38 +274,75 @@ class TestKeep(unittest.TestCase):
         takes the first free rows (EXP's old place first), not the old ones; the values follow them."""
         rows = [(2, 4, 7, 0), (0x13, 4, 7, 3), v7.EXP_BASS, SNAP_INPUT, SNAP_BASS]
         f = floor(rows, {1: BASS, 3: INPUTS, 4: BASS})
-        other = [f.recs()[ss.entry_addr(k, 1) - ss.REC0:][:ss.ENT] for k in range(8)]
+        other = [f.entry(k, 1) for k in range(8)]
         f.vturn(1)
         settle(f, 516)
         self.assertEqual(f.snap_rows(), {3: 1, 4: 2}, "Input and Bass at rows 3 and 4 again (EXP back at 2)")
         self.assertEqual(f.values(1), INPUTS)
         self.assertEqual(f.values(2), BASS)
-        self.assertEqual([f.recs()[ss.entry_addr(k, 1) - ss.REC0:][:ss.ENT] for k in range(8)], other,
-                         "the other block's snapshot records untouched")
+        self.assertEqual([f.entry(k, 1) for k in range(8)], other, "the other block's snapshot records untouched")
         self.assertEqual([a[1] for a in f.assigned], [1, 0x13, 0x13], "EXP, then the two snapshot entries")
 
     def test_rows_land_elsewhere_stubbed_body(self):
         """A free row 0 before the snapshot rows: re-made at rows 0 and 1, the records written there."""
         rows = [(2, 4, 7, 0), SNAP_MODEL, SNAP_INPUT]
         f = floor(rows, {1: MODELS, 2: INPUTS})
-        f.u.mem_write(TAB + 0x44, b"\x40")                  # the other block's row removed: row 0 free
+        f.u.mem_write(TAB + 0x44, b"\x40")                  # the other block's row (no snapshot entry) freed: row 0
         f.vturn(1)
         settle(f, 516)
         self.assertEqual(f.snap_rows(), {0: 0, 1: 1})
         self.assertEqual(f.values(0), MODELS)
         self.assertEqual(f.values(1), INPUTS)
 
-    def test_unfilled_records_are_rolled_forward_stubbed_body(self):
-        """v9.1: the re-create's records not filled in its draw (the stand-in's lag; the Floor filled them at once,
-        floor3's T 3C waiting 0): written whole in that same draw (T 3E), checked, done. Nothing waits for a draw."""
-        f = floor([SNAP_INPUT], {0: INPUTS}, lag=1)
+    def test_a_late_fill_is_waited_for_and_written_stubbed_body(self):
+        """v9.2 (review 2, LOW 2): the re-create's entry appended only at the next draw (the stand-in's lag; the Floor
+        appends in the call, 0x280a8f98): the step's draw finds no entry and writes nothing (T 3C waiting 0xFF); the
+        next draw, after the fill landed, writes every record but the playing one (T 3E) and ends (T 3D)."""
+        f = floor([SNAP_INPUT], {0: INPUTS}, lag=True)
         f.vturn(1)
         f.draw(0, 516)
+        self.assertEqual([x[5] & 0xFFFF for x in codes(f, 0x3C)], [0xFF00], "the step's draw: all eight waiting")
+        self.assertEqual((codes(f, 0x3D), f.byte(tvk.BASE + f.syms["vk_ents"])), ([], 3), "waiting (state 3)")
+        f.draw(0, 516)                                      # the fill lands before this draw's keep
+        self.assertEqual([x[5] & 0xFFFF for x in codes(f, 0x3E)], [0b11111101], "written after the fill")
+        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(2, 1, 5)], "done in the second draw")
         self.assertEqual(f.values(1), INPUTS)
-        self.assertEqual(codes(f, 0x3C)[0][5] >> 8 & 0xFF, 0xFF, "the write pass: every record unfilled")
-        self.assertEqual([x[5] & 0xFF for x in codes(f, 0x3E)], [0b11111111], "rolled forward: all eight whole")
-        self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(2, 1, 5)], "done after the roll forward (2 passes)")
+
+    def test_a_fill_that_never_comes_gives_up_stubbed_body(self):
+        """No entry within SFIX_WAIT draws: T 37 6, nothing written anywhere, the step not held after."""
+        f = floor([SNAP_INPUT], {0: INPUTS}, lag=True)
+        f.vturn(1)
+        draw = f.draw
+
+        def never(knob, pid, **kw):                         # (the stand-in: the fill never lands)
+            f.queue.clear()
+            return draw(knob, pid, **kw)
+        f.draw = never
+        before = f.recs()
+        settle(f, 516, 6)
+        self.assertEqual([x[3] for x in codes(f, 0x37)], [6])
+        self.assertEqual(f.recs(), before)
         self.assertEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 0)
+
+    def test_the_re_check_puts_back_a_fills_value_but_not_an_edit_stubbed_body(self):
+        """v9.2: after T 3D, SFIX_CHECK draws: a record holding the playing one's value again (a fill's mark: every
+        record the value of the moment) gets the saved value; one edited to another value is left."""
+        f = floor([SNAP_INPUT, SNAP_BASS], {0: INPUTS, 1: BASS}, now=1)
+        f.vturn(1)
+        f.draw(0, 516)
+        self.assertEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 4, "the re-check")
+        rows = {s: j for j, s in f.snap_rows().items()}
+        r, n = f.recs(), f.cnt()
+        for k in range(8):                                  # Input: a stray fill; Bass on snapshot 6: an edit
+            i = ss.find(r, n, k, rows[1])
+            ss.set_value(r, k, i, INPUTS[1])
+        ss.set_value(r, 5, ss.find(r, n, 5, rows[2]), f32(0.99))
+        f.put(recs=r)
+        settle(f, 516, 3)
+        self.assertEqual(f.values(1), INPUTS, "the fill's value replaced")
+        self.assertEqual(f.values(2), BASS[:5] + [f32(0.99)] + BASS[6:], "the edit left")
+        self.assertEqual([x[5] & 0xFF for x in codes(f, 0x3F)], [0b11111101])
+        self.assertEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 0, "over after SFIX_CHECK draws")
 
     def test_nothing_written_after_the_keep_ended_stubbed_body(self):
         """v9.1: once done (T 3D, in the step's draw) the keep writes nothing more: a later change of a record (a knob
@@ -283,15 +358,14 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.values(1), INPUTS[:5] + [f32(0.9)] + INPUTS[6:])
         self.assertEqual(len(codes(f, 0x3D)), 1)
 
-    def test_records_of_another_type_rolled_forward_stubbed_body(self):
-        """The re-made entry of another type (the Lite tables are checked equal, so not seen): written whole with
-        the saved type and value in the same draw (T 3E), never left half written."""
+    def test_records_of_another_type_get_the_saved_type_stubbed_body(self):
+        """The re-made entry of another type (the Lite tables are checked equal, so not seen): every record but the
+        playing one gets the saved type and value in the step's draw, never half written."""
         f = floor([SNAP_INPUT], {0: INPUTS})
         f.retype = 2
         f.vturn(1)
         f.draw(0, 516)
         self.assertEqual(codes(f, 0x37), [])
-        self.assertEqual(len(codes(f, 0x3E)), 1)
         j = list(f.snap_rows())[0]
         e = f.entries()
         self.assertEqual([e[k][j][1] for k in range(8) if k != 1], [3] * 7, "the saved type")
@@ -305,7 +379,8 @@ class TestKeep(unittest.TestCase):
         f.vturn(1)
         f.draw(0, 516)
         self.assertEqual([x[3:] for x in codes(f, 0x3D)], [(1, 2, 5)])
-        self.assertEqual((f.byte(tvk.BASE + f.syms["vk_ents"]), f.byte(tvk.BASE + f.syms["vk_pend"])), (0, 0))
+        self.assertEqual((f.byte(tvk.BASE + f.syms["vk_ents"]), f.byte(tvk.BASE + f.syms["vk_pend"])), (4, 0),
+                         "only the re-check left (state 4), which holds no step")
         self.assertEqual(f.values(0), MODELS)
         self.assertEqual(f.values(1), INPUTS)
         f.recall(1)
@@ -365,21 +440,29 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.values(1, block=5), INPUTS)
         self.assertEqual(codes(f, 0x37), [])
 
-    def test_edit_then_recall_keeps_the_edit_stubbed_body(self):
-        """Review 1c: the step's draws as on the unit (two), an edit on the stepped snapshot (2), another recalled:
-        the edit stays (v9 wrote snapshot 2's saved value over it once snapshot 4 played)."""
+    def test_recall_before_the_steps_draw_uses_the_saved_playing_snapshot_stubbed_body(self):
+        """Review 1c (v9.1's vk_sact): the step on snapshot 2, snapshot 4 recalled before the step's draw (its rows are
+        gone: nothing changes on the block, the re-create fills snapshot 2's value): record 2 is the one left, record 4
+        written. Read live at the write (SNAP_NOW 3), record 4 would keep snapshot 2's value."""
         f = floor([SNAP_INPUT], {0: INPUTS}, now=1)
         f.vturn(1)
-        f.draw(0, 516)
-        f.draw(0, 516)
-        j = list(f.snap_rows())[0]
-        r = f.recs()
-        ss.set_value(r, 1, j, f32(0.77))                    # the edit: the playing record follows (rec-0 -> rec-1)
-        f.put(recs=r)
-        f.params[5][1] = (3, f32(0.77))
         f.recall(3)
-        settle(f, 516)
-        self.assertAlmostEqual(f.entries()[1][j][2], 0.77, places=6)
+        f.draw(0, 516)
+        self.assertEqual(f.values(1), INPUTS)
+        self.assertEqual([x[5] >> 16 for x in codes(f, 0x3C)], [1])
+
+    def test_an_edit_between_draws_stays_stubbed_body(self):
+        """Review 1c (v9.2, the waiting draws): Input done in the step's draw, Bass's entry late; Input edited on
+        snapshot 6 before the next draw: the fill of Bass leaves the edit (a record done is never written again)."""
+        f = floor([SNAP_INPUT, SNAP_BASS], {0: INPUTS, 1: BASS}, now=1, lag={2})
+        f.vturn(1)
+        f.draw(0, 516)
+        self.assertEqual(f.byte(tvk.BASE + f.syms["vk_ents"]), 3, "Bass waited for")
+        j = {s: r for r, s in f.snap_rows().items()}[1]
+        f.edit(5, j, f32(0.77))
+        f.draw(0, 516)
+        self.assertEqual(f.values(1), INPUTS[:5] + [f32(0.77)] + INPUTS[6:], "the edit stays")
+        self.assertEqual(f.values(2), BASS)
 
     def test_second_step_while_pending_refused_stubbed_body(self):
         f = floor([SNAP_INPUT], {0: INPUTS})
@@ -397,6 +480,78 @@ class TestKeep(unittest.TestCase):
         calls = tvk.TestBrowserCard.run_assign(None, f, 1, 380)
         self.assertIn("old", tvk.kinds(calls), "not refused")
         self.assertEqual([x[3:] for x in codes(f, 0x3A)], [(0, 0, 0)], "the Model's snapshot values saved")
+
+
+OTHER = [f32(x) for x in (0.31, 0.32, 0.33, 0.34, 0.35, 0.36, 0.37, 0.38)]
+
+
+def other(row):
+    """Another block's (7) snapshot row: a float parameter, slot 1 + row % 6."""
+    return (0x13, 4, 7, 1 + row % 6)
+
+
+@unittest.skipUnless(tvk.HAVE, "needs HX_FLOOR_HXF (the stock 3.80.0 .hxf)")
+class TestOtherBlocks(unittest.TestCase):
+    """v9.2 (review 2, HIGH): the records are compact lists; another block's snapshot entries sit before, between and
+    after the NAM block's, and an index is not a row. These fail on v9.1 (993f957: entry j taken as row j's)."""
+
+    def others(self, f, rows):
+        return {j: [f.entry(k, j) for k in range(8)] for j in rows}
+
+    def kept(self, f, orows, nam):
+        """The step; the other block's entries byte for byte, COUNT as before, the NAM values on every snapshot."""
+        before, n = self.others(f, orows), f.cnt()
+        f.vturn(1)
+        self.assertEqual(f.blocks[5], 516, "not refused")
+        settle(f, 516)
+        self.assertEqual(self.others(f, orows), before, "the other block's entries, all eight records")
+        self.assertEqual(f.cnt(), n, "the count: the NAM rows removed and appended again")
+        for slot, vals in nam.items():
+            self.assertEqual(f.values(slot), vals, slot)
+        self.assertEqual(codes(f, 0x37, 0x39), [])
+
+    def test_other_rows_before_between_and_after_stubbed_body(self):
+        rows = [other(0), SNAP_MODEL, other(2), SNAP_INPUT, other(4)]
+        f = floor(rows, {0: OTHER, 1: MODELS, 2: OTHER, 3: INPUTS, 4: OTHER})
+        self.kept(f, [0, 2, 4], {0: MODELS, 1: INPUTS})
+
+    def test_list_order_not_row_order_stubbed_body(self):
+        """The NAM entries first in the lists, the other block's after them (made before the NAM rows were)."""
+        rows = [other(0), other(1), SNAP_MODEL, SNAP_INPUT]
+        f = floor(rows, {0: OTHER, 1: OTHER, 2: MODELS, 3: INPUTS}, order=[2, 3, 0, 1])
+        self.kept(f, [0, 1], {0: MODELS, 1: INPUTS})
+
+    def test_a_row_removed_earlier_so_index_and_row_differ_stubbed_body(self):
+        """Another block's row 0 removed before the step (its entry gone, the list shifted): Model's entry at index 0
+        for row 1, Input's at 1 for row 2. v9.1 refused here (T 39 3)."""
+        rows = [other(0), SNAP_MODEL, SNAP_INPUT, other(3)]
+        f = floor(rows, {0: OTHER, 1: MODELS, 2: INPUTS, 3: OTHER})
+        f.remove(0)
+        self.assertEqual(f.draw(0, 380)[0], b"12", "the value text: the stock one")
+        self.kept(f, [3], {0: MODELS, 1: INPUTS})
+
+    def test_the_list_full_stubbed_body(self):
+        """All 64 table rows snapshot rows, 62 the other block's: the lists at 64 entries; nothing past them touched."""
+        rows = [SNAP_MODEL, SNAP_INPUT] + [other(j) for j in range(2, 64)]
+        snaps = {0: MODELS, 1: INPUTS}
+        snaps.update({j: OTHER for j in range(2, 64)})
+        f = floor(rows, snaps, order=list(range(2, 64)) + [0, 1])
+        self.assertEqual(f.cnt(), 64)
+        tail = [bytes(f.recs()[ss.entry_addr(k, 63) - ss.REC0 + ss.ENT:ss.REC * k + ss.NAME_OFF]) for k in range(8)]
+        self.kept(f, list(range(2, 64)), {0: MODELS, 1: INPUTS})
+        self.assertEqual([bytes(f.recs()[ss.entry_addr(k, 63) - ss.REC0 + ss.ENT:ss.REC * k + ss.NAME_OFF])
+                          for k in range(8)], tail, "past the list")
+
+    def test_a_count_past_the_table_refuses_stubbed_body(self):
+        """A COUNT byte past 64 (not the stock's): no entry is found, the step refused (T 39 3), nothing written."""
+        f = floor([SNAP_INPUT], {0: INPUTS})
+        f.set_cnt(65)
+        recs = f.recs()
+        self.assertEqual(f.draw(0, 380)[0], b"12", "the value text: the stock one")
+        f.vturn(1)
+        self.assertEqual(f.blocks[5], 380)
+        self.assertEqual([x[2] for x in codes(f, 0x39)], [3])
+        self.assertEqual(f.recs(), recs)
 
 
 @unittest.skipUnless(tvk.HAVE, "needs HX_FLOOR_HXF (the stock 3.80.0 .hxf)")
@@ -469,6 +624,7 @@ class TestRecordingF(unittest.TestCase):
         f = FloorS()
         f.put(tab, rec)
         f.u.mem_write(NOW, b"\0")
+        f.set_cnt(2)                                        # (rec-1: Model and Input, the lists' two entries)
         f.panel()
         f.select(1, 0, 380)
         f.params[1][0] = (2, 9)
