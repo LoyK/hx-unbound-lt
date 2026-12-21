@@ -20698,22 +20698,22 @@
   },
   {
    "mix": "C",
-   "reference_md5": "de4d33c71fa09bfa3955459bc0436f93",
+   "reference_md5": "628ba5b0ac7d8c9ab9e1ddd019ce781c",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "87eceaff117cb94a1c68edc962d535b5",
+   "reference_md5": "2b1cf9cf2143bbbbbc9b465cf81fafcc",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "9f866da0ec175c7dd1b449b6cb82d819",
+   "reference_md5": "b418baaba60c547c14a0ce60b0b52d4e",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "c7af7d08c6fbeca8ecac67d4de6055a2",
+   "reference_md5": "1d7b59e900c3c4437085c046018275e6",
    "tested_mark": false
   },
   {
@@ -20723,7 +20723,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "061380481841a4e7bc4b5dca4f23ec09",
+   "reference_md5": "7760705773c9d685e23293cb50829e56",
    "tested_mark": false
   },
   {
@@ -20733,12 +20733,12 @@
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "4e8a0410f9e9e297c5a0f7e3029e73a7",
+   "reference_md5": "bc2e7620844b10c759c61cf9f38c0868",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "0ddda86cbcb58ecb5b73d032b5248884",
+   "reference_md5": "f998465e995a02d392030a78b2091a23",
    "tested_mark": false
   }
  ],
@@ -21093,13 +21093,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e14c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e12c",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-title",
@@ -21140,7 +21140,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34572,
+    "hole_free": 34540,
     "note": "builder: DSP meter + Focus View"
    },
    "PM": {
@@ -21220,13 +21220,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e38c",
-      "end": "0x1001eef8"
+      "start": "0x1001e36c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-title",
@@ -21267,7 +21267,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35148,
+    "hole_free": 35116,
     "note": "builder: pedal + meter"
    },
    "PMN": {
@@ -21348,13 +21348,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e38c",
-      "end": "0x1001eef8"
+      "start": "0x1001e36c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-title",
@@ -21395,7 +21395,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35148,
+    "hole_free": 35116,
     "note": "builder: pedal + meter + real names (S, the boot picture, changes nothing here)"
    },
    "ML": {
@@ -21473,13 +21473,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e14c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e12c",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-title",
@@ -21520,7 +21520,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34572,
+    "hole_free": 34540,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21619,13 +21619,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e38c",
-      "end": "0x1001eef8"
+      "start": "0x1001e36c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-title",
@@ -21666,7 +21666,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35148,
+    "hole_free": 35116,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21883,17 +21883,17 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e10c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e0ec",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-filter",
-      "start": "0x1001ee90",
+      "start": "0x1001ee70",
       "end": "0x1001f1b4"
      },
      {
@@ -21935,7 +21935,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34508,
+    "hole_free": 34476,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22035,17 +22035,17 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e34c",
-      "end": "0x1001eef8"
+      "start": "0x1001e32c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-filter",
-      "start": "0x1001f0e8",
+      "start": "0x1001f0c8",
       "end": "0x1001f40c"
      },
      {
@@ -22087,7 +22087,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35084,
+    "hole_free": 35052,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22186,17 +22186,17 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e34c",
-      "end": "0x1001eef8"
+      "start": "0x1001e32c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-filter",
-      "start": "0x1001f0e8",
+      "start": "0x1001f0c8",
       "end": "0x1001f40c"
      },
      {
@@ -22238,7 +22238,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35084,
+    "hole_free": 35052,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22336,13 +22336,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e14c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e12c",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-title",
@@ -22388,7 +22388,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34572,
+    "hole_free": 34540,
     "note": "builder: meter + live look"
    },
    "PMV": {
@@ -22470,13 +22470,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e38c",
-      "end": "0x1001eef8"
+      "start": "0x1001e36c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-title",
@@ -22522,7 +22522,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35148,
+    "hole_free": 35116,
     "note": "builder: pedal + meter + live look"
    },
    "MLV": {
@@ -22602,13 +22602,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e14c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e12c",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-title",
@@ -22654,7 +22654,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34572,
+    "hole_free": 34540,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22755,13 +22755,13 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e38c",
-      "end": "0x1001eef8"
+      "start": "0x1001e36c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-title",
@@ -22807,7 +22807,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35148,
+    "hole_free": 35116,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23033,17 +23033,17 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e10c",
-      "end": "0x1001ecb8"
+      "start": "0x1001e0ec",
+      "end": "0x1001ec98"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001ecb8",
-      "end": "0x1001ee90"
+      "start": "0x1001ec98",
+      "end": "0x1001ee70"
      },
      {
       "module": "ir-filter",
-      "start": "0x1001ee90",
+      "start": "0x1001ee70",
       "end": "0x1001f1b4"
      },
      {
@@ -23090,7 +23090,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34508,
+    "hole_free": 34476,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23192,17 +23192,17 @@
      },
      {
       "module": "settings",
-      "start": "0x1001e34c",
-      "end": "0x1001eef8"
+      "start": "0x1001e32c",
+      "end": "0x1001eed8"
      },
      {
       "module": "unbound-info",
-      "start": "0x1001eef8",
-      "end": "0x1001f0e8"
+      "start": "0x1001eed8",
+      "end": "0x1001f0c8"
      },
      {
       "module": "ir-filter",
-      "start": "0x1001f0e8",
+      "start": "0x1001f0c8",
       "end": "0x1001f40c"
      },
      {
@@ -23249,7 +23249,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35084,
+    "hole_free": 35052,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23275,7 +23275,7 @@
    "helix-floor/floor/m4/floor_mirror.bin": 1572,
    "helix-floor/floor/m4/floor_dsp_meter.bin": 1988,
    "helix-floor/floor/m4/ir_filter.bin": 784,
-   "helix-floor/floor/m4/ir_filter_lite.bin": 804,
+   "helix-floor/floor/m4/ir_filter_lite.bin": 836,
    "helix-floor/floor/m4/focus_emmc.bin": 2652,
    "helix-floor/floor/m4/unbound_info.bin": 308,
    "helix-floor/floor/m4/nam_store_cmd.bin": 6772,
