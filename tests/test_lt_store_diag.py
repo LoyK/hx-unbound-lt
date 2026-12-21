@@ -68,8 +68,13 @@ class FakePeek:
 
 def test_diag_reads(monkeypatch):
     slot = 119
-    head = struct.pack("<8I", 0x4C540000, 1, 2, 3, 4, 5, 6, 7) + bytes(512 - 32)
-    poke = FakePoke({ns.BASE_SEC + slot * ns.SPF: head})
+    slotimg = bytearray(ns.SPF * 512)
+    for off in (ns.DATA0, ns.DATA0 + ns.COPY_BYTES):      # both copies: lite header + payload sig
+        struct.pack_into("<6I", slotimg, off, struct.unpack("<I", b"NAMC")[0],
+                         2 | (2 << 16), slot, 0, 0, ns.LITE_PLEN)
+        struct.pack_into("<4I", slotimg, off + ns.HDR_LEN, 0x3F000000, 0xBF000000, 0x40400000, 0x3F800000)
+    card = {ns.BASE_SEC + slot * ns.SPF + k: bytes(slotimg[k * 512:(k + 1) * 512]) for k in range(ns.SPF)}
+    poke = FakePoke(card)
     monkeypatch.setattr(le.floor_peek, "Peek", lambda ctl=None: FakePeek(poke))
     sb = ns.SB_OFF
     put = lambda va, v: struct.pack_into("<I", poke.mem, va - BASE, v)
@@ -82,6 +87,11 @@ def test_diag_reads(monkeypatch):
     poke.mem[dg.BUSY - BASE] = 0
     poke.mem[dg.LATCH471 - BASE] = 1
     struct.pack_into("<2I", poke.mem, dg.IR_MUTEX_A_LT - BASE, 0, 0)
+    put(ns.SB + sb["LCNT"], 7)
+    put(ns.SB + sb["LFAIL"], 2)
+    put(ns.SB + sb["LDIRTY"], 0xFFFFFFFF)
+    put(0x284EE4E0, 0x28190000)
+    poke.mem[0x28190000 + 0x10 - BASE] = 2
     for rc in dg.RC_DSP_LT:
         put(rc + 4, 0x400000)
         put(rc + 0x500C, 3)
@@ -100,5 +110,7 @@ def test_diag_reads(monkeypatch):
     assert "[guard]" in text and f"MAGIC={ns.FN6C_MAGIC:#x}" in text and "FN_LITE=0x10011405" in text
     assert "APP_STARTED=1" in text and "capacity=0x400000" in text and "valid=1" in text
     assert f"handler={(host_va + hsyms['afb_tick']) | 1:#x}" in text and "class=3" in text and "b'nam_afb'" in text
-    assert "owner=0x0 count=0" in text and "first words ['0x4c540000'" in text
+    assert "owner=0x0 count=0" in text and "first words" in text
+    assert "LCNT=7 LFAIL=2" in text and "state(+0x10)=2" in text and "BUSY470 samples=[0, 0, 0]" in text
+    assert text.count("kind=2") == 2 and "plen=8192" in text and "0x3f000000" in text
     assert not poke.ever_wrote_emmc

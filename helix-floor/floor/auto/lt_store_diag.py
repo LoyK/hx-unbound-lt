@@ -104,7 +104,35 @@ class Diag:
         head = p.read(sec, 2)
         log(f"[slot {slot} @{sec:#x}] first words {[hex(x) for x in struct.unpack_from('<8I', head, 0)]} "
             f"md5(2 sectors)={hashlib.md5(head).hexdigest()}")
+        self.feed_state(log)
+        self.slot_headers(sec, slot, log)
         log("[done] all reads above are diagnostic evidence; nothing was written to the eMMC")
+
+    def feed_state(self, log):
+        """Round-3 discriminators: the feed's own counters/set bits and the core gate words."""
+        sb = dict(ns.SB_OFF)
+        u = lambda off: self.u32(ns.SB + off)
+        log(f"[feed] LSTEP={u(sb['LSTEP']):#x} LREQ={u(sb['LREQ']):#x} LRES={u(sb['LRES']):#x} "
+            f"LCNT={u(sb['LCNT'])} LFAIL={u(sb['LFAIL'])}")
+        for name in ("LDIRTY", "LMIR0", "LMIR1", "LSTALE0", "LSTALE1"):
+            words = [self.u32(ns.SB + sb[name] + 4 * k) for k in range(4)]
+            log(f"[feed] {name}={[hex(w) for w in words]}")
+        core = self.u32(0x284EE4E0)
+        state = self.peek(core + 0x10, 1)[0] if core else -1
+        log(f"[core] CORE_PTR word={core:#x} state(+0x10)={state} (core_enter wants 2; BUSY470 samples="
+            f"{[self.peek(BUSY, 1)[0] for _ in range(3)]})")
+
+    def slot_headers(self, sec, slot, log):
+        """Both rJFS copies' CE headers (DATA0 / DATA0+COPY_BYTES) parsed against nam_store's format."""
+        for label, off in (("copy0", ns.DATA0), ("copy1", ns.DATA0 + ns.COPY_BYTES)):
+            s0 = sec + off // 512
+            data = self.p.read(s0, 2)[off % 512:off % 512 + 160]
+            magic, fmtkind, idx, layout, vmap, plen = struct.unpack_from("<6I", data, 0)
+            name = data[0x30:0x30 + 32].split(b"\0")[0]
+            sig = struct.unpack_from("<4I", data, ns.HDR_LEN)
+            log(f"[slot {slot} {label}] magic={magic:#x} fmtkind={fmtkind:#x} (fmt={fmtkind & 0xFFFF} "
+                f"kind={(fmtkind >> 16) & 0xFF} layer={fmtkind >> 24}) idx={idx} layout={layout:#x} "
+                f"vmap={vmap:#x} plen={plen} name={name!r} payload0-3={[hex(x) for x in sig]}")
 
 
 def main():
