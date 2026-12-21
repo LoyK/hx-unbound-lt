@@ -382,6 +382,16 @@ base/descriptor hunt next; the IR copies then get cleared only after the
 pool path works). Still silent → fault is wider than the pool (kernel
 placement/block path on LT; compare Entry 2 placements and Model semantics
 next). Suite after the bypass: all established tests pass (probe subset 64).
+**Device result 2026-12-21: PLAYS.** With the DIAG image flashed (IR slots
+untouched), NAM_Test sounds and NAM amp switching works — the pool read path
+is confirmed at fault (DSP cache base/descriptor, prime suspect
+`CACHE_BASE=0xEE64FC` carried over from the Floor DSP program). The diag
+image's feed still pushes to the pool (diag: LCNT=70/LFAIL=0/LDSP=0x505);
+the IR kernel ignores it. Warning: on the DIAG image the editor's Put on
+Floor still targets the store (silent) — newly put captures do not play
+until the pool path works; the migrated captures play from their IR copies.
+Next hunt: the LT DSP cache-manager base (msg11 handler / flag-check sites
+in LT Entry 2), then a production store image with the corrected base.
 
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
