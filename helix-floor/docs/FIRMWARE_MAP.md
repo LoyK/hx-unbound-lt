@@ -2753,6 +2753,7 @@ Memory section's table of measured sizes. Groups:
 | `HX_VK_IMAGE` | tool |  | The version knob test image the emulator runs (test_version_knob_image.py; docs/TESTING-VERSION-KNOB.md's build) |  | helix-floor/floor/test_version_knob_image.py:27 |  |  |
 | `HX_SNAP_DUMPS` | tool |  | Recording F's Floor reads (rec-N.bin, tab-N.bin) that test_snapshot_store and test_version_knob_v9 replay the snapshot store's stand-ins against |  | helix-floor/floor/test_snapshot_store.py:86 |  |  |
 | `HX_SNAP_DUMPS_G` | tool |  | Recording G's Floor dumps (G0..G6.bin: the controller table .. SNAP_NOW) that test_snapshot_store replays snapshot_store's compact-list model against |  | helix-floor/floor/test_snapshot_store.py:194 |  |  |
+| `HX_FLOOR_REFS` | tool |  | builder_references' output folder: test_version_knob_refs reads vk_sb (the Lite store's state block exactly when the build had NAM_STORE_LITE) and vk_lbs (Look A's … |  | helix-floor/floor/test_version_knob_refs.py:19 |  |  |
 | `HX_CB_IMAGE` | tool | the v6 version knob image under firmware-tests | The image a notifier-log RAM trial runs on (test_cb_log_live.py) |  | helix-floor/floor/test_cb_log_live.py:28 |  |  |
 | `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:103 |  |  |
 | `HX_STORE_OFF_IMAGE` | tool | unset | An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF) |  | helix-floor/floor/test_store_off.py:84 |  |  |
@@ -2898,12 +2899,12 @@ carries a tested mark [code] (the Floor builds table below).
 | C | `628ba5b0ac7d8c9ab9e1ddd019ce781c` | no |
 | SPMC | `2b1cf9cf2143bbbbbc9b465cf81fafcc` | no |
 | F | `b418baaba60c547c14a0ce60b0b52d4e` | no |
-| SMNLF | `1d7b59e900c3c4437085c046018275e6` | no |
+| SMNLF | `d071268f7a241820f014de4a2a03db64` | no |
 | SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
-| MNLFI | `7760705773c9d685e23293cb50829e56` | no |
+| MNLFI | `64119ff0571ed4a7779f49c5e95bf95a` | no |
 | SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
 | PMNLCIV | `bc2e7620844b10c759c61cf9f38c0868` | no |
-| SMNLFIV | `f998465e995a02d392030a78b2091a23` | no |
+| SMNLFIV | `fce076ff5e210ee73fda21bc5a7bc67b` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

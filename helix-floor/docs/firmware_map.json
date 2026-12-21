@@ -19417,6 +19417,17 @@
    "floor_evidence": ""
   },
   {
+   "name": "HX_FLOOR_REFS",
+   "default": "",
+   "what": "builder_references' output folder: test_version_knob_refs reads vk_sb (the Lite store's state block exactly when the build had NAM_STORE_LITE) and vk_lbs (Look A's lb_status exactly with Look A) back from every built reference that carries the version knob",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_version_knob_refs.py:19",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
    "name": "HX_CB_IMAGE",
    "default": "the v6 version knob image under firmware-tests",
    "what": "The image a notifier-log RAM trial runs on (test_cb_log_live.py)",
@@ -20713,7 +20724,7 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "1d7b59e900c3c4437085c046018275e6",
+   "reference_md5": "d071268f7a241820f014de4a2a03db64",
    "tested_mark": false
   },
   {
@@ -20723,7 +20734,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "7760705773c9d685e23293cb50829e56",
+   "reference_md5": "64119ff0571ed4a7779f49c5e95bf95a",
    "tested_mark": false
   },
   {
@@ -20738,7 +20749,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "f998465e995a02d392030a78b2091a23",
+   "reference_md5": "fce076ff5e210ee73fda21bc5a7bc67b",
    "tested_mark": false
   }
  ],
