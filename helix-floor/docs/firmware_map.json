@@ -11475,7 +11475,7 @@
    "name": "emmc_write_sectors",
    "kind": "function",
    "signature": "(buffer, sector, count) -> 0 or < 0; called at 0x10005195 (Thumb)",
-   "what": "The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100.",
+   "what": "The firmware's sector write, same checks as the read; our host tools call it only at sector >= 0x400000, the NAM store's core only at 0x3c0000..0x3c8100 (the store) and 0x3c8100..0x3f0200 (the version region).",
    "used_by": [
     "auto/floor_emmc.py",
     "live-tools",
@@ -20676,22 +20676,22 @@
   },
   {
    "mix": "C",
-   "reference_md5": "34bc67293ba55638eb2af19230cbce26",
+   "reference_md5": "de4d33c71fa09bfa3955459bc0436f93",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "1d4662591608f2944ff57b51247dd625",
+   "reference_md5": "87eceaff117cb94a1c68edc962d535b5",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "9ede80118661128708402024d5847c49",
+   "reference_md5": "9f866da0ec175c7dd1b449b6cb82d819",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "361d295d81f04cab734ea89bf9302c74",
+   "reference_md5": "9257980dfe4d39f1b80f954f0940aba1",
    "tested_mark": false
   },
   {
@@ -20701,7 +20701,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "4b0baf1ba0d5382f85361455d68c61d3",
+   "reference_md5": "5b047ce5b672c9b996a81368a515dad3",
    "tested_mark": false
   },
   {
@@ -20711,12 +20711,12 @@
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "53db975b90042c166d7f2dcbc1433851",
+   "reference_md5": "4e8a0410f9e9e297c5a0f7e3029e73a7",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "9fda59e2a45894b1cc6a59b5e62bcb1b",
+   "reference_md5": "c592db7302c70b06374b47f10b96b069",
    "tested_mark": false
   }
  ],
@@ -20828,27 +20828,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "unbound-info",
@@ -20884,7 +20884,7 @@
     "cave_free": 1916,
     "before_look_a": 4632,
     "look_a_fits": true,
-    "hole_free": 37704,
+    "hole_free": 37628,
     "note": "builder: the NAM store alone, mix C (the model tables in SDRAM, the captures store in their hole)"
    },
    "P": {
@@ -20937,27 +20937,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "unbound-info",
@@ -20993,7 +20993,7 @@
     "cave_free": 2888,
     "before_look_a": 3060,
     "look_a_fits": true,
-    "hole_free": 38280,
+    "hole_free": 38204,
     "note": "builder: NAM Pedal + Lite"
    },
    "M": {
@@ -21047,27 +21047,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21118,7 +21118,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34648,
+    "hole_free": 34572,
     "note": "builder: DSP meter + Focus View"
    },
    "PM": {
@@ -21174,27 +21174,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21245,7 +21245,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35224,
+    "hole_free": 35148,
     "note": "builder: pedal + meter"
    },
    "PMN": {
@@ -21302,27 +21302,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21373,7 +21373,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35224,
+    "hole_free": 35148,
     "note": "builder: pedal + meter + real names (S, the boot picture, changes nothing here)"
    },
    "ML": {
@@ -21427,27 +21427,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21498,7 +21498,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34648,
+    "hole_free": 34572,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21573,27 +21573,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21644,7 +21644,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35224,
+    "hole_free": 35148,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21837,27 +21837,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -21913,7 +21913,7 @@
     "cave_free": 16,
     "before_look_a": 1880,
     "look_a_fits": true,
-    "hole_free": 34584,
+    "hole_free": 34508,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -21989,27 +21989,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22065,7 +22065,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35160,
+    "hole_free": 35084,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22140,27 +22140,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22216,7 +22216,7 @@
     "cave_free": 852,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35160,
+    "hole_free": 35084,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22290,27 +22290,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22366,7 +22366,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34648,
+    "hole_free": 34572,
     "note": "builder: meter + live look"
    },
    "PMV": {
@@ -22424,27 +22424,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22500,7 +22500,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35224,
+    "hole_free": 35148,
     "note": "builder: pedal + meter + live look"
    },
    "MLV": {
@@ -22556,27 +22556,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22632,7 +22632,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34648,
+    "hole_free": 34572,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22709,27 +22709,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -22785,7 +22785,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35224,
+    "hole_free": 35148,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -22987,27 +22987,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -23068,7 +23068,7 @@
     "cave_free": 16,
     "before_look_a": 1588,
     "look_a_fits": true,
-    "hole_free": 34584,
+    "hole_free": 34508,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23146,27 +23146,27 @@
      {
       "module": "store-cmd",
       "start": "0x100119a4",
-      "end": "0x10013818"
+      "end": "0x10013834"
      },
      {
       "module": "store-core",
-      "start": "0x10013818",
-      "end": "0x1001472c"
+      "start": "0x10013834",
+      "end": "0x10014778"
      },
      {
       "module": "store-host",
-      "start": "0x1001472c",
-      "end": "0x10015788"
+      "start": "0x10014778",
+      "end": "0x100157d4"
      },
      {
       "module": "store-table",
-      "start": "0x10015788",
-      "end": "0x10015888"
+      "start": "0x100157d4",
+      "end": "0x100158d4"
      },
      {
       "module": "store-title",
-      "start": "0x10015888",
-      "end": "0x100159f4"
+      "start": "0x100158d4",
+      "end": "0x10015a40"
      },
      {
       "module": "settings",
@@ -23227,7 +23227,7 @@
     "cave_free": 560,
     "before_look_a": 408,
     "look_a_fits": true,
-    "hole_free": 35160,
+    "hole_free": 35084,
     "segments_with_look_a": [
      [
       "0x10000000",
@@ -23256,10 +23256,10 @@
    "helix-floor/floor/m4/ir_filter_lite.bin": 804,
    "helix-floor/floor/m4/focus_emmc.bin": 2652,
    "helix-floor/floor/m4/unbound_info.bin": 308,
-   "helix-floor/floor/m4/nam_store_cmd.bin": 6748,
-   "helix-floor/floor/m4/nam_store_cmd_lite.bin": 7796,
+   "helix-floor/floor/m4/nam_store_cmd.bin": 6772,
+   "helix-floor/floor/m4/nam_store_cmd_lite.bin": 7824,
    "helix-floor/floor/m4/nam_store_emmc.bin": 3600,
-   "helix-floor/floor/m4/nam_store_emmc_lite.bin": 3860,
+   "helix-floor/floor/m4/nam_store_emmc_lite.bin": 3908,
    "helix-floor/floor/m4/unbound_info_fn6c.bin": 320,
    "helix-floor/floor/m4/nam_afb_host.bin": 4188,
    "helix-floor/floor/m4/nam_title_lite.bin": 364

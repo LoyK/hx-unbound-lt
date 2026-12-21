@@ -364,6 +364,24 @@ def test_list_paging_over_numbers():
     assert s[1] == 3 and [e[11] for e in s[2]] == [1, 2, 128] and all(e[38] == 0b10011 for e in s[2])
 
 
+def test_list_paging_past_ncap():
+    """More than NCAP entries: every page of the version list is reachable (v0.10.0's LIST clamps its start to NCAP)."""
+    fl = lite_floor()
+    assert vupload(fl, 1, AMP_A, K2, 0, seed=1)[0] == "ok"             # formats the region
+    card = dict(fl.card)
+    kinds = {1: (K2, 0), 2: (K2, 16), 3: (K2, 14), 4: (K3, 0)}
+    want = [(n, p) for n in range(1, 41) for p in (1, 2, 3, 4)]        # 160 entries
+    for n, p in want[1:]:
+        put_vslot(card, n, p, vfile_img(n, p, *kinds[p], seed=n * 8 + p, amp=AMP_A))
+    fl = lite_floor(card)
+    seen, start = [], 0
+    while start <= len(want):
+        r = vlist(fl, start=start, count=16)
+        seen += [(e[11], e[42]) for e in r[2]]
+        start += 16
+    assert r[1] == len(want) and seen == want, (r[1], len(seen), seen[124:136])
+
+
 def test_full_only_build():
     fl = booted(env=RELEASE_ENV)
     assert vupload(fl, 2, AMP_A, K1, 0, seed=2) == ("ok", {11: 2, 7: zlib.crc32(payload(2))})
@@ -372,8 +390,9 @@ def test_full_only_build():
     assert writes_inside(fl)
 
 
-def vfile_img(n, place, kind, layer, seed, amp, idx=None, cid=None):
-    """A version slot's image as COMMIT writes it (copy 0, one V record): header (idx, amp at 0x1C, CRC) + payload."""
+def vfile_img(n, place, kind, layer, seed, amp, idx=None, cid=None, b_rec="Z"):
+    """A version slot's image as COMMIT writes it (copy 0, one V record): header (idx, amp at 0x1C, CRC) + payload.
+    b_rec "G": copy 1's record garbage (a needs-fix slot, the V/G cell)."""
     d = vdata(kind, layer, seed)
     h = bytearray(128)
     fmt_kind = NS.HW1 if kind == K1 else NS.STORE_FMT | (kind | layer << 8) << 16
@@ -385,7 +404,7 @@ def vfile_img(n, place, kind, layer, seed, amp, idx=None, cid=None):
     h[0x30:0x32] = b"VV"
     struct.pack_into("<I", h, 0x7C, zlib.crc32(bytes(h[:0x7C])))
     body = bytes(h) + d
-    return slot_img(rec("V", len(body), 1), rec("Z"), body)
+    return slot_img(rec("V", len(body), 1), rec(b_rec), body)
 
 
 def put_vslot(card, n, place, img):
@@ -415,6 +434,65 @@ def test_header_checks():
     assert summary(fl)[2][0] == {11: 8, 38: 0b11110, 41: 0b11100, 43: AMP_B}
     assert vupload(fl, 8, AMP_A, K1, 0, seed=7) == ("err", -69)
     assert vupload(fl, 8, AMP_B, K1, 0, seed=7)[0] == "ok"
+
+
+def lbit(fl, n):
+    """Number n's LDIRTY bit (the Lite feed reads the number's versions again)."""
+    i = n - NS.LO
+    return fl.word(NS.SB + NS.SB_OFF["LDIRTY"] + 4 * (i >> 5)) >> (i & 31) & 1
+
+
+def clear_ldirty(fl):
+    for k in range(4):
+        fl.wr(NS.SB + NS.SB_OFF["LDIRTY"] + 4 * k, bytes(4))
+
+
+def test_repaired_version_marks_the_lite_feed():
+    """A needs-fix version slot (V/G) that an armed op's mount repairs sets its number's LDIRTY bit, so the Lite feed
+    reads the recovered version (before: the repair told nobody until a reboot or another write to the number)."""
+    fl = lite_floor()
+    assert vupload(fl, 1, AMP_A, K2, 0, seed=1)[0] == "ok"             # formats the region
+    card = dict(fl.card)
+    put_vslot(card, 6, 1, vfile_img(6, 1, K2, 0, 3, AMP_B, b_rec="G"))
+    fl = lite_floor(card)
+    assert vlist(fl, 6)[2][0][16] == NS.ST_FIX
+    clear_ldirty(fl)
+    assert vupload(fl, 9, AMP_A, K2, 0, seed=4)[0] == "ok"             # armed: the mount's fix pass repairs 6 place 1
+    assert vlist(fl, 6)[2][0][16] == NS.ST_OK and lbit(fl, 6) == 1 and lbit(fl, 9) == 1
+    assert writes_inside(fl)
+
+
+def test_failed_delete_marks_the_lite_feed():
+    """A version DELETE whose write fails (-65) still sets the number's LDIRTY bit: the slot may have changed."""
+    fl = lite_floor()
+    assert vupload(fl, 5, AMP_A, K2, 0, seed=1)[0] == "ok"
+    clear_ldirty(fl)
+    assert fl.arm() == ("ok", {14: 1})
+    fl.write_fail = True
+    try:
+        assert fl.op({1: 6, 11: 5, 17: 1, 9: vcid(K2, 0, 1)}) == ("err", -65)
+    finally:
+        fl.write_fail = False
+    assert lbit(fl, 5) == 1
+    assert_vol0(fl)
+
+
+def test_card_error_fails_list_and_summary():
+    """A card read error on a version slot fails the version LIST and SUMMARY (-65) instead of showing a filled place
+    as empty; volume 0 is current after."""
+    fl = lite_floor()
+    for kind, seed in ((K2, 1), (K3, 2)):
+        assert vupload(fl, 5, AMP_A, kind, 0, seed=seed)[0] == "ok"
+    first = vsec(5, 4)
+    fl.read_fail = lambda sec, cnt: sec < first + NS.SPF and first < sec + cnt
+    try:
+        assert fl.op({1: 1, 16: 1, 2: 0, 3: NS.PAGE}) == ("err", -65)
+        assert_vol0(fl)
+        assert fl.op({1: 0x0A}) == ("err", -65)
+        assert_vol0(fl)
+    finally:
+        fl.read_fail = False
+    assert [e[42] for e in vlist(fl, 5)[2]] == [1, 4]
 
 
 VMUTANTS = [  # (part, old, new, what): each must fail a test of this file
@@ -448,6 +526,16 @@ VMUTANTS = [  # (part, old, new, what): each must fail a test of this file
     ("emmc", "    VOLW r3, VO_MOUNT               @ the current volume's mount word (SB_MOUNT for volume 0; VMOUNT",
      "    ldr r3, =(SB + SB_MOUNT)        @ the current volume's mount word (SB_MOUNT for volume 0; VMOUNT",
      "ce_read_lite: volume 0's mount word"),
+    ("emmc", "    str r3, [r2, #SB_LDIRTY]        @ (the repaired version's number)", "    nop",
+     "fx_view: a repaired version's LDIRTY"),
+    ("cmd", "    bl vdirty                       @ the Lite feed picks the number's versions again (also after",
+     "    nop                             @ (also after", "DELETE: LDIRTY after a failed delete"),
+    ("cmd", "    blt vl_io\n    cmp r0, #ST_EMPTY\n    beq vl_next", "    blt vl_next\n    cmp r0, #ST_EMPTY\n    beq vl_next",
+     "LIST: a card error skipped"),
+    ("cmd", "    blt vl_io\n    cmp r0, #ST_EMPTY\n    beq sm_pnext", "    blt sm_pnext\n    cmp r0, #ST_EMPTY\n    beq sm_pnext",
+     "SUMMARY: a card error skipped"),
+    ("cmd", "    cmp r8, #(NCAP * (VPLACES + 1)) @ the version list", "    cmp r8, #NCAP @ the version list",
+     "LIST: the version list's start clamped to NCAP"),
 ]
 
 

@@ -105,7 +105,7 @@
   "helix-floor/docs/FINDINGS.md:705": ["08263dd4f4", "- 2026-11-07 04:08: meter after the NOMASK_METER install (Up"],
   "helix-floor/docs/FINDINGS.md:709": ["859a9086d9", "- **2026-11-07 05:50: NOMASK_C3600 (f4338695c5fa965f9100a0d8"],
   "helix-floor/docs/FINDINGS.md:719": ["c5bdff264e", "- Slot-assignment read (PC-only, same day): the ARM code con"],
-  "helix-floor/docs/FINDINGS.md:72": ["7b44f807d4", "With the flag, stage_main checks that the copy is still stoc"],
+  "helix-floor/docs/FINDINGS.md:72": ["1d9e7b918b", "With the flag, stage_main checks that the copy is still stoc"],
   "helix-floor/docs/FINDINGS.md:723": ["da39a3ee5e", ""],
   "helix-floor/docs/FINDINGS.md:724": ["b76c76823b", "- **Floor DSP idle word = DM 0xC3B9B** (Stomp 0xC2FD5). Foun"],
   "helix-floor/docs/FINDINGS.md:728": ["d7745286f3", "- DSP A (path 1), 1 meter NAM: load **57.0%**; the NAM call "],
