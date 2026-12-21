@@ -5,6 +5,8 @@ vk_keep and are refused the same way. test_version_knob_v7's Floor (the stock kn
 3.80.0 in unicorn, the UI's controller table a stand-in at MODEL + 0x14c, the type change a stand-in that drops the
 block's rows as the Floor does). What it cannot show: that the Floor fills a snapshot-controlled Model's row like the
 Input row the v7 trial saw (T 31: 0x13, slot 1, word 4); that is the Floor check's.
+v9 keeps the guard where the snapshot keep cannot work: here the rig's snapshot records are all 0, so no record holds
+the entry (reason 3) and every case below is refused as in v8. The keep itself: test_version_knob_v9.
 
     HX_FLOOR_HXF=... python -m pytest test_version_knob_guard.py
 """

@@ -8,6 +8,8 @@ import os
 import struct
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
 import snapshot_store as ss  # noqa: E402
@@ -79,6 +81,43 @@ def test_trial_writes_only_non_active_snapshots():
         assert len(ss.encode_value(t, v)) == 4
     assert [hex(ss.value_addr(k, j)) for k, j, _, _ in sl.WRITES] == ["0x2818df15", "0x2818e1e2"]
     assert ss.encode_value(2, sl.MODEL_NEW) == struct.pack("<I", 12)
+
+
+DUMPS = os.environ.get("HX_SNAP_DUMPS", "")       # recording F's folder (rec-N.bin, tab-N.bin; KEEP-DESIGN.md)
+HAVE_DUMPS = os.path.isfile(os.path.join(DUMPS, "rec-3.bin"))
+RB = 0x2818DBE8                                     # rec-N.bin starts 2 bytes before REC0
+
+
+def dump(n):
+    rec = open(os.path.join(DUMPS, f"rec-{n}.bin"), "rb").read()[ss.REC0 - RB:ss.REC0 - RB + ss.SPAN]
+    tab = open(os.path.join(DUMPS, f"tab-{n}.bin"), "rb").read()
+    return bytearray(tab), bytearray(rec)
+
+
+def same_rows(a, b):
+    """Rows equal but for the list links (+0..+7, the firmware's own pointers)."""
+    return all(a[ss.ROW * j + 8:ss.ROW * (j + 1)] == b[ss.ROW * j + 8:ss.ROW * (j + 1)] for j in range(ss.NROW))
+
+
+@pytest.mark.skipif(not HAVE_DUMPS, reason="needs recording F (HX_SNAP_DUMPS: rec-0..3.bin, tab-0..3.bin)")
+def test_the_stand_ins_replay_recording_f():
+    """The emulator's stand-ins (snapshot_store.drop / recreate / set_value) do to the Floor's own bytes what the Floor
+    did: a turn on snapshot 3 (rec-0 -> rec-1), the Version step A2 Lite -> Lite 16 (rec-1 -> rec-2, tab-1 -> tab-2),
+    press-and-turn on Input on snapshot 1 (rec-2 -> rec-3, tab-2 -> tab-3: the re-create, then the turn's 0.62)."""
+    t0, r0 = dump(0)
+    t1, r1 = dump(1)
+    ss.set_value(r0, 2, 1, 0x3EA8F5C2)                  # 3.3 on the dial, as the Floor stores it
+    assert r0 == r1 and t0 == t1
+    assert ss.drop(t1, r1, 1) == [0, 1]
+    t2, r2 = dump(2)
+    assert r1 == r2, "the records after the step"
+    assert same_rows(t1, t2), "the table after the step"
+    j = ss.recreate(t2, r2, 0x13, 4, 1, 1, 0, 0, 3, 0x3F199999, 0, 0x3F800000)
+    assert j == 0
+    ss.set_value(r2, 0, j, 0x3F1EB852)
+    t3, r3 = dump(3)
+    assert r2 == r3, "the records after the re-create and the turn"
+    assert same_rows(t2, t3), "the table after the re-create"
 
 
 def test_plan_is_a_dry_run(capsys):

@@ -16,12 +16,17 @@ Kept by a version change (v7.3; the stock type change drops them, vk_esave / vk_
 EXP 1 / EXP 2 and footswitch controller entries, at most 8 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
 their Min / Max and a footswitch's Momentary type. NOT kept: a footswitch's own label and colour (it comes back with
 the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of a block with more than 8.
-Snapshot controller entries (v8, the guard): a block with one (a snapshot-controlled Model, "[9]", or Input, Bass ..)
-is NOT changed: the stock type change would drop the entry and every snapshot would end on the value of the moment.
-In Version mode its value text reads "SNAP " in front of the version's name, and a turn, or a NAM A2 Lite / Lite 16 /
-Lite 14 block-type card from the browser (the same vk_keep), is refused as the stock refuses a change when the DSP is
-full (T 39). Read from the UI's controller table (vk_snapped: a used row of the block with controller 0x13) at each
-draw and each turn. Keeping the per-snapshot values instead: firmware-tests\snapshot-keep-20261220\KEEP-DESIGN.md.
+Snapshot controller entries (v9, the keep): a block with one (a snapshot-controlled Model, "[9]", or Input, Bass ..)
+keeps every snapshot's value across a version change. Before the type change vk_snapped checks that each such entry
+can be kept (the keep on, vk_skeep; at most 8 rows to keep; every snapshot record's entry for its row as the row; a
+Model 1..127 in each); vk_esave saves the row as v7 saves an EXP row and vk_ssave the 8 records' values; after the
+late restore the row is re-created as press-and-turn makes it (0x280a8d68 with 0x13, at the first free row: looked up,
+never assumed) and vk_sfix writes the saved values into every record but the playing snapshot's, checking them on the
+next draws. The records: the UI's snapshot store (snapshot_store.py; session 2 showed a recall plays what they hold).
+Where the keep cannot (v8's guard, kept): the value text reads "SNAP " in front of the version's name, and a turn, or a
+NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser (the same vk_keep), is refused as the stock refuses a
+change when the DSP is full (T 39, its reason). Design and Floor readings: KEEP-DESIGN.md in the owner's
+firmware-tests/snapshot-keep-20261220.
 
 m4/version_knob.s (position independent; bytes and symbols checked in) holds the code. Patches:
 - the word 0x280b0170 of the knob panel key listener's release table (code 12, knob 1; stock 0x280b01a3) -> vk_key;
@@ -58,7 +63,8 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
            "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
            "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
-           "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_smark")
+           "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_smark", "vk_skeep", "vk_sact",
+           "vk_svals", "vk_ssave", "vk_sfix")
 # Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
 # 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
 # boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
@@ -98,9 +104,13 @@ store (block, path, pending). v7, the controller entries: 30 saved (rows kept, b
 out (controller, slot, the word); 36 a draw waited for the step's drop (draws, the row still there); 32 i re-created
 (controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
 38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done
-(entries, rows found); 39 v8 refused, the block has a snapshot entry (block, its slot, the target); 37 gave up (1 more
-than 8 rows, 2 another block selected, 3 the late restore ran out
-of looks, 4 the block's rows still there after 16 draws, 5 the type change failed; then the entries, the block)."""
+(entries, rows found); 39 p=reason refused (block, the first snapshot entry's slot, the target; v9 reasons: 1 the
+keep off, 2 more than 8 rows, 3 a snapshot record not as its row, 4 a Model outside 1..127, 5 the snapshot byte, 6
+this block's keep still pending); 3A i a snapshot entry saved (slot, row, the playing snapshot); 3C i snapshot values
+not in place (slot, the row or -1, written | waiting << 8 | playing << 16); 3D the snapshot values all in place
+(draws, entries, block); 37 gave up (1 more than 8 rows, 2 another block selected, 3 the late restore ran out of
+looks, 4 the block's rows still there after 16 draws, 5 the type change failed, 6 the snapshot values not in place
+after 16 draws; then the entries, the block)."""
 
 
 def decode_trace(b):
@@ -157,16 +167,18 @@ def assemble(*, check=False, update_symbols=False, source=None):
     shoff, = struct.unpack_from("<I", b, 0x20)
     ent, num, _ = struct.unpack_from("<HHH", b, 0x2e)
     secs = [struct.unpack_from("<10I", b, shoff + i * ent) for i in range(num)]
-    syms = {}
+    syms, labels = {}, {}
     for s in secs:
         if s[1] == 2:
             st = secs[s[6]]
             for i in range(s[5] // 16):
                 nm, val, *_ = struct.unpack_from("<IIIBBH", b, s[4] + 16 * i)
                 name = b[st[4] + nm:].split(b"\0")[0].decode()
+                labels[name] = val
                 if name in SYMBOLS:
                     syms[name] = val
     syms = dict(sorted(syms.items()))
+    check_adr(code, labels, open(SRC, "rb").read().decode("ascii") if source is None else source)
     if source is not None:
         return code, syms
     expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
@@ -181,6 +193,42 @@ def assemble(*, check=False, update_symbols=False, source=None):
             with open(SYMS, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
+
+
+def check_adr(code, labels, text):
+    """v9: every `adr rN, label[ + k]` lands on its label. The assembler (zig cc 0.17.1) encodes an adr whose label is
+    more than 4095 B away without a word (the v9 draft's vk_text wrote its text over vk_keep's code): checked here, in
+    source order against the pc-relative adds / subs of the binary."""
+    import re
+    import capstone
+    if "vk_code1" not in labels:                            # a source from before v9 (no code-end marks): not checked
+        return
+    want = []
+    for line in text.splitlines():
+        m = re.match(r"\s*(?:\d+:)?\s*adr(?:\.w)?\s+\w+,\s*([A-Za-z_]\w*)\s*(?:\+\s*(\d+))?\s*$", line.split("@")[0])
+        if m:
+            want.append(labels[m.group(1)] + int(m.group(2) or 0))
+    from capstone import arm_const as ac
+    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
+    md.detail = True
+    got = []
+    spans = [(0, labels["vk_code1"]), (labels["vk_snapped"], labels["vk_code2"])]
+    for lo, hi in spans:                                    # the code (its pools and the data between not decoded)
+        for i in md.disasm(code[lo:hi], lo):
+            ops = i.operands
+            if i.mnemonic.startswith("adr"):
+                got.append(((i.address + 4) & ~3) + ops[-1].imm)
+            elif i.mnemonic in ("addw", "subw") and len(ops) == 3 and ops[1].type == ac.ARM_OP_REG and \
+                    ops[1].reg == ac.ARM_REG_PC:
+                base = (i.address + 4) & ~3
+                got.append(base - ops[2].imm if i.mnemonic == "subw" else base + ops[2].imm)
+    off = re.search(r"\.equ BUF_OFF, (\d+)", text)
+    if off:                                                 # vk_text's vk_buf: vk_ents + BUF_OFF (beyond adr's reach)
+        assert labels["vk_buf"] - labels["vk_ents"] == int(off.group(1)), \
+            f"BUF_OFF: set it to {labels['vk_buf'] - labels['vk_ents']} (vk_buf - vk_ents)"
+    assert len(got) == len(want), f"adr: {len(got)} in the binary, {len(want)} in the source"
+    bad = [(hex(g), hex(w)) for g, w in zip(got, want) if g != w]
+    assert not bad, f"adr out of reach (got, meant): {bad}"
 
 
 def load():

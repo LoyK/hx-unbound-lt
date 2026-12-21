@@ -69,6 +69,72 @@ def entries(recs, base=REC0):
     return out
 
 
+def block_rows(table, block):
+    """The used rows of the block's parameters (erow_of's test), in row order."""
+    out = []
+    for j in range(NROW):
+        r = table[ROW * j:ROW * (j + 1)]
+        if r[0x44] != FREE and not r[0x28] and not r[0x46] and struct.unpack_from("<I", r, 0x2C)[0] == block:
+            out.append(j)
+    return out
+
+
+# ---- the stock's own changes, as recording F saw them (floorF rec-N / tab-N; test_snapshot_store replays them) ----
+def drop(table, recs, block):
+    """The stock type change on `block` (rec-1 -> rec-2, tab-1 -> tab-2): its rows freed (links, controller, both bounds
+    cleared; +0x44 FREE, +0x45 0; the slot and the rest stay) and, in every record, the block's entries marked DROPPED
+    with the values moved down one place (entry of the i-th row = the (i+1)-th row's type and value; the last its own):
+    with Model in row 0 and Input in row 1 both entries end on Input's value, Model's numbers are gone. (Seen with two
+    rows; more rows are this rule's guess.) table, recs: bytearrays (TABLE.., REC0..)."""
+    rows = block_rows(table, block)
+    for k in range(NSNAP):
+        old = {j: bytes(recs[entry_addr(k, j) - REC0:entry_addr(k, j) - REC0 + ENT]) for j in rows}
+        for i, j in enumerate(rows):
+            src = old[rows[min(i + 1, len(rows) - 1)]]
+            o = entry_addr(k, j) - REC0
+            recs[o:o + ENT] = bytes([DROPPED]) + src[1:]
+    for j in rows:
+        o = ROW * j
+        for a, n in ((0x00, 8), (0x10, 4), (0x18, 16)):
+            table[o + a:o + a + n] = bytes(n)
+        table[o + 0x44], table[o + 0x45] = FREE, 0
+    return rows
+
+
+def recreate(table, recs, ctl, word, block, slot, byte, x, rtype, value, lo, hi):
+    """The Controller knob's assignment 0x280a8d68 (press-and-turn: tab-2 -> tab-3, rec-2 -> rec-3 before the turn's own
+    write): the first free row j gets the entry ({rtype, lo} {rtype, hi} its bounds, +0x44 j, +0x45 1) and every
+    record's entry j the value of the moment {j, rtype, value}. -> j (None: no free row). value / lo / hi: u32 words."""
+    for j in range(NROW):
+        o = ROW * j
+        if table[o + 0x44] == FREE:
+            break
+    else:
+        return None
+    r = bytearray(table[o:o + ROW])
+    r[0:8] = struct.pack("<II", TABLE + o, TABLE + o)        # the links: the list's own (not compared)
+    r[0x10:0x14] = struct.pack("<I", ctl)
+    struct.pack_into("<I", r, 0x14, word)
+    r[0x18:0x28] = bytes([rtype, 0, 0, 0]) + struct.pack("<I", lo) + bytes([rtype, 0, 0, 0]) + struct.pack("<I", hi)
+    r[0x28] = 0
+    struct.pack_into("<IiI", r, 0x2C, block, -3 if x else -2, slot)
+    r[0x38] = byte
+    struct.pack_into("<I", r, 0x3C, x)
+    r[0x44], r[0x45], r[0x46] = j, 1, 0
+    table[o:o + ROW] = r
+    for k in range(NSNAP):
+        e = entry_addr(k, j) - REC0
+        recs[e:e + ENT] = bytes([j, rtype]) + struct.pack("<I", value) + b"\0"
+    return j
+
+
+def set_value(recs, k, j, value):
+    """A knob turn on snapshot k (playing): its record's entry j follows (rec-0 -> rec-1, and the turn after rec-3's
+    re-create)."""
+    o = entry_addr(k, j) - REC0 + 2
+    recs[o:o + 4] = struct.pack("<I", value)
+
+
 def snap_rows(table, block):
     """The controller table's bytes (NROW rows from TABLE) -> {row j: parameter slot} of the block's snapshot entries
     (used rows: +0x44 not FREE, +0x28 0 kind, +0x46 0, +0x2c the block, +0x10 SNAP_CTL)."""

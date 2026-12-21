@@ -80,7 +80,7 @@ def version(rows):
 class TestImage(unittest.TestCase):
     def test_the_image_carries_this_module(self):
         p = plan()
-        self.assertTrue(p.image_module.startswith("v8"), p.image_module)
+        self.assertTrue(p.image_module.startswith("v9"), p.image_module)
         code, syms = vk.load()
         img = p.im.rd(p.base, len(code))
         self.assertEqual(img[:syms["vk_bound"]], p.module[:syms["vk_bound"]], "the committed module, its build words")
@@ -113,12 +113,14 @@ class TestImage(unittest.TestCase):
         self.assertEqual(f.typed, [])
 
     def test_snapshot_entry_holds_the_version(self):
-        """v8, the guard: Input on snapshot control (controller 0x13): SNAP in the text, a turn refused (T 39)."""
+        """v8's guard as v9 keeps it: Input on snapshot control (controller 0x13) whose snapshot records do not hold
+        the entry (the rig's records are all 0): SNAP in the text, a turn refused (T 39, reason 3). The keep itself:
+        test_version_knob_v9 (the rig's module, the same bytes)."""
         f = version([t7.EXP_BASS, t7.SNAP_INPUT])
         self.assertEqual(f.draw(0, 380)[0], b"SNAP A2 Lite")
         f.turn(delta=1)
         self.assertEqual(f.blocks[5], 380)
-        self.assertEqual([x[3:6] for x in f.trace() if x[1] == 0x39], [(5, 1, 516)])
+        self.assertEqual([(x[2],) + x[3:6] for x in f.trace() if x[1] == 0x39], [(3, 5, 1, 516)])
 
     def test_version_step_momentary_footswitch(self):
         """FS5 (controller 10) Momentary: back after the step with its type (the image's mask has the footswitches)."""

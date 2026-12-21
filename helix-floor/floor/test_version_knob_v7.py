@@ -48,6 +48,7 @@ class FloorE(tvk.Floor):
     def __init__(self, rows=(), drop=True, **kw):
         super().__init__(**kw)
         u = self.u
+        u.mem_map(0x20010000, 0x10000)                      # v9: the snapshot records (MODEL + 0xd49a ..), all 0 here
         for k in range(64):
             u.mem_write(ROWS + 0x48 * k, bytes(0x44) + b"\x40\0\0\0")
         for k, r in enumerate(rows):
@@ -186,6 +187,7 @@ class TestEntries(unittest.TestCase):
     def test_off_saves_nothing_stubbed_body(self):
         f = version([EXP_BASS])
         f.u.mem_write(tvk.BASE + f.syms["vk_emask"], bytes(4))
+        f.u.mem_write(tvk.BASE + f.syms["vk_skeep"], bytes(1))   # (v9: and the snapshot keep off)
         f.turn(delta=1)
         f.draw(0, 516)
         f.draw(0, 516)
@@ -304,12 +306,12 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
 
     def test_live_tool_knows_this_module(self):
-        """version_knob_live's V8_SYMS is this module's map (a v8 image's hooks and words are found by it)."""
+        """version_knob_live's V9_SYMS is this module's map (a v9 image's hooks and words are found by it)."""
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
         import version_knob_live as vkl
         _, syms = vk.load()
-        self.assertEqual(vkl.V8_SYMS, {k: syms[k] for k in vkl.V8_SYMS})
-        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V8_SYMS)
+        self.assertEqual(vkl.V9_SYMS, {k: syms[k] for k in vkl.V9_SYMS})
+        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V9_SYMS)
 
 
 if __name__ == "__main__":

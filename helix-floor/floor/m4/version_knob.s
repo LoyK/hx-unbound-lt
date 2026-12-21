@@ -6,9 +6,10 @@
 @           same amp (A2 Lite, Lite 16, Lite 14 in that order, stopping at the ends, only versions vk_versions offers),
 @           keeping the capture number and the knob values (vk_keep). The label reads "Version", the value text the
 @           version's name, the slider (Look A's dial) its place. Press-and-turn is refused; hold stays stock.
-@           v8, the guard: on a block with a snapshot entry (any of its parameters on the snapshot controller 0x13,
-@           vk_snapped) the value text reads "SNAP " + the version's name and a turn changes nothing (vk_keep refuses,
-@           T 39; a block-type card from the browser too): the stock type change would drop the entry.
+@           v9, the snapshot keep: a block's snapshot entries (its parameters on the snapshot controller 0x13) are
+@           kept with every snapshot's value (see "v9" at the end). v8's guard stays where that cannot be done
+@           (vk_snapped's reasons): the value text reads "SNAP " + the version's name and a turn changes nothing
+@           (vk_keep refuses, T 39; a block-type card from the browser too).
 @   Locked  a turn and a press-and-turn change nothing; the value text gets the mark (vk_mark) in front. Hold stock.
 @ A short press cycles the state. Global Settings > Unbound "Model Knob / Lock" On (default): Locked -> Amp -> Version
 @ -> Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp). Off: Amp <-> Version (Full / Pedal: the stock press). On the
@@ -74,6 +75,7 @@
 .equ P_HELD, 0x90                   @ another key held
 .equ DESC, 0x34
 .equ BUF, 32                        @ the value text's room (the setter takes 0x20)
+.equ BUF_OFF, 1124                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
 .equ S_AMP, 0
 .equ S_LOCKED, 1
 .equ S_VERSION, 2
@@ -264,7 +266,8 @@ vk_text:                            @ r1 the text, r4 the knob, r5 its block's d
 text_lock:
     adr r1, vk_mark                 @ locked: the mark, then the stock text, cut to the setter's room
 text_cat:
-    adr r0, vk_buf
+    adr r0, vk_ents                 @ v9: vk_buf is out of adr's reach from here; vk_ents + its distance
+    addw r0, r0, #BUF_OFF
     movs r3, #BUF - 1
 1:  ldrb r2, [r1], #1
     cmp r2, #0
@@ -283,7 +286,8 @@ text_cat:
     b 3b
 4:  movs r2, #0
     strb r2, [r0]
-    adr r12, vk_buf
+    adr r12, vk_ents
+    addw r12, r12, #BUF_OFF
 text_set:
     mov r1, r12
     mov r0, r4
@@ -589,11 +593,22 @@ vk_keep:
     mov r6, r2
     mov r7, r3
     mov r8, r12
-    mov r0, r5                      @ v8, the guard: a block with a snapshot entry keeps its type (the step would drop
-    bl vk_snapped                   @ the entry and every snapshot would end on the value now); the caller sees a
-    cbz r0, 0f                      @ refusal, as the stock's when the DSP is full (T 39: block, the entry's slot, the
-    subs r2, r0, #1                 @ target)
-    movs r0, #0x39
+    mov r0, r5                      @ v8, the guard; v9: only where the keep cannot keep the block's snapshot entries
+    bl vk_snapped                   @ (vk_snapped's reasons), or while this block's last keep is still pending (6):
+    cbnz r0, 1f                     @ the caller sees a refusal, as the stock's when the DSP is full (T 39 p=the
+    adr r0, vk_ents                 @ reason: block, the first snapshot entry's slot, the target)
+    ldrb r2, [r0]
+    cbz r2, 0f
+    ldr r2, [r0, #4]
+    cmp r2, r5
+    bne 0f
+    adr r0, vk_sact
+    ldrb r0, [r0, #1]
+    cbz r0, 0f
+    movs r0, #6
+1:  mov r2, r1
+    lsls r0, r0, #8
+    orr r0, r0, #0x39
     mov r1, r5
     adr r3, vk_tgt
     ldr r3, [r3]
@@ -1003,9 +1018,12 @@ vk_esave:
     strb r1, [r4]                   @ state 0: none
     strb r1, [r4, #1]
     strb r1, [r4, #2]
+    adr r2, vk_sact
+    strb r1, [r2, #1]               @ v9: no snapshot entry saved yet
     adr r1, vk_emask
     ldr r11, [r1]
-    cmp r11, #0
+    ldrb r2, [r2, #-4]              @ (vk_skeep: the word before vk_sact)
+    orrs r2, r2, r11
     beq 9f
     str r0, [r4, #4]                @ the block
     mov r5, r0
@@ -1019,7 +1037,13 @@ vk_esave:
 1:  bl erow_of                      @ r6 a row of block r5 -> Z
     bne 5f
     ldrb r1, [r6, #0x10]
-    cmp r1, #32
+    cmp r1, #SNAP_CTL               @ v9: a snapshot entry, kept with vk_skeep (vk_snapped checked it can be)
+    bne 0f
+    adr r0, vk_skeep
+    ldrb r0, [r0]
+    cbnz r0, 4f
+    b 3f
+0:  cmp r1, #32
     bhs 3f
     lsr r0, r11, r1
     tst r0, #1
@@ -1059,7 +1083,11 @@ vk_esave:
     add r2, r2, r1, lsl #5
     ldrb r2, [r2, #0x28]
 7:  strb r2, [r0, #2]
-    adds r7, #1
+    ldrb r1, [r6, #0x10]
+    cmp r1, #SNAP_CTL
+    bne 8f
+    bl vk_ssave                     @ v9: its type and the 8 snapshots' values
+8:  adds r7, #1
 5:  add r6, #T_STRIDE
     adds r9, #1
     cmp r9, #T_N
@@ -1150,8 +1178,10 @@ vk_erun:
     adr r4, vk_ents
     ldrb r0, [r4]
     cmp r0, #2
+    beq 0f
+    cmp r0, #3                      @ v9: snapshot values going back
     bne 9f
-    adr r0, vk_lockb
+0:  adr r0, vk_lockb
     ldrb r0, [r0]
     cmp r0, #0
     bne 9f
@@ -1165,7 +1195,10 @@ vk_erun:
 1:  ldr r3, =UI_MODEL
     blx r3
     mov r11, r0
-    add r6, r0, #T_ROWS             @ the drop: none of the block's rows left
+    ldrb r0, [r4]
+    cmp r0, #3
+    beq 10f
+    add r6, r11, #T_ROWS            @ the drop: none of the block's rows left
     movs r9, #0
 2:  bl erow_of
     beq 3f
@@ -1187,6 +1220,7 @@ vk_erun:
     b 8f
 4:  movs r7, #0                     @ each entry
     movs r10, #0                    @ rows found
+    str r7, [sp, #20]               @ v9: snapshot entries
 5:  bl ent_at
     mov r8, r0
     mvn r0, #1                      @ [sp] -2 (not read), [sp+4] slot, [sp+8] the byte, [sp+12] the +0x3c word
@@ -1213,7 +1247,17 @@ vk_erun:
     ldr r2, [sp, #16]
     mov r3, r6
     bl vk_tr
+    ldrb r0, [r8]                   @ v9: a snapshot entry: the row as the re-create made it (no bounds, no send:
+    cmp r0, #SNAP_CTL               @ press-and-turn sends none); its values go back below (vk_sfix)
+    bne 0f
+    ldr r0, [sp, #20]
+    adds r0, #1
+    str r0, [sp, #20]
     cmp r6, #0
+    it ne
+    addne r10, #1
+    b 6f
+0:  cmp r6, #0
     beq 6f
     adds r10, #1
     ldr r0, [r8, #4]                @ the word and both bounds into the row, then the row's send
@@ -1258,7 +1302,28 @@ vk_erun:
     mov r2, r10
     movs r3, #0
     bl vk_tr
+    ldr r0, [sp, #20]
+    cbz r0, 9f
+    movs r0, #3                     @ v9: state 3, the snapshot values; the first pass in this same draw
+    strb r0, [r4]
+    movs r0, #0
+    strb r0, [r4, #1]
+10: bl vk_sfix                      @ -> r0 entries not in place
+    cbnz r0, 11f
+    strb r0, [r4]                   @ all in place: done (T 3D: draws, entries, block)
+    movs r0, #0x3d
+    ldrb r1, [r4, #1]
+    ldrb r2, [r4, #2]
+    mov r3, r5
+    bl vk_tr
     b 9f
+11: ldrb r2, [r4, #1]
+    adds r2, #1
+    strb r2, [r4, #1]
+    cmp r2, #ENT_WAIT
+    blo 9f
+    movs r1, #6                     @ gave up: the values not in place after ENT_WAIT draws
+    b 8f
 8:  movs r0, #0                     @ gave up (T 37: r1 the reason)
     strb r0, [r4]
     movs r0, #0x37
@@ -1276,6 +1341,10 @@ efind:                              @ r8 an entry, r5 its block, r11 the model -
     bne 2f
     ldr r0, [r6, #0x34]
     ldr r1, [r8, #24]
+    cmp r0, r1
+    bne 2f
+    ldrb r0, [r6, #0x10]            @ v9: and the same controller
+    ldrb r1, [r8]
     cmp r0, r1
     bne 2f
     ldrb r0, [r6, #0x38]
@@ -1665,32 +1734,7 @@ vk_lockon:                          @ -> r0 the lock setting (0 / 1): its field 
 2:  mov r0, r12
     pop {r1, r12, pc}
 
-@ ---- v8, the guard: a block with a snapshot entry -----------------------------------------------------------------
-@ r0 a block -> r0 0 when no used row of the UI's controller table (vk_esave's: UI model + 0x14c) is a snapshot entry
-@ (controller SNAP_CTL) of one of the block's parameters, else that row's parameter slot + 1 (the first). The Floor's
-@ own rows: the v7 trial's T 31 (0x13, slot 1, word 4) for Input on snapshot control. (r0-r3, r12)
-vk_snapped:
-    push {r5, r6, r9, lr}
-    mov r5, r0
-    ldr r3, =UI_MODEL
-    blx r3
-    add r6, r0, #T_ROWS
-    movs r9, #0
-1:  bl erow_of
-    bne 2f
-    ldrb r0, [r6, #0x10]
-    cmp r0, #SNAP_CTL
-    bne 2f
-    ldr r0, [r6, #0x34]
-    adds r0, #1
-    pop {r5, r6, r9, pc}
-2:  add r6, #T_STRIDE
-    adds r9, #1
-    cmp r9, #T_N
-    blo 1b
-    movs r0, #0
-    pop {r5, r6, r9, pc}
-
+vk_code1:                           @ the code's end (version_knob.check_adr reads up to here)
     .ltorg
     .align 2
 vk_on:      .word 0                 @ the lock setting's pack word value address (the build writes it)
@@ -1727,7 +1771,283 @@ vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the 
     .align 2
 vk_ret4:    .word 0                     @ a fourth caller of al_assign (Browsing's held pick; the build writes it), 0 none
 vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
-vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed), draws waited, entries, pad; the block
-            .word 0
+vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed, v9: 3 snapshot values going back), draws
+            .word 0                     @ waited, entries, pad; the block
             .space ENT_N * ENT_SIZE
+
+@ ---- v9: the stepped block's snapshot entries kept (after the data above: vk_sel's and vk_text's adr reach) ----------
+@ The Floor keeps each snapshot's values in the UI's snapshot store: 8 records of REC_SIZE B from UI model + 0xd49a;
+@ in record k, entry j (7 B at REC_ENT + REC_SIZE k + 7 j from the model) belongs to row j of the controller table:
+@ {j (0x40 free; 0x18 once a type change dropped it), the value's type, u32 value (unaligned), 0}; the snapshot
+@ playing is the byte at SNAP_NOW. A recall plays what the records hold (session 2: a plain store into snapshot 2's
+@ and 3's entries was what their recall set). The stock type change drops the block's rows and overwrites their
+@ entries (recording F: Input's values land in Model's entry, Model's numbers are gone); a re-create (press-and-turn:
+@ 0x280a8d68 with 0x13, the call v7 uses) puts the value of the moment into every record.
+@ v9: vk_snapped checks before the step that every snapshot entry of the block can be kept (else the guard refuses,
+@ "SNAP" on the value text); vk_esave keeps the snapshot rows as v7 keeps an EXP row, and vk_ssave the 8 values of
+@ each; after the re-create (vk_erun) vk_sfix writes the saved values into each record but the playing snapshot's,
+@ at the row the re-create took, and checks them on the next draws (at most ENT_WAIT) until a draw finds all in place.
+@ Trace: T 39 p=reason a refusal (1 keep off, 2 more rows than ENT_N, 3 a record not as its row, 4 a Model outside
+@ 1..127, 5 the snapshot byte, 6 this block's keep still pending); T 3A i saved (slot, row, the playing snapshot);
+@ T 3C i a pass not in place (slot, the row or -1, written | waiting << 8 | playing << 16); T 3D done (draws, entries,
+@ block); T 37 6 gave up (values not in place after ENT_WAIT draws).
+.equ REC_ENT, 0xd4e8                @ 0xd49a + 0x4e: record 0's entry 0 from the UI model
+.equ REC_SIZE, 0x2d4
+.equ SNAP_NOW, 0xeb63               @ 0xd49a + 8 REC_SIZE + 0x29: the snapshot playing (0-based)
+.equ NSNAP, 8
+
+@ r0 a block -> r0 0 when a version step may go on (no snapshot entry, or each one keepable), else the reason (1 the
+@ keep off (vk_skeep 0: v8's guard), 2 more rows to keep than ENT_N, 3 a record's entry not as its row, 4 a Model
+@ (slot 0) outside MODEL_MIN..MODEL_MAX in a record, 5 the snapshot byte not 0..7); r1 the first snapshot entry's
+@ slot, -1 none. Reads only. (r0-r3, r12)
+vk_snapped:
+    push {r4-r11, lr}
+    mov r5, r0
+    ldr r3, =UI_MODEL
+    blx r3
+    mov r11, r0
+    add r6, r0, #T_ROWS
+    movs r9, #0                     @ the row
+    movs r7, #0                     @ rows the keep would keep
+    movs r8, #0                     @ snapshot rows
+    mvn r10, #0                     @ the first one's slot
+    movs r4, #0                     @ the reason
+1:  bl erow_of
+    bne 5f
+    ldrb r0, [r6, #0x10]
+    cmp r0, #SNAP_CTL
+    beq 2f
+    cmp r0, #32
+    bhs 5f
+    adr r1, vk_emask
+    ldr r1, [r1]
+    lsr r1, r1, r0
+    tst r1, #1
+    beq 5f
+    adds r7, #1
+    b 5f
+2:  adds r7, #1
+    adds r8, #1
+    cmp r8, #1
+    bne 3f
+    ldr r10, [r6, #0x34]
+3:  cbnz r4, 5f
+    bl vk_srow
+    mov r4, r0
+5:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+    movs r0, #0
+    cmp r8, #0
+    beq 9f
+    movs r0, #1
+    adr r1, vk_skeep
+    ldrb r1, [r1]
+    cbz r1, 9f
+    movs r0, #2
+    cmp r7, #ENT_N
+    bhi 9f
+    mov r0, r4
+    cbnz r0, 9f
+    movw r1, #SNAP_NOW
+    ldrb r1, [r11, r1]
+    cmp r1, #NSNAP
+    it hs
+    movhs r0, #5
+9:  mov r1, r10
+    pop {r4-r11, pc}
+
+@ r6 a snapshot row, r9 its number, r11 the model -> r0 0 when every record's entry j is {j, snapshot 1's type (1..5),
+@ ..} and, for the Model (slot 0), each value MODEL_MIN..MODEL_MAX; else 3 / 4. (r0-r3)
+vk_srow:
+    push {r4, r5, lr}
+    movs r1, #0
+    bl ent_rec
+    ldrb r4, [r0, #1]
+    subs r1, r4, #1
+    cmp r1, #5
+    bhs 8f
+    movs r5, #0
+1:  mov r1, r5
+    bl ent_rec
+    ldrb r1, [r0]
+    cmp r1, r9
+    bne 8f
+    ldrb r1, [r0, #1]
+    cmp r1, r4
+    bne 8f
+    ldr r1, [r6, #0x34]
+    cbnz r1, 2f
+    bl rd_val
+    subs r2, #MODEL_MIN
+    cmp r2, #MODEL_MAX - MODEL_MIN + 1
+    bhs 7f
+2:  adds r5, #1
+    cmp r5, #NSNAP
+    blo 1b
+    movs r0, #0
+    pop {r4, r5, pc}
+7:  movs r0, #4
+    pop {r4, r5, pc}
+8:  movs r0, #3
+    pop {r4, r5, pc}
+
+ent_rec:                            @ r11 the model, r9 a row, r1 a snapshot -> r0 its record's entry for the row (r2)
+    movw r0, #REC_ENT
+    add r0, r0, r11
+    movs r2, #7
+    mla r0, r2, r9, r0
+    movw r2, #REC_SIZE
+    mla r0, r2, r1, r0
+    bx lr
+
+rd_val:                             @ r0 an entry -> r2 its value (the u32 at +2, unaligned) (r3)
+    ldrb r2, [r0, #5]
+    ldrb r3, [r0, #4]
+    orr r2, r3, r2, lsl #8
+    ldrb r3, [r0, #3]
+    orr r2, r3, r2, lsl #8
+    ldrb r3, [r0, #2]
+    orr r2, r3, r2, lsl #8
+    bx lr
+
+@ From vk_esave: r0 the entry (a snapshot row's), r6 its row, r7 its number, r9 the row's number. The type (entry +3)
+@ and the 8 records' values (vk_svals + 32 r7); the playing snapshot (vk_sact). T 3A. Keeps r4-r12.
+vk_ssave:
+    push {r4, r5, r8, r11, lr}
+    mov r4, r0
+    ldr r3, =UI_MODEL
+    blx r3
+    mov r11, r0
+    movs r1, #0
+    bl ent_rec
+    ldrb r2, [r0, #1]
+    strb r2, [r4, #3]
+    adr r5, vk_svals
+    add r5, r5, r7, lsl #5
+    movs r8, #0
+1:  mov r1, r8
+    bl ent_rec
+    bl rd_val
+    str r2, [r5, r8, lsl #2]
+    add r8, #1
+    cmp r8, #NSNAP
+    blo 1b
+    adr r3, vk_sact
+    movw r0, #SNAP_NOW
+    ldrb r0, [r11, r0]
+    strb r0, [r3]
+    ldrb r1, [r3, #1]
+    adds r1, #1
+    strb r1, [r3, #1]
+    mov r3, r0
+    movs r0, #0x3a                  @ T 3A i: saved (slot, row, the playing snapshot)
+    orr r0, r0, r7, lsl #8
+    ldr r1, [r6, #0x34]
+    mov r2, r9
+    bl vk_tr
+    pop {r4, r5, r8, r11, pc}
+
+@ From vk_erun: r4 vk_ents, r5 the block, r11 the model -> r0 how many snapshot entries were not in place (a value
+@ written, or the record not yet the re-made row's). The playing snapshot is left as the re-create made it (the late
+@ restore's value, the one playing). T 3C per entry not in place. Keeps r4-r12.
+@ frame: sp+0 not in place, sp+4 written mask, sp+8 waiting mask, sp+12 the playing snapshot
+vk_sfix:
+    push {r4-r11, lr}
+    sub sp, #16
+    movs r0, #0
+    str r0, [sp]
+    movw r0, #SNAP_NOW
+    ldrb r0, [r11, r0]
+    str r0, [sp, #12]
+    movs r7, #0
+1:  ldrb r0, [r4, #2]
+    cmp r7, r0
+    bhs 8f
+    bl ent_at
+    mov r8, r0
+    ldrb r0, [r8]
+    cmp r0, #SNAP_CTL
+    bne 7f
+    movs r0, #0
+    str r0, [sp, #4]
+    str r0, [sp, #8]
+    bl efind
+    mvn r9, #0
+    cmp r6, #0
+    bne 2f
+    movs r0, #0xff                  @ not re-made: every record waits
+    str r0, [sp, #8]
+    b 6f
+2:  sub r0, r6, r11
+    sub r0, r0, #T_ROWS
+    movs r1, #T_STRIDE
+    udiv r9, r0, r1
+    movs r10, #0
+3:  ldr r0, [sp, #12]
+    cmp r10, r0
+    beq 5f
+    mov r1, r10
+    bl ent_rec
+    ldrb r1, [r0]
+    cmp r1, r9
+    bne 4f
+    ldrb r1, [r0, #1]
+    ldrb r2, [r8, #3]
+    cmp r1, r2
+    bne 4f
+    adr r1, vk_svals
+    add r1, r1, r7, lsl #5
+    ldr r1, [r1, r10, lsl #2]
+    bl rd_val
+    cmp r1, r2
+    beq 5f
+    adds r0, #2                     @ the saved value, byte by byte (unaligned)
+    movs r3, #4
+0:  strb r1, [r0], #1
+    lsrs r1, r1, #8
+    subs r3, #1
+    bne 0b
+    movs r0, #1
+    lsl r0, r0, r10
+    ldr r1, [sp, #4]
+    orrs r1, r0
+    str r1, [sp, #4]
+    b 5f
+4:  movs r0, #1
+    lsl r0, r0, r10
+    ldr r1, [sp, #8]
+    orrs r1, r0
+    str r1, [sp, #8]
+5:  adds r10, #1
+    cmp r10, #NSNAP
+    blo 3b
+6:  ldr r1, [sp, #4]
+    ldr r2, [sp, #8]
+    orrs r0, r1, r2
+    beq 7f
+    ldr r0, [sp]
+    adds r0, #1
+    str r0, [sp]
+    orr r3, r1, r2, lsl #8          @ T 3C i: not in place (slot, the row or -1, written | waiting << 8 | playing << 16)
+    ldr r0, [sp, #12]
+    orr r3, r3, r0, lsl #16
+    movs r0, #0x3c
+    orr r0, r0, r7, lsl #8
+    ldr r1, [r8, #24]
+    mov r2, r9
+    bl vk_tr
+7:  adds r7, #1
+    b 1b
+8:  ldr r0, [sp]
+    add sp, #16
+    pop {r4-r11, pc}
+
+vk_code2:
+    .ltorg
+    .align 2
+vk_skeep:   .byte 1, 0, 0, 0            @ v9: 1 the block's snapshot entries are kept across a step; 0 v8's guard
+vk_sact:    .byte 0, 0, 0, 0            @ v9: the snapshot playing at the save; snapshot entries saved
+vk_svals:   .space ENT_N * NSNAP * 4    @ v9: entry i's 8 values (the records' words) at 32 i
 vk_buf:     .space BUF

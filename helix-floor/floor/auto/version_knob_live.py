@@ -69,7 +69,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import version_knob as vk  # noqa: E402
 
 TBASE, TEND = 0x28064000, 0x28066000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800;
-#                                                 v7.3: 8 KB, the module is 4232 B)
+#                                                 v7.3: 8 KB, the module is 4232 B; v9 5316 B)
 HOME_VIEW = 0x2818C21C
 V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text7": 340, "vk_name": 460,
            "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
@@ -88,8 +88,11 @@ V73_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_tex
 V8_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 486,
            "vk_on": 3832, "vk_old": 3836, "vk_anc": 3840, "vk_fld": 3860, "vk_buf": 4328, "vk_emask": 4060,
            "vk_ret4": 4056}
+# v9: the snapshot keep (each snapshot's values written back into the UI's snapshot records after the re-create)
+V9_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 494, "vk_on": 3940,
+           "vk_old": 3944, "vk_anc": 3948, "vk_fld": 3968, "vk_buf": 5292, "vk_emask": 4164, "vk_ret4": 4160}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
-              ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS))
+              ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),
