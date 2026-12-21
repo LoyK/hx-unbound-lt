@@ -304,6 +304,38 @@ the info/filter rooms; Entry 2 unchanged at 5360 B spare). Non-store LT
 images unchanged (`d09f772f…`/`65ac8f07…`). **Device test pending** (see
 roadmap): flash, editor Put on Floor, play, reboot, confirm survival.
 
+## Store silence diagnosis (2026-12-21, static; device diag prepared, not run)
+
+Symptom: 0x13 ops verify 17 migrated captures, `presetUsage` sees slot 119,
+but no store capture plays (same captures played from IR slots on IR-mode
+builds). Ranked hypotheses after static analysis:
+
+- **Ruled out:** boot-hook placement (LT boot func head pattern unique, site
+  at head+0x4C with identical tail bytes, single app-init caller, trampoline
+  + `afb_ncinit` word verified in the built image); `ui_addListenerNamed`
+  candidate `0x2808c228` (21 stock callers; body copies the name to
+  listener+0x11, checks class byte +0x10 ≤ 6, inserts into the per-class list
+  — exactly the struct `afb_init` fills; stock registrations in the
+  APP_STARTED setter fn use it identically); APP_STARTED/BUSY addresses
+  (setters write 1 to both in LT boot code); kernel pool variant
+  (`pool_entry2_check` asserted at build); record format (editor verified
+  through the same core; header words sane); SB placement (`0x29FC0000` is
+  above the LT stock top ~`0x29830000`, no aligned references there).
+- **Prime suspect: the boot hook does not fire (or `afb_boot` bails on
+  `r4 < 0`)**, so `nc_init` never runs: `SB_MAGIC`/`SB_FN_LITE` stay zero,
+  `fd_on` false forever, feed dead — while editor ops still work because
+  host ops mount lazily (`store_idle`'s own comment). Indistinguishable
+  statically from: APP_STARTED staying 0, listener registration failing at
+  runtime, DSP capacity/valid words making `fd_cap`/`fd_rec` refuse, or
+  `IR_MUTEX_A` try-locks always busy in the feed path. `auto/lt_store_diag.py`
+  (read-only, offline-tested) reads SB state, flags, listener struct,
+  `nc_boot`, DSP record cap/valid/count, `IR_MUTEX_A` and slot 119's header
+  in one fresh-boot run (preset 1A, editor closed) and discriminates:
+  `MAGIC=0` → boot hook; `APP_STARTED=0` → tick gate; listener handler
+  mismatch → registration; capacity/valid bad → `fd_cap`/`fd_rec`;
+  `TREADY=0`+DIRTY → idle classify; mutex owner stuck → IR_MUTEX_A.
+  No fix was statically provable this round; no image change.
+
 ## Phase 4: settings / Look A inventory (nothing implemented)
 
 LT twin status for every group below: **not located**. Phase 1 proved deltas
