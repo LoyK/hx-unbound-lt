@@ -47,8 +47,9 @@ CAT_IR, CAT_AMP = 15, 12
 # context PARAM_FN takes) and r1 are left alone before the calls, as at the stock site.
 # Site B: the IR branch B_IR redraws on knob 0 (or 6 for an IR subcategory 1); a knob-K block
 # redraws (B_REDRAW) when the changed knob [sp+0xa4] is K.
-CTX_FN, PARAM_FN, AFTER_READ, EMPTY = 0x28114A1C, 0x2813AAB8, 0x280AC90A, 0x280ACA80
-B_REDRAW, B_KNOB_SP = 0x280AD39C, 0xA4
+CTX_FN, PARAM_FN, AFTER_READ, EMPTY = (0x2811B524, 0x28141450, 0x280AC90A, 0x280AC93E) if LT else \
+    (0x28114A1C, 0x2813AAB8, 0x280AC90A, 0x280ACA80)   # LT: CTX/PARAM are the name branch's two calls (disasm-proven); AFTER_READ unproven (knob path only, gated)
+B_REDRAW, B_KNOB_SP = (0x280AD250 if LT else 0x280AD39C), 0xA4   # LT B_IR + 0xE (the redraw join, disasm-proven)
 COND["gt"] = 12
 
 

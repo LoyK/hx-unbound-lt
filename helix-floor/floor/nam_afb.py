@@ -59,7 +59,7 @@ TABLE_WORDS, TABLE_COUNT, MAGIC = 13495, 13492, 0x464E4D31
 RAW_BYTES = 48428
 RESERVE_OFFSET, RESERVE_WORDS = 0x3FCB00, 0x3500
 CAP_FULL = 0x400000
-CAPACITY_WORD = 0x28166658                  # DSP 1's record 0x28166654 + 4
+CAPACITY_WORD = 0x2816CF68 if os.environ.get("NAM_LT") == "1" else 0x28166658   # DSP 1's record + 4 (LT record Phase 3c)
 KEY = 0x464E4D31                            # the 0x11 header's key (the DSP does not use it)
 # ---- SDRAM: AFB's part of FN's block (nam_store.SB .. SB + FN_SPAN), after the store's staging buffer and up to the
 # store's name cache (nam_store.TITLE); the .equ lines of nam_afb.s come from preamble()
@@ -252,8 +252,34 @@ plain 32-bit count. Op 0x4C POOL reaches the feed in the twin only
 (nam_store.build(host=True): FEAT_HOST and the op table's switch byte).
 """
 
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): LT twins pattern-proven in stock LT Entry 0 (Phase 3c)
 # The firmware bytes nam_afb.s relies on (Entry 0, 3.80.0; FN6b equal): (address, first bytes, what)
 STOCK = (
+    (0x28093508, "014b18787047", "the app-started getter (ldr r3, =0x2818640c; ldrb r0, [r3])"),
+    (0x28093510, "0c641828", "its literal 0x2818640c"),
+    (0x28144FD4, "20b9044b18680830", "dsp_model_lock (the core mutex at [0x284ee4e0] + 8)"),
+    (0x28144FE8, "e0e44e28", "its literal 0x284ee4e0"),
+    (0x28093514, "014b1878", "the busy getter"),
+    (0x2809351C, "71b41828", "its literal 0x2818b471"),
+    (0x2815D480, "5ff800f039920810", "the try-lock veneer (-> 0x10089239)"),
+    (0x2815D2B8, "5ff800f049910810", "the mutex unlock veneer (-> 0x10089149)"),
+    (0x10089148, "08b500f097f80020", "the unlock: bl 0x1008929c (the recursive mutex's release); movs r0, #0"),
+    (0x10089238, "70b50546", "the try-lock"),
+    (0x1000504C, "2de9f04f4d4c", "emmc_read_blocks (ldr r4, =card driver)"),
+    (0x10005188, "00000810", "its literal: the card driver 0x10080000 (mutex at +0)"),
+    (0x1000DCF4, "0348", "the bring-up's literal load of DSP 1's record"),
+    (0x1000DD04, "64cf1628", "the literal 0x2816CF64"),
+    (0x1000DCDE, "0848", "the bring-up's literal load of DSP 0's record (-> 0x1001130c's twin, as DSP 1's)"),
+    (0x1000DD00, "bc2a1628", "the literal 0x28162ABC (DSP 0's record: the Lite feed's cap)"),
+    (0x100100C4, "70b503690446", "the per-DSP cork / uncork (ctx, on)"),
+    (0x10010E64, "00f5a0471437", "dspResCache_lookup: r7 = the record + 0x5014 (its mutex, then stream_lock)"),
+    (0x10010F10, "00f5a0401430", "dspResCache_release: the record + 0x5014 (the unlock)"),
+    (0x10010F9A, "fff793f8", "stock dspResCache_upload: bl 0x100100c4 (cork)"),
+    (0x10010FBA, "fff783f8", "stock dspResCache_upload: bl 0x100100c4 (uncork)"),
+    (0x1000DFDC, "10b588b00192", "dspCtl_msg11"),
+    (0x10009BEC, "0120fff77fbf", "the microsecond clock"),
+    (0x2808C228, "10b582b00446", "ui_addListenerNamed (moderate evidence: prologue + name-copy semantics)"),
+) if LT else (
     (0x2809300C, "014b18787047", "the app-started getter (ldr r3, =0x28185321; ldrb r0, [r3])"),
     (0x28093014, "21531828", "its literal 0x28185321"),
     (0x2813E63C, "20b9044b18680830", "dsp_model_lock (the core mutex at [0x284e5758] + 8)"),
@@ -296,12 +322,11 @@ def check_stock(im):
 # The feed host's boot hook: 0x2811431c's join after `bl app_init2` (0x28114362; `mov r4, r0` at 0x28114366) is
 # 0x28114368 (mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}; word aligned; also the join of the three error paths,
 # r4 < 0). NAM Full's boot stub uses the same site (stage_full.BOOT_SITE).
-LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the LT's relinked addresses (Phase 3c: boot sites pattern-proven)
 BOOT_CALL, BOOT_CALL_STOCK = (0x2811AE6A, bytes.fromhex("78f72dfd0446")) if LT else \
     (0x28114362, bytes.fromhex("7ff72bf80446"))    # bl app_init2 (0x280933bc); mov r4, r0
 BOOT_SITE, BOOT_STOCK = (0x2811AE70 if LT else 0x28114368), bytes.fromhex("20460df5027d10bd")     # mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}
 BOOT_FUNC, BOOT_FUNC_STOCK = (0x2811AE24 if LT else 0x2811431C), bytes.fromhex("10b5adf5027d")     # push {r4, lr}; sub.w sp, sp, #0x208
-HOST_UNUSED = (0x1000504C, 0x10005188, 0x10009BCC)      # STOCK's entries the host does not use: the card read, the clock
+HOST_UNUSED = (0x1000504C, 0x10005188, 0x10009BEC) if LT else (0x1000504C, 0x10005188, 0x10009BCC)      # STOCK's entries the host does not use: the card read, the clock
 HOST_BOOT_STOCK = (
     (BOOT_FUNC, BOOT_FUNC_STOCK.hex(), "the boot function's head (push {r4, lr}; sub.w sp, sp, #0x208)"),
     (BOOT_CALL, BOOT_CALL_STOCK.hex(), "bl app_init2; mov r4, r0"),

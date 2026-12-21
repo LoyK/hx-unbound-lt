@@ -362,11 +362,11 @@ ST_OK, ST_DAMAGED, ST_FOREIGN, ST_RESEND, ST_FIX, ST_EMPTY = 0, 1, 2, 3, 4, 0xFF
 # --- the DSPs' resource-cache records (the bring-up passes both to 0x1001130c: literals 0x1000E2C8 / 0x1000E2CC, nam_afb
 # STOCK): +0 ctx, +4 capacity, +8 room, +0xc entries {key, key, offset, size}, +0x500c count, +0x5010 valid byte, +0x5014
 # the record's mutex. INFO key 36 reads both capacity words and every entry's end (NAM_STORE_LITE).
-RC_DSP = (0x2815C1AC, 0x28166654)
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): LT twins pattern-proven in stock LT Entry 0 (Phase 3c inventory)
+RC_DSP = (0x28162ABC, 0x2816CF64) if LT else (0x2815C1AC, 0x28166654)   # LT: bring-up passes both to the record fn (same 0xA4A8 spacing, Phase 3c)
 RC_MAX_ENTRIES = 1280
 
 # --- firmware (Thumb bit set) ---------------------------------------------------------------------
-LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): LT twins pattern-proven in stock LT Entry 0 (Phase 3c inventory)
 FW = dict(RJFS_INIT_BUF=0x281190F5, RJFS_OPEN=0x28118B29, RJFS_WRITE=0x28118FA1, RJFS_CLOSE=0x28118D99,
           RJFS_ABORT=0x28119071, RJFS_DELETE=0x28119305, EMMC_READ=0x1000504D, EMMC_WRITE=0x10005195,
           CRC_UPDATE=0x281195C5, MEMCPY=0x2815CE05, MEMSET=0x2815C895, MUTEX_LOCK=0x2815D101,
@@ -377,7 +377,7 @@ FW = dict(RJFS_INIT_BUF=0x281190F5, RJFS_OPEN=0x28118B29, RJFS_WRITE=0x28118FA1,
          CRC_UPDATE=0x28112ABD, MEMCPY=0x281564A5, MEMSET=0x28155F35, MUTEX_LOCK=0x281567E1,
          MUTEX_UNLOCK=0x281569F9, MUTEX_TRY=0x28156C91, MICROS=0x10009BCD, REGISTER=0x280EE19D,
          REPLY_OK=0x280ED961, REPLY_ERR=0x280EDAC1)   # LT: RJFS/CRC +0x6b08, memcpy/memset/veneers in the PLT tail, editor cluster +0x5a8
-IR_MUTEX_A = 0x2818F8B8                  # LT twin not located yet (Phase 3c inventory: SDRAM mutex data layout)
+IR_MUTEX_A = 0x28196C5C if LT else 0x2818F8B8   # LT: the mutex locked around the 128-slot IR table copy in stock IR code (moderate-high confidence)
 CARD_MUTEX = 0x10080000                 # emmc_read_blocks / emmc_write_blocks lock it (0x10089148 at 0x1000509c);
                                         # recursive {owner, count} like IR mutex A (0x100891e8 / 0x10089258)
 REPAIR_BLOCK = 0x28111E80               # counted by the tests: never runs
