@@ -84,8 +84,12 @@ V7_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text
 V73_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 478,
             "vk_on": 3716, "vk_old": 3720, "vk_anc": 3724, "vk_fld": 3744, "vk_buf": 4200, "vk_emask": 3932,
             "vk_ret4": 3928}
+# v8: the guard (a version turn refused on a block with a snapshot entry, "SNAP " in the value text)
+V8_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 486,
+           "vk_on": 3832, "vk_old": 3836, "vk_anc": 3840, "vk_fld": 3860, "vk_buf": 4328, "vk_emask": 4060,
+           "vk_ret4": 4056}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
-              ("v7.3 (segment 2)", V73_SYMS))
+              ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names)
 HOOKS = (("selection store", vk.SEL_STORE + 4, "vk_sel"), ("value text (r8)", vk.TEXT8 + 4, "vk_text8"),

@@ -14,9 +14,14 @@ Lite 16 / Lite 14 picked from the browser on a block of that family keep the num
 
 Kept by a version change (v7.3; the stock type change drops them, vk_esave / vk_erun make them again): the block's
 EXP 1 / EXP 2 and footswitch controller entries, at most 8 (KEEP_ALL, narrowed by env NAM_VERSION_KNOB_KEEP), with
-their Min / Max and a footswitch's Momentary type. NOT kept: snapshot controller entries, a footswitch's own label and
-colour (it comes back with the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of
-a block with more than 8.
+their Min / Max and a footswitch's Momentary type. NOT kept: a footswitch's own label and colour (it comes back with
+the defaults), each snapshot's own value of a parameter on a footswitch, and every entry of a block with more than 8.
+Snapshot controller entries (v8, the guard): a block with one (a snapshot-controlled Model, "[9]", or Input, Bass ..)
+is NOT changed: the stock type change would drop the entry and every snapshot would end on the value of the moment.
+In Version mode its value text reads "SNAP " in front of the version's name, and a turn, or a NAM A2 Lite / Lite 16 /
+Lite 14 block-type card from the browser (the same vk_keep), is refused as the stock refuses a change when the DSP is
+full (T 39). Read from the UI's controller table (vk_snapped: a used row of the block with controller 0x13) at each
+draw and each turn. Keeping the per-snapshot values instead: firmware-tests\snapshot-keep-20261220\KEEP-DESIGN.md.
 
 m4/version_knob.s (position independent; bytes and symbols checked in) holds the code. Patches:
 - the word 0x280b0170 of the knob panel key listener's release table (code 12, knob 1; stock 0x280b01a3) -> vk_key;
@@ -53,7 +58,7 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_name", "vk
            "vk_versions", "vk_set", "vk_on", "vk_old", "vk_anc", "vk_bound", "vk_state", "vk_path", "vk_selw", "vk_fld",
            "vk_pids", "vk_mark", "vk_vlabel", "vk_vnames", "vk_buf", "vk_drawn", "vk_mem", "vk_busy", "vk_shown",
            "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt", "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
-           "vk_erun", "vk_emask", "vk_ents", "vk_ret4")
+           "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_smark")
 # Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
 # 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
 # boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
@@ -65,7 +70,7 @@ HOME_MD5 = "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 VNAMES = (b"A2 Lite", b"Lite 16", b"Lite 14")
-MARK, VLABEL = b"LOCK ", b"Version"
+MARK, VLABEL, SMARK = b"LOCK ", b"Version", b"SNAP "
 NPARAM = 8
 
 KEY_TABLE, KEY_CODE = 0x280B0148, 12
@@ -92,7 +97,9 @@ the target); 0A the pending restore ended (0 all in place, 1 32 looks, 2 another
 store (block, path, pending). v7, the controller entries: 30 saved (rows kept, block, rows left out); 31 i left
 out (controller, slot, the word); 36 a draw waited for the step's drop (draws, the row still there); 32 i re-created
 (controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
-38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done (entries, rows found); 37 gave up (1 more than 4 rows, 2 another block selected, 3 the late restore ran out
+38 i a footswitch's Momentary type restored (controller, the type, the switch's type byte read back); 35 done
+(entries, rows found); 39 v8 refused, the block has a snapshot entry (block, its slot, the target); 37 gave up (1 more
+than 8 rows, 2 another block selected, 3 the late restore ran out
 of looks, 4 the block's rows still there after 16 draws, 5 the type change failed; then the entries, the block)."""
 
 

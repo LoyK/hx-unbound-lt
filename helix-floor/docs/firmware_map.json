@@ -1419,7 +1419,7 @@
    "kind": "fixed",
    "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/version_knob.s:79",
+   "source": "helix-floor/floor/m4/version_knob.s:82",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -20162,7 +20162,7 @@
   {
    "name": "NAM_VERSION_KNOB",
    "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
-   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. Controller assignments and snapshot values of the block are NOT kept by a version change. Needs NAM_AMP_LIST=1.",
+   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. EXP and footswitch entries of the block are kept (v7); a block with a snapshot entry is not changed at all (v8, the guard: the value text reads SNAP in front of the version, a turn or a block-type card is refused). Needs NAM_AMP_LIST=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",

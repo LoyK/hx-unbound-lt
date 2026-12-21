@@ -127,15 +127,15 @@ def codes(f):
 @unittest.skipUnless(tvk.STOCK_HXF and os.path.isfile(tvk.STOCK_HXF), "needs HX_FLOOR_HXF (the stock 3.80.0 .hxf)")
 class TestEntries(unittest.TestCase):
     def test_exp_entry_back_with_its_bounds_stubbed_body(self):
-        f = version([EXP_BASS, SNAP_INPUT, OTHER_BLOCK, (0x20, 0, 5, 3)])
-        f.turn(delta=1)
+        f = version([EXP_BASS, OTHER_BLOCK, (0x20, 0, 5, 3)])  # (v8: a snapshot entry on the block refuses the step:
+        f.turn(delta=1)                                         # test_version_knob_guard)
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual([r[0x10] for r in f.rows()], [2], "the step dropped the block's rows (the stand-in)")
         self.assertEqual(f.assigned, [], "nothing re-created in the step itself")
         f.draw(0, 516)                                      # the late restore ends, all in place: armed
         self.assertEqual(f.assigned, [], "not in the draw that armed it")
         f.draw(0, 516)                                      # the next draw re-creates
-        self.assertEqual(f.assigned, [(MODEL, 1, 0, 5, 2, 0, 0)], "EXP 1 only: snapshot and controller 0x20 left out")
+        self.assertEqual(f.assigned, [(MODEL, 1, 0, 5, 2, 0, 0)], "EXP 1 only: controller 0x20 left out")
         self.assertEqual(len(f.sent), 1)
         model, at, row = f.sent[0]
         self.assertEqual(model, MODEL)
@@ -144,12 +144,11 @@ class TestEntries(unittest.TestCase):
         self.assertEqual((row[0x10], struct.unpack_from("<I", row, 0x14)[0], row[0x18], row[0x20]), (1, 0, 3, 3))
         self.assertEqual(sorted(r[0x10] for r in f.rows()), [1, 2], "the other block's row untouched")
         c = codes(f)
-        self.assertEqual(c[0], (0x31, 0), "snapshot left out")
-        self.assertEqual(c[1], (0x31, 1), "controller 0x20 left out")
-        self.assertEqual(c[2], (0x30, 0))
+        self.assertEqual(c[0], (0x31, 0), "controller 0x20 left out")
+        self.assertEqual(c[1], (0x30, 0))
         self.assertEqual(c[-3:], [(0x32, 0), (0x34, 0), (0x35, 0)])
         t = [x for x in f.trace() if x[1] == 0x30][0]
-        self.assertEqual(t[3:], (1, 5, 2), "saved 1, block 5, 2 left out")
+        self.assertEqual(t[3:], (1, 5, 1), "saved 1, block 5, 1 left out")
         f.draw(0, 516)
         self.assertEqual(len(f.assigned), 1, "once")
 
@@ -305,11 +304,12 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
 
     def test_live_tool_knows_this_module(self):
-        """version_knob_live's V73_SYMS is this module's map (a v7.3 image's hooks and words are found by it)."""
+        """version_knob_live's V8_SYMS is this module's map (a v8 image's hooks and words are found by it)."""
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
         import version_knob_live as vkl
         _, syms = vk.load()
-        self.assertEqual(vkl.V73_SYMS, {k: syms[k] for k in vkl.V73_SYMS})
+        self.assertEqual(vkl.V8_SYMS, {k: syms[k] for k in vkl.V8_SYMS})
+        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V8_SYMS)
 
 
 if __name__ == "__main__":

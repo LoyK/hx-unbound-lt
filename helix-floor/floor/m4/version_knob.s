@@ -6,6 +6,9 @@
 @           same amp (A2 Lite, Lite 16, Lite 14 in that order, stopping at the ends, only versions vk_versions offers),
 @           keeping the capture number and the knob values (vk_keep). The label reads "Version", the value text the
 @           version's name, the slider (Look A's dial) its place. Press-and-turn is refused; hold stays stock.
+@           v8, the guard: on a block with a snapshot entry (any of its parameters on the snapshot controller 0x13,
+@           vk_snapped) the value text reads "SNAP " + the version's name and a turn changes nothing (vk_keep refuses,
+@           T 39; a block-type card from the browser too): the stock type change would drop the entry.
 @   Locked  a turn and a press-and-turn change nothing; the value text gets the mark (vk_mark) in front. Hold stock.
 @ A short press cycles the state. Global Settings > Unbound "Model Knob / Lock" On (default): Locked -> Amp -> Version
 @ -> Locked (NAM A2 Full / NAM Pedal: Locked <-> Amp). Off: Amp <-> Version (Full / Pedal: the stock press). On the
@@ -238,14 +241,30 @@ vk_text7:
     mov r1, r7
 vk_text:                            @ r1 the text, r4 the knob, r5 its block's descriptor; sp the draw's frame
     push {r1}
-    bl vk_drawstate                 @ r0 0 stock, 1 locked, 2 version (r1 its place); keeps r4, r5
+    bl vk_drawstate                 @ r0 0 stock, 1 locked, 2 version, 3 version held (r1 its place); keeps r4, r5
     pop {r12}
     cmp r0, #0
     beq text_set
-    cmp r0, #2
-    beq text_ver
-    adr r0, vk_buf                  @ locked: the mark, then the stock text, cut to the setter's room
-    adr r1, vk_mark
+    cmp r0, #1
+    beq text_lock
+    adr r2, vk_vnames               @ version (2) or held by a snapshot entry (3): its name, the slider at its place
+    add r12, r2, r1, lsl #3         @ (0, 0.5, 1)
+    movs r2, #0
+    cmp r1, #0
+    beq 5f
+    mov r2, #0x3f000000
+    cmp r1, #1
+    beq 5f
+    mov r2, #0x3f800000
+5:  str r2, [sp, #SLIDER]
+    cmp r0, #3
+    bne text_set
+    adr r1, vk_smark                @ v8, held: the snapshot mark in front of the version's name
+    b text_cat
+text_lock:
+    adr r1, vk_mark                 @ locked: the mark, then the stock text, cut to the setter's room
+text_cat:
+    adr r0, vk_buf
     movs r3, #BUF - 1
 1:  ldrb r2, [r1], #1
     cmp r2, #0
@@ -265,18 +284,6 @@ vk_text:                            @ r1 the text, r4 the knob, r5 its block's d
 4:  movs r2, #0
     strb r2, [r0]
     adr r12, vk_buf
-    b text_set
-text_ver:                           @ version: its name, and the slider at its place (0, 0.5, 1)
-    adr r12, vk_vnames
-    add r12, r12, r1, lsl #3
-    movs r0, #0
-    cmp r1, #0
-    beq 5f
-    mov r0, #0x3f000000
-    cmp r1, #1
-    beq 5f
-    mov r0, #0x3f800000
-5:  str r0, [sp, #SLIDER]
 text_set:
     mov r1, r12
     mov r0, r4
@@ -287,16 +294,16 @@ text_set:
 vk_name:                            @ sl the name, r4 the knob, r5 its block's descriptor
     bl vk_drawstate
     mov r1, r10
-    cmp r0, #2
-    bne 1f
+    cmp r0, #2                      @ version (2) and held (3): "Version"
+    blo 1f
     adr r1, vk_vlabel
 1:  mov r0, r4
     ldr r3, =NAME_TEXT
     blx r3
     ldr pc, =NAME_RET
 
-vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1 locked / 2 version, r1 its place
-    push {r4, lr}                   @ (r0-r3)
+vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1 locked / 2 version / 3 version held
+    push {r4, lr}                   @ (the selected block has a snapshot entry: vk_snapped), r1 its place (r0-r3, r12)
     cmp r4, #0
     bne 0f
     ldr r1, =PANEL
@@ -327,8 +334,14 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor -> r0 0 / 1
     bne 8f
     push {r1}
     bl vk_markdrawn                 @ knob 1 shows "Version": marked for this selection (the turn's door)
+    ldr r0, =SEL_WORD               @ v8: held when the selected block has a snapshot entry (vk_keep refuses its step)
+    ldr r0, [r0]
+    bl vk_snapped
     pop {r1}
-    movs r0, #2
+    cmp r0, #0
+    ite eq
+    moveq r0, #2
+    movne r0, #3
     pop {r4, pc}
 1:  bl vk_undraw
     movs r0, #1
@@ -576,7 +589,18 @@ vk_keep:
     mov r6, r2
     mov r7, r3
     mov r8, r12
-    adr r0, vk_lockb                @ no late restore while in here
+    mov r0, r5                      @ v8, the guard: a block with a snapshot entry keeps its type (the step would drop
+    bl vk_snapped                   @ the entry and every snapshot would end on the value now); the caller sees a
+    cbz r0, 0f                      @ refusal, as the stock's when the DSP is full (T 39: block, the entry's slot, the
+    subs r2, r0, #1                 @ target)
+    movs r0, #0x39
+    mov r1, r5
+    adr r3, vk_tgt
+    ldr r3, [r3]
+    bl vk_tr
+    mvn r10, #0
+    b keep_ret
+0:  adr r0, vk_lockb                @ no late restore while in here
     movs r1, #1
     strb r1, [r0]
     movs r0, #1                     @ T 01: entered (block, target preset id, the selection word)
@@ -969,6 +993,7 @@ vk_late:
 .equ ENT_SIZE, 32                   @ +0 ctl, +1 the reference byte, +2 a footswitch's type, +4 the word, +8 {min},
                                     @ +16 {max}, +24 slot, +28 the +0x3c word
 .equ ENT_WAIT, 16
+.equ SNAP_CTL, 0x13                 @ the snapshot controller (entry 19)
 
 @ r0 the block. Keeps r4-r12.
 vk_esave:
@@ -1640,6 +1665,32 @@ vk_lockon:                          @ -> r0 the lock setting (0 / 1): its field 
 2:  mov r0, r12
     pop {r1, r12, pc}
 
+@ ---- v8, the guard: a block with a snapshot entry -----------------------------------------------------------------
+@ r0 a block -> r0 0 when no used row of the UI's controller table (vk_esave's: UI model + 0x14c) is a snapshot entry
+@ (controller SNAP_CTL) of one of the block's parameters, else that row's parameter slot + 1 (the first). The Floor's
+@ own rows: the v7 trial's T 31 (0x13, slot 1, word 4) for Input on snapshot control. (r0-r3, r12)
+vk_snapped:
+    push {r5, r6, r9, lr}
+    mov r5, r0
+    ldr r3, =UI_MODEL
+    blx r3
+    add r6, r0, #T_ROWS
+    movs r9, #0
+1:  bl erow_of
+    bne 2f
+    ldrb r0, [r6, #0x10]
+    cmp r0, #SNAP_CTL
+    bne 2f
+    ldr r0, [r6, #0x34]
+    adds r0, #1
+    pop {r5, r6, r9, pc}
+2:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+    movs r0, #0
+    pop {r5, r6, r9, pc}
+
     .ltorg
     .align 2
 vk_on:      .word 0                 @ the lock setting's pack word value address (the build writes it)
@@ -1655,6 +1706,7 @@ vk_fld:     .byte 0, 0, 0, 0, 0, 0  @ the field: lsb, mask, default - min, min, 
 vk_pids:    .hword 380, 516, 572, 383, 768, 0   @ A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 vk_mark:    .asciz "LOCK "
 vk_vlabel:  .asciz "Version"
+vk_smark:   .asciz "SNAP "              @ v8: Version held by a snapshot entry (in front of the version's name)
             .align 3
 vk_vnames:  .asciz "A2 Lite"            @ 8 bytes each
             .asciz "Lite 16"
