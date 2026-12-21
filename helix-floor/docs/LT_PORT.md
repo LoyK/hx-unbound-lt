@@ -221,6 +221,57 @@ address in the tool (tested). Offline tests: `tests/test_lt_emmc_probe.py`
 (fake poke/peek over a fake card: sectorcount, read, scan classes, past-end
 error, dirty-window refusal, no-write-path).
 
+## Phase 3a/3b/3c progress (2026-12-21, static; no device interaction this round)
+
+**3a write-probe tool (built, offline-tested, NOT run on device).**
+`auto/floor_emmc_lt_probe_write.py` (separate from the read-only probe, which
+stays read-only): reuses `LTProbe`'s poke/peek path; asserts fresh-boot guard
+clean, sector count re-read ≥ `0x45fff8`, manifest sectors all-zero, write
+clamped to `[0x45fff0, +8)` — all before any eMMC write. Writes the documented
+pattern (`0x4C540000 | s<<8 | i`), read-back compares (mismatch: left on card,
+reported, not zeroed), then zeros and verifies. `--dry-run` does asserts+plan
+only. Offline: `tests/test_lt_emmc_write_probe.py` (8 tests, fake card) +
+read-only probe tests still pass. **Intervention needed: fresh boot, preset
+1A, HX Edit closed, recovery rehearsed; then `sectorcount` → `--dry-run` →
+real run (abort on any FAIL/refusal).**
+
+**3b `mf` enabled for LT (implemented, static-verified, not device-verified).**
+MFBUF research: a pool-referenced literal scan of stock LT Entry 0 finds no
+aligned SDRAM buffer references at/above `0x29830000` except the stock-globals
+cluster ending ~`0x2982b8b0` (the Floor's sdram-top boundary `0x29822b44`
+relinked, +~0x6900; single odd refs above are data/false positives, examined).
+The Floor's MFBUF sits in that same unreferenced top region. For the LT the
+chosen buffer is `0x29C04000`, inside the device-measured pattern-clean probe
+window frame (`0x29C00000`) and clear of the probe's stub/buffer/guard writes;
+the manifest sector `0x45fff0` and card `0x720000` are device-measured. LT
+`unbound_info` now assembles with `UI_MF=1` + that MFBUF (308 B, same symbols
+as base); LT unicorn test passes incl. the manifest read into MFBUF. New
+images: plain `d09f772fdb9c34ec83cd42151e716d13`, plain+mirror
+`65ac8f07af70c51307b734ede1d4f6d3` (both KernelCheck/`l6ia_verify`/partition
+guard/round-trip OK). **Device validation still owed:** flash, editor identify
+repeatedly across a session (preset switches, picture-free operation),
+confirm the reply's `mf` parses as blank-manifest and nothing else in SDRAM
+disturbs the unit; poke-check `0x29C04000` before/after identifies if in doubt.
+
+**3c store groundwork (constants proven, build not wired).** Every `nam_store`
+FW site has a unique exact-pattern LT twin in stock LT Entry 0: RJFS×6 + CRC
+at Floor+0x6b08, memcpy/memset in the seg2 tail, mutex veneers by their LT
+lock literals (lock `0x2815d100`, unlock `0x2815d2b8`, try `0x2815d480`),
+reply writers at editor-cluster +0x5a8, micros/register as Phase 1, EMMC
+read/write at the same VAs (LT sha256 pairs computed). `nam_afb` boot hook:
+BOOT_FUNC `0x2811ae24`, BOOT_CALL `0x2811ae6a`, BOOT_SITE `0x2811ae70`
+(identical 8 tail bytes). `stage_main`'s tables-in-SDRAM copy: LT Entry 2 copy
+`(0x28000000, 0x2807bd98)`, MD5 `4c43964b…` verified against stock. Implemented
+as `NAM_LT`-conditional constants in `nam_store.py`/`nam_afb.py`/`stage_main.py`
+(verified: `check_stock` passes on stock LT; Floor constants unchanged).
+Not located: `IR_MUTEX_A` (`0x2818f8b8` Floor; LT SDRAM data layout), `RC_DSP`
+records, `REPAIR_BLOCK`, `nam_title`'s join sites, and most of `nam_afb.STOCK`
+(dsp_model_lock literal, app-started getter, `ui_addListenerNamed`, DSP
+records at `0x2815c1ac`/`0x28166654`…). Store module bins are **not** split for
+LT yet (`nam_store.assemble` refuses under `NAM_LT`); the store stays refused
+under `--lt`. Next: LT bin variants for cmd/emmc (+lite/host), then a
+store-on LT build for the device test in the roadmap.
+
 ## Phase 4: settings / Look A inventory (nothing implemented)
 
 LT twin status for every group below: **not located**. Phase 1 proved deltas

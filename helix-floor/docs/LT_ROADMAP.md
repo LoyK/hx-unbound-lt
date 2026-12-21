@@ -32,37 +32,38 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | not implemented; sector evidence complete, write path unproven |
+| NAM store (0x13), manifest (`mf`) | `mf` enabled in LT 0x4f (MFBUF `0x29C04000`, static-verified, device validation pending); store constants mostly proven, bins/build pending; write-probe tool built, **not yet run on device** |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
-### 3a. Manifest write-probe — NEXT STEP
-A separate, reviewed write tool (the read-only probe stays read-only): write one
-manifest-sized (4 KB) known-pattern block to `0x45fff0` through the firmware's own
-WRITE (`0x10005194`, bounds-checked), read it back through READ, compare, then zero
-the sectors again. Guards: fresh boot, guard window clean, card count re-read first,
-write range asserted to the manifest sectors only. This proves the LT write path
-end-to-end before anything depends on it. Run order and results go to `LT_PORT.md`.
+### 3a. Manifest write-probe — tool done, device run pending (user intervention: fresh boot)
+`auto/floor_emmc_lt_probe_write.py` built + offline-tested (8 tests): fresh-boot
+guard, sectorcount re-read ≥0x45fff8, manifest must read all-zero, write clamped
+to the 8 sectors, pattern→compare (mismatch left in place)→zero→verify,
+`--dry-run` included. **Not yet run on device.** Run order in its docstring and
+`LT_PORT.md` (sectorcount observes 0x720000 already proven by the read probe).
 
-### 3b. Enable `mf` in the 0x4f reply
-Pick the LT `MFBUF`: the Floor's (0x29904000, "free SDRAM between Focus View's scene
-table and its picture cache") needs an LT-proven equivalent — choose from the
-post-boot bad-word map, outside every LT allocation the map and the plain build
-show, with margin. Build the LT 0x4f variant with `UI_MF=1` (table gains `mf`),
-verify in unicorn, flash, and confirm HX Edit Unbound reads the (blank) manifest
-state instead of falling back. After this, the editor's `floorFirmwareAsk` can go
-back on for the LT.
+### 3b. Enable `mf` in the 0x4f reply — implemented (static), device validation pending
+LT `MFBUF = 0x29C04000` (inside the measured-clean probe window frame; no aligned
+stock-LT references at/above 0x29830000 except the stock-globals cluster ending
+~0x2982b8b0), `UI_MF=1`, unicorn-verified incl. manifest read. Images rebuilt
+(plain `d09f772f…`, +mirror `65ac8f07…`). Pending: flash + confirm HX Edit
+Unbound reads the blank-manifest state across a session; then
+`floorFirmwareAsk` can go back on for the LT.
 
-### 3c. NAM store core (command 0x13)
-Find LT twins for `stage_store`'s remaining Floor sites: the boot hook, the
-tables-in-SDRAM hole allocator on the LT's Entry 2 copy, and the store modules'
-other firmware calls (`nam_store_cmd`, `nam_store_emmc`, write gate, lock). Store
-layout on the LT eMMC: capture store `0x3c0000..0x3c8100` (blank, inside the
-`0x720000`-sector card). Build store-off and store-on LT images; device-test:
-install a capture with the editor (Put on Floor), play it from the store, reboot,
-confirm it survives. The editor side needs no LT work beyond PR #69 — the store
-lights up from the 0x4f `store` table.
+### 3c. NAM store core (command 0x13) — groundwork done, bins pending
+Proven LT twins (unique exact patterns, verified by `check_stock`): all
+`nam_store` FW sites (RJFS×6/CRC +0x6b08, memcpy/memset, veneers, reply
+writers, micros/register, EMMC read/write same VA) as `NAM_LT`-conditional
+constants; AFB boot hook (site `0x2811ae70`); tables-in-SDRAM Entry 2 copy
+(`0x2807bd98`, MD5 verified). Not located: `IR_MUTEX_A`, `RC_DSP` records,
+`REPAIR_BLOCK`, most `nam_afb.STOCK`, `nam_title` joins. Store module bins are
+not split for LT yet (assemble refuses under `NAM_LT`; store still refused
+under `--lt`). Next: LT bins for cmd/emmc (+lite/host), a store-on LT build,
+then device-test: install a capture with the editor (Put on Floor), play it
+from the store, reboot, confirm it survives. Store layout on the LT eMMC:
+capture store `0x3c0000..0x3c8100` (blank, inside the `0x720000`-sector card).
 
 ### 3d. Lite pool and feed
 `NAM_LITE_POOL` + AFB feed (`nam_afb`, lite kernels F0L) on LT: retarget the feed's
