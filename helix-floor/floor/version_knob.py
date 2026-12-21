@@ -81,7 +81,7 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "
            "vk_fld", "vk_pids", "vk_mem", "vk_busy", "vk_late", "vk_restore", "vk_tr", "vk_pend", "vk_tgt",
            "vk_idx", "vk_lockb", "vk_esave", "vk_earm",
            "vk_erun", "vk_emask", "vk_ents", "vk_ret4", "vk_snapped", "vk_skeep", "vk_sact",
-           "vk_svals", "vk_ssave", "vk_sfix",
+           "vk_svals", "vk_ssave", "vk_sfix", "vk_kid", "vk_same",
            "vk_frame", "vk_padhook", "vk_padnow", "vk_padblit", "vk_padhide", "vk_label", "vk_opres", "vk_lbs", "vk_pad",
            "vk_sig", "vk_slot", "vk_vturn", "vk_key3", "vk_vb", "vk_on2", "vk_fld2", "vk_vnames", "vk_vlabel",
            "vk_sig2")
@@ -138,7 +138,8 @@ value, get's result); 03 the type change returned (result, the descriptor's pres
 now (base 0x10) and late (base 0x20): b+4 i read (type, value, result), b+5 i set (result, the saved value, stage:
 1 not ready, 2 ctx not ok, 3 resolve failed, 4 set called), b+6 i read back (type, value, result), b+7 the number
 settled (the adjust's result, the number after); 08 a late look from knob 1's draw (preset id drawn, looks so far,
-the target); 0A the pending restore ended (0 all in place, 1 32 looks, 2 another block selected); 0B a selection
+the target); 0A the pending restore ended (0 all in place, 1 32 looks, v9.1: 2 another preset loaded, 3 the block
+changed after its new type showed; nothing written); 0B a selection
 store (block, path, pending). v7, the controller entries: 30 saved (rows kept, block, rows left out); 31 i left
 out (controller, slot, the word); 36 a draw waited for the step's drop (draws, the row still there); 32 i re-created
 (controller | slot << 8, the assignment's result, the row or 0); 34 i bounds sent (min, max as float bits, the row);
@@ -146,10 +147,12 @@ out (controller, slot, the word); 36 a draw waited for the step's drop (draws, t
 (entries, rows found); 39 p=reason refused (block, the first snapshot entry's slot, the target; v9 reasons: 1 the
 keep off, 2 more than 8 rows, 3 a snapshot record not as its row, 4 a Model outside 1..127, 5 the snapshot byte, 6
 this block's keep still pending); 3A i a snapshot entry saved (slot, row, the playing snapshot); 3C i snapshot values
-not in place (slot, the row or -1, written | waiting << 8 | playing << 16); 3D the snapshot values all in place
-(draws, entries, block); 37 gave up (1 more than 8 rows, 2 another block selected, 3 the late restore ran out of
-looks, 4 the block's rows still there after 16 draws, 5 the type change failed, 6 the snapshot values not in place
-after 16 draws; then the entries, the block)."""
+not in place in the write pass (slot, the row or -1, written | waiting << 8 | playing << 16); v9.1: 3E i the same
+for the roll forward (entries the re-create left unfilled, written whole); 3D the snapshot values all in place, in
+the draw that made the entries again (passes: 1, or 2 after a roll forward; entries, block); 37 gave up (1 more than
+8 rows, 2 another preset or the block not of the target type, 3 the late restore ran out of looks without the new
+type, 4 the block's rows still there after 16 draws, 5 the type change failed, 6 a snapshot entry without its row
+after the re-create, 7 the block changed after its new type showed; then the entries, the block)."""
 
 
 def decode_trace(b):

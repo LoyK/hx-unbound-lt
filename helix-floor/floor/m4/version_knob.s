@@ -39,6 +39,8 @@
 .equ SEL_REST, 0x2810569f           @ 0x28105694 after its first 10 bytes (its bl replayed here)
 .equ TEXT_RET, 0x280ad371           @ after the value text's bl (it sets the slider from [sp, #0xb0] next)
 .equ PRESET_OBJ, 0x28114a1d         @ the current preset object (ctx)
+.equ PRESET_IDX, 0x281ee64c         @ v9.1: the loaded preset's index (setlist x 128 + preset), stored by every preset
+                                    @ load before it loads (fullnam_route.PRESET_IDX): a keep's preset identity
 .equ SEL_BLOCK, 0x281043e9          @ the selected block (r0 -> its path byte)
 .equ RESELECT, 0x281043ed           @ (block, path): the joystick's selection after its type change
 .equ BLOCK_DESC, 0x28148ccd         @ (ctx, block, out 52 B) -> < 0 none; preset id at +1
@@ -216,9 +218,9 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor; knob 1 on 
     ldrb r0, [r1, #P_KIND]
     cmp r0, #0
     bne 1f
-    bl vk_erun                      @ v7: armed controller entries re-created (a draw after the late restore ended)
     bl vk_late                      @ a pending restore, once the new type shows (any page: the Version knob's step
-    bl vk_padhook                   @ leaves the panel on page 2, where knob 1 is Ch Vol)
+    bl vk_erun                      @ leaves the panel on page 2, where knob 1 is Ch Vol); v7: armed controller entries
+    bl vk_padhook                   @ re-created (v9.1: in the draw the late restore ended)
     ldr r1, =PANEL
     ldrb r0, [r1, #P_PAGE]
     cmp r0, #0
@@ -358,6 +360,8 @@ vk_step:                            @ r0 the delta (its sign)
 7:  adr r0, vk_busy                 @ from here vk_keep puts the remembered number back, and the reselect keeps it
     movs r1, #1
     strb r1, [r0]
+    movs r1, #0                     @ v9.1: byte 1, set by vk_keep's own refusal (T 39)
+    strb r1, [r0, #1]
     adr r0, vk_pids                 @ the target: this version's preset id
     ldrh r0, [r0, r6, lsl #1]
     adr r1, vk_tgt
@@ -369,7 +373,7 @@ vk_step:                            @ r0 the delta (its sign)
     ldr r12, =ASSIGN1
     bl vk_keep
     cmp r0, #0
-    blt step_off                    @ refused (no DSP room): the stock left the block as it was
+    blt step_no                     @ refused (no DSP room): the stock left the block as it was
     adr r0, vk_mem                  @ the number it was left on (vk_idx: vk_restore's last read), for the next step's
     adr r1, vk_idx                  @ check; the late restore updates it once all is in place
     ldr r2, [r1]
@@ -380,6 +384,12 @@ vk_step:                            @ r0 the delta (its sign)
     mov r0, r5
     ldr r3, =RESELECT
     blx r3
+    b step_draw
+step_no:                            @ v9.1: refused by vk_keep itself (T 39: the guard, or this block's keep still
+    adr r0, vk_busy                 @ pending): the panel is drawn again, as after a step (the stock's own refusal,
+    ldrb r0, [r0, #1]               @ no DSP room, leaves the panel to the stock); the draw carries a pending keep on
+    cbz r0, step_off
+step_draw:
     ldr r0, =PANEL
     movs r1, #1
     ldr r3, =REDRAW
@@ -430,7 +440,8 @@ vk_present:                         @ -> r0 the versions with a folder item (vk_
 @ frame: sp+0 8 x 8 B saved records (bytes 0..4 the record, byte 7 1 = read), sp+64 the query (12 B), sp+76 out (12 B)
 @ v3: the restore runs twice. Right after the assignment (as v2: on the Floor nothing it wrote survived) and again,
 @ late, from knob 1's next draws (vk_late) once the block's descriptor shows the new type: the pending record (vk_pend)
-@ holds the saved values until a read-back finds them all in place (or 32 draws pass, or another block is selected).
+@ holds the saved values until a read-back finds them all in place (or 32 draws pass; v9.1: or another preset is
+@ loaded, or the block changes; another block selected no longer ends it).
 @ Every stage leaves a record in the trace ring (vk_tr, TRACE): see version_knob.py TRACE_DOC.
 @ frame: sp+0 8 x 8 B saved records (bytes 0..4 the record, byte 7 1 = read), sp+64 the query (12 B), sp+76 out (12 B)
 vk_keep:
@@ -461,11 +472,18 @@ vk_keep:
     adr r3, vk_tgt
     ldr r3, [r3]
     bl vk_tr
+    adr r0, vk_busy                 @ v9.1: ours (the step draws the panel again)
+    movs r1, #1
+    strb r1, [r0, #1]
     mvn r10, #0
     b keep_ret
 0:  adr r0, vk_lockb                @ no late restore while in here
     movs r1, #1
     strb r1, [r0]
+    ldr r0, =PRESET_IDX             @ v9.1: the preset the keep belongs to (vk_late and vk_erun write nothing past a
+    ldr r0, [r0]                    @ load of another one)
+    adr r1, vk_kid
+    str r0, [r1]
     movs r0, #1                     @ T 01: entered (block, target preset id, the selection word)
     mov r1, r5
     adr r2, vk_tgt
@@ -538,8 +556,9 @@ vk_keep:
     bl vk_earm
     b keep_ret
 6:  adr r0, vk_pend                 @ pending: block, target, the saved records; byte 2: the late restore may end
-    movs r1, #0                     @ when all is in place (the new type showed at once; else only after it wrote)
-    strb r1, [r0, #1]
+    movs r1, #0                     @ when all is in place (the new type showed at once; else only after it wrote);
+    strb r1, [r0, #1]               @ byte 3 (v9.1): a number written was settled (vk_idx holds the settled one)
+    strb r1, [r0, #3]
     adr r1, vk_tgt
     ldr r1, [r1]
     cmp r1, r2
@@ -626,7 +645,21 @@ vk_restore:
     ldrb r3, [r11]
     cmp r1, r3
     bne 6f                          @ another type now: leave it
+    cmp r9, #0                      @ v9.1: the Model, once a number written was settled (vk_pend byte 3): the number
+    bne 10f                         @ the settle left (vk_idx) is in place (the IR/NAM filter On moves a number the
+    adr r1, vk_pend                 @ version cannot play; writing it again would never end)
+    ldrb r1, [r1, #3]
+    cbz r1, 10f
+    adr r1, vk_idx
     movs r2, #4
+11: ldrb r3, [r0, r2]
+    ldrb r12, [r1, r2]
+    cmp r3, r12
+    bne 10f
+    subs r2, #1
+    bpl 11b
+    b 6f
+10: movs r2, #4
 7:  ldrb r1, [r0, r2]
     ldrb r3, [r11, r2]
     cmp r1, r3
@@ -692,6 +725,9 @@ vk_restore:
     blx r12
     add sp, #8
     mov r7, r0
+    adr r0, vk_pend                 @ v9.1: settled (vk_idx below: the number it left)
+    movs r1, #1
+    strb r1, [r0, #3]
 9:  bl rq                           @ the number now -> vk_idx
     mov r0, r4
     mov r1, r5
@@ -741,7 +777,11 @@ rec_tv:                             @ r0 a record {type, value} -> r1 the type, 
     pop {r3}
     bx lr
 
-@ ---- the late restore: from knob 1's draw (vk_drawstate), r5 the drawn block's descriptor; keeps r4-r12 -------------
+@ ---- the late restore: from knob 1's draw (vk_drawstate), whichever block is drawn; keeps r4-r12 --------------------
+@ v9.1: it follows the keep's own block, not the selection (another block selected no longer ends it), and ends,
+@ writing nothing, once the preset is not the keep's (PRESET_IDX: T 0A 2) or the block, its new type shown once,
+@ is no longer of it (deleted, replaced, moved: T 0A 3). Out of looks with the new type there, the controller and
+@ snapshot entries are still made again (vk_earm 0); without it they are dropped (T 37 3).
 vk_late:
     push {r4-r8, lr}
     adr r6, vk_pend
@@ -754,28 +794,34 @@ vk_late:
     bne 9f
     movs r1, #1
     strb r1, [r0]
-    ldr r3, =SEL_WORD
-    ldr r7, [r3]
-    ldr r0, [r6, #4]
-    cmp r0, r7
+    ldr r7, [r6, #4]                @ the keep's block
+    ldr r0, =PRESET_IDX
+    ldr r0, [r0]
+    adr r1, vk_kid
+    ldr r1, [r1]
+    cmp r0, r1
     beq 1f
-    movs r1, #2                     @ another block selected: dropped (T 0A 2)
+    movs r1, #2                     @ another preset: ended, nothing written (T 0A 2)
     b 7f
-1:  ldr r0, [r5]                    @ the drawn block's preset id
-    lsrs r0, r0, #8
-    ldrb r1, [r5, #4]
-    orr r8, r0, r1, lsl #24
+1:  mov r0, r7                      @ the block's preset id now
+    bl vk_pidof
+    mov r8, r0
     ldrb r2, [r6, #1]
     adds r2, #1
     strb r2, [r6, #1]
-    movs r0, #8                     @ T 08: a late look (preset id drawn, the look's number, the target)
+    movs r0, #8                     @ T 08: a late look (the block's preset id, the look's number, the target)
     mov r1, r8
     ldr r3, [r6, #8]
     bl vk_tr
     ldr r0, [r6, #8]
     cmp r8, r0
-    bne 5f                          @ not the new type yet
-    ldr r3, =PRESET_OBJ
+    beq 4f
+    ldrb r0, [r6, #2]               @ not of the new type: not yet, or (it showed before) no longer
+    cmp r0, #0
+    beq 5f
+    movs r1, #3                     @ the block changed since: ended, nothing written (T 0A 3)
+    b 7f
+4:  ldr r3, =PRESET_OBJ
     blx r3
     mov r1, r7
     add r2, r6, #12
@@ -806,8 +852,13 @@ vk_late:
     cmp r2, #32
     blo 8f
     movs r1, #1                     @ too many looks (T 0A 1)
-7:  push {r1}                       @ v7: the saved entries armed (0) or dropped
-    mov r0, r1
+    ldr r0, [r6, #8]
+    cmp r8, r0
+    bne 7f
+    movs r0, #0                     @ v9.1: the new type is there: the entries are made again all the same
+    b 6f
+7:  mov r0, r1
+6:  push {r1}                       @ v7: the saved entries armed (0) or dropped
     bl vk_earm
     pop {r1}
     movs r0, #0
@@ -838,8 +889,9 @@ vk_late:
 @ a footswitch's Type is the footswitch object's byte (0x281855bc + 0x28 + 0x20 (controller - 6)), not the row's
 @ (cb_log set F: the Type knob calls 0x280be1c8 alone); a switch saved Momentary gets it back after its row's send.
 @ Trace: T 30 saved (rows kept, block, rows left out); T 31 i left out (controller, slot, the word); T 37 gave up
-@ (1 more than ENT_N (8) rows, 2 another block selected, 3 the late restore ran out of looks, 4 the block's rows still
-@ there after ENT_WAIT draws, 5 the type change failed); T 36 a draw waited (draws so far, the row still there);
+@ (1 more than ENT_N (8) rows, 2 (v9.1) another preset or the block not of the target type, 3 the late restore ran out
+@ of looks without the new type, 4 the block's rows still there after ENT_WAIT draws, 5 the type change failed, 6 a
+@ snapshot entry without its row, 7 the block changed after its new type showed); T 36 a draw waited (draws so far, the row still there);
 @ T 32 i re-created (controller | slot << 8, 0x280a8d68's result, the row or 0); T 34 i bounds sent (min value, max
 @ value, the row); T 38 i a footswitch's type restored (controller, type, the byte read back); T 35 done (entries,
 @ rows found).
@@ -992,7 +1044,8 @@ ecopy:                              @ r3 bytes from r1 to r2 (r1-r3; keeps r0)
     pop {r4}
     bx lr
 
-@ r0 how the late restore ended: 0 all in place, 1 out of looks, 2 another block; 5 the type change failed. (r0-r3)
+@ r0 how the late restore ended: 0 the new type there (all in place, or out of looks), 1 out of looks without it, 2
+@ another preset, 3 the block changed; 5 the type change failed. (r0-r3)
 vk_earm:
     push {r4, lr}
     adr r4, vk_ents
@@ -1007,9 +1060,14 @@ vk_earm:
     strb r0, [r4, #1]
     b 9f
 1:  cmp r0, #1
-    it eq
-    moveq r0, #3
-    mov r1, r0                      @ T 37: gave up (2 another block, 3 out of looks, 5 the type change failed)
+    bne 2f
+    movs r0, #3
+    b 3f
+2:  cmp r0, #3
+    bne 3f
+    movs r0, #7
+3:  mov r1, r0                      @ T 37: gave up (2 another preset, 3 out of looks without the new type, 5 the type
+                                    @ change failed, 7 the block changed after its new type showed)
     movs r0, #0
     strb r0, [r4]
     movs r0, #0x37
@@ -1018,34 +1076,31 @@ vk_earm:
     bl vk_tr
 9:  pop {r4, pc}
 
-@ From knob 1's draw (vk_drawstate), before vk_late. Keeps r4-r12.
-@ frame: sp+0..15 the assignment's stack arguments, sp+16 its result
+@ From knob 1's draw (vk_drawstate), right after vk_late (v9.1: the same draw that armed it). Keeps r4-r12.
+@ v9.1: it follows the keep's block, not the selection, and ends writing nothing (T 37 2) once the preset is not the
+@ keep's (PRESET_IDX) or the block not of the target type. The snapshot values are written and checked in this same
+@ draw (vk_sfix: a write pass, then a check); an entry the re-create left unfilled is written whole (vk_sfix 1, T 3E)
+@ and checked again: nothing stays pending past this draw but the wait for the step's drop (T 36, at most ENT_WAIT).
+@ frame: sp+0..15 the assignment's stack arguments, sp+16 its result, sp+20 snapshot entries
 vk_erun:
     push {r4-r11, lr}
     sub sp, #28
     adr r4, vk_ents
     ldrb r0, [r4]
     cmp r0, #2
-    beq 0f
-    cmp r0, #3                      @ v9: snapshot values going back
     bne 9f
-0:  adr r0, vk_lockb
+    adr r0, vk_lockb
     ldrb r0, [r0]
     cmp r0, #0
     bne 9f
     ldr r5, [r4, #4]                @ the block
-    ldr r0, =SEL_WORD
-    ldr r0, [r0]
-    cmp r0, r5
-    beq 1f
-    movs r1, #2                     @ another block selected
+    bl vk_same
+    cbz r0, 1f
+    movs r1, #2                     @ another preset, or the block not of the target type: nothing written
     b 8f
 1:  ldr r3, =UI_MODEL
     blx r3
     mov r11, r0
-    ldrb r0, [r4]
-    cmp r0, #3
-    beq 10f
     add r6, r11, #T_ROWS            @ the drop: none of the block's rows left
     movs r9, #0
 2:  bl erow_of
@@ -1152,26 +1207,26 @@ vk_erun:
     bl vk_tr
     ldr r0, [sp, #20]
     cbz r0, 9f
-    movs r0, #3                     @ v9: state 3, the snapshot values; the first pass in this same draw
-    strb r0, [r4]
+    movs r6, #1                     @ v9.1: the snapshot values, in this draw: write, then check
     movs r0, #0
-    strb r0, [r4, #1]
-10: bl vk_sfix                      @ -> r0 entries not in place
-    cbnz r0, 11f
-    strb r0, [r4]                   @ all in place: done (T 3D: draws, entries, block)
-    movs r0, #0x3d
-    ldrb r1, [r4, #1]
+    bl vk_sfix
+    movs r0, #0
+    bl vk_sfix
+    cbz r0, 11f
+    movs r6, #2                     @ not in place: the entries the re-create left unfilled written whole, checked
+    movs r0, #1
+    bl vk_sfix
+    movs r0, #0
+    bl vk_sfix
+    cbz r0, 11f
+    movs r1, #6                     @ still not: a snapshot entry without its row (the re-create made none)
+    b 8f
+11: movs r0, #0x3d                  @ all in place: done (T 3D: passes, entries, block)
+    mov r1, r6
     ldrb r2, [r4, #2]
     mov r3, r5
     bl vk_tr
     b 9f
-11: ldrb r2, [r4, #1]
-    adds r2, #1
-    strb r2, [r4, #1]
-    cmp r2, #ENT_WAIT
-    blo 9f
-    movs r1, #6                     @ gave up: the values not in place after ENT_WAIT draws
-    b 8f
 8:  movs r0, #0                     @ gave up (T 37: r1 the reason)
     strb r0, [r4]
     movs r0, #0x37
@@ -1180,6 +1235,25 @@ vk_erun:
     bl vk_tr
 9:  add sp, #28
     pop {r4-r11, pc}
+
+vk_same:                            @ r5 the keep's block -> r0 0 when the preset is the keep's (PRESET_IDX) and the
+    push {lr}                       @ block of the target type (vk_pend + 8), else 1 (r0-r3)
+    ldr r0, =PRESET_IDX
+    ldr r0, [r0]
+    adr r1, vk_kid
+    ldr r1, [r1]
+    cmp r0, r1
+    bne 1f
+    mov r0, r5
+    bl vk_pidof
+    adr r1, vk_pend
+    ldr r1, [r1, #8]
+    cmp r0, r1
+    bne 1f
+    movs r0, #0
+    pop {pc}
+1:  movs r0, #1
+    pop {pc}
 
 efind:                              @ r8 an entry, r5 its block, r11 the model -> r6 its row (used, the block's, the same
     push {r9, lr}                   @ slot, byte and +0x3c word) or 0 (r0-r3)
@@ -1616,10 +1690,11 @@ vk_idx:     .word 0, 0                  @ the number as vk_restore left it
 vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the late looks, pad; the block; the target;
             .word 0, 0                  @ the saved records (8 x 8 B)
             .space 64
+vk_kid:     .word 0                     @ v9.1: the keep's preset (PRESET_IDX at vk_keep)
     .align 2
 vk_ret4:    .word 0                     @ a fourth caller of al_assign (Browsing's held pick; the build writes it), 0 none
 vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
-vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed, v9: 3 snapshot values going back), draws
+vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed; v9.1: never past a draw), draws
             .word 0                     @ waited, entries, pad; the block
             .space ENT_N * ENT_SIZE
 
@@ -1634,11 +1709,20 @@ vk_ents:    .byte 0, 0, 0, 0            @ v7: state (0 none, 1 saved, 2 armed, v
 @ v9: vk_snapped checks before the step that every snapshot entry of the block can be kept (else the guard refuses,
 @ "SNAP" on the value text); vk_esave keeps the snapshot rows as v7 keeps an EXP row, and vk_ssave the 8 values of
 @ each; after the re-create (vk_erun) vk_sfix writes the saved values into each record but the playing snapshot's,
-@ at the row the re-create took, and checks them on the next draws (at most ENT_WAIT) until a draw finds all in place.
+@ at the row the re-create took.
+@ v9.1 (the review of v9): the keep ends in the draw that ends the late restore, which on the Floor is the step's own
+@ (floor3: the new type showed at once, T 03); vk_late, then vk_erun in that draw: the entries made again, the values
+@ written and checked at once, an entry the re-create left unfilled written whole (roll forward, T 3E); nothing waits
+@ for a later draw (v9 checked on the next draw, which an idle unit never made). The playing snapshot is the one saved
+@ (vk_sact), never the one playing at the write. Both follow the keep's block whatever is selected, and write nothing
+@ once another preset is loaded (PRESET_IDX, kept in vk_kid) or the block is not of the target type (deleted,
+@ replaced, moved). The late restore takes the Model number the IR/NAM filter settled on as in place (vk_pend byte 3,
+@ vk_idx), so a filtered number no longer runs it out of looks; the snapshot records keep their own numbers. A step
+@ refused by vk_keep draws the panel again.
 @ Trace: T 39 p=reason a refusal (1 keep off, 2 more rows than ENT_N, 3 a record not as its row, 4 a Model outside
 @ 1..127, 5 the snapshot byte, 6 this block's keep still pending); T 3A i saved (slot, row, the playing snapshot);
-@ T 3C i a pass not in place (slot, the row or -1, written | waiting << 8 | playing << 16); T 3D done (draws, entries,
-@ block); T 37 6 gave up (values not in place after ENT_WAIT draws).
+@ T 3C i the write pass not in place (slot, the row or -1, written | waiting << 8 | playing << 16); T 3E i the same,
+@ the roll forward; T 3D done (passes, entries, block); T 37 6 an entry without its row after the re-create.
 .equ REC_ENT, 0xd4e8                @ 0xd49a + 0x4e: record 0's entry 0 from the UI model
 .equ REC_SIZE, 0x2d4
 .equ SNAP_NOW, 0xeb63               @ 0xd49a + 8 REC_SIZE + 0x29: the snapshot playing (0-based)
@@ -1797,17 +1881,21 @@ vk_ssave:
     bl vk_tr
     pop {r4, r5, r8, r11, pc}
 
-@ From vk_erun: r4 vk_ents, r5 the block, r11 the model -> r0 how many snapshot entries were not in place (a value
-@ written, or the record not yet the re-made row's). The playing snapshot is left as the re-create made it (the late
-@ restore's value, the one playing). T 3C per entry not in place. Keeps r4-r12.
-@ frame: sp+0 not in place, sp+4 written mask, sp+8 waiting mask, sp+12 the playing snapshot
+@ From vk_erun: r0 the pass (0 write where the record holds the re-made row's entry, 1 v9.1's roll forward: also an
+@ entry the re-create left unfilled, written whole {row, type, value, 0}), r4 vk_ents, r5 the block, r11 the model
+@ -> r0 how many snapshot entries were not in place (a value written, or the record not yet the re-made row's). The
+@ snapshot playing at the save (vk_sact, v9.1: never the one playing now) is left as the re-create made it (the late
+@ restore's value, the one playing), unless pass 1 finds its entry unfilled. T 3C (pass 0) / 3E (pass 1) per entry
+@ not in place. Keeps r4-r12.
+@ frame: sp+0 not in place, sp+4 written mask, sp+8 waiting mask, sp+12 the playing snapshot, sp+16 the pass
 vk_sfix:
     push {r4-r11, lr}
-    sub sp, #16
+    sub sp, #20
+    str r0, [sp, #16]
     movs r0, #0
     str r0, [sp]
-    movw r0, #SNAP_NOW
-    ldrb r0, [r11, r0]
+    adr r0, vk_sact
+    ldrb r0, [r0]
     str r0, [sp, #12]
     movs r7, #0
 1:  ldrb r0, [r4, #2]
@@ -1833,11 +1921,8 @@ vk_sfix:
     movs r1, #T_STRIDE
     udiv r9, r0, r1
     movs r10, #0
-3:  ldr r0, [sp, #12]
-    cmp r10, r0
-    beq 5f
-    mov r1, r10
-    bl ent_rec
+3:  mov r1, r10
+    bl ent_rec                      @ r0 the record's entry
     ldrb r1, [r0]
     cmp r1, r9
     bne 4f
@@ -1845,25 +1930,35 @@ vk_sfix:
     ldrb r2, [r8, #3]
     cmp r1, r2
     bne 4f
-    adr r1, vk_svals
-    add r1, r1, r7, lsl #5
-    ldr r1, [r1, r10, lsl #2]
+    ldr r1, [sp, #12]               @ the re-made row's: the playing one left as it is
+    cmp r10, r1
+    beq 5f
+    bl sval
     bl rd_val
     cmp r1, r2
     beq 5f
-    adds r0, #2                     @ the saved value, byte by byte (unaligned)
+    b 0f
+4:  ldr r1, [sp, #16]               @ not the re-made row's: waits (pass 0), written whole (pass 1)
+    cbz r1, 9f
+    strb r9, [r0]
+    ldrb r1, [r8, #3]
+    strb r1, [r0, #1]
+    movs r1, #0
+    strb r1, [r0, #6]
+    bl sval
+0:  adds r0, #2                     @ the saved value, byte by byte (unaligned)
     movs r3, #4
-0:  strb r1, [r0], #1
+10: strb r1, [r0], #1
     lsrs r1, r1, #8
     subs r3, #1
-    bne 0b
+    bne 10b
     movs r0, #1
     lsl r0, r0, r10
     ldr r1, [sp, #4]
     orrs r1, r0
     str r1, [sp, #4]
     b 5f
-4:  movs r0, #1
+9:  movs r0, #1
     lsl r0, r0, r10
     ldr r1, [sp, #8]
     orrs r1, r0
@@ -1878,10 +1973,14 @@ vk_sfix:
     ldr r0, [sp]
     adds r0, #1
     str r0, [sp]
-    orr r3, r1, r2, lsl #8          @ T 3C i: not in place (slot, the row or -1, written | waiting << 8 | playing << 16)
-    ldr r0, [sp, #12]
+    orr r3, r1, r2, lsl #8          @ T 3C / 3E i: not in place (slot, the row or -1, written | waiting << 8 | playing
+    ldr r0, [sp, #12]               @ << 16)
     orr r3, r3, r0, lsl #16
-    movs r0, #0x3c
+    ldr r0, [sp, #16]
+    cmp r0, #0
+    ite eq
+    moveq r0, #0x3c
+    movne r0, #0x3e
     orr r0, r0, r7, lsl #8
     ldr r1, [r8, #24]
     mov r2, r9
@@ -1889,8 +1988,14 @@ vk_sfix:
 7:  adds r7, #1
     b 1b
 8:  ldr r0, [sp]
-    add sp, #16
+    add sp, #20
     pop {r4-r11, pc}
+
+sval:                               @ r7 an entry's number, r10 a snapshot -> r1 its saved value (keeps r0, r2-r12)
+    adr r1, vk_svals
+    add r1, r1, r7, lsl #5
+    ldr r1, [r1, r10, lsl #2]
+    bx lr
 
 vk_code2:
     .ltorg

@@ -131,9 +131,7 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(f.blocks[5], 516)
         self.assertEqual([r[0x10] for r in f.rows()], [2], "the step dropped the block's rows (the stand-in)")
         self.assertEqual(f.assigned, [], "nothing re-created in the step itself")
-        f.draw(0, 516)                                      # the late restore ends, all in place: armed
-        self.assertEqual(f.assigned, [], "not in the draw that armed it")
-        f.draw(0, 516)                                      # the next draw re-creates
+        f.draw(0, 516)                                      # the late restore ends: armed, re-made at once (v9.1)
         self.assertEqual(f.assigned, [(MODEL, 1, 0, 5, 2, 0, 0)], "EXP 1 only: controller 0x20 left out")
         self.assertEqual(len(f.sent), 1)
         model, at, row = f.sent[0]
@@ -172,15 +170,23 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(g[0][3], 4, "the block's rows still there")
         self.assertEqual(len([x for x in f.trace() if x[1] == 0x36]), 16)
 
-    def test_another_block_selected_drops_them_stubbed_body(self):
+    def test_another_block_selected_keeps_them_stubbed_body(self):
+        """v9.1: another block selected before the first draw: the keep follows its own block (v9: dropped, T 37 2)."""
         f = version([EXP_BASS])
         f.vturn(1)
-        f.draw(0, 516)
         f.select(6, 0, 380)                                 # the selection word now another block's
         f.draw(0, 380)
+        self.assertEqual([(a[1], a[3]) for a in f.assigned], [(1, 5)], "EXP 1 made again on block 5")
+        self.assertEqual([x for x in f.trace() if x[1] == 0x37], [])
+
+    def test_another_preset_drops_them_stubbed_body(self):
+        """v9.1: a preset load (PRESET_IDX) before the re-create: nothing made (T 37 2)."""
+        f = version([EXP_BASS])
+        f.vturn(1)
+        f.u.mem_write(tvk.PRESET_IDX, struct.pack("<I", 0x4321))
+        f.draw(0, 516)
         self.assertEqual(f.assigned, [])
-        g = [x for x in f.trace() if x[1] == 0x37]
-        self.assertEqual(g[0][3], 2)
+        self.assertEqual([x[3] for x in f.trace() if x[1] == 0x37], [2])
 
     def test_off_saves_nothing_stubbed_body(self):
         f = version([EXP_BASS])
@@ -219,9 +225,8 @@ class TestEntries(unittest.TestCase):
         f.u.mem_write(FS_OBJ + 0x28, b"\x00")              # FS1 Latching
         f.vturn(1)
         f.u.mem_write(FS_OBJ + 0x28 + 0x20 * 4, b"\x00")   # the step frees the switch: its type back to Latching
-        f.draw(0, 516)
         self.assertEqual(f.typed, [])
-        f.draw(0, 516)
+        f.draw(0, 516)                                      # (v9.1: the draw that ends the late restore re-creates)
         self.assertEqual([(a[1], a[2], a[4]) for a in f.assigned], [(10, 0, 2), (6, 0, 4), (1, 0, 3)])
         self.assertEqual(f.typed, [(FS_OBJ, 4, 1, 1)], "FS5 only, after its own row's send")
         self.assertEqual(f.u.mem_read(FS_OBJ + 0x28 + 0x20 * 4, 1)[0], 1)
