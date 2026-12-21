@@ -362,6 +362,35 @@ store **`f2aae9db3be0cc10f5be7d011ac09be0`**, +mirror store
 store image, fresh boot, editor closed → diag should show LDSP with cleared
 bits (`0x505`) within seconds, then Put/play/reboot as before.
 
+**Round 3 (device diag after the BUSY fix): feed runs, captures still silent.**
+Diag on the fixed image: LDSP=`0x505` (both capped + flag-tables cleared),
+BUSY(…470)=0, counts grew 770→848, valid=1 — so `fd_cap`/`fd_clear` and the
+MSG11 sends they use all succeed; slot 119's sector is the rJFS record area
+(`len 0x2080`, seq 1; CE header at +0x18 in the current copy, editor-verified).
+Static trace of the remaining chain: mount marks every number LDIRTY
+(`nc_moved`), `fd_fold`→LSTALE under IR mutex A, `fd_scan` picks ready-DSP
+stale numbers by title-cache kind, `fd_work` READs via `store_read_lite`
+(hs_lite checks: fmt 2, kind 2 layer ∈ {0,16,14}, idx, plen 8192, HCRC — the
+editor-written records pass these through the same core at PUT/LIST time),
+then flag-off → data (2048 words at `POOL_DATA+(n−1)·0x800`) → flag-on, all
+via `fd_msg`. The vtable msg11-slot instruction is **not** on this path
+(`fd_msg` calls `dspCtl_msg11` directly; the slot site is a stock init fact).
+Kernel pool variant is proven by the build-time `pool_entry2_check`.
+Remaining discriminators are in diag v2 (`lt_store_diag.py`): LCNT (successful
+sends), LFAIL (refusals), LSTEP, LDIRTY/LSTALE/LMIR bits for slot 119, core
+state byte, BUSY sampling, and both slot-header copies parsed. LCNT=0+LFAIL>0
+→ READ/send refusals; LMIR set + LCNT>0 → DSP-side pool read is the fault;
+LSTALE bit 119 clear + LCNT=0 → scan/kind gate. **Device run pending**
+(fresh boot, preset 1A, editor closed; current diag already prints all of
+these). IR-slot complaints are editor-side intended behaviour, not firmware:
+migration copies and never clears IR slots by design
+(`floor_lite_migration.py`); freeing them is Workbench Floor slots → check
+the migrated slots → Clear… (held back only while the store's last LIST
+doesn't show the same capture at that number). The 13:33:45 trace
+`nativeScriptError … 'request' of null` is an editor JS error during a slots
+session, not an LT firmware path; no LT-specific gate was found in the
+editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
+
 ## Phase 4: settings / Look A inventory (nothing implemented)
 
 LT twin status for every group below: **not located**. Phase 1 proved deltas
