@@ -88,11 +88,6 @@ def rule(env=None):
     kernel of the build reads the Lite pool (NEEDS)."""
     env = os.environ if env is None else env
     off = [k for k in NEEDS if env.get(k) != "1"]
-    if env.get("HX_LT_DIAG_IRKERNEL") == "1" and env.get("NAM_LT") == "1":
-        # DIAG ONLY (LT store-silence A/B): the IR kernel in a store build; the feed still pushes to the pool,
-        # the kernel reads IR slots again. Never set this in a production build (the output name must say DIAG).
-        print("stage_store DIAG: HX_LT_DIAG_IRKERNEL=1: Lite kernels read IR slots, not the pool (experiment)")
-        off = [k for k in off if k != "NAM_LITE_POOL"]
     assert not off, (f"NAM_STORE_CMD=1 without NAM Full needs {', '.join(k + '=1' for k in off)}: a build carries the "
                      f"store only as the lite store (its core, its title) and only if every Lite kernel in it reads "
                      f"its capture from the Lite pool")

@@ -1,8 +1,12 @@
 # Helix LT port: what is retargeted, proven, and still unknown
 
 Branch `lt-port` (local), rebased onto upstream `0de8dec` (PR #101 docs,
-PR #99/#96 Look A fixes; previously `a38704a`). Static only; nothing here
-has been flashed to an LT.
+PR #99/#96 Look A fixes; previously `a38704a`). Device-validated on Helix LT
+3.80.0: plain NAM A2 Lite, editor command `0x4f` (with manifest `mf`), screen
+mirror/poke channel (`0x50`–`0x52`), eMMC read & write probes, and the NAM
+store (`0x13`) + Lite pool (`CACHE_BASE = 0xEE62C0`). Phase 2 kernel variants
+(Pedal/Layers/PAIR) are built statically; Settings/Meter/Look A/Full remain
+gated off.
 The LT's 3.80.0 image is the Floor's relinked; `NAM_LT=1` (set by
 `build_floor2.py --lt`) selects the LT constants in each module, Floor values
 otherwise. Method per site: exact stock-byte pattern in the LT image plus
@@ -504,6 +508,29 @@ NAM_Test (Model 119) → count beeps. **21** = flag present at current base
 only). **23** = base −0xE words (heap-B delta): same fix at −0xE. **5** =
 none of the three → window/page hunt or DSP disassembler project. Report
 the count (+ any amp sound, expected none).
+
+**Round 11 (static root-cause fix — `LT CACHE_BASE = 0xEE62C0` found in stock Entry 2; probe2 superseded).**
+Extracting the stock LT Entry 2 copy (`seg2`, MD5 `4c43964b…`) and properly unpacking SHARC `tag=5` 48-bit instructions across 32-bit LDR word boundaries (`((w[k] << 16) | (w[k+1] >> 16))`) reveals the entire LT resource-cache manager (`0x27518..0x27e04`):
+
+- **`CACHE_BASE = 0x00EE62C0`** (4×: `0x27620`, `0x277a0`, `0x27db8`, `0x27e04`; **−0x23C / −572 words** below Floor's `0x00EE64FC`; 16-word aligned)
+- `CACHE_WORDS = 0x00400000` (4×: `0x27588`, `0x275fc`, `0x2778c`, `0x27d70`)
+- `CACHE_BASE + CACHE_WORDS = 0x012E62C0` (5×: `0x27518`, `0x27738`, `0x27888`, `0x27980`, `0x27cac`), plus `+0x400 = 0x012E66C0` (5×) and `+0x800 = 0x012E6AC0`
+- Base construction at `0x277a0..0x277c4`: `0x00ED9000 + 0x0000D2C0 = 0x00EE62C0`
+
+**Why earlier static scans missed it:** in SHARC LDR `tag=5` blocks, a 32-bit immediate inside a 48-bit instruction is split across two consecutive 32-bit words (e.g. `0x0f1400ed` / `0x70001114` for `0x00ED7000`), so raw contiguous byte scans in `scratch/lt_cachebase_scan*.py` never saw `0x00EE62C0` (or even `0x00ED7000`). In addition, `lt_cachebase_scan.py` searched only ±0x800 around `0xEE64FC` and `lt_cachebase_scan3.py` had its `BE`/`LE` byte-order logic swapped.
+
+**Why round 9 (`multiprobe`) beeped 21 @119 and 5 @126:**
+- LT **`POOL_FLAG`** = `0xEE62C0 + 0x3BCA80` = **`0x12A2D40`** (Floor: `0x12A2F7C`)
+- LT **`POOL_DATA`** (slot 1) = **`0x12A2DC0..0x12A35BF`**, **`POOL_TOP`** = **`0x12A35BF`** (Floor: `0x12A37FB`)
+- Floor's `POOL_FLAG + 118` (`0x12A2FF2`) lands at offset `0x232` *inside LT slot 1's audio data*, so `multiprobe`'s `!= 0` check hit nonzero capture data and gave a false-positive **21**; Floor's `POOL_TOP + (118<<11)` missed Model 119's real top by `+0x23C` words, failing the sig check on every slot (code 5 on beep-diag, total silence in production).
+
+**Fix:** `nam_floor.py` now sets `CACHE_BASE = 0xEE62C0 if LT else 0xEE64FC` and updates the end assertion to `0x12E2DC0 if LT else 0x12E2FFC`. ARM-side modules (`nam_afb.py`/`nam_afb.s`) use only cache-relative offsets (`POOL_CAP = 0x3BCA80`, `POOL_DATA = POOL_CAP + 128`) and need **no change**. `probe2` (`3fea5651…`) is superseded — no need to flash it. *(Future Phase 8 note: NAM Full's `MODEL_BASE` / `fn6c_checks.py` reserve bounds will shift by the same −0x23C words to `0x12E2DC0..0x12E62C0`.)*
+
+**Rebuilt image (device-validated 2026-12-21: PASS):**
+- `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_EE62C0.hxf` — MD5 **`9799a81e4bda2795315ec61a5909fdf0`** (payload `4f480ba54fe0b30186b82d4af5a8ec2b`).
+- Verified offline: `KernelCheck` PASS (steady mean 34,877), `pool_entry2_check` confirms `n_chk` reads `R1 = 0x12a2d40`, `R2 = 0x12a35bf` (IR slots `0x2af982`, `0x2b0201`), Entry 2 `0x7eb10` B (5,360 B spare), `l6ia_verify` ALL OK, partition guard fits, `test_arm_guards.py` PASS, `test_ir_title.py` PASS, `test_lite_pool_wiring.py` PASS (6/6), Floor `nam_floor.py --check` PASS.
+- **Device result 2026-12-21: PASS.** Both existing NAM store captures and **newly added profiles** play on the Helix LT.
+- **Cleanup:** removed the temporary diagnostic scaffolding now that the store + Lite pool work on hardware: `HX_LT_DIAG_BEEP`, `HX_LT_DIAG_MULTIPROBE`, `HX_LT_DIAG_PROBE2` (`build_floor2.py`, `stage_kernel.py`), `HX_LT_DIAG_IRKERNEL` (`stage_store.py`), and `nam_floor5mp.py` / `nam_floor5mp2.py`. Updated `build_floor2.py`'s `--lt` docstring/banner (manifest `mf` is enabled). Remaining optional hardening checks: reboot persistence and clearing migrated User IR slots + re-testing.
 
 **Round 10 (multiprobe device result reconciled; probe2 built).** Device
 (multiprobe `bc5ca3ef…`, still flashed): slot 119 → **21 beeps loud, then a

@@ -53,14 +53,14 @@ FLOOR_DDR2, FLOOR_DDR2_END = 0x325E00, 0x328000   # after Heap 6's new place (st
 # DSPs, in a reserve at the top of each DSP's resource cache (DM CACHE_BASE, CACHE_WORDS words), just below AFB's Full
 # reserve. The pool has the stock layout: POOL_FLAG + s (s = 0..127) the flag, slot s's 2,048 words top-down from
 # POOL_TOP + s * 0x800. Off (the default): the stock IR slots, as every build before it.
-CACHE_BASE, CACHE_WORDS = 0xEE64FC, 0x400000      # DM address and size of a DSP's resource cache (0x11's handler)
+CACHE_BASE, CACHE_WORDS = (0xEE62C0 if LT else 0xEE64FC), 0x400000      # DM address and size of a DSP's resource cache (0x11's handler; LT Entry 2: -0x23C words)
 AFB_RESERVE = 0x3FCB00                            # AFB's Full reserve offset (nam_afb.RESERVE_OFFSET)
 POOL_WORDS = 128 + 128 * 0x800                    # 0x40080
 POOL_CAP = AFB_RESERVE - POOL_WORDS               # 0x3BCA80: the capacity the Lite feed caps both caches to
-FLOOR_POOL_FLAG = CACHE_BASE + POOL_CAP           # 0x12A2F7C
-FLOOR_POOL_TOP = FLOOR_POOL_FLAG + 128 + 0x7FF    # 0x12A37FB (slot 1's top word)
+FLOOR_POOL_FLAG = CACHE_BASE + POOL_CAP           # Floor: 0x12A2F7C; LT: 0x12A2D40
+FLOOR_POOL_TOP = FLOOR_POOL_FLAG + 128 + 0x7FF    # Floor: 0x12A37FB; LT: 0x12A35BF (slot 1's top word)
 assert FLOOR_IR_TOP - FLOOR_IR_FLAG == FLOOR_POOL_TOP - FLOOR_POOL_FLAG == 0x87F
-assert FLOOR_POOL_FLAG + POOL_WORDS == CACHE_BASE + AFB_RESERVE == 0x12E2FFC
+assert FLOOR_POOL_FLAG + POOL_WORDS == CACHE_BASE + AFB_RESERVE == (0x12E2DC0 if LT else 0x12E2FFC)
 LITE_POOL = os.environ.get("NAM_LITE_POOL") == "1"
 LITE_FLAG, LITE_TOP = (FLOOR_POOL_FLAG, FLOOR_POOL_TOP) if LITE_POOL else (FLOOR_IR_FLAG, FLOOR_IR_TOP)
 # The Floor's addresses for everything upstream keeps as module constants (the check uses them too). IR_FLAG / IR_TOP

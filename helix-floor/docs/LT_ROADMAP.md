@@ -28,11 +28,11 @@ device-tested is said explicitly where it happened.)
 | Piece | State |
 |---|---|
 | Plain NAM A2 Lite for LT (`--lt`) | built, device-tested (user's LT, preset switch, captures) |
-| Editor command 0x4f identify (no manifest) | built, device-tested (answers blocks/feat) |
+| Editor command 0x4f identify (with manifest `mf`) | built, device-tested (answers blocks/feat/`mf` 4096 B) |
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); ARM feed device-proven healthy; IR-kernel A/B **plays**; multiprobe **21 @119 flag-nonzero + 5 @126** (index shift refuted in code; sig-stage failure prime suspect) → **probe2 image built (`3fea5651…`), listen next (24/27/21/29/5; wait 60 s before NAM_Test)** |
+| NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
@@ -56,7 +56,7 @@ manifest; the editor's `detect()` answers from the unit (`source=floor`), and
 `floorFirmwareAsk` is back on. Remaining: a long-session soak across preset
 switches for extra MFBUF confidence (opportunistic, not gating 3c).
 
-### 3c. NAM store core (command 0x13) — built static, device test pending
+### 3c. NAM store core (command 0x13) — DONE on device (2026-12-21)
 All twins found and implemented as `NAM_LT` constants (verified by
 `check_stock` on stock LT): `nam_store` FW (RJFS×6/CRC +0x6b08, memcpy/memset,
 veneers, reply writers, micros/register, EMMC same VA), AFB boot hook
@@ -66,22 +66,44 @@ cork/lookup/release/upload, msg11, listener), `RC_DSP` records
 confidence), `nam_title` joins. Not located (not on the path):
 `REPAIR_BLOCK`, the vtable msg11-slot instruction. LT bins built (cmd/emmc
 +lite, AFB host, title +lite, info LT-FN6c store table); `--lt` allows the
-store switch set. Store-on images built (plain `758d7fb5…`, +mirror
-`4aa85825…`; hole 55312 B, 40748 B free; Entry 2 still 5360 B spare).
-**Device test pending:** flash a store image, editor Put on Floor a capture,
-play it from the store, reboot, confirm survival. Store layout: capture
-store `0x3c0000..0x3c8100` (blank, inside the `0x720000`-sector card, write
-path proven by 3a).
+store switch set. Fixed round-2 root cause: `BUSY` was `0x2818b471` (latch)
+instead of `0x2818b470`. On device: 0x13 verified 17 migrated captures,
+`presetUsage` sees slot 119, ARM feed proven healthy (`LDSP=0x505`,
+`LCNT=70`, `LFAIL=0`).
 
-### 3d. Lite pool and feed
-`NAM_LITE_POOL` + AFB feed (`nam_afb`, lite kernels F0L) on LT: retarget the feed's
-firmware calls the same way, verify Lite captures play from the pool. Depends on 3c.
+### 3d. Lite pool and feed — DONE on device (2026-12-21)
+Root cause found statically in stock LT Entry 2 (`tag=5` 48-bit LDR decode,
+`LT_PORT.md` Round 11): LT `CACHE_BASE` is **`0x00EE62C0`** (−0x23C words vs
+Floor's `0x00EE64FC`), giving `POOL_FLAG = 0x12A2D40` and `POOL_TOP = 0x12A35BF`.
+Patched in `nam_floor.py`; rebuilt `Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_EE62C0.hxf`
+(MD5 **`9799a81e4bda2795315ec61a5909fdf0`**).
 
-## Phase 4 (any time, cheap): device-test the Phase 2 variants
-Flash the already-built Pedal, Layers and PAIR LT images one at a time (recovery
-rehearsed, preset without NAM first), confirm each block plays its capture class.
-No new code expected; any failure becomes a focused fix. This closes the only
-"built but unproven on hardware" gap in the kernel line.
+**Device result (2026-12-21): PASS.** Existing NAM store captures **and** newly
+added profiles play on the Helix LT.
+
+**Cleanup completed:**
+- Removed temporary diag flags `HX_LT_DIAG_BEEP`, `HX_LT_DIAG_MULTIPROBE`,
+  `HX_LT_DIAG_PROBE2` (`build_floor2.py`, `stage_kernel.py`),
+  `HX_LT_DIAG_IRKERNEL` (`stage_store.py`), and `nam_floor5mp.py` /
+  `nam_floor5mp2.py`.
+- Updated `build_floor2.py`'s `--lt` docstring/banner and `LT_PORT.md` header.
+
+**Remaining optional follow-ups:**
+1. Confirm reboot persistence for a newly Put capture (and `mf` across switches).
+2. Clear migrated User IR slots via Workbench Floor slots → Clear…, then re-test
+   `NAM_Test` (proves audio comes purely from the pool).
+3. Rebuild the plain (no-mirror) store image and tripwire images (plain +
+   plain+mirror without store); commit the `CACHE_BASE` fix + cleanup.
+4. Run full `pytest` + `unicorn` suite in a venv with `pytest` and `unicorn`.
+
+## Phase 4 (immediately after 3d): device-test Phase 2 kernel variants
+Test **Pedal**, **Layers (Lite 16 / Lite 14)**, and **PAIR (`3250`, `LB_B0=2`)**
+on hardware — both standalone (existing `*_p2.hxf` images) and **combined with
+the store** (`CACHE_BASE = 0xEE62C0`):
+- Confirm each block plays its capture class from the store and from both DSPs.
+- Sanity-check CPU headroom / no audio dropouts or USB freezes (Floor cost
+  numbers are carried over, not yet calibrated on LT).
+- Note: if a combo fails, fix before moving on to UI/Full work.
 
 ## Phase 5: settings page
 - Generate the LT settings list: the Floor's `settings_list.json` comes from the
@@ -94,13 +116,14 @@ No new code expected; any failure becomes a focused fix. This closes the only
 - Editor side: the settings page reads the Floor's list; ship the LT list keyed by
   device id so only LT-relevant settings are offered.
 
-## Phase 6: DSP meter display
+## Phase 6: DSP meter display (recommended *before* Phase 5/7)
 Retarget `fn_meter` / `m4/floor_dsp_meter.s` hooks for LT. Do not start from zero:
 andreidevs' `helix-lt-nam` already carries an LT DSP meter
 (`tools/features/dsp_meter.py`, `src/m4/dsp_meter.s`) — compare sites and reuse
 what is proven there. The plain LT build's declared cost (3600) vs measured (~2700)
 is the known cosmetic gap this closes properly via the 0x4f blocks table (already
-live) plus the on-unit meter.
+live) plus the on-unit meter. Doing this before Look A also matches upstream's
+dependency order, and lets you calibrate LT's real DSP costs for Phase 4.
 
 ## Phase 7: Look A screens
 Depends on Phase 6 (meter first, upstream's own ordering) and on the mirror channel
@@ -110,21 +133,32 @@ the gear pictures (Floor photos stretched) need an LT pass. `look_panel` is the
 biggest single C module in the upstream tree; expect the longest phase.
 
 ## Phase 8: NAM Full (FN6c)
-Depends on Phase 3c (the store pushes Full captures; the built-in table is blank).
-Open questions to settle statically first: LT Entry 2 room (the plain build leaves
-5,384 bytes spare there — Full's images/tables-hole placement must be re-proven for
-LT), the FN6c ARM tail's LT twins, and the Full-only fallback image. Biggest risk
-item in the plan; schedule last, after store and meter are boring.
+Depends on Phase 3d (store + Lite pool working on device; the built-in table is
+blank). Open questions to settle statically first:
+- **Known LT reserve shift (−0x23C words from `CACHE_BASE = 0xEE62C0`):** update
+  `nam_full2_floor.py`'s `MODEL_BASE` (`0x12E2FFC` → `0x12E2DC0`) and
+  `fn6c_checks.py`'s reserve bounds (`0x12E2FFC..0x12E64FC` → `0x12E2DC0..0x12E62C0`).
+- **LT Entry 2 room:** the plain store build leaves 5,360 bytes spare in Entry 2 —
+  Full's images/tables-hole placement must be re-proven for LT.
+- **ARM tail:** retarget the FN6c ARM tail's LT twins and the Full-only fallback image.
+Biggest risk item in the plan; schedule after store, variants, and meter are boring.
 
 ## Phase 9: the long tail (each small, do opportunistically)
 - **Spy mirror variant** (POST_A/POST_B literals unproven).
 - **Bridge port** (`NAM_BRIDGE_PORT`) so the editor and tools can share the link on LT.
 - **Metronome, browsing settings, version knob, NAM features** (#86/#90/#93/#94):
   currently refused under `--lt`; retarget or keep refused per upstream motion.
-- **Art packs / picture store** (`0x400000` blank, proven): needs 3b (manifest) plus
-  `art_map` LT twins; delivers gear pictures on the unit.
+- **Art packs / picture store** (`0x400000` blank, proven): needs 3b (manifest, done)
+  plus `art_map` LT twins; delivers gear pictures on the unit.
 - **Custom/real-gear names**: the model list is the Floor's 863 minus the two DSP
   models, so the names data should carry over; verify the name-table sites on LT.
+
+## Recommended order from here
+1. **Optional Phase 3 wrap-up** (reboot persistence check, clear migrated IR slots & re-test, rebuild plain store + tripwires, commit)
+2. **Phase 4** (Pedal, Layers, PAIR — with store enabled)
+3. **Phase 6** (DSP meter — smallest high-value UI win, reuses `helix-lt-nam` sites, enables LT cost calibration)
+4. **Phase 5** (settings page — LT `settings_list.json` + site twins) & **Phase 9 quick wins** (custom names, art packs)
+5. **Phase 7** (Look A) and **Phase 8** (NAM Full, with `MODEL_BASE = 0x12E2DC0`)
 
 ## Standing routine (until parity)
 After every upstream merge batch: rebase `lt-port`, rerun the suite (Floor+LT unit
@@ -135,7 +169,9 @@ treat any plain-path byte change as a stop-and-explain event.
 ## Risks and unknowns carried forward
 - LT Entry 2 room for Full (Phase 8) and SDRAM allocation surprises (any phase that
   places new tables in SDRAM needs a fresh badmap, `LT_PORT.md` Phase 3 method).
-- The eMMC write path is proven only after 3a; until then nothing writes to it.
+- The `0xEE62C0` shift (−0x23C words) shows LT DSP addresses can differ slightly even
+  when SDRAM heaps match Floor — verify every remaining Floor-derived DSP constant
+  against LT Entry 2 with properly unpacked `tag=5` 48-bit LDR decoding.
 - Mirror FB0 correctness assumes the stock LCD init (fallback never taken with it);
   a future LT stock revision could change that — the byte guards will catch it.
 - Upstream velocity: new features land weekly; unretargeted ones stay refused under

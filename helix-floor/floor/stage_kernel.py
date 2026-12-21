@@ -76,22 +76,6 @@ def pool_entry2_check(pool, slots):
     wp, ws = (struct.unpack('<%dI' % (len(x) // 4), x) for x in (pool, slots))
     want = dict(zip(NF.lite_words(False), NF.lite_words(True)))   # IR-slot instruction -> pool instruction
     names = dict(zip(NF.lite_words(False), ("R1 = IR_FLAG", "R2 = IR_TOP")))
-    # DIAG (HX_LT_DIAG_MULTIPROBE=1 / HX_LT_DIAG_PROBE2=1, LT only): the probe kernels' extra loads carry the
-    # same immediates shifted by -0xA/-0xE words in both builds (probe2's are unshifted: the shifted pairs are
-    # then simply unused); accept a differing pair when only the imm24 field moves between the IR-slot and
-    # pool values (production builds keep the exact two-instruction check below).
-    multiprobe = (os.environ.get("HX_LT_DIAG_MULTIPROBE") == "1" or os.environ.get("HX_LT_DIAG_PROBE2") == "1") \
-        and os.environ.get("NAM_LT") == "1"
-    mp_want = {}
-    if multiprobe:   # probe loads carry IR_FLAG/IR_TOP immediates shifted by the same -0xA/-0xE in both builds
-        base = dict(zip(NF.lite_words(False), NF.lite_words(True)))
-        mp_want = {}
-        for ins_ir, ins_pool in base.items():
-            for d in (0xA, 0xE):
-                ki = (ins_ir & ~0xFFFFFF) | (((ins_ir & 0xFFFFFF) - d) & 0xFFFFFF)
-                kp = (ins_pool & ~0xFFFFFF) | (((ins_pool & 0xFFFFFF) - d) & 0xFFFFFF)
-                mp_want[ki] = kp
-        want.update(mp_want)
     found = {}
 
     def same(lo, hi, what):
@@ -114,7 +98,7 @@ def pool_entry2_check(pool, slots):
                 a, b = (int.from_bytes(x[6 * j:6 * j + 6], 'little') for x in (ip, is_))
                 if a == b:
                     continue
-                assert want.get(b) == a and (multiprobe or b not in found), \
+                assert want.get(b) == a and b not in found, \
                     f"Entry 2 word {i + 3 + 6 * j // 4} (PM {addr + j:#x}): {a:#014x} with the pool, {b:#014x} with " \
                     f"the IR slots, not n_chk's {' / '.join(names.values())} moved to the pool"
                 found[b] = addr + j
@@ -123,12 +107,8 @@ def pool_entry2_check(pool, slots):
         i += 3 + n
     else:
         same(i, len(wp), "after the last block")
-    if multiprobe:   # the probe loads are n_chk's own instruction (the -10/-14 are separate arithmetic): both must be found
-        assert all(k in found for k in NF.lite_words(False)), \
-            f"n_chk's instructions moved to the pool: {[names[b] for b in found] or 'none'}, want both (multiprobe)"
-    else:
-        assert sorted(found) == sorted(want), \
-            f"n_chk's instructions moved to the pool: {[names[b] for b in found] or 'none'}, want both"
+    assert sorted(found) == sorted(want), \
+        f"n_chk's instructions moved to the pool: {[names[b] for b in found] or 'none'}, want both"
 
 
 def registry_record(w):
