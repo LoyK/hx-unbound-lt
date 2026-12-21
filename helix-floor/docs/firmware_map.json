@@ -1419,7 +1419,7 @@
    "kind": "fixed",
    "when": "NAM_VERSION_KNOB=1, at every version step / block-type card",
    "persist": "runtime",
-   "source": "helix-floor/floor/m4/version_knob.s:84",
+   "source": "helix-floor/floor/m4/version_knob.s:74",
    "evidence": "CODE",
    "within": "sdram-top"
   },
@@ -4629,7 +4629,7 @@
    "addr": "0x28156874",
    "len": 4,
    "stock": "literal of the frame present trampoline at 0x28156870 (stock ldr.w pc,[pc], literal 0x100032F9); check 8 only requires the preceding ldr.w pc,[pc] and a local thumb target",
-   "becomes": "lp_present (VA+20); old target saved at VA+24; then VA+24 -> im_present (meters), meter+4 = old",
+   "becomes": "lp_present (VA+20); old target saved at VA+24; then VA+24 -> im_present (meters), meter+4 = old; with NAM_VERSION_KNOB, once Look A's boot code is done (lb_status >= 2), the version knob's vk_frame (the padlock), its vk_opres = the literal it found (Look A's lp_present)",
    "owner": "look-a",
    "when": "Look A",
    "installed": "runtime",
@@ -19368,7 +19368,18 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_version_knob_live.py:25",
+   "read_at": "helix-floor/floor/test_version_knob_live.py:27",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
+   "name": "HX_VK_KEEP",
+   "default": "the installed v9 image under firmware-tests (snapshot-keep-20261220\\install\\SMNLFIV-keep.hxf)",
+   "what": "The image the two-knob RAM trial runs over (test_version_knob_live.py TestTrialOverKeep)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_version_knob_live.py:290",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -20173,7 +20184,7 @@
   {
    "name": "NAM_VERSION_KNOB",
    "default": "on in every builder mix with NAM Full and Look A (F and L: build_floor2.py nam_features, floor-worker.js namFeatures); off in every other mix, which refuses it =1; =0 with --mix builds without it",
-   "what": "Knob 1 of a NAM block as Lock / Amp / Version (version_knob.py, m4/version_knob.s): Amp is the stock Model knob; Version (NAM A2 Lite / Lite 16 / Lite 14) changes the block's type to the next version with a turn, keeping the capture number and the knob values (the joystick's type change, 0x28148a8c, with the 8 parameters read before and written back); Locked refuses turns. A short press cycles Locked -> Amp -> Version with Global Settings > Unbound \"Model Knob / Lock\" On (version_knob.lock, pack word 58 bit 6, vid 0xD1), Amp <-> Version with it Off. Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text (0x280ad368 / 0x280ad4c4) and name (0x280ad3b4) windows, and the amp list's old-assign word. Placed last, below the amp list's NAMES in the tables' hole. EXP and footswitch entries of the block are kept (v7); so is each snapshot's value of every snapshot-controlled parameter (v9: saved from the UI's snapshot records before the type change, the entry re-made as press-and-turn makes it, the values written back into every record but the playing one); where that cannot be done the block is not changed (v8's guard: the value text reads SNAP in front of the version, a turn or a block-type card is refused). Needs NAM_AMP_LIST=1.",
+   "what": "Two knobs, step 1 (version_knob.py, m4/version_knob.s): knob 1 of a NAM block (NAM A2 Lite / Lite 16 / Lite 14, A2 Full, Pedal) on the first page is the stock Model knob (turn; press-and-turn, the stock per-snapshot assign) with a press lock: a short press (no turn since the press) toggles the Model lock in place of the stock reset; locked, a turn and a press-and-turn change nothing and a closed padlock (savedadodo's drawing, model_lock.s 9585c39) is drawn right of the \"Model\" label at x 101, y 448, from a step put in front of the frame present (the literal 0x28156874, at run time once Look A's boot is done). The lock is RAM only, starting again at every block selection from Global Settings > Unbound \"Model Knob / Lock\" (version_knob.lock, pack word 59 bit 11, vid 0xDC; default Off: unlocked). A version change comes from the browser's NAM A2 Lite / Lite 16 / Lite 14 block-type cards through vk_keep (the type change with the 8 parameters read before and written back; vk_step, the knob step for step 2's Version knob, is in the module but nothing calls it). Hooks the knob panel's release table word 0x280b0170, the turn step 0x280ab060, the selection store 0x28105694, the knob draw's value text windows (0x280ad368 / 0x280ad4c4) and the amp list's old-assign word; the name window is stock. EXP and footswitch entries of the block are kept (v7); so is each snapshot's value of every snapshot-controlled parameter (v9); where that cannot be done the card is refused (v8's guard, T 39). Needs NAM_AMP_LIST=1.",
    "needs": [],
    "excludes": [],
    "group": "experimental",
@@ -20691,7 +20702,7 @@
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "9257980dfe4d39f1b80f954f0940aba1",
+   "reference_md5": "067a7c8bacb229ea12be00d7c6d2ab04",
    "tested_mark": false
   },
   {
@@ -20701,7 +20712,7 @@
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "5b047ce5b672c9b996a81368a515dad3",
+   "reference_md5": "5e7017852c4bff4f5bbe196cd6acd435",
    "tested_mark": false
   },
   {
@@ -20716,7 +20727,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "c592db7302c70b06374b47f10b96b069",
+   "reference_md5": "5a457103040457371151296664efeac2",
    "tested_mark": false
   }
  ],

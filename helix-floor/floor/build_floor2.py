@@ -1191,7 +1191,7 @@ def _main():
         v = bf.run(os.path.join(TOOLS, "l6ia_verify.py"), s4)
         assert "ALL OK" in v
         bf.slots(s4)
-    if os.environ.get("NAM_VERSION_KNOB") == "1":   # knob 1 of a NAM block as Lock / Amp / Version (version_knob.py):
+    if os.environ.get("NAM_VERSION_KNOB") == "1":   # knob 1 of a NAM block: Model, press lock (version_knob.py):
         assert os.environ.get("NAM_AMP_LIST") == "1", "NAM_VERSION_KNOB=1 needs NAM_AMP_LIST=1"   # below its NAMES
         bf.run(os.path.join(HERE, "version_knob.py"), "--l6ia", s4, s4 + ".vk")
         os.replace(s4 + ".vk", s4)
