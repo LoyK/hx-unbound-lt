@@ -51,6 +51,8 @@ PARTS = {
 }
 for _p in PARTS.values():                   # the NAM_STORE_LITE variant's committed bin and map
     _p["bin_lite"], _p["syms_lite"] = _p["bin"][:-4] + "_lite.bin", _p["syms"][:-5] + "_lite.json"
+    _p["bin_lt"], _p["syms_lt"] = _p["bin"][:-4] + "_lt.bin", _p["syms"][:-5] + "_lt.json"          # the LT variants (Phase 3c)
+    _p["bin_lite_lt"], _p["syms_lite_lt"] = _p["bin"][:-4] + "_lite_lt.bin", _p["syms"][:-5] + "_lite_lt.json"
 
 CMD = 0x13                              # free in stock; librarian service (svc 2), replies pick the service themselves
 
@@ -518,12 +520,20 @@ def _symbols(b, prefixes):
     return dict(sorted(syms.items()))
 
 
-def assemble(part, *, check=False, update_symbols=False, source=None, lite=False):
+def _paths(p, lite=False, lt=False):
+    """(bin, syms) of a part's variant: the LT one when lt (only the lite LT bins are built: stage_store's build)."""
+    if lt:
+        return (p["bin_lite_lt"], p["syms_lite_lt"]) if lite else (p["bin_lt"], p["syms_lt"])
+    return (p["bin_lite"], p["syms_lite"]) if lite else (p["bin"], p["syms"])
+
+
+def assemble(part, *, check=False, update_symbols=False, source=None, lite=False, lt=None):
     """Assemble one part (lite: the NAM_STORE_LITE variant, its own bin and map). source: the .s text to use instead
     of the file (mutation tests); then nothing is written and nothing is compared. Returns (code, symbols)."""
-    assert not LT, "the LT store module bins are not built yet (Phase 3c: FW/STOCK twins proven, bins split pending)"
+    lt = LT if lt is None else lt
+    assert lt == LT, "assemble the LT bins with NAM_LT=1 (the preamble's FW constants follow the env)"
     p = PARTS[part]
-    pbin, psyms = (p["bin_lite"], p["syms_lite"]) if lite else (p["bin"], p["syms"])
+    pbin, psyms = _paths(p, lite, lt)
     text = source if source is not None else open(p["src"], encoding="ascii").read()
     with tempfile.TemporaryDirectory() as d:
         b, code = _zig(preamble(lite) + text, d)
@@ -547,10 +557,9 @@ def assemble(part, *, check=False, update_symbols=False, source=None, lite=False
     return code, syms
 
 
-def load(part, lite=False):
-    """The committed (code, symbols) of one part; lite: the NAM_STORE_LITE variant's."""
-    p = PARTS[part]
-    pbin, psyms = (p["bin_lite"], p["syms_lite"]) if lite else (p["bin"], p["syms"])
+def load(part, lite=False, lt=None):
+    """The committed (code, symbols) of one part; lite: the NAM_STORE_LITE variant's; lt: the LT variant's."""
+    pbin, psyms = _paths(PARTS[part], lite, LT if lt is None else lt)
     return open(pbin, "rb").read(), json.load(open(psyms))
 
 
@@ -644,5 +653,10 @@ if __name__ == "__main__":
                 code, syms = assemble(part, check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
                                       lite=lite)
                 print(f"{part}{' (lite)' if lite else ''}: {len(code)} bytes; {len(syms)} symbols")
+        if LT:                                 # the LT lite bins (assembled under NAM_LT=1)
+            for part in PARTS:
+                code, syms = assemble(part, check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                                      lite=True, lt=True)
+                print(f"{part} (lite LT): {len(code)} bytes; {len(syms)} symbols")
     else:
         print(__doc__)

@@ -59,6 +59,8 @@ SYMS = os.path.join(HERE, "m4", "unbound_info.json")
 BIN_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.bin")      # UI_MORE = 1
 SYMS_FN6C = os.path.join(HERE, "m4", "unbound_info_fn6c.json")
 BIN_LT = os.path.join(HERE, "m4", "unbound_info_lt.bin")      # the LT variant (UI_MF = 1: MFBUF below, manifest at 0x45fff0)
+BIN_LT_FN6C = os.path.join(HERE, "m4", "unbound_info_lt_fn6c.bin")   # the LT store variant (UI_MORE = 1: stage_store)
+SYMS_LT_FN6C = os.path.join(HERE, "m4", "unbound_info_lt_fn6c.json")
 SYMS_LT = os.path.join(HERE, "m4", "unbound_info_lt.json")
 LT_PRELUDE = (".equ MFBUF, 0x29C04000\n"
               ".equ REGISTER, 0x280ee745\n.equ NO_PARAMS, 0x280f7df5\n"
@@ -83,8 +85,8 @@ def _variant(fn6c=False, set_=False, lt=None):
     """(bin, syms, prelude) of a variant: the LT one (NAM_LT when lt is None; never with settings or FN6c: those
     are gated off under --lt), else upstream's (fn6c, set_) variant."""
     if LT if lt is None else lt:
-        assert not fn6c and not set_, "the LT info variant has no FN6c or settings ('set') form (gated off under --lt)"
-        return (BIN_LT, SYMS_LT, LT_PRELUDE)
+        assert not set_, "the LT info variant has no settings ('set') form (gated off under --lt)"
+        return (BIN_LT_FN6C, SYMS_LT_FN6C, ".equ UI_MORE, 1\n" + LT_PRELUDE) if fn6c else (BIN_LT, SYMS_LT, LT_PRELUDE)
     return VARIANTS[fn6c, set_]
 
 
@@ -382,7 +384,7 @@ def check_stock_after_mirror(im):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        for v in (False, True):
+        for v in (() if LT else (False, True)):    # under NAM_LT=1 only the LT variants (below)
             for w in (False, True):
                 code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
                                       fn6c=v, set_=w)
@@ -390,5 +392,8 @@ if __name__ == "__main__":
         code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
                               fn6c=False, set_=False, lt=True)
         print(f"lt: {len(code)} bytes; {syms}")
+        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                              fn6c=True, set_=False, lt=True)
+        print(f"lt fn6c: {len(code)} bytes; {syms}")
     else:
         print(__doc__)

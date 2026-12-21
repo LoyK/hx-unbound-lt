@@ -48,6 +48,8 @@ BIN_HOST = os.path.join(HERE, "m4", "nam_afb_host.bin")      # the feed host (FU
 SYMS_HOST = os.path.join(HERE, "m4", "nam_afb_host.json")
 BIN_HOST_DEBUG = os.path.join(HERE, "m4", "nam_afb_host_debug.bin")      # its debug twin (HDBG)
 SYMS_HOST_DEBUG = os.path.join(HERE, "m4", "nam_afb_host_debug.json")
+BIN_HOST_LT = os.path.join(HERE, "m4", "nam_afb_host_lt.bin")              # the LT feed host (Phase 3c)
+SYMS_HOST_LT = os.path.join(HERE, "m4", "nam_afb_host_lt.json")
 VARIANTS = (dict(), dict(lite=True), dict(host=True), dict(host=True, debug=True))    # assemble / load keywords
 ENABLED = os.environ.get("NAM_AFB") == "1"
 NAM_FULL_DIR = os.environ.get("NAM_FULL_RAW_DIR") or HERE    # nam_full_raw's folder (a test override; the build removes it)
@@ -279,6 +281,7 @@ STOCK = (
     (0x1000DFDC, "10b588b00192", "dspCtl_msg11"),
     (0x10009BEC, "0120fff77fbf", "the microsecond clock"),
     (0x2808C228, "10b582b00446", "ui_addListenerNamed (moderate evidence: prologue + name-copy semantics)"),
+    (0x2811B524, "32f098bc", "the current preset (b.w to its body): the Lite feed's block-type read (LT twin)"),
 ) if LT else (
     (0x2809300C, "014b18787047", "the app-started getter (ldr r3, =0x28185321; ldrb r0, [r3])"),
     (0x28093014, "21531828", "its literal 0x28185321"),
@@ -333,7 +336,7 @@ HOST_BOOT_STOCK = (
     (BOOT_SITE, BOOT_STOCK.hex(), "the boot site (mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc})"),
 )
 
-BLOCK_DESC = 0x28148CCC
+BLOCK_DESC = 0x2814F664 if LT else 0x28148CCC   # LT twin: exact stock bytes (dsp_meter LT BLOCK_DESC)
 HOST_STOCK = ((BLOCK_DESC, "f0b5064697b00846", "the block descriptor (preset, block id, out): the feed's block types"),)
 
 
@@ -404,27 +407,39 @@ def tables():
     return dict(runs=runs, roll=roll, wsum_pos=wsum_pos, flip_pos=flip_pos, builtin=list(src), hash=tpl_hash(src))
 
 
-def _variant(lite=False, host=False, debug=False):
+def _variant(lite=False, host=False, debug=False, lt=None):
     """(bin, symbol map, LITE, FULL, HDBG) of a variant: the Full alone, the lite one, the feed host, the host's debug twin."""
     assert not (debug and not host), "the debug twin is the feed host's"
+    if LT if lt is None else lt:
+        assert host and not debug, "only the LT feed host bin is built (NAM Full/AFB are refused under --lt)"
+        return (BIN_HOST_LT, SYMS_HOST_LT, 1, 0, 0)
     if host:
         return (BIN_HOST_DEBUG, SYMS_HOST_DEBUG, 1, 0, 1) if debug else (BIN_HOST, SYMS_HOST, 1, 0, 0)
     return (BIN_LITE, SYMS_LITE, 1, 1, 0) if lite else (BIN, SYMS, 0, 1, 0)
 
 
-def preamble(lite=False, host=False, debug=False):
+LT_EQUS = (("APP_STARTED", 0x2818640C), ("CORE_PTR", 0x284EE4E0), ("BUSY", 0x2818B471), ("TRYLOCK", 0x2815D481),
+           ("MUNLOCK", 0x2815D2B9), ("RC_DSP1", 0x2816CF64), ("DSP_HOLD", 0x100100C5), ("MSG11", 0x1000DFDD),
+           ("USEC", 0x10009BED), ("UI_ADD", 0x2808C229), ("PRESET_OBJ", 0x2811B525), ("BLOCK_DESC", 0x2814F665))
+           # LT twins (Phase 3c; the .s guards let these pre-empt its Floor .equ lines)
+           # PRESET_OBJ/BLOCK_DESC: the version feed's block-type read (#89); stock-byte proven on stock LT
+
+
+def preamble(lite=False, host=False, debug=False, lt=None):
     """The `.equ` lines nam_afb.s is assembled with in front: its SDRAM addresses (nam_store.py owns SB) and the
     store's numbers LO..HI (nam_store's: WANT is SEL only inside them); LITE (1: the NAM_STORE_LITE variant) and the
     Lite feed's constants (the pool, DSP 0's record, the store's staging, session kind and name cache); FULL (0: the
     feed host, which has LITE 1), HDBG (1: the host's debug twin) and KEY (the host's 0x11 key)."""
-    _, _, lite, full, hdbg = _variant(lite, host, debug)
+    _, _, lite, full, hdbg = _variant(lite, host, debug, lt)
     eq = (("SB", SB), ("CAPBUF", CAPBUF), ("TPLBUF", TPLBUF), ("MRGBUF", MRGBUF), ("LO", NS.LO), ("HI", NS.HI),
           ("FULL", full), ("HDBG", hdbg), ("KEY", KEY),
           ("LITE", int(bool(lite))), ("POOL_CAP", POOL_CAP), ("POOL_DATA", POOL_DATA), ("SLOT_W", SLOT_WORDS),
           ("LITE_PLEN", NS.LITE_PLEN), ("LITE_NW", NS.LITE_NW), ("RC0", RC_DSP0), ("LBUF", LBUF),
           ("STAGING", NS.STAGING), ("SESS_KIND", NS.REGION["SESS"][0] + NS.SESS["S_KIND"]), ("TITLE", NS.TITLE),
           ("T_SHIFT", NS.TITLE_ENTRY.bit_length() - 1), ("T_TAG", NS.TITLE_TAG), ("IR_MUTEX_A", NS.IR_MUTEX_A),
-          ("KIND_LITE", NS.KIND_LITE), ("KIND_PEDAL", NS.KIND_PEDAL), ("VT", VT))
+<          ("KIND_LITE", NS.KIND_LITE), ("KIND_PEDAL", NS.KIND_PEDAL), ("VT", VT))
+    if LT if lt is None else lt:
+        eq = eq + LT_EQUS
     return "".join(f".equ {k}, {v:#x}" + "\n" for k, v in eq)
 
 
@@ -438,18 +453,19 @@ def sb_check(src=None):
         f"nam_afb.s's state-block offsets differ from nam_store.SB_OFF: {got}"
 
 
-def assemble(*, check=False, update_symbols=False, lite=False, source_text=None, host=False, debug=False):
+def assemble(*, check=False, update_symbols=False, lite=False, source_text=None, host=False, debug=False, lt=None):
     """Assemble in temporary files; validate the symbol layout before publishing (as unbound_info.assemble). lite: the
     NAM_STORE_LITE variant (its own bin and map); host: the feed host (FULL 0), debug: its twin. source_text: the .s
     text to use instead of the file (mutants): then nothing is written or compared; returns (code, symbols). A symbol
     the variant uses and does not define (code left out by a switch) or a relocation stops it."""
+    assert (LT if lt is None else lt) == LT, "assemble the LT bin with NAM_LT=1 (the preamble's constants follow the env)"
     sb_check()
-    pbin, psyms = _variant(lite, host, debug)[:2]
+    pbin, psyms = _variant(lite, host, debug, lt)[:2]
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         text = source_text.encode("ascii") if source_text is not None else open(SRC, "rb").read()
         with open(source, "wb") as g:
-            g.write(preamble(lite, host, debug).encode("ascii") + text)
+            g.write(preamble(lite, host, debug, lt).encode("ascii") + text)
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))
@@ -499,9 +515,9 @@ def assemble(*, check=False, update_symbols=False, lite=False, source_text=None,
     return code, syms
 
 
-def load(lite=False, host=False, debug=False):
+def load(lite=False, host=False, debug=False, lt=None):
     """The committed (code, symbols); lite: the NAM_STORE_LITE variant's; host: the feed host's (debug: its twin's)."""
-    pbin, psyms = _variant(lite, host, debug)[:2]
+    pbin, psyms = _variant(lite, host, debug, lt)[:2]
     return open(pbin, "rb").read(), json.load(open(psyms))
 
 
@@ -597,12 +613,17 @@ def entries_host(base, debug=False):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        for v in VARIANTS:
+        for v in (() if LT else VARIANTS):    # under NAM_LT=1 only the LT host (below): assemble asserts the env matches
             code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, **v)
             name = "host debug twin: " if v.get("debug") else "host: " if v.get("host") else "lite: " if v.get("lite") else ""
             tail = f"boot {syms['afb_boot']:#x}, ncinit {syms['afb_ncinit']:#x}" if v.get("host") else \
                 f"cfg {syms['afb_cfg']:#x}, tables {syms['afb_tables']:#x}"
             print(f"{name}{len(code)} bytes; init {syms['afb_init']:#x}, tick {syms['afb_tick']:#x}, "
                   f"data {syms['afb_data']:#x}, {tail}")
+        if LT:                                 # the LT feed host (assembled under NAM_LT=1)
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                                  host=True, lt=True)
+            print(f"host LT: {len(code)} bytes; init {syms['afb_init']:#x}, tick {syms['afb_tick']:#x}, "
+                  f"data {syms['afb_data']:#x}, boot {syms['afb_boot']:#x}, ncinit {syms['afb_ncinit']:#x}")
     else:
         print(__doc__)

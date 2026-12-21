@@ -43,16 +43,25 @@ import ir_filter as IF  # noqa: E402
 M4 = os.path.join(HERE, "m4")
 SRC, BIN, SYMS = (os.path.join(M4, "nam_title" + x) for x in (".s", ".bin", ".json"))
 BIN_LITE, SYMS_LITE = (os.path.join(M4, "nam_title_lite" + x) for x in (".bin", ".json"))     # the NAM_STORE_LITE variant
+BIN_LT, SYMS_LT = (os.path.join(M4, "nam_title_lt" + x) for x in (".bin", ".json"))             # the LT variant's
+BIN_LITE_LT, SYMS_LITE_LT = (os.path.join(M4, "nam_title_lite_lt" + x) for x in (".bin", ".json"))
+LT = os.environ.get("NAM_LT") == "1"        # --lt (build_floor2.py): LT twins pattern-proven in stock LT (Phase 3c)
 PREFIXES = ("nt_",)
 FULL_PID = 383                          # NAM A2 Full (fn1_arm_facts.FN6A_PIDS["full"]; stage_main's preset ids)
 LITE_PIDS = dict(A2=380, L16=516, L14=572, PEDAL=768)   # NAM_STORE_LITE: the other blocks the title serves (ir_filter.KTAB's)
-NAMED_JOIN = 0x280AC948
+NAMED_JOIN = 0x280AC816 if LT else 0x280AC948   # LT: right after its strncpy (disasm-proven)
 EMPTY_JOIN = IT.EMPTY
 assert set(IF.KTAB) == {FULL_PID, *LITE_PIDS.values()}
 assert NS.SB_OFF["MAGIC"] == 0 and NS.TITLE - NS.TITLE_OFF == NS.SB   # nt_title reads the state block's MAGIC at TITLE - T_OFF
 STOCK = (
-    (0x280AC93E, "05993f224846a9f0f4f9", "the IR branch's name copy (ldr r1, [sp, #0x14]; movs r2, #0x3f; mov r0, r9; "
+    (0x280AC80C, "05993f224846aff03dff", "the IR branch's name copy (ldr r1, [sp, #0x14]; movs r2, #0x3f; mov r0, sb; "
                                          "bl strncpy) before NAMED_JOIN"),
+    (NAMED_JOIN, "0aa821f094f8", "NAMED_JOIN: add r0, sp, #0x28; bl (the title's width)"),
+    (EMPTY_JOIN, "284911224846", "EMPTY_JOIN: ldr r1, =(the empty-slot text); movs r2, #0x11; mov r0, sb"),
+    (IT.NON_IR, "0120", "NON_IR: movs r0, #1"),
+) if LT else (
+    (0x280AC93E, "05993f224846a9f0f4f9", "the IR branch's name copy (ldr r1, [sp, #0x14]; movs r2, #0x3f; mov r0, r9; "
+                                          "bl strncpy) before NAMED_JOIN"),
     (NAMED_JOIN, "0aa820f0c3fc", "NAMED_JOIN: add r0, sp, #0x28; bl (the title's width)"),
     (EMPTY_JOIN, "2a4911224846", "EMPTY_JOIN: ldr r1, =(the empty-slot text); movs r2, #0x11; mov r0, r9"),
     (IT.NON_IR, "0120", "NON_IR: movs r0, #1"),
@@ -80,11 +89,19 @@ def preamble(lite=False):
     return "\n".join(lines) + "\n"
 
 
-def assemble(*, check=False, update_symbols=False, source=None, lite=False):
+def _paths(lite=False, lt=None):
+    """(bin, syms) of a variant: the LT one (lt: NAM_LT when None; assemble LT bins under NAM_LT=1)."""
+    if LT if lt is None else lt:
+        return (BIN_LITE_LT, SYMS_LITE_LT) if lite else (BIN_LT, SYMS_LT)
+    return (BIN_LITE, SYMS_LITE) if lite else (BIN, SYMS)
+
+
+def assemble(*, check=False, update_symbols=False, source=None, lite=False, lt=None):
     """(code, symbols). source: the .s text to use instead of the file (mutants): nothing written or compared.
     lite: the NAM_STORE_LITE variant (LITE 1: m4/nam_title_lite.bin / .json)."""
+    assert (LT if lt is None else lt) == LT, "assemble the LT bins with NAM_LT=1 (the preamble's constants follow the env)"
     text = source if source is not None else open(SRC, encoding="ascii").read()
-    pbin, psyms = (BIN_LITE, SYMS_LITE) if lite else (BIN, SYMS)
+    pbin, psyms = _paths(lite, lt)
     with tempfile.TemporaryDirectory() as d:
         b, code = NS._zig(preamble(lite) + text, d)
     syms = NS._symbols(b, PREFIXES)
@@ -106,8 +123,9 @@ def assemble(*, check=False, update_symbols=False, source=None, lite=False):
     return code, syms
 
 
-def load(lite=False):
-    return open(BIN_LITE if lite else BIN, "rb").read(), json.load(open(SYMS_LITE if lite else SYMS))
+def load(lite=False, lt=None):
+    pbin, psyms = _paths(lite, lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def entries(va, syms=None, lite=False):
@@ -128,5 +146,10 @@ if __name__ == "__main__":
         for lite in (False, True):
             code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lite=lite)
             print(f"title{' (lite)' if lite else ''}: {len(code)} bytes; {len(syms)} symbols")
+        if LT:                                 # the LT bins (assembled under NAM_LT=1, preamble constants follow)
+            for lite in (False, True):
+                code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                                      lite=lite, lt=True)
+                print(f"title{' (lite)' if lite else ''} LT: {len(code)} bytes; {len(syms)} symbols")
     else:
         print(__doc__)

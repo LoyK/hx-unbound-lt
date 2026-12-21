@@ -48,25 +48,50 @@
 .thumb
 
 @ ---- firmware 3.80.0 (nam_afb.STOCK checks the bytes)
+@ The LT variant's preamble (nam_afb.LT_EQUS) pre-empts these firmware addresses; the guards keep the Floor bin identical.
+.ifndef APP_STARTED
 .equ APP_STARTED, 0x28185321        @ byte: set after the boot preset load (0x2809300c reads it)
+.endif
+.ifndef CORE_PTR
 .equ CORE_PTR, 0x284e5758           @ -> HelixCore; its recursive mutex at +8 (dsp_model_lock), state byte at +0x10
+.endif
+.ifndef BUSY
 .equ BUSY, 0x2818a325               @ the app's busy byte
+.endif
+.ifndef TRYLOCK
 .equ TRYLOCK, 0x28156c91            @ (mutex) -> 0 taken, -1 busy (veneer of 0x10089258)
+.endif
+.ifndef MUNLOCK
 .equ MUNLOCK, 0x281569f9            @ (mutex) (veneer of 0x10089168 -> 0x1008929c)
+.endif
 .equ CARD_MUTEX, 0x10080000         @ the card driver's mutex (emmc_read_blocks takes it at 0x1000509c)
 .equ EMMC_READ, 0x1000504d          @ (buffer, sector, count) -> < 0 on error
+.ifndef RC_DSP1
 .equ RC_DSP1, 0x28166654                @ DSP 1's resource-cache record: +0 ctx, +4 capacity, +8 room, +0xc entries
+.endif
                                     @ {key, key, offset, size}, +0x500c count, +0x5010 valid byte, +0x5014 its
                                     @ mutex (dspResCache_lookup 0x10011428 takes it and returns with it held on a
                                     @ hit or a miss; the callers 0x1000cb..., 0x1000d8... upload under it and
                                     @ release with dspResCache_release 0x100114d8; dspResCache_evict takes it too)
 .equ RC_MUTEX, 0x5014
+.ifndef DSP_HOLD
 .equ DSP_HOLD, 0x1001068d           @ (ctx, on): stock dspResCache_upload's cork / uncork (0x10011562 / 0x10011582)
+.endif
+.ifndef MSG11
 .equ MSG11, 0x1000e5a5              @ (client = ctx + 0x10, header {key, offset, size}, stream, bytes, [sp] token)
+.endif
+.ifndef USEC
 .equ USEC, 0x10009bcd               @ () -> microseconds
+.endif
+.ifndef UI_ADD
 .equ UI_ADD, 0x2808c1e5             @ ui_addListenerNamed(listener, name)
+.endif
+.ifndef PRESET_OBJ
 .equ PRESET_OBJ, 0x28114a1d         @ () -> the current preset (the DSP meter's and the block icons' call)
+.endif
+.ifndef BLOCK_DESC
 .equ BLOCK_DESC, 0x28148ccd         @ (preset, block id, desc 0x34 B) -> < 0 none; preset id = desc +1 (24 bits) | +4 << 24
+.endif
 @ The version tables (VT, nam_afb.VT; #76 part 3, the per-DSP rule): byte n - 1 of VMASK the number's version places
 @ (bit k: place k), of PMIR0 / PMIR1 the source DSP d's pool holds for it (0 nothing, 1 file n, 1 + k place k); VSCAN
 @ the numbers whose VMASK is due (bit i: number i + 1); TYPES byte d the NAM block types on DSP d's path (bit 0 A2 Lite
