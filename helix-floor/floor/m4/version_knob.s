@@ -77,7 +77,7 @@
 .equ P_HELD, 0x90                   @ another key held
 .equ DESC, 0x34
 .equ BUF, 32                        @ the value text's room (the setter takes 0x20)
-.equ BUF_OFF, 1304                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
+.equ BUF_OFF, 1516                  @ v9: vk_buf - vk_ents (vk_text reaches vk_buf from vk_ents; version_knob.check_adr)
 .equ S_AMP, 0
 .equ S_LOCKED, 1
 .equ S_VERSION, 2
@@ -612,10 +612,7 @@ vk_keep:
     cbz r2, 0f
     cmp r2, #4                      @ v9.2: the re-check after the keep (state 4) never holds a step
     beq 0f
-    ldr r2, [r0, #4]
-    cmp r2, r5
-    bne 0f
-    adr r0, vk_sact
+    adr r0, vk_sact                 @ v9.3: any block's step, not only this block's (its save would drop the pending one)
     ldrb r0, [r0, #1]
     cbz r0, 0f
     movs r0, #6
@@ -679,6 +676,9 @@ vk_keep:
     blo 1b
     mov r0, r5                      @ v7: the block's controller entries (T 30 / 31 / 37)
     bl vk_esave
+    mov r0, sp                      @ v9.3: a snapshot-controlled Model goes back to the playing snapshot's own number
+    bl vk_smodel                    @ (its record), never the number memory's (which may be another snapshot's)
+    cbnz r0, 4f
     adr r0, vk_busy                 @ the version step: the number memory's number instead of the number now
     ldrb r0, [r0]
     cbz r0, 4f
@@ -1416,7 +1416,12 @@ vk_erun:
     ldrb r2, [r4, #1]
     cmp r2, #SFIX_WAIT
     blo 9f
-    movs r1, #6                     @ still not: a snapshot entry without its row or its records' entries
+    bl vk_sapp                      @ v9.3: a re-made row still without its entries gets them from the stock's own
+    movs r0, #0                     @ append (all eight, the count), then the fill; never a row without entries
+    bl vk_sfix
+    cmp r0, #0
+    beq 11b
+    movs r1, #6                     @ still not: a snapshot entry without its row (nothing shows it as controlled)
     b 8f
 24: movs r0, #1                     @ state 4: the re-check
     bl vk_sfix
@@ -1932,6 +1937,8 @@ vk_sdone:   .space ENT_N                @ v9.2: entry i's records done (bit k), 
 .equ REC_ENT, 0xd4e8                @ 0xd49a + 0x4e: record 0's entry 0 from the UI model
 .equ REC_SIZE, 0x2d4
 .equ SNAP_NOW, 0xeb63               @ 0xd49a + 8 REC_SIZE + 0x29: the snapshot playing (0-based)
+.equ STORE_GET, 0x280928c5          @ v9.3: () -> the snapshot store (the re-create's r0 for 0x280d9c34)
+.equ SNAP_PUT, 0x280d9c35           @ v9.3: (store, row, type | value << 8, value >> 24): the stock's find-or-append
 .equ SNAP_CNT, 0xeb61               @ 0xd49a + 8 REC_SIZE + 0x27: the entries in each record's list (store + 0x16d5)
 .equ NSNAP, 8
 
@@ -2104,12 +2111,12 @@ vk_ssave:
 @ snapshot entries have a record not done. v9.2: every record's entry is found by its row byte (ent_find) and only
 @ an entry of the keep's own re-made row is ever written; nothing is appended, moved or counted (the re-create's
 @ 0x280d9c34 appends, in all eight records at once). Fill: each record not done (vk_sdone + i, bit k) whose entry is
-@ there gets the saved type and value and is done; the snapshot playing at the save (vk_sact) is done as the
-@ re-create filled it (the value of the moment: the late restore's, the one playing); a record without the entry
-@ waits. A record done is never written again by the fill (an edit after it stays). Re-check: a record done whose
-@ value is no longer the saved one but the playing one's (a fill's mark: it copies the value of the moment into every
-@ record; an edit changes one) gets the saved value again. T 3C (the step's draw) / 3E (a later draw) / 3F (the
-@ re-check) i per entry written or waiting. Keeps r4-r12.
+@ there gets the saved type and value and is done; the snapshot playing at the save (vk_sact): in the step's draw its
+@ own saved value too when the re-create's differs (v9.3: the IR/NAM filter's number plays, the record keeps the
+@ snapshot's), in a later draw as found; a record without the entry waits. A record done is never written again (an
+@ edit after it stays). Re-check (v9.3): reads only; records not the saved value are counted (T 3F), never written.
+@ T 3C (the step's draw) / 3E (a later draw) / 3F (the re-check) i per entry written, waiting or differing. Keeps
+@ r4-r12.
 @ frame: sp+0 not done, sp+4 written mask, sp+8 waiting mask, sp+12 the playing snapshot, sp+16 the mode
 vk_sfix:
     push {r4-r11, lr}
@@ -2167,31 +2174,29 @@ vk_sfix:
     mov r1, r10
     bl ent_find                     @ r0 the record's entry for the row, or 0
     cbz r0, 9f
-    ldr r1, [sp, #12]
-    cmp r10, r1
-    beq 4f                          @ the playing one's: as the re-create made it
     ldr r1, [sp, #16]
     cbnz r1, 11f
-    ldrb r1, [r8, #3]               @ fill: the saved type and value
-    strb r1, [r0, #1]
-    b 12f
-11: bl sval                         @ re-check: the saved value there: nothing
+    ldr r1, [sp, #12]
+    cmp r10, r1
+    bne 13f
+    ldrb r1, [r4, #1]               @ v9.3: the playing one's in the step's draw: its own saved value too (the filter
+    cbnz r1, 4f                     @ may play another number; the record keeps the snapshot's); later: as found
+    bl sval
     bl rd_val
     cmp r1, r2
-    beq 5f
-    push {r0, r2}
-    ldr r1, [sp, #20]               @ (sp+12 before the push)
-    bl ent_find
-    cbz r0, 13f
-    bl rd_val
-    mov r12, r2
-    pop {r0, r2}
-    cmp r2, r12
-    bne 5f                          @ not the playing one's value: an edit, left
-    ldrb r1, [r8, #3]
+    beq 4f
+13: ldrb r1, [r8, #3]               @ fill: the saved type and value
     strb r1, [r0, #1]
     b 12f
-13: pop {r0, r2}
+11: bl sval                         @ v9.3: the re-check only reads: a record not the saved value is counted (T 3F),
+    bl rd_val                       @ never written (an edit can equal any value)
+    cmp r1, r2
+    beq 5f
+    movs r0, #1
+    lsl r0, r0, r10
+    ldr r1, [sp, #4]
+    orrs r1, r0
+    str r1, [sp, #4]
     b 5f
 12: bl sval                         @ the saved value, byte by byte (unaligned)
     adds r0, #2
@@ -2257,6 +2262,97 @@ sval:                               @ r7 an entry's number, r10 a snapshot -> r1
     add r1, r1, r7, lsl #5
     ldr r1, [r1, r10, lsl #2]
     bx lr
+
+@ v9.3 (review 3, finding 3): from vk_erun when SFIX_WAIT draws ran out (r4 vk_ents, r5 the block, r11 the model). Each
+@ saved snapshot entry whose row was re-made but whose entry the playing snapshot's record (vk_sact) lacks: the stock's
+@ own 0x280d9c34(0x280928c4(), row, {type, value}) as the re-create calls it (0x280a8f8c..98), with the playing
+@ snapshot's saved value: it appends in all eight records and counts (or, found there, writes that record). T 3B i
+@ (slot, row, its result). Keeps r4-r12.
+vk_sapp:
+    push {r4-r11, lr}
+    adr r0, vk_sact
+    ldrb r10, [r0]
+    movs r7, #0
+1:  ldrb r0, [r4, #2]
+    cmp r7, r0
+    bhs 9f
+    bl ent_at
+    mov r8, r0
+    ldrb r0, [r8]
+    cmp r0, #SNAP_CTL
+    bne 5f
+    bl efind
+    cmp r6, #0
+    beq 5f
+    sub r0, r6, r11
+    sub r0, r0, #T_ROWS
+    movs r1, #T_STRIDE
+    udiv r9, r0, r1
+    mov r1, r10
+    bl ent_find
+    cmp r0, #0
+    bne 5f
+    ldr r12, =STORE_GET
+    blx r12
+    bl sval
+    ldrb r2, [r8, #3]               @ {type, value} as two words: type | value << 8, value >> 24
+    orr r2, r2, r1, lsl #8
+    lsrs r3, r1, #24
+    mov r1, r9
+    ldr r12, =SNAP_PUT
+    blx r12
+    mov r3, r0
+    movs r0, #0x3b                  @ T 3B i: appended by the stock (slot, row, its result)
+    orr r0, r0, r7, lsl #8
+    ldr r1, [r8, #24]
+    mov r2, r9
+    bl vk_tr
+5:  adds r7, #1
+    b 1b
+9:  pop {r4-r11, pc}
+
+@ v9.3 (review 3, finding 1): r0 vk_keep's saved records -> r0 1 when the Model (slot 0) has a saved snapshot entry: its
+@ record gets the playing snapshot's own number (vk_svals, vk_sact) for the late restore; else 0. (r1-r3, r12)
+vk_smodel:
+    push {r4-r7, lr}
+    mov r4, r0
+    adr r5, vk_ents
+    ldrb r6, [r5, #2]
+    ldrb r0, [r5]
+    cmp r0, #1
+    bne 8f
+    adr r0, vk_sact
+    ldrb r0, [r0, #1]
+    cbz r0, 8f
+    movs r7, #0
+1:  cmp r7, r6
+    bhs 8f
+    bl ent_at
+    ldrb r1, [r0]
+    cmp r1, #SNAP_CTL
+    bne 2f
+    ldr r1, [r0, #24]
+    cbnz r1, 2f
+    ldrb r1, [r0, #3]
+    strb r1, [r4]
+    adr r2, vk_svals
+    add r2, r2, r7, lsl #5
+    adr r3, vk_sact
+    ldrb r3, [r3]
+    ldr r1, [r2, r3, lsl #2]
+    strb r1, [r4, #1]
+    lsrs r1, r1, #8
+    strb r1, [r4, #2]
+    lsrs r1, r1, #8
+    strb r1, [r4, #3]
+    lsrs r1, r1, #8
+    strb r1, [r4, #4]
+    movs r0, #1
+    pop {r4-r7, pc}
+2:  adds r7, #1
+    b 1b
+8:  movs r0, #0
+    pop {r4-r7, pc}
 
 vk_code2:
     .ltorg

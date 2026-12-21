@@ -311,13 +311,13 @@ class TestEntries(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", mod, syms["vk_emask"])[0], 0x46)
 
     def test_live_tool_knows_this_module(self):
-        """version_knob_live's V92_SYMS is this module's map (a v9.2 image's hooks and words are found by it; V9_SYMS
-        and V91_SYMS stay for older images)."""
+        """version_knob_live's V93_SYMS is this module's map (a v9.3 image's hooks and words are found by it; V9_SYMS
+        V91_SYMS and V92_SYMS stay for older images)."""
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "auto"))
         import version_knob_live as vkl
         _, syms = vk.load()
-        self.assertEqual(vkl.V92_SYMS, {k: syms[k] for k in vkl.V92_SYMS})
-        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V92_SYMS)
+        self.assertEqual(vkl.V93_SYMS, {k: syms[k] for k in vkl.V93_SYMS})
+        self.assertIs(vkl.IMAGE_SYMS[-1][1], vkl.V93_SYMS)
 
 
 if __name__ == "__main__":

@@ -21,9 +21,12 @@ entry (update, found). The type change (the Version step) removes the block's ro
 and 1, both entries end 0x18 with Input's value: remove(0), then remove(1)); a press-and-turn re-creates the row at the
 first free table row and appends its entry with the value of the moment in all eight records (recording F: COUNT was 0,
 so index 0 = row 0, which is why the first model, entry j = row j, matched).
-Still assumptions (not recorded on a unit): the removal order with more than two rows (row order assumed), that nothing
-else reorders the list (a snapshot copy / swap, a block move), the COUNT byte's address (from the disassembly: store +
-0x16d5 = 0x2818f2b1; no dump covers it: rec-N.bin end at 0x2818f28c).
+Recording G (2026-12-21, recordingG/floor G0..G6: the table .. SNAP_NOW, COUNT included) confirmed it on the unit byte
+for byte (test_the_model_replays_recording_g): COUNT at 0x2818f2b1; appends at COUNT in all eight records (the playing
+one then updated by the turn); a type change removing two rows that sit between the NAM rows, the list shifted down;
+an append for row 1 at index 2; a turn writing the playing record only; a block removed. Still assumptions: that
+nothing else reorders the list (a snapshot copy / swap, a block move) and the removal order of more than two rows of
+one block (row order).
 """
 import struct
 
