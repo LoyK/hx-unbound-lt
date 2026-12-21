@@ -33,7 +33,8 @@ device-tested is said explicitly where it happened.)
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
 | NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
-| Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
+| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings follow-up** — `8a4e2126…`: NAM sound + DSP meter work; user reported Unbound settings "locked with padlock / cannot change". Audit passed all logic hooks in Unicorn and fixed `ERASE_LABEL`/`PAINT_LABEL` in `LT_PRELUDE` (`settings_lt.bin` rebuilt; `.hxf` rebuild pending symptom clarification) |
+| Focus View, Look A, NAM Full | Look A audited (`LT_PORT.md` Phase 7: ~150+ unique sites, needs `LOOK_FONT` + Focus View + LT layout); gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
@@ -105,32 +106,38 @@ the store** (`CACHE_BASE = 0xEE62C0`):
   numbers are carried over, not yet calibrated on LT).
 - Note: if a combo fails, fix before moving on to UI/Full work.
 
-## Phase 5: settings page
-- Generate the LT settings list: the Floor's `settings_list.json` comes from the
-  Floor firmware's settings pool (`scripts/settings_list.py`); the LT needs the
-  equivalent extraction from LT stock (its Global Settings differ: no scribble
-  strips, fewer I/O categories).
-- Find LT twins site by site: the 5 trampolines, `PAGE_LITERALS`, `TAB_*` tables,
-  the 72 literals in `m4/settings.s` (inventory in `LT_PORT.md` Phase 4). The relink
-  delta drifts with address, so expect per-site pattern matching, then byte guards.
-- Editor side: the settings page reads the Floor's list; ship the LT list keyed by
-  device id so only LT-relevant settings are offered.
+## Phase 5: settings page — built, device follow-up open (2026-12-21)
+Implemented in `settings.py` / `m4/settings.s` (`m4/settings_lt.bin`, 2,672 B)
+and `unbound_info.py` (`unbound_info_lt_set.bin` / `unbound_info_lt_fn6c_set.bin`).
+Verified: `STOCK_COUNTS = (3, 2, 2, 1, 1, 1)`, zero `WORD_IDS` collisions,
+Entry 8/9 `icon_patch` passes unchanged, all 9 `TAB_HOOKS` 4-byte aligned,
+`test_unbound_info.py` PASS under both Floor and `NAM_LT=1`.
+**Device test (2026-12-21) on `8a4e2126…`:** user reported Unbound settings
+appear locked with a padlock and cannot be changed (open padlock icon itself is
+intentional). Unicorn audit of `8a4e2126…` verified `fs_limits`/`fs_gv`/`fs_lg`/
+`fs_cls`/`fs_lab`/`fs_text`/`SLOT_ID`/`fs_step`/`fs_turn`/`fs_press` all PASS;
+fixed two shifted `LT_PRELUDE` helpers (`ERASE_LABEL` `0x2808dea5 → 0x2808de71`,
+`PAINT_LABEL` `0x2808df61 → 0x2808dea5`) and reassembled `m4/settings_lt.bin`.
+Remaining: clarify exact on-unit symptom (grid vs `Unbound: DSP Meter` knobs vs
+editor), rebuild `.hxf`, verify toggle + reboot persistence + `0x4f` `"set"`,
+plus an LT-specific `settings_list.json` for the editor if needed.
 
-## Phase 6: DSP meter display (recommended *before* Phase 5/7)
-Retarget `fn_meter` / `m4/floor_dsp_meter.s` hooks for LT. Do not start from zero:
-andreidevs' `helix-lt-nam` already carries an LT DSP meter
-(`tools/features/dsp_meter.py`, `src/m4/dsp_meter.s`) — compare sites and reuse
-what is proven there. The plain LT build's declared cost (3600) vs measured (~2700)
-is the known cosmetic gap this closes properly via the 0x4f blocks table (already
-live) plus the on-unit meter. Doing this before Look A also matches upstream's
-dependency order, and lets you calibrate LT's real DSP costs for Phase 4.
+## Phase 6: DSP meter display — DONE on device (2026-12-21)
+Implemented in `dsp_meter.py` / `m4/floor_dsp_meter.s` (`m4/floor_dsp_meter_lt.bin`,
+1,988 B, identical symbol map; Floor binary byte-identical). `build_floor2.py --lt`
+now allows `NAM_DSP_METER=1`. Combined image:
+`scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER.hxf` (MD5 **`8a4e212626353a8a7baec7c41ee611b6`**).
+**Device result (2026-12-21): PASS.** NAM sound plays and DSP meters appear on
+the LT Home View. Remaining optional: calibrate real LT NAM DSP cost vs
+declared `3600`.
 
-## Phase 7: Look A screens
-Depends on Phase 6 (meter first, upstream's own ordering) and on the mirror channel
-(done). LT specifics: same 800x480 LCD (FB0 proven), but no scribble strips and a
-different switch/I/O layout — Focus View and header layouts need LT variants, and
-the gear pictures (Floor photos stretched) need an LT pass. `look_panel` is the
-biggest single C module in the upstream tree; expect the longest phase.
+## Phase 7: Look A screens — audited (2026-12-21), not started
+Depends on Phase 6 (device-validated) and Focus View (`focus_emmc.py` LT sites).
+Audit: 236 firmware address lines across `look_header.c` / `io_meter.c` /
+`look_boot.c` / `look_reset.s` / `m0_idle.s` + 124 unique literals in
+`look_panel.c`; requires `LOOK_FONT` (`Roboto-Bold.ttf`, not in workspace),
+Segment 3 (`m0_idle.s`) LT check, and LT layout (no scribble strips, different
+switch/I/O layout). Largest remaining phase.
 
 ## Phase 8: NAM Full (FN6c)
 Depends on Phase 3d (store + Lite pool working on device; the built-in table is

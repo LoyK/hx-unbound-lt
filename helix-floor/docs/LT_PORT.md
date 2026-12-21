@@ -4,9 +4,13 @@ Branch `lt-port` (local), rebased onto upstream `0de8dec` (PR #101 docs,
 PR #99/#96 Look A fixes; previously `a38704a`). Device-validated on Helix LT
 3.80.0: plain NAM A2 Lite, editor command `0x4f` (with manifest `mf`), screen
 mirror/poke channel (`0x50`–`0x52`), eMMC read & write probes, and the NAM
-store (`0x13`) + Lite pool (`CACHE_BASE = 0xEE62C0`). Phase 2 kernel variants
-(Pedal/Layers/PAIR) are built statically; Settings/Meter/Look A/Full remain
-gated off.
+store (`0x13`) + Lite pool (`CACHE_BASE = 0xEE62C0`), and **DSP meter
+(`NAM_DSP_METER=1`)** (`8a4e2126…`). **Settings / Global Settings > Unbound**
+(`settings.py` + `unbound_info` LT `set` variants) is built and under
+investigation after a device report ("locked with a padlock, cannot change";
+`ERASE_LABEL`/`PAINT_LABEL` fixed in `LT_PRELUDE`, `.hxf` rebuild pending
+clarification). Phase 2 kernel variants (Pedal/Layers/PAIR), Focus View, and
+Look A remain gated off.
 The LT's 3.80.0 image is the Floor's relinked; `NAM_LT=1` (set by
 `build_floor2.py --lt`) selects the LT constants in each module, Floor values
 otherwise. Method per site: exact stock-byte pattern in the LT image plus
@@ -667,7 +671,91 @@ doesn't show the same capture at that number). The 13:33:45 trace
 session, not an LT firmware path; no LT-specific gate was found in the
 editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
 
-## Phase 4: settings / Look A inventory (nothing implemented)
+## Phase 5 & 6 implemented (2026-12-21, static + built; device test pending)
+
+**DSP meter (`dsp_meter.py`, `m4/floor_dsp_meter.s` → `m4/floor_dsp_meter_lt.bin`):**
+- All `.equ` firmware literals guarded with `.ifndef`; Floor `m4/floor_dsp_meter.bin`
+  is **byte-identical** (1,988 B; `dsp_meter.py --check` + `test_dsp_meter.py` PASS).
+- LT twins (verified by exact stock bytes/disassembly in stock LT Entry 1):
+  `POST = 0x2808b4fc` (`POST_A = 0x2817bb80`, `POST_B = 0x2817bb48`),
+  `PAINT_LIT = 0x28093c48`, `PAINT = 0x280d72e5`, `HOME_VIEW = 0x281935c0`,
+  `IMG_WIDGET_PAINT = 0x2808e650`, `IMG_LOOKUP = 0x2808ada8`,
+  `IMG_DRAW = 0x2808cc0c`, `SEL_BLOCK = 0x2810afc8`, `MEMSET = 0x2815c894`,
+  `PRESET_OBJ = 0x2811b524`, `BLOCK_DESC = 0x2814f664`, `GET_VALUE = 0x28157188`,
+  `TEXT_FN = 0x28094784`, `DSP_MODEL = 0x284ee4e0`, `DSP_LOCK = 0x28144fd4`,
+  `DSP_UNLOCK = 0x28144fec`, `BLOCK_MAP = 0x28146e50`, `NODE_CONT = 0x28146e24`,
+  `BLOCK_NODE_LK = 0x2812403a`, `WLOCK = 0x2808ef1c`, `WUNLOCK = 0x2808ef28`,
+  `FB0 = 0x285accd8`.
+- `m4/floor_dsp_meter_lt.bin` assembled (1,988 B, identical symbol map);
+  `dsp_meter.check_stock` PASS on stock LT Entry 1.
+
+**Settings / Global Settings > Unbound (`settings.py`, `m4/settings.s` → `m4/settings_lt.bin`, `unbound_info` LT `set` variants):**
+- All `.equ` literals and the 3 switch jump tables (`turn`, `press`, `repaint`)
+  guarded; Floor `m4/settings.bin` (2,672 B) and all 4 Floor `unbound_info*.bin`
+  variants stay **byte-identical**.
+- Key LT findings:
+  - `COUNTS = 0x280c42ac`, **`STOCK_COUNTS = (3, 2, 2, 1, 1, 1)`** (3 Ins/Outs
+    pages instead of Floor's 4).
+  - **Zero `WORD_IDS` collisions** with LT Global Settings pages; Preferences
+    page 2 has 3 empty slots (`0x280c42d6`, `0x280c42d8`, `0x280c42da`;
+    `RESERVED_SLOTS = (0x280c42d8, 0x280c42da)`).
+  - `icon_patch` (Entry 8/9 Info padlock) and all category icon indices
+    (`fs_dim7`/`fs_lit7`/`fs_icons7`) match LT verbatim.
+  - `LIMITS = 0x281553c4`, `RESET = 0x28101414`, `TEXT = 0x28094784`,
+    `SAVED = 0x28157e04`, `BOOT_STATE = 0x282ce4d8`, `RECORDS = 0x284ef980`,
+    `MENU = 0x2818e99c`, `CTX = 0x2812cae1`, `SET_STEP = 0x28128ff1`,
+    `SETTER = 0x28157275`, `REDRAW = 0x2808a49d`, `SET_TITLE = 0x280cd8e5`,
+    `GRID_MAP = 0x280c48a8`, `GRID_X/ICON_Y/LABEL_Y = 0x28083714/2c/44`.
+  - All 9 `TAB_HOOKS` are **4-byte aligned** with zero interior branch targets
+    (`fs_show7` shifted 2 B earlier to `0x280c4644`, which is its actual branch
+    target and executes `movs r1, #1`). All 14 `TAB_CODE` patches at `+0x438`.
+  - Built `m4/settings_lt.bin` (2,672 B, identical symbol map) and
+    `unbound_info_lt_set.bin` (388 B) / `unbound_info_lt_fn6c_set.bin` (400 B);
+    `test_unbound_info.py` PASS under both Floor and `NAM_LT=1` (incl. `"set"`).
+- **Combined image built (device test pending):**
+  `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER.hxf` — MD5
+  **`8a4e212626353a8a7baec7c41ee611b6`** (payload `1763cdac5271ce7558780eecaa700eba`).
+  Store + Lite pool (`0x12a2d40` / `0x12a35bf`, `KernelCheck` PASS, steady mean
+  34,877), mirror `1572 B` at `0x1001ec40`, DSP meter `1988 B` at `0x1001f82c`
+  (`seg0` ends `0x1fff0`, 16 B left), settings `0x1001db84..0x1001e6f0` (37,692 B
+  hole free), info `0x1001e6f0..0x1001e8c8` (`fn6c set`), Entry 9 padlock
+  patched, `l6ia_verify` ALL OK, `test_arm_guards` / `test_ir_title` PASS.
+  `build_floor2.py --lt` now allows `NAM_DSP_METER=1` (`NAM_FOCUS_VIEW` stays
+  refused).
+- **Device test (2026-12-21) on `8a4e212626353a8a7baec7c41ee611b6`:**
+  - **NAM sound: PASS** (store captures play).
+  - **DSP meter: PASS** (displayed on the LT Home View).
+  - **Settings / Global Settings > Unbound: NEEDS FOLLOW-UP.** User reported
+    *"Unbound Settings sind mit einem Schloss gelockt, ich kann sie nicht ändern"*
+    (note: the open padlock icon itself is intentional — `settings.padlock`
+    replaces stock Info pictures `690`/`691`/`435`).
+- **Settings LT audit & fix (2026-12-21, after device report):**
+  - Unicorn-tested the built `8a4e2126…` Entry 0: `fs_limits(58)`, `fs_gv(0xcc/0xcd)`,
+    `fs_lg(0xcc)`, `fs_cls(0xcc)`, `fs_lab(0xcc)`, `fs_text(0xcc)`, `SLOT_ID(cat=6)`,
+    `fs_step(0xcc, -4, 1)`, `fs_turn(0xcc, +4)`, and `fs_press(0xcc)` all **PASS**
+    (`fs_step`/`fs_turn` call `SETTER(58, ...)` and toggle bit 0; note LT's
+    `SET_STEP` detent accumulator triggers at `|delta| >= 4` with `flag=1`).
+  - Full `bl` audit of `LT_PRELUDE` against stock LT Entry 0 caught **two wrong
+    UI helper addresses** (verified in `menu_paint` at `0x280c4520`/`0x280c4540`):
+    - `ERASE_LABEL`: `0x2808dea5` → **`0x2808de71`**
+    - `PAINT_LABEL`: `0x2808df61` → **`0x2808dea5`**
+  - Reassembled `m4/settings_lt.bin` (`2,672 B`, identical symbol map). **`.hxf`
+    rebuild pending** user clarification on whether the block is in the category
+    grid, inside `Unbound: DSP Meter`, or in the editor.
+
+## Phase 7: Look A audit (not started; scope quantified)
+
+Static scan of Look A sources found **236 firmware address lines** across
+`m4/look_header.c`, `m4/io_meter.c`, `m4/look_boot.c`, `m4/look_reset.s`, and
+`m4/m0_idle.s`, plus **124 unique firmware literals** inside `m4/look_panel.c`
+alone. Additional blockers before porting Look A to LT:
+1. No `Roboto-Bold.ttf` (`LOOK_FONT`) in workspace (needed by `stage_look.py --prebuild`).
+2. Depends on Focus View (`focus_emmc.py` patch sites / `NAM_FOCUS_VIEW`) and
+   LT-specific UI layout (no scribble strips, different switch/I/O strip).
+3. `m0_idle.s` hooks Segment 3 (audio core) — requires careful LT Segment 3
+   verification.
+
+## Phase 4 (original inventory — Settings/Meter above superseded)
 
 LT twin status for every group below: **not located**. Phase 1 proved deltas
 only for the table code (+0x6998 at `0x2813xxxx`), the editor cluster

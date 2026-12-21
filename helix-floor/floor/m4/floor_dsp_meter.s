@@ -18,35 +18,78 @@
 .thumb
 .fpu fpv4-sp-d16
 
+@ The LT variant's preamble (dsp_meter.LT_PRELUDE) pre-empts these firmware addresses; the guards keep the Floor bin identical.
+.ifndef POST_A
 .equ POST_A, 0x28175a08             @ the UI event post's (0x2808b668) first two literals
+.endif
+.ifndef POST_B
 .equ POST_B, 0x281759d0
+.endif
+.ifndef POST_ENTRY
 .equ POST_ENTRY, 0x2808b669         @ the UI event post, as called (through the trampoline, so dm_event again)
+.endif
+.ifndef POST_BODY
 .equ POST_BODY, 0x2808b671          @ it goes on here (its first 8 bytes are replayed by dm_event)
+.endif
+.ifndef HOME_VIEW
 .equ HOME_VIEW, 0x2818c21c          @ its word 0 is 1 while the home view is the active screen
+.endif
 .equ FOCUS_Y, 52                    @ Focus View blanks the paths: below the title bar ...
 .equ FOCUS_H, 288                   @ ... down to the bottom panel (y 340)
+.ifndef IMG_WIDGET_PAINT
 .equ IMG_WIDGET_PAINT, 0x2808e56d  @ (frame, -, widget): the image widget's paint
+.endif
+.ifndef IMG_LOOKUP
 .equ IMG_LOOKUP, 0x2808af15         @ (index, &handle, &size): the image store's lookup, < 0 when missing
+.endif
+.ifndef IMG_DRAW
 .equ IMG_DRAW, 0x2808cbed           @ (frame, handle, x, y; stack w, h, flag): draws an image, as the image widget paint does
+.endif
 .equ SEL_PIC, 4094                  @ dm_imgs index meaning the selected block's picture (floor_art.py sends 4094 for "sel")
 .equ ART_BASE, 1093                 @ NAM_ART=map: Entry 9 item ART_BASE + preset id is that model's picture (stage_art.py)
 .equ N_PIDS, 833                    @ preset ids 0..832
+.ifndef SEL_BLOCK
 .equ SEL_BLOCK, 0x281043e9          @ (out byte) -> the selected block's id
+.endif
+.ifndef MEMSET
 .equ MEMSET, 0x28155f35             @ (dst, byte, n)
+.endif
+.ifndef PRESET_OBJ
 .equ PRESET_OBJ, 0x28114a1d         @ () -> the current preset
+.endif
+.ifndef BLOCK_DESC
 .equ BLOCK_DESC, 0x28148ccd         @ (preset, block id, desc 0x34 B) -> < 0 when none
+.endif
+.ifndef STOCK_PAINT
 .equ STOCK_PAINT, 0x280d6be9        @ the home view's paint (fb, view)
+.endif
+.ifndef GET_VALUE
 .equ GET_VALUE, 0x28150829          @ (id, out): a Global Setting, value at out + 4
+.endif
 .equ ID_BLOCKS, 0xcc                @ the vid of Unbound "DSP Meter / Blocks" (settings.py: On / Off, default Off = 1)
 .equ ID_PATHS, 0xcd                 @ the vid of Unbound "DSP Meter / Paths" (settings.py: Off / Meters / Numbers, default Meters = 1)
+.ifndef TEXT_REST
 .equ TEXT_REST, 0x280941c9          @ the value-text function (id, value, out, size) after its first 8 bytes
+.endif
+.ifndef DSP_MODEL
 .equ DSP_MODEL, 0x284e5758          @ -> the DSP model: block records of 0x54 bytes at +0x14, 32 of them
+.endif
+.ifndef DSP_LOCK
 .equ DSP_LOCK, 0x2813e63d           @ (0): its lock (mutex at model + 8), as the stock lookups take it
+.endif
+.ifndef DSP_UNLOCK
 .equ DSP_UNLOCK, 0x2813e655
+.endif
 .equ NODES, 0x5060                  @ model + this -> the node table (0x28140484's container + 4)
+.ifndef WLOCK
 .equ WLOCK, 0x2808ee39              @ the widget lock (0x28178e6c), never held with the DSP model's
+.endif
+.ifndef WUNLOCK
 .equ WUNLOCK, 0x2808ee45
+.endif
+.ifndef FB0
 .equ FB0, 0x285a3f50                @ the first framebuffer; the second is 0xbb800 on
+.endif
 .equ SLOTS, 0x64
 .equ PATH_SLOTS, 0x4c0
 .equ WIDGET, 0x4c

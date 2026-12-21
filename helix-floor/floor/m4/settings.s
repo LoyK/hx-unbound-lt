@@ -57,80 +57,196 @@
 .thumb
 .fpu fpv4-sp-d16                    @ (the replayed vpush {d8})
 
+@ The LT variant's preamble (settings.LT_PRELUDE) pre-empts these firmware addresses; the guards keep the Floor bin identical.
+.ifndef LIMITS_REST
 .equ LIMITS_REST, 0x2814ea37        @ the limits function after its first two instructions
+.endif
+.ifndef LIMITS_ERR
 .equ LIMITS_ERR, 0x2814f0f1         @ its out-of-range path (the bge.w the trampoline covers half of)
+.endif
+.ifndef KEEP_REST
 .equ KEEP_REST, 0x280fa761          @ the Globals reset after its first four instructions
+.endif
+.ifndef READ_FILE
 .equ READ_FILE, 0x280fa8e9          @ the Globals file reader (n): file 1 is the main store
+.endif
+.ifndef TEXT_REST
 .equ TEXT_REST, 0x280941c9          @ the value-text function after its first two instructions
+.endif
+.ifndef GV_LO
 .equ GV_LO, 0x2815083d              @ GET_VALUE: its main-store path (the blo the trampoline covers)
+.endif
+.ifndef GV_LIT
 .equ GV_LIT, 0x281508f8             @ the literal its covered ldr r1, [pc, #0xc8] loads
+.endif
+.ifndef GV_REST
 .equ GV_REST, 0x28150831
+.endif
+.ifndef LG_LO
 .equ LG_LO, 0x28150c37              @ limits_get: its path for IDs <= 0xcb, and the rest
+.endif
+.ifndef LG_REST
 .equ LG_REST, 0x28150bf1
+.endif
+.ifndef CLS_LO
 .equ CLS_LO, 0x28150bcd             @ setting_class: likewise
+.endif
+.ifndef CLS_REST
 .equ CLS_REST, 0x28150bb5
+.endif
+.ifndef LAB_REST
 .equ LAB_REST, 0x28094029           @ the long label after its first three instructions
+.endif
+.ifndef STEP_REST
 .equ STEP_REST, 0x28150cb9          @ the step after its first three instructions
+.endif
+.ifndef RESET_REST
 .equ RESET_REST, 0x28150939         @ the reset to default after its first four instructions
+.endif
+.ifndef CTX
 .equ CTX, 0x28125f99                @ () -> the settings context
+.endif
+.ifndef SET_STEP
 .equ SET_STEP, 0x28122a49           @ (ctx, &record, &now, delta, &out, class, flag): the knob's step on a record
+.endif
+.ifndef SETTER
 .equ SETTER, 0x28150915             @ (ctx, ID, &{type, u32}, source): the stock setter (posts the ID when it changes)
+.endif
+.ifndef MEMCPY
 .equ MEMCPY, 0x281564a5             @ (out, in, n)
+.endif
+.ifndef SLOT_ID
 .equ SLOT_ID, 0x280c2cd9            @ (knob panel, slot) -> the slot's setting ID (fs_slot for Unbound)
+.endif
+.ifndef BOOT_STATE
 .equ BOOT_STATE, 0x282c574c         @ the boot's reset mode: 0x100 after an install (and the footswitch globals reset)
+.endif
 .equ INSTALL, 0x100
+.ifndef RECORDS
 .equ RECORDS, 0x284e80ac            @ the main store's records (0x28 bytes each, the value at +0xc)
+.endif
 .equ MAGIC, 0x5e7                   @ marker 57's top 12 bits
 .equ MAGIC2, 0x5e8                  @ marker 2's (ID 60) top 12 bits
 .equ PACK, 0xa                      @ a pack word's bits 31..27
 .equ PACK_WORD, 0x50000000          @ a pack word with every field at its default
+.ifndef SAVED_REST
 .equ SAVED_REST, 0x281514ad         @ the settings' boot init after the store clear the trampoline covers
+.endif
+.ifndef BOOT_LO
 .equ BOOT_LO, 0x28151320            @ the settings' boot init: its limits calls return inside it
+.endif
 .equ BOOT_LEN, 0x41a
 .equ E_SIZE, 16
 .equ IDS, 15                       @ how many IDs fs_ids has (with its padding 16 bytes, then fs_words)
 .equ HEAD, 16                       @ the table's head
+.ifndef LOCK
 .equ LOCK, 0x2808ee39               @ the GUI widget lock / unlock
+.endif
+.ifndef UNLOCK
 .equ UNLOCK, 0x2808ee45
+.endif
+.ifndef SET_IMAGE
 .equ SET_IMAGE, 0x2808e605          @ (image widget, picture index)
+.endif
+.ifndef SET_COLOUR
 .equ SET_COLOUR, 0x2808e081         @ (label, rgb24)
+.endif
+.ifndef ERASE_IMAGE
 .equ ERASE_IMAGE, 0x2808e4e1        @ (target, target, widget)
+.endif
+.ifndef ERASE_LABEL
 .equ ERASE_LABEL, 0x2808de51
+.endif
+.ifndef PAINT_IMAGE
 .equ PAINT_IMAGE, 0x2808e56d
+.endif
+.ifndef PAINT_LABEL
 .equ PAINT_LABEL, 0x2808de85
+.endif
+.ifndef INVAL_IMAGE
 .equ INVAL_IMAGE, 0x2808e4c5        @ (widget)
+.endif
+.ifndef INVAL_LABEL
 .equ INVAL_LABEL, 0x2808de25
+.endif
+.ifndef IMAGE_INIT
 .equ IMAGE_INIT, 0x2808e78d         @ (widget, its dirty object)
+.endif
+.ifndef IMAGE_POS
 .equ IMAGE_POS, 0x2808e679          @ (widget, x, y)
+.endif
+.ifndef IMAGE_ANCHOR
 .equ IMAGE_ANCHOR, 0x2808e6f5
+.endif
+.ifndef LABEL_INIT
 .equ LABEL_INIT, 0x2808e201
+.endif
+.ifndef LABEL_POS
 .equ LABEL_POS, 0x2808e009
+.endif
+.ifndef LABEL_FONT
 .equ LABEL_FONT, 0x2808e0b1
+.endif
+.ifndef LABEL_ANCHOR
 .equ LABEL_ANCHOR, 0x2808e141
+.endif
+.ifndef LABEL_BUFFER
 .equ LABEL_BUFFER, 0x2808e199       @ (label, buffer, length)
+.endif
+.ifndef SET_TEXT
 .equ SET_TEXT, 0x2808df41           @ (label, text, length)
+.endif
+.ifndef SLOT_PAINT
 .equ SLOT_PAINT, 0x280c2da5         @ (knob panel, slot)
+.endif
+.ifndef SET_TITLE
 .equ SET_TITLE, 0x280cd275          @ (text): the knob panel's title
+.endif
+.ifndef STOCK_TITLES
 .equ STOCK_TITLES, 0x280c3ebc       @ u32[6]: the stock categories' title strings
+.endif
+.ifndef HILITE_DONE
 .equ HILITE_DONE, 0x280c3f83        @ the grid's move after its highlight block
+.endif
+.ifndef REDRAW
 .equ REDRAW, 0x2808a061
+.endif
+.ifndef TURN_JOIN
 .equ TURN_JOIN, 0x280c3b49          @ knob turn with r4 = the ID
+.endif
+.ifndef TURN_NONE
 .equ TURN_NONE, 0x280c3b35
+.endif
+.ifndef PRESS_JOIN
 .equ PRESS_JOIN, 0x280c375f         @ knob press with r5 = the ID
+.endif
+.ifndef PRESS_NONE
 .equ PRESS_NONE, 0x280c3791
+.endif
+.ifndef REPAINT_DONE
 .equ REPAINT_DONE, 0x280c3231
+.endif
+.ifndef REPAINT_NONE
 .equ REPAINT_NONE, 0x280c3561
+.endif
+.ifndef TITLE_BACK
 .equ TITLE_BACK, 0x280c2f5f
+.endif
 .equ COLOUR_DIM, 0x666666           @ an unselected category's label
 .equ UB, 6                          @ the Unbound category
 .equ W7_LABEL, 0x50                 @ fs_w7: image widget +0 (dirty +0x24), label +0x50 (dirty +0x80, buffer +0xa8)
 .equ GRID_X, 490                    @ the Unbound cell (column 2, row 1 of the 4 x 2 grid) as the init makes it
 .equ GRID_Y, 249
 .equ LABEL_Y, 283
+.ifndef MENU
 .equ MENU, 0x2818884c               @ the menu's widgets: pictures +0xfc (0x24 apart: +0xc x, +0x10 y), labels +0x2c4
+.endif
 .equ PICTURES, 0xfc                 @ (0x30 apart: +8 x, +0xc y), by category
 .equ LABELS, 0x2c4
 .equ DIM_ICON, 690
+.ifndef LT_SHOW7
+.equ LT_SHOW7, 0
+.endif
 
     .text
     .align 2
@@ -1014,11 +1130,19 @@ title_set:
     .ltorg
     .align 2
 turn_cases:                         @ the stock switches' cases for categories 0..5 (their tbb tables)
+.if LT_SHOW7
+    .word 0x280c3ffb, 0x280c3fe9, 0x280c3fd7, 0x280c3fc5, 0x280c3fb3, 0x280c3f7d
+press_cases:
+    .word 0x280c3bd9, 0x280c3beb, 0x280c3bfd, 0x280c3c0f, 0x280c3c21, 0x280c3b93
+repaint_cases:
+    .word 0x280c3685, 0x280c36c5, 0x280c3735, 0x280c36d3, 0x280c3703, 0x280c3665
+.else
     .word 0x280c3bb7, 0x280c3ba5, 0x280c3b93, 0x280c3b81, 0x280c3b6f, 0x280c3b39
 press_cases:
     .word 0x280c3795, 0x280c37a7, 0x280c37b9, 0x280c37cb, 0x280c37dd, 0x280c374f
 repaint_cases:
     .word 0x280c323d, 0x280c327d, 0x280c32eb, 0x280c328b, 0x280c32bb, 0x280c3211
+.endif
 fs_dim7:                            @ the grid pictures: dim, then lit (28 bytes on), by category
     .word 682, 694, 692, 688, 686, 684, 690
 fs_lit7:

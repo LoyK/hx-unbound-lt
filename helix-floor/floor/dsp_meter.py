@@ -28,23 +28,56 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "floor_dsp_meter.s")
 BIN = os.path.join(HERE, "m4", "floor_dsp_meter.bin")
 SYMS = os.path.join(HERE, "m4", "floor_dsp_meter.json")
+BIN_LT = os.path.join(HERE, "m4", "floor_dsp_meter_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "floor_dsp_meter_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
+LT_PRELUDE = (".equ POST_A, 0x2817bb80\n.equ POST_B, 0x2817bb48\n"
+              ".equ POST_ENTRY, 0x2808b4fd\n.equ POST_BODY, 0x2808b505\n"
+              ".equ HOME_VIEW, 0x281935c0\n"
+              ".equ IMG_WIDGET_PAINT, 0x2808e651\n.equ IMG_LOOKUP, 0x2808ada9\n"
+              ".equ IMG_DRAW, 0x2808cc0d\n.equ SEL_BLOCK, 0x2810afc9\n"
+              ".equ MEMSET, 0x2815c895\n.equ PRESET_OBJ, 0x2811b525\n"
+              ".equ BLOCK_DESC, 0x2814f665\n.equ STOCK_PAINT, 0x280d72e5\n"
+              ".equ GET_VALUE, 0x28157189\n.equ TEXT_REST, 0x2809478d\n"
+              ".equ DSP_MODEL, 0x284ee4e0\n.equ DSP_LOCK, 0x28144fd5\n"
+              ".equ DSP_UNLOCK, 0x28144fed\n.equ WLOCK, 0x2808ef1d\n"
+              ".equ WUNLOCK, 0x2808ef29\n.equ FB0, 0x285accd8\n")
 ENABLED = os.environ.get("NAM_DSP_METER") == "1"
 # Focus View (Home's block-selection key flips it) has its own flag: NAM_FOCUS_VIEW=1, implied by NAM_EMMC_ART=1 (its
 # pictures). Without it the UI event post is left stock, so a plain NAM_DSP_METER=1 build never enters Focus View and
 # never asks the image store for the big picture (image 1093 + id, which a stock Entry 9 does not have).
 FOCUS = ENABLED and (os.environ.get("NAM_FOCUS_VIEW") == "1" or os.environ.get("NAM_EMMC_ART") == "1")
-POST = 0x2808b668                           # the UI event post: Home flips Focus View (dm_event)
-PAINT_LIT, PAINT = 0x2809372c, 0x280d6be9    # the home view's paint, as the boot registers it (ldr r0 at 0x28093590)
+POST = 0x2808b4fc if LT else 0x2808b668       # the UI event post: Home flips Focus View (dm_event)
+PAINT_LIT, PAINT = (0x28093c48, 0x280d72e5) if LT else (0x2809372c, 0x280d6be9)    # home view's paint literal
 # Global Settings > Unbound > DSP Meter (settings.py): the values floor_dsp_meter.s reads with GET_VALUE, as before:
 # Blocks 0 = On, 1 = Off (default Off); Paths 0 Off, 1 Meters (default), 2 Numbers
 SETTINGS = (settings.Setting("dsp_meter.blocks", ("DSP Meter", "Blocks"), ("On", "Off"), default=1),
             settings.Setting("dsp_meter.paths", ("DSP Meter", "Paths"), ("Off", "Meters", "Numbers"), default=1))
 SETTINGS_TITLE = "DSP Meter"
-TEXT_FN = 0x280941c0                         # the value-text function: dm_text (in the module) is no longer used
+TEXT_FN = 0x28094784 if LT else 0x280941c0    # the value-text function: dm_text (in the module) is no longer used
 
 # Every firmware address floor_dsp_meter.s uses, with its stock first bytes (from HXtra's Stomp addresses by masked
 # byte matching and the call graph; see docs/FINDINGS.md "DSP meter")
 STOCK = (
+    (0x28093ab0, "6548", "the registration's ldr r0 of the home view's paint (literal 0x28093c48)"),
+    (0x280d72e4, "2de9f04f01f5c858", "the home view's paint (push.w {r4-r11, lr}; add.w r8, r1, #0x1900)"),
+    (0x28144fd4, "20b9044b", "the DSP model's lock (cbnz r0; ldr r3, =0x284ee4e0)"),
+    (0x28144fec, "20b9044b", "the DSP model's unlock"),
+    (0x2808ef1c, "0148cef0", "the widget lock (ldr r0, =0x2817efbc; b.w)"),
+    (0x2808ef28, "0148cef0", "the widget unlock"),
+    (0x28146e50, "4ff0540c", "the block address map: records of 0x54 bytes (mov.w ip, #0x54)"),
+    (0x28146e24, "00f5a040", "the node container at model + 0x505c (add.w r0, r0, #0x5000)"),
+    (0x2812403a, "5b6a", "the block-node lookup: [table + 0x24 + 4 handle]"),
+    (0x28157188, "b0f5bf7f", "GET_VALUE (cmp.w r0, #0x17e)"),
+    (0x2808e650, "70b51446", "the image widget's paint (push {r4, r5, r6, lr}; mov r4, r2)"),
+    (0x2808ada8, "00f046bb", "the image store's lookup (b.w to its body)"),
+    (0x2808cc0c, "2de9f04182b002ac", "the image draw (push.w {r4-r8, lr}; sub sp, #8; add r4, sp, #8)"),
+    (0x2810afc8, "01f03eb9", "the selected block's id (b.w to its body), as the block title's callers use it"),
+    (0x2815c894, "830730b548d0541e", "memset (dst, byte, n)"),
+    (0x2811b524, "32f098bc", "the current preset (b.w to its body)"),
+    (0x2814f664, "f0b5064697b00846", "a block's descriptor (preset, block id, out): preset id at +1"),
+    (POST, "f8b505461148124e", "the UI's event post (push {r3-r7, lr}; mov r5, r0; ldr r0, =mutex; ldr r6, =lists)"),
+) if LT else (
     (0x28093590, "6648", "the registration's ldr r0 of the home view's paint (literal 0x2809372c)"),
     (0x280d6be8, "2de9f04f01f5c858", "the home view's paint (push.w {r4-r11, lr}; add.w r8, r1, #0x1900)"),
     (0x2813e63c, "20b9044b", "the DSP model's lock (cbnz r0; ldr r3, =0x284e5758)"),
@@ -66,14 +99,19 @@ STOCK = (
 )
 
 
-def assemble(*, check=False, update_symbols=False):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, lt=None):
     """Assemble in temporary files; validate the symbol layout before publishing."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
         source = os.path.join(d, "m.s")
         obj = os.path.join(d, "m.o")
         binary = os.path.join(d, "m.bin")
         with open(SRC, "rb") as f:
-            source_bytes = f.read()
+            source_bytes = pre.encode("ascii") + f.read()
         with open(source, "wb") as f:
             f.write(source_bytes)
         zig = [sys.executable, "-m", "ziglang"]
@@ -99,25 +137,31 @@ def assemble(*, check=False, update_symbols=False):
                 if name.startswith("dm_"):
                     syms[name] = val & ~1
     syms = dict(sorted(syms.items()))
-    with open(SYMS) as f:
-        expected = json.load(f)
-    if syms != expected and (check or not update_symbols):
-        raise ValueError("Assembled DSP meter symbols differ from the committed map; review before --update-symbols.")
+    if os.path.exists(psyms):
+        with open(psyms) as f:
+            expected = json.load(f)
+        if syms != expected and (check or not update_symbols):
+            raise ValueError("Assembled DSP meter symbols differ from the committed map; review before --update-symbols.")
+    else:
+        expected = None
+        if check:
+            raise ValueError(f"Missing committed symbol map: {psyms}")
     if check:
-        with open(BIN, "rb") as f:
+        with open(pbin, "rb") as f:
             if f.read() != code:
                 raise ValueError("Assembled DSP meter bytes differ from the committed binary.")
     else:
-        with open(BIN, "wb") as f:
+        with open(pbin, "wb") as f:
             f.write(code)
         if syms != expected:
-            with open(SYMS, "w") as f:
+            with open(psyms, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(lt=None):
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def check_stock(im):
@@ -125,7 +169,8 @@ def check_stock(im):
         got = im.rd(va, len(want) // 2).hex()
         assert got == want, f"{va:#x} ({what}) is not stock: {got}"
     assert im.u32(PAINT_LIT) == PAINT, f"the home view's paint literal {PAINT_LIT:#x} is not stock: {im.u32(PAINT_LIT):#x}"
-    assert im.u32(0x2813e650) == 0x284e5758, "the DSP model lock's literal is not the model pointer 0x284e5758"
+    lit, ptr = (0x28144fe8, 0x284ee4e0) if LT else (0x2813e650, 0x284e5758)
+    assert im.u32(lit) == ptr, f"the DSP model lock's literal is not the model pointer {ptr:#x}"
 
 
 def tramp(target):
@@ -155,5 +200,8 @@ def apply(im, code_va, syms):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv)
-        print(len(code), "bytes;", syms)
+        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=False)
+        print("floor:", len(code), "bytes;", syms)
+        if LT or "--lt" in sys.argv:
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=True)
+            print("lt:", len(code), "bytes;", syms)

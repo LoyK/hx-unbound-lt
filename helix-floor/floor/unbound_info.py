@@ -62,7 +62,12 @@ BIN_LT = os.path.join(HERE, "m4", "unbound_info_lt.bin")      # the LT variant (
 BIN_LT_FN6C = os.path.join(HERE, "m4", "unbound_info_lt_fn6c.bin")   # the LT store variant (UI_MORE = 1: stage_store)
 SYMS_LT_FN6C = os.path.join(HERE, "m4", "unbound_info_lt_fn6c.json")
 SYMS_LT = os.path.join(HERE, "m4", "unbound_info_lt.json")
+BIN_LT_SET = os.path.join(HERE, "m4", "unbound_info_lt_set.bin")
+SYMS_LT_SET = os.path.join(HERE, "m4", "unbound_info_lt_set.json")
+BIN_LT_FN6C_SET = os.path.join(HERE, "m4", "unbound_info_lt_fn6c_set.bin")
+SYMS_LT_FN6C_SET = os.path.join(HERE, "m4", "unbound_info_lt_fn6c_set.json")
 LT_PRELUDE = (".equ MFBUF, 0x29C04000\n"
+              ".equ LIMITS_AT, 0x281553c4\n"
               ".equ REGISTER, 0x280ee745\n.equ NO_PARAMS, 0x280f7df5\n"
               ".equ REGALL_A, 0x280f0ad1\n.equ REGALL_B, 0x280f074d\n.equ REGALL_REST, 0x280eeb47\n"
               ".equ WRITER, 0x280edb19\n.equ PREFIX_LEN, 0x280edb3d\n.equ PREFIX, 0x280edb61\n"
@@ -82,11 +87,12 @@ REGALL = 0x280eeb3c if LT else 0x280ee594   # LT: the registrations trampoline s
 
 
 def _variant(fn6c=False, set_=False, lt=None):
-    """(bin, syms, prelude) of a variant: the LT one (NAM_LT when lt is None; never with settings or FN6c: those
-    are gated off under --lt), else upstream's (fn6c, set_) variant."""
+    """(bin, syms, prelude) of a variant: the LT one (NAM_LT when lt is None), else upstream's (fn6c, set_) variant."""
     if LT if lt is None else lt:
-        assert not set_, "the LT info variant has no settings ('set') form (gated off under --lt)"
-        return (BIN_LT_FN6C, SYMS_LT_FN6C, ".equ UI_MORE, 1\n" + LT_PRELUDE) if fn6c else (BIN_LT, SYMS_LT, LT_PRELUDE)
+        return {(False, False): (BIN_LT, SYMS_LT, LT_PRELUDE),
+                (True, False): (BIN_LT_FN6C, SYMS_LT_FN6C, ".equ UI_MORE, 1\n" + LT_PRELUDE),
+                (False, True): (BIN_LT_SET, SYMS_LT_SET, ".equ UI_SET, 1\n" + LT_PRELUDE),
+                (True, True): (BIN_LT_FN6C_SET, SYMS_LT_FN6C_SET, ".equ UI_MORE, 1\n.equ UI_SET, 1\n" + LT_PRELUDE)}[fn6c, set_]
     return VARIANTS[fn6c, set_]
 
 
@@ -389,11 +395,10 @@ if __name__ == "__main__":
                 code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
                                       fn6c=v, set_=w)
                 print(f"{'fn6c' if v else 'base'}{' set' if w else ''}: {len(code)} bytes")
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
-                              fn6c=False, set_=False, lt=True)
-        print(f"lt: {len(code)} bytes; {syms}")
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
-                              fn6c=True, set_=False, lt=True)
-        print(f"lt fn6c: {len(code)} bytes; {syms}")
+        for v in (False, True):
+            for w in (False, True):
+                code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
+                                      fn6c=v, set_=w, lt=True)
+                print(f"lt{' fn6c' if v else ''}{' set' if w else ''}: {len(code)} bytes; {syms}")
     else:
         print(__doc__)

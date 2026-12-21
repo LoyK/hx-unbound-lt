@@ -58,9 +58,10 @@ VID_RANGES = ((0xCC, 0xF9), (0x89, 0x95), (0xA5, 0xBD), (0x17F, 0x7FFF))
 
 CATEGORIES = ("Ins/Outs", "Preferences", "MIDI/Tempo", "Footswitches", "EXP Pedals", "Displays")
 UNBOUND = "Unbound"                 # our own Global Settings category (the 7th icon): a page per feature
+LT = os.environ.get("NAM_LT") == "1"
 # Preferences page 2's last two slots: Look A's switches (its boot code puts their vids there and stays off when the
 # slots hold anything else)
-RESERVED_SLOTS = (0x280C3EA0, 0x280C3EA2)
+RESERVED_SLOTS = (0x280C42D8, 0x280C42DA) if LT else (0x280C3EA0, 0x280C3EA2)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,11 +117,13 @@ REGISTRY = (
 )
 KEPT_VIDS = (0xDC,)                 # promised to a line that is not here yet: next_place passes over them
 
-RECORDS, RECORD, VALUE = 0x284E80AC, 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc
+RECORDS, RECORD, VALUE = (0x284EF980 if LT else 0x284E80AC), 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc
 TITLE_MAX = 63                      # the knob panel's title takes 64 bytes with its NUL
-TABLES = {"Ins/Outs": 0x280C3E2C, "Preferences": 0x280C3E8C, "MIDI/Tempo": 0x280C3E5C, "Footswitches": 0x280C3E20,
-          "EXP Pedals": 0x280C3E14, "Displays": 0x280C3E08}    # u16 setting IDs, 6 per page
-COUNTS = 0x280C3E74                 # u32 pages per category, in CATEGORIES order
+TABLES = ({"Ins/Outs": 0x280C4264, "Preferences": 0x280C42C4, "MIDI/Tempo": 0x280C4294, "Footswitches": 0x280C4258,
+           "EXP Pedals": 0x280C424C, "Displays": 0x280C4240} if LT else
+          {"Ins/Outs": 0x280C3E2C, "Preferences": 0x280C3E8C, "MIDI/Tempo": 0x280C3E5C, "Footswitches": 0x280C3E20,
+           "EXP Pedals": 0x280C3E14, "Displays": 0x280C3E08})    # u16 setting IDs, 6 per page
+COUNTS = 0x280C42AC if LT else 0x280C3E74                 # u32 pages per category, in CATEGORIES order
 EMPTY = 0x17E                       # an empty slot
 PER_PAGE = 6
 LABEL_PART, CHOICE_LEN, MAX_CHOICES, MAX_NUMBER = 12, 15, 16, 9999
@@ -471,12 +474,42 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "settings.s")
 BIN = os.path.join(HERE, "m4", "settings.bin")
 SYMS = os.path.join(HERE, "m4", "settings.json")
+BIN_LT = os.path.join(HERE, "m4", "settings_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "settings_lt.json")
+LT_PRELUDE = (".equ LT_SHOW7, 1\n"
+              ".equ LIMITS_REST, 0x281553cf\n.equ LIMITS_ERR, 0x28155a81\n"
+              ".equ KEEP_REST, 0x2810141d\n.equ READ_FILE, 0x281015a5\n"
+              ".equ TEXT_REST, 0x2809478d\n"
+              ".equ GV_LO, 0x2815719d\n.equ GV_LIT, 0x28157258\n.equ GV_REST, 0x28157191\n"
+              ".equ LG_LO, 0x28157597\n.equ LG_REST, 0x28157551\n"
+              ".equ CLS_LO, 0x2815752d\n.equ CLS_REST, 0x28157515\n"
+              ".equ LAB_REST, 0x280945ed\n.equ STEP_REST, 0x28157619\n.equ RESET_REST, 0x28157299\n"
+              ".equ CTX, 0x2812cae1\n.equ SET_STEP, 0x28128ff1\n.equ SETTER, 0x28157275\n"
+              ".equ MEMCPY, 0x2815ce05\n.equ SLOT_ID, 0x280c312d\n"
+              ".equ BOOT_STATE, 0x282ce4d8\n.equ RECORDS, 0x284ef980\n"
+              ".equ SAVED_REST, 0x28157e0d\n.equ BOOT_LO, 0x28157c80\n"
+              ".equ LOCK, 0x2808ef1d\n.equ UNLOCK, 0x2808ef29\n"
+              ".equ SET_IMAGE, 0x2808e6e9\n.equ SET_COLOUR, 0x2808e161\n"
+              ".equ ERASE_IMAGE, 0x2808e5c5\n.equ ERASE_LABEL, 0x2808de71\n"
+              ".equ PAINT_IMAGE, 0x2808e651\n.equ PAINT_LABEL, 0x2808dea5\n"
+              ".equ INVAL_IMAGE, 0x2808e5a9\n.equ INVAL_LABEL, 0x2808de45\n"
+              ".equ IMAGE_INIT, 0x2808e871\n.equ IMAGE_POS, 0x2808e75d\n.equ IMAGE_ANCHOR, 0x2808e7d9\n"
+              ".equ LABEL_INIT, 0x2808e2e5\n.equ LABEL_POS, 0x2808e0e9\n.equ LABEL_FONT, 0x2808e191\n"
+              ".equ LABEL_ANCHOR, 0x2808e221\n.equ LABEL_BUFFER, 0x2808e279\n"
+              ".equ SET_TEXT, 0x2808e021\n.equ SLOT_PAINT, 0x280c31f9\n.equ SET_TITLE, 0x280cd8e5\n"
+              ".equ STOCK_TITLES, 0x280c42f4\n.equ HILITE_DONE, 0x280c43bb\n.equ REDRAW, 0x2808a49d\n"
+              ".equ TURN_JOIN, 0x280c3f8d\n.equ TURN_NONE, 0x280c3f79\n"
+              ".equ PRESS_JOIN, 0x280c3ba3\n.equ PRESS_NONE, 0x280c3bd5\n"
+              ".equ REPAINT_DONE, 0x280c3685\n.equ REPAINT_NONE, 0x280c39b5\n"
+              ".equ TITLE_BACK, 0x280c33b3\n.equ MENU, 0x2818e99c\n")
 
-LIMITS, RESET, TEXT = 0x2814EA2C, 0x280FA758, 0x280941C0     # trampoline sites (8 bytes each)
-SAVED = 0x281514A4                  # the settings' boot init, where it clears the main store's state
+LIMITS, RESET, TEXT = (0x281553C4, 0x28101414, 0x28094784) if LT else (0x2814EA2C, 0x280FA758, 0x280941C0)     # trampoline sites (8 bytes each)
+SAVED = 0x28157E04 if LT else 0x281514A4                  # the settings' boot init, where it clears the main store's state
 # The stock by-ID functions a vid goes through (8-byte windows, word aligned, no branch target inside) -> the hook
-VID_HOOKS = {0x28150828: "fs_gv", 0x28150BE8: "fs_lg", 0x28150BAC: "fs_cls", 0x28094020: "fs_lab",
-             0x28150CB0: "fs_step", 0x28150930: "fs_reset"}
+VID_HOOKS = ({0x28157188: "fs_gv", 0x28157548: "fs_lg", 0x2815750C: "fs_cls", 0x280945E4: "fs_lab",
+              0x28157610: "fs_step", 0x28157290: "fs_reset"} if LT else
+             {0x28150828: "fs_gv", 0x28150BE8: "fs_lg", 0x28150BAC: "fs_cls", 0x28094020: "fs_lab",
+              0x28150CB0: "fs_step", 0x28150930: "fs_reset"})
 FORMAT = 1                          # the table's format (docs/SETTINGS.md; HX Edit Unbound reads it)
 HEAD, E_SIZE = 16, 16
 F_NUMBER, F_ANY, F_SHOWN = 1, 0x40, 0x80
@@ -484,6 +517,20 @@ NONE = 0xFFFFFFFF
 NO_STRINGS = 0xFFFF
 # The stock bytes the trampolines replace, and the ones the module relies on (firmware 3.80.0)
 STOCK = {
+    LIMITS: bytes.fromhex("4368b3f5bf7f80f2"),      # ldr r3, [r0, #4] ; cmp.w r3, #0x17e ; (bge.w LIMITS_ERR)
+    0x281553CC: bytes.fromhex("5983"),              # the bge.w's second half (left in place, never reached)
+    RESET: bytes.fromhex("70b5a2b01420a022"),       # push {r4-r6, lr} ; sub sp, #0x88 ; movs r0, #0x14 ; movs r2, #0xa0
+    TEXT: bytes.fromhex("2de9f0432ded028b"),        # push.w {r4-r9, lr} ; vpush {d8}
+    SAVED: bytes.fromhex("1a605a609a600324"),       # str r2, [r3] ; str r2, [r3, #4] ; str r2, [r3, #8] ; movs r4, #3
+    0x281015A4: bytes.fromhex("30b5"),              # the Globals file reader: push {r4, r5, lr}
+    0x28157188: bytes.fromhex("b0f5bf7f06d33249"),  # GET_VALUE: cmp.w r0, #0x17e ; blo ; ldr r1, [pc, #0xc8]
+    0x28157258: bytes.fromhex("7c531528"),          # (that ldr's literal, which fs_gv loads from here)
+    0x28157548: bytes.fromhex("cb2810b50c4622d9"),  # limits_get: cmp r0, #0xcb ; push {r4, lr} ; mov r4, r1 ; bls
+    0x2815750C: bytes.fromhex("cb280dd9fa388328"),  # setting_class: cmp r0, #0xcb ; bls ; subs r0, #0xfa ; cmp r0, #0x83
+    0x280945E4: bytes.fromhex("70b5a0f1be030d46"),  # long label: push {r4-r6, lr} ; sub.w r3, r0, #0xbe ; mov r5, r1
+    0x28157610: bytes.fromhex("2de9f04196b00e46"),  # step: push.w {r4-r8, lr} ; sub sp, #0x58 ; mov r6, r1
+    0x28157290: bytes.fromhex("10b5882982b01346"),  # reset: push {r4, lr} ; cmp r1, #0x88 ; sub sp, #8 ; mov r3, r2
+} if LT else {
     LIMITS: bytes.fromhex("4368b3f5bf7f80f2"),      # ldr r3, [r0, #4] ; cmp.w r3, #0x17e ; (bge.w 0x2814f0f0)
     0x2814EA34: bytes.fromhex("5d83"),              # the bge.w's second half (left in place, never reached)
     RESET: bytes.fromhex("70b5a2b01420a022"),       # push {r4-r6, lr} ; sub sp, #0x88 ; movs r0, #0x14 ; movs r2, #0xa0
@@ -505,16 +552,20 @@ SYMBOLS = ("fs_limits", "fs_keep", "fs_text", "fs_saved", "fs_flag", "fs_next", 
            "fs_icons7", "fs_titles7", "fs_counts7", "fs_ub_n", "fs_ub_ids", "fs_ub_titles", "fs_ub_name", "fs_w7",
            "fs_make7", "fs_ids", "fs_words", "fs_desc", "fs_set") + tuple(VID_HOOKS.values())
 W7_LABEL, W7_SIZE = 0x50, 0xC0      # fs_w7: the Unbound cell's image widget at +0, its label at +0x50
-STOCK_TITLE_PTRS = (0x280C3DBC, 0x280C3DC8, 0x280C3DD4, 0x280C3DE0, 0x280C3DF0, 0x280C3DFC)   # u32[6] at 0x280c3ebc
-STOCK_COUNTS = (4, 2, 2, 1, 1, 1)   # u32[6] at COUNTS
+STOCK_TITLE_PTRS = ((0x280C4200, 0x280C420C, 0x280C4218, 0x280C4224, 0x280C4234, 0x280C4240) if LT else
+                    (0x280C3DBC, 0x280C3DC8, 0x280C3DD4, 0x280C3DE0, 0x280C3DF0, 0x280C3DFC))   # u32[6] at STOCK_TITLES
+STOCK_COUNTS = (3, 2, 2, 1, 1, 1) if LT else (4, 2, 2, 1, 1, 1)   # u32[6] at COUNTS
 
 # The Unbound category: the grid becomes 4 x 2 (the stock code patched in place) and these hooks handle category 6.
 # Sites, stock bytes and join points: see m4/settings.s (each window is free of branch targets).
-TAB_HOOKS = {0x280C3F2C: "fs_hilite", 0x280C4128: "fs_paint7", 0x280C41F0: "fs_show7", 0x280C4420: "fs_init7",
-             0x280C2D54: "fs_slot", 0x280C3B1C: "fs_turn", 0x280C3740: "fs_press", 0x280C3200: "fs_repaint",
-             0x280C2F54: "fs_title"}
-GRID_MAP = 0x280C4450               # u8 per cell (row * 4 + column): the category, 0xff no cell (stock: 3 x 2, 6 = none)
-GRID_X, GRID_ICON_Y, GRID_LABEL_Y = 0x28083618, 0x28083630, 0x28083648       # u32[6] each, by category
+TAB_HOOKS = ({0x280C4364: "fs_hilite", 0x280C4560: "fs_paint7", 0x280C4644: "fs_show7", 0x280C4878: "fs_init7",
+              0x280C31A8: "fs_slot", 0x280C3F60: "fs_turn", 0x280C3B84: "fs_press", 0x280C3654: "fs_repaint",
+              0x280C33A8: "fs_title"} if LT else
+             {0x280C3F2C: "fs_hilite", 0x280C4128: "fs_paint7", 0x280C41F0: "fs_show7", 0x280C4420: "fs_init7",
+              0x280C2D54: "fs_slot", 0x280C3B1C: "fs_turn", 0x280C3740: "fs_press", 0x280C3200: "fs_repaint",
+              0x280C2F54: "fs_title"})
+GRID_MAP = 0x280C48A8 if LT else 0x280C4450               # u8 per cell (row * 4 + column): the category, 0xff no cell (stock: 3 x 2, 6 = none)
+GRID_X, GRID_ICON_Y, GRID_LABEL_Y = (0x28083714, 0x2808372C, 0x28083744) if LT else (0x28083618, 0x28083630, 0x28083648)       # u32[6] each, by category
 GRID = ((130, 124, 158), (310, 124, 158), (490, 124, 158), (670, 124, 158), (130, 249, 283), (310, 249, 283))
 
 
@@ -524,6 +575,22 @@ def _lsl2(rd, rm):
 
 
 TAB_CODE = {                        # in place, same size: {address: (stock bytes, ours)}
+    0x280C4318: (bytes.fromhex("09eb4903"), _lsl2(3, 9)),       # row x 3 -> x 4 (the grid's rows: 4 cells)
+    0x280C4352: (bytes.fromhex("03eb4303"), _lsl2(3, 3)),
+    0x280C43EC: (bytes.fromhex("09eb4909"), _lsl2(9, 9)),
+    0x280C440A: (bytes.fromhex("09eb4909"), _lsl2(9, 9)),
+    0x280C4422: (bytes.fromhex("03eb4303"), _lsl2(3, 3)),
+    0x280C4456: (bytes.fromhex("03eb4303"), _lsl2(3, 3)),
+    0x280C4332: (bytes.fromhex("4fea490a"), _lsl2(10, 9)),      # sl = row x 2 ... (then + row: dropped below)
+    0x280C43CC: (bytes.fromhex("ca44"), bytes.fromhex("00bf")),  # add sl, sb -> nop
+    0x280C443A: (bytes.fromhex("ca44"), bytes.fromhex("00bf")),
+    0x280C434C: (bytes.fromhex("012a"), bytes.fromhex("022a")),  # right: from columns 0..2 (cmp r2, #2)
+    0x280C43D6: (bytes.fromhex("062b"), bytes.fromhex("ff2b")),  # "no cell": 0xff, not 6 (6 is Unbound now)
+    0x280C43F6: (bytes.fromhex("062a"), bytes.fromhex("ff2a")),
+    0x280C4414: (bytes.fromhex("062a"), bytes.fromhex("ff2a")),
+    0x280C4444: (bytes.fromhex("062b"), bytes.fromhex("ff2b")),
+    GRID_MAP: (bytes.fromhex("0001020304050000"), bytes.fromhex("00010203040506ff")),   # (+ the stock map's 2 pad bytes)
+} if LT else {
     0x280C3EE0: (bytes.fromhex("09eb4903"), _lsl2(3, 9)),       # row x 3 -> x 4 (the grid's rows: 4 cells)
     0x280C3F1A: (bytes.fromhex("03eb4303"), _lsl2(3, 3)),
     0x280C3FB4: (bytes.fromhex("09eb4909"), _lsl2(9, 9)),
@@ -540,10 +607,23 @@ TAB_CODE = {                        # in place, same size: {address: (stock byte
     0x280C400C: (bytes.fromhex("062b"), bytes.fromhex("ff2b")),
     GRID_MAP: (bytes.fromhex("0001020304050000"), bytes.fromhex("00010203040506ff")),   # (+ the stock map's 2 pad bytes)
 }
-TAB_LITERALS = {0x280C301C: ("fs_counts7", COUNTS), 0x280C3B00: ("fs_counts7", COUNTS),
-                0x280C31EC: ("fs_titles7", 0x280C3EBC),
-                0x280C302C: ("fs_icons7", 0x280C3EA4), 0x280C31F4: ("fs_icons7", 0x280C3EA4)}
+TAB_LITERALS = ({0x280C3470: ("fs_counts7", COUNTS), 0x280C3F44: ("fs_counts7", COUNTS),
+                 0x280C3478: ("fs_titles7", 0x280C42F4), 0x280C3640: ("fs_titles7", 0x280C42F4),
+                 0x280C3480: ("fs_icons7", 0x280C42DC), 0x280C3648: ("fs_icons7", 0x280C42DC)} if LT else
+                {0x280C301C: ("fs_counts7", COUNTS), 0x280C3B00: ("fs_counts7", COUNTS),
+                 0x280C31EC: ("fs_titles7", 0x280C3EBC),
+                 0x280C302C: ("fs_icons7", 0x280C3EA4), 0x280C31F4: ("fs_icons7", 0x280C3EA4)})
 TAB_STOCK = {                       # the trampolines' windows
+    0x280C4364: bytes.fromhex("caf7dafd424b06eb"), 0x280C4560: bytes.fromhex("bde8f047caf7e0bc"),
+    0x280C4644: bytes.fromhex("0121084602b0bde8"), 0x280C4878: bytes.fromhex("bde8f04fc9f7d0bb"),
+    0x280C31A8: bytes.fromhex("4ff4bf70704700bf"), 0x280C3F60: bytes.fromhex("052a09d8dfe802f0"),
+    0x280C3B84: bytes.fromhex("052b25d8dfe803f0"), 0x280C3654: bytes.fromhex("052b00f29b81dfe8"),
+    0x280C33A8: bytes.fromhex("334b53f822000af0"),
+    0x28083714: struct.pack("<6I", 199, 400, 601, 199, 400, 601),
+    0x2808372C: struct.pack("<6I", 124, 124, 124, 249, 249, 249),
+    0x28083744: struct.pack("<6I", 158, 158, 158, 283, 283, 283),
+    0x280C42F4: struct.pack("<6I", *STOCK_TITLE_PTRS),
+} if LT else {
     0x280C3F2C: bytes.fromhex("caf784ff424b06eb"), 0x280C4128: bytes.fromhex("bde8f047caf78abe"),
     0x280C41F0: bytes.fromhex("084602b0bde87040"), 0x280C4420: bytes.fromhex("bde8f04fc9f78cbd"),
     0x280C2D54: bytes.fromhex("4ff4bf70704700bf"), 0x280C3B1C: bytes.fromhex("052a09d8dfe802f0"),
@@ -556,12 +636,17 @@ TAB_STOCK = {                       # the trampolines' windows
 }
 
 
-def assemble(*, check=False, update_symbols=False):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, lt=None):
     """Assemble in temporary files; validate the symbol layout before publishing (as unbound_info.assemble)."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
-            g.write(f.read())
+            g.write(pre.encode("ascii") + f.read())
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))
@@ -585,24 +670,25 @@ def assemble(*, check=False, update_symbols=False):
                 if name in SYMBOLS:
                     syms[name] = val & ~1
     syms = dict(sorted(syms.items()))
-    expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
+    expected = json.load(open(psyms)) if os.path.isfile(psyms) else None
     if syms != expected and (check or (expected is not None and not update_symbols)):
         raise ValueError("Assembled settings symbols differ from the committed map; review before --update-symbols.")
     if check:
-        with open(BIN, "rb") as f:
+        with open(pbin, "rb") as f:
             if f.read() != code:
                 raise ValueError("Assembled settings bytes differ from the committed binary.")
     else:
-        with open(BIN, "wb") as f:
+        with open(pbin, "wb") as f:
             f.write(code)
         if syms != expected:
-            with open(SYMS, "w") as f:
+            with open(psyms, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(lt=None):
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def strings(s):
@@ -798,7 +884,10 @@ def apply(im, base, syms, entries, placement):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv)
-        print(f"{len(code)} bytes; {syms}")
+        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=False)
+        print(f"floor: {len(code)} bytes; {syms}")
+        if LT or "--lt" in sys.argv:
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=True)
+            print(f"lt: {len(code)} bytes; {syms}")
     else:
         sys.exit(__doc__)

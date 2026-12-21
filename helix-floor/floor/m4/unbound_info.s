@@ -24,7 +24,9 @@
 .equ UI_MORE, 0
 .endif
 
+.ifndef LIMITS_AT
 .equ LIMITS_AT, 0x2814ea2c         @ the settings module's trampoline (settings.py): ldr.w pc, [pc], fs_limits | 1
+.endif
 .equ LDR_PC, 0xf000f85f
 .equ SETS, 0x53544553               @ its descriptor's first word, 12 bytes before fs_limits
 
