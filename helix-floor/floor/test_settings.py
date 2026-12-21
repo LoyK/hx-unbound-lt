@@ -25,8 +25,9 @@ LINES = [("dsp_meter.blocks", 58, 0, 1, 0xCC, 0, 74), ("dsp_meter.paths", 58, 1,
          ("metronome.tuner", 59, 4, 1, 0xD9, 8, 0), ("metronome.click_to", 59, 5, 2, 0xDA, 9, 0),
          ("metronome.dest_saved", 59, 7, 4, 0xDB, None, 0), ("version_knob.lock", 59, 11, 1, 0xDC, 0, 0),
          ("browse.presets", 59, 12, 4, 0xDD, 0, 0), ("browse.blocks", 59, 16, 4, 0xDE, 1, 0),
-         ("browse.chain", 59, 20, 4, 0xDF, 2, 0), ("browse.back", 59, 24, 3, 0xE0, 3, 0)]
-NEXT = (62, 0, 0xE1)                                        # the next free bit (59 is full but for bit 11) and vid
+         ("browse.chain", 59, 20, 4, 0xDF, 2, 0), ("browse.back", 59, 24, 3, 0xE0, 3, 0),
+         ("version_knob.version_lock", 62, 0, 1, 0xE1, 1, 0)]
+NEXT = (62, 1, 0xE2)                                        # the next free bit (59 is full; 62 bit 0 the Version knob) and vid
 
 
 class FakeImage:
