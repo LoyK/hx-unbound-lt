@@ -366,16 +366,43 @@ RC_DSP = (0x2815C1AC, 0x28166654)
 RC_MAX_ENTRIES = 1280
 
 # --- firmware (Thumb bit set) ---------------------------------------------------------------------
-FW = dict(RJFS_INIT_BUF=0x281125ED, RJFS_OPEN=0x28112021, RJFS_WRITE=0x28112499, RJFS_CLOSE=0x28112291,
-          RJFS_ABORT=0x28112569, RJFS_DELETE=0x281127FD, EMMC_READ=0x1000504D, EMMC_WRITE=0x10005195,
-          CRC_UPDATE=0x28112ABD, MEMCPY=0x281564A5, MEMSET=0x28155F35, MUTEX_LOCK=0x281567E1,
-          MUTEX_UNLOCK=0x281569F9, MUTEX_TRY=0x28156C91, MICROS=0x10009BCD, REGISTER=0x280EE19D,
-          REPLY_OK=0x280ED961, REPLY_ERR=0x280EDAC1)
-IR_MUTEX_A = 0x2818F8B8
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): LT twins pattern-proven in stock LT Entry 0 (Phase 3c inventory)
+FW = dict(RJFS_INIT_BUF=0x281190F5, RJFS_OPEN=0x28118B29, RJFS_WRITE=0x28118FA1, RJFS_CLOSE=0x28118D99,
+          RJFS_ABORT=0x28119071, RJFS_DELETE=0x28119305, EMMC_READ=0x1000504D, EMMC_WRITE=0x10005195,
+          CRC_UPDATE=0x281195C5, MEMCPY=0x2815CE05, MEMSET=0x2815C895, MUTEX_LOCK=0x2815D101,
+          MUTEX_UNLOCK=0x2815D2B9, MUTEX_TRY=0x2815D481, MICROS=0x10009BED, REGISTER=0x280EE745,
+          REPLY_OK=0x280EDF09, REPLY_ERR=0x280EE069) if LT else \
+    dict(RJFS_INIT_BUF=0x281125ED, RJFS_OPEN=0x28112021, RJFS_WRITE=0x28112499, RJFS_CLOSE=0x28112291,
+         RJFS_ABORT=0x28112569, RJFS_DELETE=0x281127FD, EMMC_READ=0x1000504D, EMMC_WRITE=0x10005195,
+         CRC_UPDATE=0x28112ABD, MEMCPY=0x281564A5, MEMSET=0x28155F35, MUTEX_LOCK=0x281567E1,
+         MUTEX_UNLOCK=0x281569F9, MUTEX_TRY=0x28156C91, MICROS=0x10009BCD, REGISTER=0x280EE19D,
+         REPLY_OK=0x280ED961, REPLY_ERR=0x280EDAC1)   # LT: RJFS/CRC +0x6b08, memcpy/memset/veneers in the PLT tail, editor cluster +0x5a8
+IR_MUTEX_A = 0x2818F8B8                  # LT twin not located yet (Phase 3c inventory: SDRAM mutex data layout)
 CARD_MUTEX = 0x10080000                 # emmc_read_blocks / emmc_write_blocks lock it (0x10089148 at 0x1000509c);
                                         # recursive {owner, count} like IR mutex A (0x100891e8 / 0x10089258)
 REPAIR_BLOCK = 0x28111E80               # counted by the tests: never runs
 STOCK = (
+    (0x281190F4, "2de9f04385b01746", "rjfs_init_buffered"),
+    (0x28118B28, "2de9f04f83b0022a", "rjfs_open"),
+    (0x28118FA0, "f8b590f82030002b", "rjfs_write"),
+    (0x28118D98, "002843d070b590f8", "rjfs_close"),
+    (0x28119070, "78b310b590f82030", "rjfs_abort"),
+    (0x28119304, "30b599b001220092", "rjfs_delete"),
+    (0x1000504C, (48, "80bedc31fa50dec47abcce33e65663603290e1ff3aa5dd0f3c27a763ef6604e8"),
+     "emmc_read_blocks"),
+    (0x10005194, (48, "832646c2052586ce07769a1c84a79734ca33d6fa4fe666571acfa9134bc4022a"),
+     "emmc_write_blocks"),
+    (0x281195C4, "0368aab110b40b4c", "crc32_update"),
+    (0x2815CE04, "844641ea000313f0", "memcpy"),
+    (0x2815C894, "830730b548d0541e", "memset"),
+    (0x2815D100, "5ff800f029910810", "mutex lock veneer"),
+    (0x2815D2B8, "5ff800f049910810", "mutex unlock veneer"),
+    (0x2815D480, "5ff800f039920810", "mutex try-lock veneer"),
+    (0x10009BEC, "0120fff77fbf00bf", "micros"),
+    (0x280EE744, "7b280dd870b500eb", "the editor's command table setter"),
+    (0x280EDF08, "2de9f04fb0f80075", "the reply writer (ok)"),
+    (0x280EE068, "2de9f0418cb00a23", "the reply writer (error)"),
+) if LT else (
     (0x281125EC, "2de9f04385b01746", "rjfs_init_buffered"),
     (0x28112020, "2de9f04f83b0022a", "rjfs_open"),
     (0x28112498, "f8b590f82030002b", "rjfs_write"),
@@ -398,7 +425,7 @@ STOCK = (
     (0x280EE19C, "7b280dd870b500eb", "the editor's command table setter"),
     (0x280ED960, "2de9f04fb0f80075", "the reply writer (ok)"),
     (0x280EDAC0, "2de9f0418cb00a23", "the reply writer (error)"),
-)
+)   # LT: each pattern unique in stock LT Entry 0 (Phase 3c scan); veneer patterns carry the LT lock literals
 assert all(FW[k] & ~1 in {va for va, _, _ in STOCK} for k in FW)
 
 # The core's jump table (nam_store_emmc.s ce_table; the stub table nc_stub in nam_store_cmd.s has the same order)
@@ -494,6 +521,7 @@ def _symbols(b, prefixes):
 def assemble(part, *, check=False, update_symbols=False, source=None, lite=False):
     """Assemble one part (lite: the NAM_STORE_LITE variant, its own bin and map). source: the .s text to use instead
     of the file (mutation tests); then nothing is written and nothing is compared. Returns (code, symbols)."""
+    assert not LT, "the LT store module bins are not built yet (Phase 3c: FW/STOCK twins proven, bins split pending)"
     p = PARTS[part]
     pbin, psyms = (p["bin_lite"], p["syms_lite"]) if lite else (p["bin"], p["syms"])
     text = source if source is not None else open(p["src"], encoding="ascii").read()

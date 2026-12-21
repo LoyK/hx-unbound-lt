@@ -68,7 +68,9 @@ SEG0 = (0x10000000, 0x112A8) if LT else (0x10000000, 0x11870)
 # NAM_TABLES_SDRAM=1: seg2 (SDRAM, loaded with the program) starts with a byte-identical copy of stock Entry 2 that no
 # code reads (FINDINGS.md, "Where the relocated tables go"). The tables go there, clear of its first 4 KB.
 TABLES_SDRAM = os.environ.get("NAM_TABLES_SDRAM") == "1"
-TABLES_HOME, E2_COPY, E2_COPY_MD5 = 0x28001000, (0x28000000, 0x2807BDC0), "3d5ce0e0d159af36378595518a7f793d"
+TABLES_HOME = 0x28001000
+E2_COPY, E2_COPY_MD5 = ((0x28000000, 0x2807BD98), "4c43964b998d59fd9780f7c39d1999d2") if LT else \
+    ((0x28000000, 0x2807BDC0), "3d5ce0e0d159af36378595518a7f793d")   # LT: its Entry 2 is 0x28 bytes smaller (md5 of its seg2 copy, Phase 3c)
 # 2026-11-06: 2700 (~30%) was too low: the Floor meter reads ~37% a NAM call (55K of ~150K cycles),
 # plus ~1% graph overhead (Stomp). Upstream calibrated ~100 units a 1% real, the 9,000 cap at ~95.7%
 # real, and saw an overloaded DSP hang the UI/USB while audio plays on (the freezes seen on the test unit).

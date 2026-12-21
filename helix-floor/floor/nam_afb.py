@@ -296,9 +296,11 @@ def check_stock(im):
 # The feed host's boot hook: 0x2811431c's join after `bl app_init2` (0x28114362; `mov r4, r0` at 0x28114366) is
 # 0x28114368 (mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}; word aligned; also the join of the three error paths,
 # r4 < 0). NAM Full's boot stub uses the same site (stage_full.BOOT_SITE).
-BOOT_CALL, BOOT_CALL_STOCK = 0x28114362, bytes.fromhex("7ff72bf80446")    # bl app_init2 (0x280933bc); mov r4, r0
-BOOT_SITE, BOOT_STOCK = 0x28114368, bytes.fromhex("20460df5027d10bd")     # mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}
-BOOT_FUNC, BOOT_FUNC_STOCK = 0x2811431C, bytes.fromhex("10b5adf5027d")     # push {r4, lr}; sub.w sp, sp, #0x208
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the LT's relinked addresses (Phase 3c: boot sites pattern-proven)
+BOOT_CALL, BOOT_CALL_STOCK = (0x2811AE6A, bytes.fromhex("78f72dfd0446")) if LT else \
+    (0x28114362, bytes.fromhex("7ff72bf80446"))    # bl app_init2 (0x280933bc); mov r4, r0
+BOOT_SITE, BOOT_STOCK = (0x2811AE70 if LT else 0x28114368), bytes.fromhex("20460df5027d10bd")     # mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}
+BOOT_FUNC, BOOT_FUNC_STOCK = (0x2811AE24 if LT else 0x2811431C), bytes.fromhex("10b5adf5027d")     # push {r4, lr}; sub.w sp, sp, #0x208
 HOST_UNUSED = (0x1000504C, 0x10005188, 0x10009BCC)      # STOCK's entries the host does not use: the card read, the clock
 HOST_BOOT_STOCK = (
     (BOOT_FUNC, BOOT_FUNC_STOCK.hex(), "the boot function's head (push {r4, lr}; sub.w sp, sp, #0x208)"),
