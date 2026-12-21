@@ -32,7 +32,7 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); ARM feed device-proven healthy (LCNT 70, LMIR set) but captures silent — **IR-kernel DIAG image built (`bec2b413…`), A/B listen test next (do not clear IR slots first)** |
+| NAM store (0x13), manifest (`mf`) | `mf` enabled + device-validated; write path device-proven (3a); ARM feed device-proven healthy (LCNT 70, LMIR set); IR-kernel A/B **plays** → pool read path at fault; LT cache base not locatable by imm/data scans (all DM anchors match Floor) — **beep-diag pool kernel next** |
 | Settings page, DSP meter display, Look A, NAM Full | inventoried for LT (`LT_PORT.md` Phase 4); no twins located; gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)

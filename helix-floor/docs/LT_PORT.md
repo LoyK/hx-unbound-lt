@@ -393,6 +393,33 @@ until the pool path works; the migrated captures play from their IR copies.
 Next hunt: the LT DSP cache-manager base (msg11 handler / flag-check sites
 in LT Entry 2), then a production store image with the corrected base.
 
+**Round 6 (static): LT cache base not derivable with available tooling; no
+production change.** Searches in stock LT Entry 2 (swapped payload):
+imm24 BE/LE ±0x800 around `CACHE_BASE 0xEE64FC` (nothing within ±0x20, no
+value with ≥3 hits near it), u32LE data words in the same window (none),
+neighbours ±64 B of all `0x400000` words (DSP insn words only, no base+size
+descriptor), IR_FLAG-relative deltas (`CACHE_BASE−IR_FLAG`, `POOL_FLAG−IR_FLAG`,
+`POOL_CAP`, cache-end truncated — all absent), and Heap C end `0xED7000`
+(present ×1, same value) with Heap 6/7/IR immediates at identical Floor
+values in the manager-init region (`0x297318`, `0x2af64c`, `0x2af982`).
+Conclusion: every DM layout anchor that *is* present matches Floor, so the
+cache base is most likely also unchanged — which moves suspicion from the
+base constant itself to how the LT DSP program maps/exposes the cache
+window (page/bank configuration set at DSP init, not locatable without a
+SHARC disassembler; ssim.py's decoder is execution-bound and no linear
+disassembler exists in the repo). The kernel side is fully determined by
+`nam_floor.py` constants (`POOL_FLAG=CACHE_BASE+POOL_CAP`, `POOL_TOP`
+arithmetic identical both targets; `pool_entry2_check` passed). **Cheapest
+decisive experiment (recommended, one flash):** a beep-diag pool kernel —
+patch the pool kernel's flag check to beep the slot-119 flag word's value
+(1/2/error beeps via the existing beep infrastructure, nam_floor5d-style) in
+an otherwise production store+mirror image. Flag reads 0 → kernel-side base/
+window wrong (then a Δ sweep on POOL_FLAG/TOP, candidates −0xA words (heap A
+DM delta) first, is the follow-up); flag reads nonzero but silent → data
+placement/format (manager offset semantics). Building that kernel variant is
+next round's work; do not guess-patch production constants on current
+evidence.
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
