@@ -76,14 +76,21 @@ def pool_entry2_check(pool, slots):
     wp, ws = (struct.unpack('<%dI' % (len(x) // 4), x) for x in (pool, slots))
     want = dict(zip(NF.lite_words(False), NF.lite_words(True)))   # IR-slot instruction -> pool instruction
     names = dict(zip(NF.lite_words(False), ("R1 = IR_FLAG", "R2 = IR_TOP")))
-    # DIAG (HX_LT_DIAG_MULTIPROBE=1, LT only): nam_floor5mp's probe loads carry the same immediates shifted by
-    # -0xA/-0xE words in both builds; accept a differing pair when only the imm24 field moves between the
-    # IR-slot and pool values (production builds keep the exact two-instruction check below).
-    multiprobe = os.environ.get("HX_LT_DIAG_MULTIPROBE") == "1" and os.environ.get("NAM_LT") == "1"
+    # DIAG (HX_LT_DIAG_MULTIPROBE=1 / HX_LT_DIAG_PROBE2=1, LT only): the probe kernels' extra loads carry the
+    # same immediates shifted by -0xA/-0xE words in both builds (probe2's are unshifted: the shifted pairs are
+    # then simply unused); accept a differing pair when only the imm24 field moves between the IR-slot and
+    # pool values (production builds keep the exact two-instruction check below).
+    multiprobe = (os.environ.get("HX_LT_DIAG_MULTIPROBE") == "1" or os.environ.get("HX_LT_DIAG_PROBE2") == "1") \
+        and os.environ.get("NAM_LT") == "1"
     mp_want = {}
-    if multiprobe:
-        mp_want = {(i & ~0xFFFFFF) | ((NF.FLOOR_IR_FLAG - d) & 0xFFFFFF): (i & ~0xFFFFFF) | ((NF.FLOOR_POOL_FLAG - d) & 0xFFFFFF)
-                   for i in NF.lite_words(False)[:1] for d in (0xA, 0xE)}
+    if multiprobe:   # probe loads carry IR_FLAG/IR_TOP immediates shifted by the same -0xA/-0xE in both builds
+        base = dict(zip(NF.lite_words(False), NF.lite_words(True)))
+        mp_want = {}
+        for ins_ir, ins_pool in base.items():
+            for d in (0xA, 0xE):
+                ki = (ins_ir & ~0xFFFFFF) | (((ins_ir & 0xFFFFFF) - d) & 0xFFFFFF)
+                kp = (ins_pool & ~0xFFFFFF) | (((ins_pool & 0xFFFFFF) - d) & 0xFFFFFF)
+                mp_want[ki] = kp
         want.update(mp_want)
     found = {}
 
