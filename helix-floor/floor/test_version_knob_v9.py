@@ -440,6 +440,22 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.params[5][0], (2, 12), "what plays is what played")
         self.assertEqual(f.values(0), MODELS)
 
+    def test_the_append_only_for_a_missing_entry_stubbed_body(self):
+        """Review 4: at the give-up only the row whose entry the playing record lacks gets the stock's append; the
+        Input's entry, there already, is not written again."""
+        f = floor([SNAP_MODEL, SNAP_INPUT], {0: MODELS, 1: INPUTS}, lag={0})
+        f.vturn(1)
+        draw = f.draw
+
+        def never(knob, pid, **kw):
+            f.queue.clear()
+            return draw(knob, pid, **kw)
+        f.draw = never
+        settle(f, 516, 6)
+        self.assertEqual([p[0] for p in f.puts], [list(f.snap_rows())[0]], "the Model's row only")
+        self.assertEqual(f.values(0), MODELS)
+        self.assertEqual(f.values(1), INPUTS)
+
     def test_a_full_list_takes_no_append_stubbed_body(self):
         """Review 4, finding 4: at the give-up, COUNT is past T_N (64, ent_find's bound: every entry "not found"):
         vk_sapp appends nothing (no 0x280d9c34 call, COUNT kept) and the keep gives up (T 37 6)."""
@@ -848,6 +864,31 @@ class TestVersionsOffered(unittest.TestCase):
         self.assertNotIn("change", kinds(f.calls))
         self.assertEqual((f.blocks[5], f.params[5]), (380, before))
         self.assertEqual(codes(f, 0x39), [], "no error")
+
+    def test_the_store_words_checked(self):
+        """Review 4: vk_versions reads file n only when its word is a capture of kind 2 (not a Full or Pedal), named or
+        without a name, of class 0..2 (class 3: none), with the tag; the store only once its magic and SB_TREADY say so."""
+        import nam_store as NS
+        f = self.plain({})
+        T, S = NS.TITLE_TAG << 24, NS.TITLE_STATE
+        words = {1: T | S["NAMED"] | 1 << 2 | 1 << 4, 2: T | S["NONAME"] | 1 << 2 | 2 << 4, 3: T | S["NAMED"],
+                 4: T | S["NAMED"] | 2 << 2, 5: T | S["NAMED"] | 1 << 2 | 3 << 4, 6: T | S["EMPTY"] | 1 << 2 | 1 << 4,
+                 7: 0x4D << 24 | S["NAMED"] | 1 << 2, 8: T | 4 | 1 << 2 | 1 << 4}
+        for n, w in words.items():
+            f.u.mem_write(NS.TITLE + NS.TITLE_ENTRY * (n - 1), struct.pack("<I", w))
+        got = [f.call(f.base + f.syms["vk_versions"], n) for n in sorted(words)]
+        self.assertEqual(got, [0b010, 0b100, 0, 0, 0, 0, 0, 0])
+        f.u.mem_write(NS.SB, struct.pack("<I", NS.FN6C_MAGIC ^ 1))
+        self.assertEqual(f.call(f.base + f.syms["vk_versions"], 3), 7, "no store yet: every version")
+
+    def test_only_this_blocks_model_rows_count_stubbed_body(self):
+        """Review 4: vk_svers takes this block's Model (slot 0) rows only: its Input row's values and another block's
+        snapshot Model numbers do not cut the versions."""
+        rows = [SNAP_INPUT, (0x13, 4, 6, 0)]
+        f = floor(rows, {0: [12] * 8, 1: [12] * 8}, now=0)
+        store(f, {9: 0b111, 12: 0b001})
+        f.step(1)
+        self.assertEqual(f.blocks[5], 516)
 
     def test_store_not_ready_every_version_stubbed_body(self):
         f = self.plain({9: 0b001}, ready=0)

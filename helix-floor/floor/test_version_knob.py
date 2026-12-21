@@ -428,6 +428,20 @@ class TestLockOff(unittest.TestCase):
                 self.assertEqual(f.byte(PANEL + 0x80), 0, "knob 1 disarmed")
             self.assertEqual(seen, ["locked", "unlocked", "locked"], pid)
 
+    def test_a_short_press_and_turn_toggles_nothing(self):
+        """Review 4: one or two detents while pressed (before the stock disarms at the third), then the release: the
+        lock is not toggled."""
+        for n in (1, 2):
+            f = Floor()
+            f.panel()
+            f.press(0)
+            for _ in range(n):
+                f.turn(0, 1)
+            f.release(0)
+            self.assertIsNone(f.state(), n)
+            f.short_press()
+            self.assertEqual(f.state(), "locked", n)
+
     def test_reselect_starts_from_the_setting(self):
         f = Floor()
         f.panel()
@@ -616,6 +630,9 @@ class TestPadlock(unittest.TestCase):
         self.assertEqual(f.padon(), 1, "other knobs and pages leave it")
         f.store(6, 0)
         self.assertEqual(f.padon(), 0, "a selection clears it")
+        f = self.floor()
+        f.draw(0, 380, kind=1)
+        self.assertEqual(f.padon(), 0, "another panel kind's knob 1 (review 4: the kind check)")
 
     def test_press_draws_and_wipes_both_buffers(self):
         f = self.floor(lock=0)
