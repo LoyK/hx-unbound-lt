@@ -500,7 +500,7 @@ LT_PRELUDE = (".equ LT_SHOW7, 1\n"
               ".equ STOCK_TITLES, 0x280c42f4\n.equ HILITE_DONE, 0x280c43bb\n.equ REDRAW, 0x2808a49d\n"
               ".equ TURN_JOIN, 0x280c3f8d\n.equ TURN_NONE, 0x280c3f79\n"
               ".equ PRESS_JOIN, 0x280c3ba3\n.equ PRESS_NONE, 0x280c3bd5\n"
-              ".equ REPAINT_DONE, 0x280c3685\n.equ REPAINT_NONE, 0x280c39b5\n"
+              ".equ REPAINT_DONE, 0x280c3679\n.equ REPAINT_NONE, 0x280c3991\n"
               ".equ TITLE_BACK, 0x280c33b3\n.equ MENU, 0x2818e99c\n")
 
 LIMITS, RESET, TEXT = (0x281553C4, 0x28101414, 0x28094784) if LT else (0x2814EA2C, 0x280FA758, 0x280941C0)     # trampoline sites (8 bytes each)

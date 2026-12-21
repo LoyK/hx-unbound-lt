@@ -11,10 +11,18 @@
 .syntax unified
 .thumb
 .text
+.ifndef SEL_BLOCK
 .equ SEL_BLOCK, 0x281043e9
+.endif
+.ifndef MEMSET
 .equ MEMSET, 0x28155f35
+.endif
+.ifndef PRESET_OBJ
 .equ PRESET_OBJ, 0x28114a1d
+.endif
+.ifndef BLOCK_DESC
 .equ BLOCK_DESC, 0x28148ccd
+.endif
 .equ READ, 0x1000504d               @ (buffer, sector, count) -> < 0 on error
 .equ STORE, 0x400000
 .equ HDR, 0x29900000                @ free SDRAM (boot memory test pattern at run time)
@@ -35,7 +43,12 @@
 .equ STORED_SEC, 0x45fffe           @ the per-preset scene table, 2 sectors just before the backgrounds: "HXSB", +4 u16 N (at most
 .equ MAGICSB, 0x42535848            @ 1016), +6 spare, +8 u8 scene[N] by stored preset (setlist * 128 + preset), 0xff none; read once
 .equ STB, 0x29902000                @ ... into free SDRAM (the header's 6 KB at HDR end at 0x29901800)
+.ifndef STORED_WORD
 .equ STORED_WORD, 0x281ee64c        @ the stored preset the firmware is on: setlist * 128 + preset (a 32-bit word at the head of its preset record)
+.endif
+.ifndef LT_STORED
+.equ LT_STORED, 0
+.endif
 .equ STB_MAX, 1016
 .global fe_img, fe_hook
 
@@ -59,7 +72,9 @@
 .equ NAM_TAB, 1920
 .equ NAM_N, 6                       @ nam_ids' count
 .equ COLOURS, 2304                  @ header: u16 category colour[1024] by stock frame image index
+.ifndef PARAM_FN
 .equ PARAM_FN, 0x2813aab9           @ (ctx, block id, query, out): the block title's parameter reader
+.endif
 
 .thumb_func
 fe_hook:                            @ r0 the home view, r1 the frame
@@ -854,7 +869,12 @@ fs_have:
     cmp r3, #STB_MAX
     bhi fs_none
     ldr r1, =STORED_WORD
+.if LT_STORED
+    ldm r1, {r0, r1}                @ LT: [STORED_WORD] = setlist (0..7), +4 = preset (0..127)
+    add.w r1, r1, r0, lsl #7        @ setlist * 128 + preset
+.else
     ldr r1, [r1]                    @ setlist * 128 + preset
+.endif
     cmp r1, r3
     bhs fs_none
     add r2, r2, #8
@@ -930,7 +950,9 @@ nam_ids:                            @ the NAM blocks' preset ids: A2 Lite, A2 Fu
 .equ FP_SIZE, 288 * 1600
 .equ FP_PROBE0, 180 * 1600 + 2 * 150
 .equ FP_STEP, 100
+.ifndef FP_STOCK_PAINT
 .equ FP_STOCK_PAINT, 0x280d6be9
+.endif
 .org 0x9f0
 fp_ret:
     .word 0                         @ (the build fills it: the module's address after the replaced instructions, Thumb bit set)

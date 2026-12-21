@@ -20,8 +20,9 @@ sys.path.insert(0, TOOLS)
 import l6ia  # noqa: E402
 import patch_amp as pa  # noqa: E402
 
-IMAGE, W, H, RECORD = 372, 800, 350, 48
-STOCK_MD5 = "c5ce596343a3db02a5d52052b9042773"
+LT = os.environ.get("NAM_LT") == "1"
+IMAGE, W, H, RECORD = (370, 800, 350, 48) if LT else (372, 800, 350, 48)   # HelixLT_Splash vs Helix_Splash
+STOCK_MD5 = "1d0926b94565574970057f1b6c61b077" if LT else "c5ce596343a3db02a5d52052b9042773"
 
 
 def pixels(path):

@@ -903,9 +903,9 @@ def _main():
     if lt:
         assert not set(argv) & {FULL_FLAG, "--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
                                 "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
-        bad = [k for k in ("NAM_FOCUS_VIEW", "NAM_EMMC_ART", "NAM_CLK_STOP", "NAM_IR_FILTER",
+        bad = [k for k in ("NAM_CLK_STOP", "NAM_IR_FILTER",
                            "NAM_BLOCK_LOOK", "NAM_FULL", "NAM_BRIDGE_PORT",
-                           "NAM_NAMES", "NAM_SPLASH", "NAM_ART", "METRONOME", "BROWSE",
+                           "NAM_NAMES", "NAM_ART", "METRONOME", "BROWSE",
                            "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET", "NAM_VERSION_KNOB",
                            "NAM_VERSION_KNOB_KEEP") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"

@@ -735,13 +735,51 @@ editor's liteStore/IR code (driven by the 0x4f store table, same as Floor).
     `fs_step(0xcc, -4, 1)`, `fs_turn(0xcc, +4)`, and `fs_press(0xcc)` all **PASS**
     (`fs_step`/`fs_turn` call `SETTER(58, ...)` and toggle bit 0; note LT's
     `SET_STEP` detent accumulator triggers at `|delta| >= 4` with `flag=1`).
-  - Full `bl` audit of `LT_PRELUDE` against stock LT Entry 0 caught **two wrong
-    UI helper addresses** (verified in `menu_paint` at `0x280c4520`/`0x280c4540`):
-    - `ERASE_LABEL`: `0x2808dea5` → **`0x2808de71`**
-    - `PAINT_LABEL`: `0x2808df61` → **`0x2808dea5`**
-  - Reassembled `m4/settings_lt.bin` (`2,672 B`, identical symbol map). **`.hxf`
-    rebuild pending** user clarification on whether the block is in the category
-    grid, inside `Unbound: DSP Meter`, or in the editor.
+  - Full `bl` + epilogue audit of `LT_PRELUDE` against stock LT Entry 0 caught
+    **four wrong addresses**:
+    - `ERASE_LABEL`: `0x2808dea5` → **`0x2808de71`** (`menu_paint` `0x280c4520`)
+    - `PAINT_LABEL`: `0x2808df61` → **`0x2808dea5`** (`menu_paint` `0x280c4540`)
+    - `REPAINT_DONE`: `0x280c3685` (was `case 0`: `ldrb r2, [r0, #0xb]`!) →
+      **`0x280c3679`** (`pop.w {r3, r4, r5, lr}; movs r1, #1; movs r0, #0; b.w REDRAW`)
+    - `REPAINT_NONE`: `0x280c39b5` (mid-instruction!) → **`0x280c3991`**
+      (exact `bhi.w` target from `0x280c3656`)
+  - Reassembled `m4/settings_lt.bin` (`2,672 B`, identical symbol map); Unicorn
+    verified `fs_repaint(cat=6, id=58/0xcc)`, `fs_repaint(cat=7)`, and `fs_paint7`
+    all PASS.
+  - **Fixed image built (device retest pending):**
+    `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_FIX.hxf` — MD5
+    **`0ce6f35a3a0e15dc7b7365786c1e024a`** (payload `ac94e8578f95197ad3d6423aab0b3967`).
+
+**Custom graphics without Look A (`NAM_FOCUS_VIEW`, `NAM_EMMC_ART`, `NAM_SPLASH`; 2026-12-21):**
+- **Focus View (`NAM_FOCUS_VIEW=1`):** uses `dsp_meter.py`'s already-verified LT
+  `POST` hook (`0x2808b4fc → dm_event`).
+- **`focus_emmc` (`NAM_EMMC_ART=1`, `m4/focus_emmc.s` → `m4/focus_emmc_lt.bin`, 2,652 B):**
+  - Guarded `.equ` literals + `.if LT_STORED` branch in `fe_stored`; Floor
+    `m4/focus_emmc.bin` remains **byte-identical** (`2,652 B`, `--check` PASS).
+  - LT twins (verified in stock LT Entry 0): `SEL_BLOCK = 0x2810afc9`,
+    `MEMSET = 0x2815c895`, `PRESET_OBJ = 0x2811b525`, `BLOCK_DESC = 0x2814f665`,
+    `READ = 0x1000504d` (same), `PARAM_FN = 0x28141451`, `FP_STOCK_PAINT = 0x280d72e5`,
+    `STORED_WORD = 0x281f73f8` (`[+0]` = active setlist `0..7`, `[+4]` = active
+    preset `0..127` from `0x2810c1e8`/`0x2810dd9a`, combined via `setlist*128 + preset`).
+  - Zero aligned stock-LT references in `0x29900000..0x29f00000` outside read-only
+    data tables (`0x2800xxxx..0x2806xxxx`), so `HDR`/`STB`/`CACHE`/`BGCACHE`/`TBL`
+    stay at their Floor SDRAM addresses.
+  - Placed after LT Segment 1 at **`0x1008ba18`** (`0x3008 + 2652 B`). Unicorn
+    verified `fe_stored(setlist=2, preset=5)` → slot index `261` (`42`).
+- **Boot Splash (`NAM_SPLASH`, `stage_splash.py`):**
+  - Under `NAM_LT=1`, patches **`HelixLT_Splash` (image `370`, 800×350,
+    `STOCK_MD5 = 1d0926b94565574970057f1b6c61b077`)** in Entry 9 in place.
+    (Image `371` is `HelixRack_Splash`, `372` is `Helix_Splash`.)
+- `build_floor2.py --lt` now allows `NAM_FOCUS_VIEW`, `NAM_EMMC_ART`, and
+  `NAM_SPLASH` (`NAM_BLOCK_LOOK`, `NAM_ART`, `NAM_BRIDGE_PORT`, Look A stay refused).
+- **Combined image built (no Look A; device test pending):**
+  `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART.hxf` — MD5
+  **`30c9bd9a9d0f64fd96a3bb49b7bcc0bd`** (payload `24187fd1cd2c3e80be8526a15adbf25e`,
+  47,844,515 B). Store + Lite pool + Mirror + DSP-Meter + fixed Settings +
+  Focus View + eMMC Gear Art/Block Icons + `unbound_boot.png` splash.
+  `KernelCheck` PASS (steady mean `34,877`), `test_arm_guards`, `test_ir_title`,
+  partition guard, `stage_splash`, `settings.read_blob`, Entry 9 image `370` &
+  padlock `435`, and `POST` Focus hook all PASS.
 
 ## Phase 7: Look A audit (not started; scope quantified)
 

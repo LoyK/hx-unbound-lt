@@ -17,7 +17,13 @@ import struct
 ENABLED = os.environ.get("NAM_EMMC_ART") == "1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = os.path.join(HERE, "m4", "focus_emmc.bin")
+BIN_LT = os.path.join(HERE, "m4", "focus_emmc_lt.bin")
 LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the LT's segment 1 sits 0x20 lower (same length)
+LT_PRELUDE = (".equ LT_STORED, 1\n"
+              ".equ SEL_BLOCK, 0x2810afc9\n.equ MEMSET, 0x2815c895\n"
+              ".equ PRESET_OBJ, 0x2811b525\n.equ BLOCK_DESC, 0x2814f665\n"
+              ".equ STORED_WORD, 0x281f73f8\n.equ PARAM_FN, 0x28141451\n"
+              ".equ FP_STOCK_PAINT, 0x280d72e5\n")
 SEG1 = (0x10088A10, 0x3008) if LT else (0x10088A30, 0x3008)                 # segment 1: destination, stock length
 VA = SEG1[0] + SEG1[1]
 FOCUS_IMG = bytes.fromhex("e0b58ab0")       # focus_img's first two instructions: push {r5-r7, lr}; sub sp, #0x28
@@ -28,8 +34,13 @@ HOOK, IMG, LIT = 0x000, 0x540, 0x880        # fe_hook, fe_img and the literals i
 PRE, PRE_RET = 0xA00, 0x9F0                 # fe_pre (Focus View's exit cleanup) and the word holding its return address
 
 
-def load():
-    code = open(BIN, "rb").read()
+def _variant(lt=None):
+    return (BIN_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, "")
+
+
+def load(lt=None):
+    pbin, _ = _variant(lt)
+    code = open(pbin, "rb").read()
     assert VA + len(code) <= END
     return code + bytes(-len(code) % 4)
 
@@ -124,30 +135,36 @@ def append_to_seg1(e0, segments, code):
 SRC = os.path.join(HERE, "m4", "focus_emmc.s")
 
 
-def assemble(check=False):
+def assemble(check=False, lt=None):
     """Assemble m4/focus_emmc.s with zig's clang (pip install ziglang), as dsp_meter.py does; check=True only compares
-    with the committed m4/focus_emmc.bin, otherwise it rewrites it."""
+    with the committed m4/focus_emmc*.bin, otherwise it rewrites it."""
     import subprocess
     import sys
     import tempfile
+    pbin, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
-        obj, binary = os.path.join(d, "m.o"), os.path.join(d, "m.bin")
+        source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
+        with open(SRC, "rb") as f, open(source, "wb") as g:
+            g.write(pre.encode("ascii") + f.read())
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "lc"))
         zig = [sys.executable, "-m", "ziglang"]
-        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", SRC, "-o", obj],
+        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", source, "-o", obj],
                        check=True, timeout=300, env=env)
         subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=300, env=env)
         code = open(binary, "rb").read()
     if check:
-        if open(BIN, "rb").read() != code:
+        if open(pbin, "rb").read() != code:
             raise ValueError("Assembled focus_emmc bytes differ from the committed binary.")
     else:
-        open(BIN, "wb").write(code)
+        open(pbin, "wb").write(code)
     return code
 
 
 if __name__ == "__main__":
     import sys
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        print(len(assemble(check="--check" in sys.argv)), "bytes")
+        chk = "--check" in sys.argv
+        print("floor:", len(assemble(check=chk, lt=False)), "bytes")
+        if LT or "--lt" in sys.argv:
+            print("lt:", len(assemble(check=chk, lt=True)), "bytes")

@@ -33,8 +33,8 @@ device-tested is said explicitly where it happened.)
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
 | NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
-| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings follow-up** — `8a4e2126…`: NAM sound + DSP meter work; user reported Unbound settings "locked with padlock / cannot change". Audit passed all logic hooks in Unicorn and fixed `ERASE_LABEL`/`PAINT_LABEL` in `LT_PRELUDE` (`settings_lt.bin` rebuilt; `.hxf` rebuild pending symptom clarification) |
-| Focus View, Look A, NAM Full | Look A audited (`LT_PORT.md` Phase 7: ~150+ unique sites, needs `LOOK_FONT` + Focus View + LT layout); gated off |
+| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings fix built** — `0ce6f35a…` fixes `REPAINT_DONE`/`REPAINT_NONE`/`ERASE_LABEL`/`PAINT_LABEL` in `LT_PRELUDE` (Unicorn PASS; device retest pending) |
+| Focus View, eMMC art, Boot Splash | **Built statically (2026-12-21), device test pending** — `30c9bd9a…` (`NAM_FOCUS_VIEW`, `NAM_EMMC_ART` / `focus_emmc_lt.bin` at `0x1008ba18`, `NAM_SPLASH` image `370`, plus fixed Settings); Look A / `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
@@ -112,15 +112,17 @@ and `unbound_info.py` (`unbound_info_lt_set.bin` / `unbound_info_lt_fn6c_set.bin
 Verified: `STOCK_COUNTS = (3, 2, 2, 1, 1, 1)`, zero `WORD_IDS` collisions,
 Entry 8/9 `icon_patch` passes unchanged, all 9 `TAB_HOOKS` 4-byte aligned,
 `test_unbound_info.py` PASS under both Floor and `NAM_LT=1`.
-**Device test (2026-12-21) on `8a4e2126…`:** user reported Unbound settings
-appear locked with a padlock and cannot be changed (open padlock icon itself is
-intentional). Unicorn audit of `8a4e2126…` verified `fs_limits`/`fs_gv`/`fs_lg`/
-`fs_cls`/`fs_lab`/`fs_text`/`SLOT_ID`/`fs_step`/`fs_turn`/`fs_press` all PASS;
-fixed two shifted `LT_PRELUDE` helpers (`ERASE_LABEL` `0x2808dea5 → 0x2808de71`,
-`PAINT_LABEL` `0x2808df61 → 0x2808dea5`) and reassembled `m4/settings_lt.bin`.
-Remaining: clarify exact on-unit symptom (grid vs `Unbound: DSP Meter` knobs vs
-editor), rebuild `.hxf`, verify toggle + reboot persistence + `0x4f` `"set"`,
-plus an LT-specific `settings_list.json` for the editor if needed.
+**Device test (2026-12-21) on `8a4e2126…`:** inside `Unbound: DSP Meter` the
+values could not be changed (open padlock icon itself is intentional). Root
+cause found in `LT_PRELUDE`: `REPAINT_DONE` pointed at `0x280c3685` (`case 0`,
+`ldrb r2, [r0, #0xb]`!) instead of `0x280c3679` (`pop {r3,r4,r5,lr} -> REDRAW`),
+and `REPAINT_NONE` was mid-instruction (`0x280c39b5` instead of `0x280c3991`);
+also fixed `ERASE_LABEL` (`0x2808de71`) and `PAINT_LABEL` (`0x2808dea5`).
+Rebuilt `m4/settings_lt.bin` (Unicorn `fs_repaint`/`fs_paint7` PASS) and
+`scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_FIX.hxf` (MD5
+**`0ce6f35a3a0e15dc7b7365786c1e024a`**). Remaining: device retest (toggle
+Blocks/Paths, reboot persistence, `0x4f` `"set"`) plus an LT-specific
+`settings_list.json` for the editor if needed.
 
 ## Phase 6: DSP meter display — DONE on device (2026-12-21)
 Implemented in `dsp_meter.py` / `m4/floor_dsp_meter.s` (`m4/floor_dsp_meter_lt.bin`,
