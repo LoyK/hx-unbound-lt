@@ -189,3 +189,24 @@ def test_drop_removes_in_row_order_as_recording_f():
         for i in (0, 1):
             e = b[ss.entry_addr(k, i) - ss.REC0:][:7]
             assert e[0] == ss.DROPPED and e[2:6] == struct.pack("<I", 100 * k + 1)
+
+
+DUMPS_G = os.environ.get("HX_SNAP_DUMPS_G", "")   # recording G's folder (G0..G6.bin; recordingG/PLAN.md, its floor/)
+G_STEPS = (("G0", "G1", [("append", 1), ("append", 2), ("append", 3)]),   # drive Gain, NAM Input, drive Level
+           ("G1", "G2", [("remove", 1), ("remove", 3)]),                  # the drive's type changed
+           ("G2", "G3", [("append", 1)]),                                 # the new drive's Gain: row 1, index 2
+           ("G3", "G4", [("update", 2)]),                                 # an Input turn: the playing record only
+           ("G4", "G5", [("remove", 1)]),                                 # the drive block removed
+           ("G5", "G6", []))
+
+
+@pytest.mark.skipif(not os.path.isfile(os.path.join(DUMPS_G, "G6.bin")), reason="needs recording G (HX_SNAP_DUMPS_G)")
+def test_the_model_replays_recording_g():
+    """Recording G (2026-12-21, on the Floor): from each dump the model's remove / append / update make the next
+    dump's lists byte for byte (COUNT and every record's entries); the ops are the steps taken on the unit."""
+    for a, b, want in G_STEPS:
+        da = ss.load_dump(open(os.path.join(DUMPS_G, a + ".bin"), "rb").read())
+        db = ss.load_dump(open(os.path.join(DUMPS_G, b + ".bin"), "rb").read())
+        r, n, ops = ss.replay(da, db)
+        assert ops[:len(want)] == want and all(o[0] == "update" for o in ops[len(want):]), (a, b, ops)
+        assert ss.same_lists(r, n, db[1], db[2]) is None, (a, b, ss.same_lists(r, n, db[1], db[2]))
