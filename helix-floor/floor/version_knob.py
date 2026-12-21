@@ -37,8 +37,11 @@ the late restore the row is re-created as press-and-turn makes it (0x280a8d68 wi
 up, never assumed; the stock appends its entry to every record's list) and vk_sfix writes the saved values into every
 record but the playing snapshot's. v9.2: the records are compact lists (snapshot_store.py: the stock's append / remove
 from the disassembly); every entry is found by its row byte among the list's COUNT, only the keep's own re-made rows'
-entries are written, nothing is appended or moved; an entry not there yet is waited for (4 draws), then 2 draws
-re-check. Session 2 showed a recall plays what the records hold.
+entries are written, nothing is appended or moved; an entry not there yet is waited for (4 draws), then (v9.3)
+completed by the stock's own find-or-append 0x280d9c34; 2 draws re-check, reading only. v9.3: a snapshot-controlled
+Model goes back to the playing snapshot's own number (its record), not the number memory's, and the playing
+snapshot's record keeps its own number when the IR/NAM filter plays another; any block's step is refused while a keep
+is pending. Session 2 showed a recall plays what the records hold.
 Where the keep cannot (v8's guard, kept): a NAM A2 Lite / Lite 16 / Lite 14 block-type card from the browser (vk_keep)
 is refused as the stock refuses a change when the DSP is full (T 39, its reason). Design and Floor readings:
 KEEP-DESIGN.md in the owner's firmware-tests/snapshot-keep-20261220.
@@ -152,7 +155,9 @@ keep off, 2 more than 8 rows, 3 a snapshot record without an entry for its row (
 COUNT), 4 a Model outside 1..127, 5 the snapshot byte, 6 this block's keep still pending (states 1..3)); 3A i a
 snapshot entry saved (slot, row, the playing snapshot); v9.2: 3C i snapshot values written or waited for in the
 step's draw (slot, the row or -1, written | waiting << 8 | playing << 16), 3E i the same in a later draw (an entry
-appended late), 3F i the re-check put a saved value back over a fill's; 3D the snapshot values all in place (draws
+appended late), 3B i v9.3: the stock's 0x280d9c34 called for a re-made row still without its entry after 4 draws
+(slot, row, result), 3F i the re-check (reads only) found records not the saved value (the mask); 3D the
+snapshot values all in place (draws
 including the step's, entries, block); 37 gave up (1 more than 8 rows, 2 another preset or the block not of the
 target type, 3 the late restore ran out of looks without the new type, 4 the block's rows still there after 16
 draws, 5 the type change failed, 6 a snapshot entry not in its records after 4 draws, 7 the block changed after its

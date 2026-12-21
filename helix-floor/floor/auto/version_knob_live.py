@@ -110,17 +110,20 @@ V91_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_tex
             "vk_old": 4092, "vk_anc": 4096, "vk_fld": 4116, "vk_buf": 5484, "vk_emask": 4320, "vk_ret4": 4316}
 V92_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 494, "vk_on": 4184,
             "vk_old": 4188, "vk_anc": 4192, "vk_fld": 4212, "vk_buf": 5724, "vk_emask": 4416, "vk_ret4": 4412}
+V93_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 354, "vk_text7": 358, "vk_name": 494, "vk_on": 4200,
+            "vk_old": 4204, "vk_anc": 4208, "vk_fld": 4228, "vk_buf": 5952, "vk_emask": 4432, "vk_ret4": 4428}
 DELAY_SLOT = 0x28156AF4                 # Look A's boot code's delay word in the image (stage_look.DELAY_SLOT): lb_delay | 1
 # two knobs, step 1: the Model lock and the padlock (no name hook, no text buffer: "size" is the module's length)
 V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_text7": 264, "vk_on": 3576, "vk_old": 3580, "vk_anc": 3584, "vk_fld": 3604, "vk_emask": 3748, "vk_ret4": 3744,
             "size": 5352}
 # two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
-V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 270, "vk_text7": 274, "vk_on": 3844, "vk_old": 3848,
-            "vk_anc": 3852, "vk_fld": 3872, "vk_emask": 4020, "vk_ret4": 4016, "vk_key3": 6086,
-            "vk_slot": 5836, "size": 6428}
+V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 270, "vk_text7": 274, "vk_on": 3860, "vk_old": 3864,
+            "vk_anc": 3868, "vk_fld": 3888, "vk_emask": 4036, "vk_ret4": 4032, "vk_key3": 6314, "vk_slot": 6064,
+            "size": 6656}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
-              ("v9.1 (the keep in the step's draw)", V91_SYMS),
+              ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS),
+              ("v9.3 (review 3)", V93_SYMS),
               ("two knobs, step 1 (the Model lock)", V10_SYMS), ("two knobs, step 2 (the Version knob)", V11_SYMS))
 V2_SIZE = V2_SYMS["vk_buf"] + 32                # 2148 B
 # The hooks in the order `on` moves them (`off`: reversed): (what, the word's address, the symbol it names, its form:
