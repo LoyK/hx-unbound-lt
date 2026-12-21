@@ -284,6 +284,25 @@ if not _LT:    # the LT variant has no 'set' form (settings gated off under --lt
     finally:
         unbound_info.with_set = with_set
 
+if _LT:    # the LT store variant (FN6c/UI_MORE form): the reply carries the store map + mf, parsed by the editor
+    import nam_store
+    senv = dict(ENV, NAM_STORE_CMD="1", NAM_STORE_EMMC="1", NAM_RELEASE="1")
+    stable = unbound_info.table_fn6c(blocks, ["mirror"], nam_store.store_table(lite=True), senv)
+    fsyms = unbound_info.load(fn6c=True)[1]
+    fmodule = unbound_info.build_fn6c(BASE, fsyms["ui_table"], (BASE + fsyms["ui_stock"]) | 1, 0, BASE + 0x1000, stable)
+    assert len(fmodule) >= fsyms["ui_table"]
+    mu, call, st = machine(fmodule)
+    mu.mem_write(BASE + 0x1000, stable)
+    mu.mem_write(req, bytes(12) + struct.pack("<H", 0x0043))
+    assert call(BASE + fsyms["ui_cmd"], STREAM, req) == 0x55
+    m = bytes(st["out"])
+    body = m[8 + len(pfx):]
+    assert body[:len(stable)] == stable and len(body) == len(stable) + 4096
+    if msgpack:
+        got = msgpack.unpackb(body)
+        assert got["store"]["fmt"] == nam_store.STORE_FMT and got["store"]["kinds"] == [1, 2, 3] \
+            and got["store"]["put_max"] == nam_store.PUT_MAX and "store" in got["feat"] and len(got["mf"]) == 4096, got
+
 unbound_info.assemble(check=True) if "--assemble-check" in sys.argv else None
 print("unbound_info: registration alone and after the mirror, 0x4f reply and table, the manifest (identify), "
       "trampoline placing, the settings' table (\"set\"): OK")
