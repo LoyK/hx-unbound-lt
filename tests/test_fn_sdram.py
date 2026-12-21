@@ -160,10 +160,11 @@ def test_one_source_for_the_base():
 # and is re-pinned on purpose (the pins cover the store kinds' `.if LITE` blocks, NAM_STORE_LITE, the Lite feed's
 # AFB's LITE blocks, op 0x4C, INFO 36 / 37, nam_store_cmd.s's comments naming FEAT_HOST, the feed host's nc_feat
 # bit, and #76 part 3's version region: the 0x13 version ops, SUMMARY, INFO 39 / 40, store_read_version and the Lite
-# feed's per-DSP version picks (VT), and the refused plain BEGIN that keeps a version session; nam_store.py /
+# feed's per-DSP version picks (VT), the refused plain BEGIN that keeps a version session, and the version store's fix-ups: the version LIST's own start
+# limit, a card error failing the version LIST / SUMMARY, LDIRTY after a failed version DELETE and a repaired version file; nam_store.py /
 # nam_afb.py --check.)
-SOURCE_SHA256 = {"nam_store_cmd.s": "249c66b515e9b3dd0899a19f3d27d47b7d1c4dcb4ba73cedfed37c60fc8912dc",
-                 "nam_store_emmc.s": "b401af06875f86350b2e026e8dfd193949b9dd946f43f4bdf4839972e8e8e46f",
+SOURCE_SHA256 = {"nam_store_cmd.s": "6b0a72bde269cbc1c055e0a3e0a3bf43d685a6539b994213116021cf999727b9",
+                 "nam_store_emmc.s": "ba1f27be5058f33e9f763adfd49a24a2529bb492c314be133b79a777ce336187",
                  "nam_afb.s": "883929a827dbe79b858c24a5330f8f7132d691ccd1b6329bb1a82bc90f74e674"}
 SDRAM_EQU = re.compile(r"\.equ (SB|CAPBUF|TPLBUF|MRGBUF),")
 

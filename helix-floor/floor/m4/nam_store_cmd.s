@@ -1431,20 +1431,25 @@ op_list:
     tst r3, #(1 << 2)
     it ne
     ldrne r8, [r6, #(8 * 2)]
-    cmp r8, #NCAP
-    it hi
-    movhi r8, #NCAP
     mov.w r9, #PAGE
     tst r3, #(1 << 3)
     it ne
     ldrne r9, [r6, #(8 * 3)]
-    add r9, r8                      @ positions [start, start + count)
     tst r3, #(1 << 16)
     beq 1f
     VAL r0, 16
     cmp r0, #0
-    bne op_vlist
-1:  bl nc_mount
+    beq 1f
+    cmp r8, #(NCAP * (VPLACES + 1)) @ the version list: up to NCAP numbers of file n and VPLACES places
+    it hi
+    movhi r8, #(NCAP * (VPLACES + 1))
+    add r9, r8                      @ positions [start, start + count)
+    b op_vlist
+1:  cmp r8, #NCAP
+    it hi
+    movhi r8, #NCAP
+    add r9, r8                      @ positions [start, start + count)
+    bl nc_mount
     ldr r7, =CACHE
     movs r0, #0x82
     strb r0, [r7]
@@ -2237,12 +2242,15 @@ dl_version:
     mov r0, r9
     movs r1, #0
     CORE CE_DELETE
-2:  cmp r0, #0
-    blt d_ret
+2:
 .if LITE
+    mov r2, r0
     mov r0, r9
-    bl vdirty                       @ the Lite feed picks the number's versions again
+    bl vdirty                       @ the Lite feed picks the number's versions again (also after a delete that failed
+    mov r0, r2                      @ partway, -65: the slot may have changed)
 .endif
+    cmp r0, #0
+    blt d_ret
     movs r0, #11
     VAL r1, 11
     bl reply1
@@ -2250,7 +2258,7 @@ dl_version:
 
 @ LIST with key 16 = 1 (from op_list; r8 / r9 the positions [start, start + count)): file n (place 0) and the version
 @ slots 1..5 of every number in turn, or of number key 11 only; each entry with 42 place and, a version, 43 amp. A
-@ version slot that is damaged or not ours comes as {11 idx, 42 place, 16 state} only.
+@ version slot that is damaged or not ours comes as {11 idx, 42 place, 16 state} only. A card read error: -65.
 op_vlist:
     sub sp, #16                     @ [sp] n, +4 place, +8 the last n, +12 mounts (bit 0 store, bit 1 versions);
     movs r0, #LO                    @ then op_list's: +16 position, +20 written, +24 out, +28 f
@@ -2311,7 +2319,7 @@ vl_loop:
     movs r1, #0
     CORE CE_CLASSIFY
     cmp r0, #0
-    blt vl_next
+    blt vl_io
     cmp r0, #ST_EMPTY
     beq vl_next
     ldr r1, [sp, #16]
@@ -2325,7 +2333,7 @@ vl_loop:
     movs r1, #1
     CORE CE_CLASSIFY
     cmp r0, #0
-    blt vl_next
+    blt vl_io
     mov r2, r0
     ldr r0, [sp, #24]
     ldr r1, [sp]
@@ -2361,6 +2369,13 @@ vl_end:
     bl mp_kv
     add sp, #16
     b d_reply
+
+@ vl_io: a card read error in the version LIST or SUMMARY (both 16 bytes of stack): the op fails, -65 (d_io), rather than
+@ show a filled place as empty; volume 0 again.
+vl_io:
+    bl vsel0
+    add sp, #16
+    b d_io
 
 @ vlist_entry(r0 out, r1 the number, r2 state, r3 place) -> r0: one LIST entry of a version Floor
 vlist_entry:
@@ -2406,7 +2421,7 @@ vlist_entry:
 
 @ --- 0x0A SUMMARY: {2: [{11 idx, 38 mask, 41 bad, 43 amp}, ...], 1: total}, one entry per used number in number order.
 @ mask: bit 0 file n, bit k the version slot of place k; bad: those slots that are damaged or not ours; amp: the amp id
-@ of the first readable version (0: none). Built in CACHE (128 entries: at most 1,800 bytes).
+@ of the first readable version (0: none). A card read error: -65. Built in CACHE (128 entries: at most 1,800 bytes).
 op_summary:
     ldr r0, [r4, #C_PHASE]
     cmp r0, #1
@@ -2444,7 +2459,7 @@ sm_num:
     movs r1, #0
     CORE CE_CLASSIFY
     cmp r0, #0
-    blt 1f
+    blt vl_io
     cmp r0, #ST_EMPTY
     beq 1f
     movs r0, #1
@@ -2463,7 +2478,7 @@ sm_place:
     movs r1, #1
     CORE CE_CLASSIFY
     cmp r0, #0
-    blt sm_pnext
+    blt vl_io
     cmp r0, #ST_EMPTY
     beq sm_pnext
     movs r1, #1
