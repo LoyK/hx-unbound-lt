@@ -12,6 +12,8 @@ default: without --go it opens no connection and prints the reads it would make 
                                                 with the footswitches; 0 the v7 part off)
   version_knob_live.py off   IMAGE.hxf --go     the hook words as the image has them (the module's bytes stay)
   version_knob_live.py trace IMAGE.hxf --go     read the trace ring (0x29f04000, 1 KB) and decode it
+  (any command) --sb SB                         vk_sb for the trial (nam_store.SB or 0) instead of the image's (the
+                                                plan prints both)
 
 IMAGE.hxf is the image on the unit (its .live.json beside it, or HX_LIVE_JSON). Its module is found from its own hook
 words (the release table word is its vk_key | 1) and checked against V2_SYMS (the symbol map that image was built
@@ -119,9 +121,9 @@ DELAY_SLOT = 0x28156AF4                 # Look A's boot code's delay word in the
 V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_text7": 264, "vk_on": 3576, "vk_old": 3580, "vk_anc": 3584, "vk_fld": 3604, "vk_emask": 3748, "vk_ret4": 3744,
             "size": 5352}
 # two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
-V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 270, "vk_text7": 274, "vk_on": 3852, "vk_old": 3856,
-            "vk_anc": 3860, "vk_fld": 3880, "vk_emask": 4032, "vk_ret4": 4028, "vk_key3": 6618, "vk_slot": 6368,
-            "size": 6960}
+V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 286, "vk_text7": 290, "vk_on": 3868, "vk_old": 3872,
+            "vk_anc": 3876, "vk_fld": 3896, "vk_emask": 4048, "vk_ret4": 4044, "vk_key3": 6634, "vk_slot": 6384,
+            "size": 6976}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
               ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS),
@@ -178,7 +180,7 @@ def never_written(b):
 
 class Plan:
     """What the trial reads and writes for an image, worked out offline."""
-    def __init__(self, hxf):
+    def __init__(self, hxf, sb=None):
         import stage_main as sm
         data, _ = sm.pa.load_l6ia_from_any(hxf)
         self.hxf_md5 = hashlib.md5(open(hxf, "rb").read()).hexdigest()
@@ -211,9 +213,14 @@ class Plan:
         # v7.3: Browsing's pick as the image's module has it (else 0: an image without one has no Browsing picker)
         ret4 = struct.unpack_from("<I", old, isyms["vk_ret4"])[0] if "vk_ret4" in isyms else 0
         # vk_sb: the image's own module's when it is this commit's (the build wrote it), else the Lite store's state
-        # block when the image carries the lite IR / NAM filter (vk.store_sb_of), else 0
+        # block when the image carries the lite IR / NAM filter, this commit's or an earlier one (vk.store_sb_of: the
+        # installed SMNLFIV-keep 9fda59e2's 804 B filter too), else 0; --sb SB overrides it (nam_store.SB or 0 only)
+        import nam_store as NS
         mb = vk.module_base(im.rd)
-        sb = struct.unpack("<I", im.rd(mb + vk.load()[1]["vk_sb"], 4))[0] if mb is not None else vk.store_sb_of(im.rd)
+        found_sb = struct.unpack("<I", im.rd(mb + vk.load()[1]["vk_sb"], 4))[0] if mb is not None else vk.store_sb_of(im.rd)
+        assert sb in (None, 0, NS.SB), f"--sb {sb:#x}: only the Lite store's state block {NS.SB:#x} or 0"
+        self.sb, self.sb_found = (found_sb if sb is None else sb), found_sb
+        sb = self.sb
         code, syms = vk.build(anc, old_w, mask=mask, ret4=ret4, sb=sb)
         # the lock setting where the image's settings code keeps it: the v6 image's registry had it at pack word 58
         # bit 6 (vid 0xd1); the v7 registry moved it to word 59 bit 11 (vid 0xdc). The trial reads the image's word and
@@ -274,6 +281,9 @@ class Plan:
             print(f"  {a:#010x}  {what}: {b.hex()} (image) or {n.hex()} (trial)")
         print(f"  {TBASE:#010x} {TEND - TBASE} B  the trial's range: the image's bytes, this trial's module left, "
               f"or a cb_log module left (its words all off: cb_log_live's state clean)")
+        print(f"  step 2: vk_sb {self.sb:#x} ("
+              + ("the Version rule ON: versions from the Lite store's RAM" if self.sb else
+                 "0: every version offered, the Version rule OFF") + f"; the image says {self.sb_found:#x})")
         print(f"  v7: vk_emask {struct.unpack_from('<I', self.module, self.syms['vk_emask'])[0]:#x} "
               f"(bit c: controller c kept across a version step)")
         if self.lock_moved:
@@ -482,12 +492,17 @@ def main():
         emask = int(a[i + 1], 0)
         assert 0 <= emask < 1 << 32 and not emask & (1 << 0x13), "snapshot (0x13) is never kept"
         del a[i:i + 2]
+    sb = None
+    if "--sb" in a:
+        i = a.index("--sb")
+        sb = int(a[i + 1], 0)
+        del a[i:i + 2]
     if len(a) == 1:
         a = ["plan"] + a
     if len(a) != 2 or a[0] not in ("plan", "state", "on", "off", "trace"):
         sys.exit(__doc__)
     cmd, hxf = a
-    plan = Plan(hxf)
+    plan = Plan(hxf, sb=sb)
     if emask is not None:
         plan.with_emask(emask)
     plan.print()

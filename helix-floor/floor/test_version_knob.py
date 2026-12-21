@@ -442,6 +442,19 @@ class TestLockOff(unittest.TestCase):
             f.short_press()
             self.assertEqual(f.state(), "locked", n)
 
+    def test_inside_a_step_only_its_own_block_keeps_the_locks(self):
+        """Review 5: a selection inside the step window (vk_busy) keeps the locks only for the step's block and path
+        (vk_mem); another block or path (a preset load from another task) starts them again."""
+        for word, path, kept in ((5, 0, True), (6, 0, False), (5, 1, False)):
+            f = Floor()
+            f.panel()
+            f.short_press()
+            self.assertEqual(f.state(), "locked")
+            f.u.mem_write(f.base + f.syms["vk_busy"], b"\1")
+            f.u.mem_write(f.base + f.syms["vk_mem"], struct.pack("<IB", 5, 0))
+            f.store(word, path)
+            self.assertEqual(bool(f.byte(f.base + f.syms["vk_bound"])), kept, (word, path))
+
     def test_reselect_starts_from_the_setting(self):
         f = Floor()
         f.panel()

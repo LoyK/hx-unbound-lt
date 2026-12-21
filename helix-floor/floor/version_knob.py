@@ -384,19 +384,34 @@ def module_base(rd):
     return base if same else None
 
 
+# The lite IR / NAM filter's earlier builds an installed image may carry: (md5 of its code up to if_on, if_step, if_on,
+# if_sb). 389b74a (804 B, before the 2026-12-21 version rule; the Floor's installed SMNLFIV-keep 9fda59e2 has it).
+LITE_FILTERS_BEFORE = (("eeadc131852b84fd5b43410c91320271", 102, 628, 672),)
+
+
 def store_sb_of(rd):
     """vk_sb for an image (rd(va, n) -> bytes): the Lite store's state block when the image carries ir_filter's lite
-    variant (NAM_STORE_LITE: its step veneer 0x2814ae30 jumps to the lite module's if_step, the module's code is the
-    lite filter's, its if_sb the store's), else 0 (every version offered). Read from the image itself, not from the
-    environment: build_floor2 drops NAM_STORE_LITE before this stage runs, and the live tool patches an image."""
+    variant, this commit's or an earlier one (LITE_FILTERS_BEFORE): its step veneer 0x2814ae30 jumps to the module's
+    if_step, the module's code is the filter's, its if_sb nam_store.SB; else 0 (every version offered). Read from the
+    image itself, not from the environment: build_floor2 drops NAM_STORE_LITE before this stage runs, and the live
+    tool patches an image."""
+    import hashlib
     import ir_filter as IFL
+    import nam_store as NS
     if rd(IFL.WINDOW, 4) != bytes.fromhex("dff800f0"):
         return 0
+    target = struct.unpack("<I", rd(IFL.WINDOW + 4, 4))[0] & ~1
     code, syms = IFL.load(lite=True)
-    base = (struct.unpack("<I", rd(IFL.WINDOW + 4, 4))[0] & ~1) - syms["if_step"]
-    if rd(base, syms["if_on"]) != code[:syms["if_on"]]:
-        return 0
-    return struct.unpack("<I", rd(base + syms["if_sb"], 4))[0]
+    known = ((hashlib.md5(code[:syms["if_on"]]).hexdigest(), syms["if_step"], syms["if_on"], syms["if_sb"]),)
+    for md5, step, on, sb in known + LITE_FILTERS_BEFORE:
+        try:
+            if hashlib.md5(rd(target - step, on)).hexdigest() != md5:
+                continue
+        except Exception:
+            continue
+        word = struct.unpack("<I", rd(target - step + sb, 4))[0]
+        return word if word == NS.SB else 0
+    return 0
 
 
 def tramp(target):

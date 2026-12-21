@@ -456,6 +456,27 @@ class TestKeep(unittest.TestCase):
         self.assertEqual(f.values(0), MODELS)
         self.assertEqual(f.values(1), INPUTS)
 
+    def test_the_count_checked_before_each_append_stubbed_body(self):
+        """Review 5: COUNT 63 and two entries missing at the give-up: the first append takes the list to 64, the
+        second is not made (v9.4 checked once: 65)."""
+        f = floor([SNAP_MODEL, SNAP_INPUT], {0: MODELS, 1: INPUTS}, lag=True)
+        f.vturn(1)
+        draw = f.draw
+
+        def never(knob, pid, **kw):
+            f.queue.clear()
+            if f.cnt() != 63 and not f.puts:
+                for k in range(8):                          # every slot past the real list: a removed entry
+                    for i in range(f.cnt(), 64):
+                        f.u.mem_write(ss.entry_addr(k, i), b"\x18")
+                f.set_cnt(63)
+            return draw(knob, pid, **kw)
+        f.draw = never
+        settle(f, 516, 6)
+        self.assertEqual(len(f.puts), 1)
+        self.assertEqual(f.cnt(), 64)
+        self.assertEqual([x[3] for x in codes(f, 0x37)], [6])
+
     def test_a_full_list_takes_no_append_stubbed_body(self):
         """Review 4, finding 4: at the give-up, COUNT is past T_N (64, ent_find's bound: every entry "not found"):
         vk_sapp appends nothing (no 0x280d9c34 call, COUNT kept) and the keep gives up (T 37 6)."""

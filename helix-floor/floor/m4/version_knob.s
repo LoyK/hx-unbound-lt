@@ -183,8 +183,15 @@ vk_sel:                             @ (r0 the block, r1 its path): the locks sta
     mov r12, #0
     adr r3, vk_busy
     ldrb r3, [r3]
-    cbnz r3, 1f
-    adr r3, vk_bound
+    cbz r3, 0f
+    adr r3, vk_mem                  @ (review 5: and only the step's own block and path, vk_mem's; a selection of
+    ldr r0, [r3]                    @ another block from another task inside the step starts the locks again)
+    cmp r0, r5
+    bne 0f
+    ldrb r0, [r3, #4]
+    cmp r0, r4
+    beq 1f
+0:  adr r3, vk_bound
     strb r12, [r3]
     strb r12, [r3, #3]              @ vk_padon: no padlock until the new block's knob 1 is drawn
     bl vk_vsel                      @ the Version lock likewise (r12 kept)
@@ -2121,10 +2128,6 @@ sval:                               @ r7 an entry's number, r10 a snapshot -> r1
 @ (slot, row, its result). Keeps r4-r12.
 vk_sapp:
     push {r4-r11, lr}
-    movw r0, #SNAP_CNT              @ review 4: a full list (COUNT T_N or more: ent_find's bound) takes no append: the
-    ldrb r0, [r11, r0]              @ keep then gives up (T 37 6), the list as it is
-    cmp r0, #T_N
-    bhs 9f
     adr r0, vk_sact
     ldrb r10, [r0]
     movs r7, #0
@@ -2147,6 +2150,10 @@ vk_sapp:
     bl ent_find
     cmp r0, #0
     bne 5f
+    movw r0, #SNAP_CNT              @ review 4 / 5: before each append, a full list (COUNT T_N or more: ent_find's
+    ldrb r0, [r11, r0]              @ bound) takes none: the keep then gives up (T 37 6), the list as it is
+    cmp r0, #T_N
+    bhs 9f
     ldr r12, =STORE_GET
     blx r12
     bl sval
