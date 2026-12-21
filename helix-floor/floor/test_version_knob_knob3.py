@@ -1,0 +1,324 @@
+"""Two knobs, step 2: the Version knob (knob 3 on the second page of a NAM A2 Lite / Lite 16 / Lite 14 block), in the
+emulator over the stock 3.80.0 image (HX_FLOOR_HXF): the stock page draw's empty slot, vk_slot's draw, the turn through
+vk_vturn (vk_step, stubbed type change), the short press on knob 3 (vk_key3), its lock and its padlock.
+"""
+import os
+import struct
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import settings  # noqa: E402
+import version_knob as vk  # noqa: E402
+import test_version_knob as tvk  # noqa: E402
+from test_version_knob import Floor, kinds, PANEL, BASE, FB0, FB1, SCREEN0, STATE60, PRESENT_OLD  # noqa: E402
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_ARM_REG_R10, UC_ARM_REG_R11, \
+    UC_ARM_REG_SP, UC_ARM_REG_PC, UC_ARM_REG_LR  # noqa: E402
+from unicorn import UC_HOOK_CODE  # noqa: E402
+
+VPLACE = settings.registry("version_knob.version_lock")
+VLOCK_WORD = settings.RECORDS + settings.RECORD * VPLACE.word + settings.VALUE
+SLOT_AT, SLOT_END = 0x280AE0F2, 0x280AE0F8     # mov r0, sl; bl 0x280cde7c (-> vk_slot); the b after it
+CATDESC, FRAME = 0x20006000, 0x20007000
+# the knob widget setters vk_slot calls (and the stock's own hide)
+WIDGETS = {0x280CDE7C: "visible", 0x280CDE4C: "colour", 0x280CD90C: "skind", 0x280CD954: "styleA",
+           0x280CD96C: "styleB", 0x280CD88C: "styleC", 0x280CD93C: "styleD", 0x280F827C: "cat"}
+LITE = (380, 516, 572)
+CHANGES = ("change", "assign", "adjust", "reset")
+
+
+class Floor3(Floor):
+    """The Floor rig with the Version lock setting's word and the knob widget setters recorded."""
+    def __init__(self, vlock=None, **kw):
+        super().__init__(**kw)
+        word = settings.PACK_WORD                           # every field at its default
+        if vlock is not None:
+            word |= (vlock ^ vk.VLOCK.default) << VPLACE.lsb
+        self.u.mem_write(VLOCK_WORD, struct.pack("<I", word))
+        for a in WIDGETS:
+            self.u.hook_add(UC_HOOK_CODE, self._widget, begin=a, end=a)
+
+    def _widget(self, u, addr, size, _):
+        r0, r1 = u.reg_read(UC_ARM_REG_R0), u.reg_read(UC_ARM_REG_R1)
+        k = WIDGETS[addr]
+        if k == "cat":
+            u.mem_write(r1, bytes(0x1C) + struct.pack("<I", 0xC0105) + bytes(12))
+        self.calls.append((k, r0, r1))
+        u.reg_write(UC_ARM_REG_R0, 0)
+        u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
+
+    def vstate(self):
+        b = self.base + self.syms["vk_vb"]
+        if not self.byte(b) or self.u.mem_read(b + 4, 4) != self.u.mem_read(vk.SEL_WORD, 4):
+            return None
+        return {0: "unlocked", 1: "locked"}[self.byte(b + 1)]
+
+    def vpad(self):
+        return self.byte(self.base + self.syms["vk_vb"] + 3)
+
+    def slot(self, slot=2, nohide=0):
+        """The page draw's hide of `slot` (its bl at 0x280ae0f4) with r5 a descriptor of category 7, fp 0xabcdef, the
+        frame's colour words 0x22 / 0x11 at +0x5c / +0x60: -> the widget calls (and the stock's text / name / slider)."""
+        u = self.u
+        u.mem_write(PANEL + 0x9C, struct.pack("<I", nohide))
+        u.mem_write(CATDESC, bytes(12) + b"\x07" + bytes(3))
+        u.mem_write(FRAME + 0x5C, struct.pack("<2I", 0x22, 0x11))
+        u.reg_write(UC_ARM_REG_R10, slot)
+        u.reg_write(UC_ARM_REG_R1, 0)
+        u.reg_write(UC_ARM_REG_R5, CATDESC)
+        u.reg_write(UC_ARM_REG_R11, 0xABCDEF)
+        u.reg_write(UC_ARM_REG_SP, FRAME)
+        self.calls = []
+        u.emu_start(SLOT_AT | 1, SLOT_END, count=200_000)
+        assert u.reg_read(UC_ARM_REG_PC) == SLOT_END and u.reg_read(UC_ARM_REG_SP) == FRAME
+        return list(self.calls)
+
+
+def drawn(calls):
+    """What a slot draw showed: (value text, slider, label)."""
+    text = [c[2] for c in calls if c[0] == "text"]
+    sl = [c[2] for c in calls if c[0] == "slider"]
+    name = [c[2] for c in calls if c[0] == "name"]
+    return text[0], sl[0], name[0]
+
+
+def lite(pid=380, vlock=None, page=1, path=0, **kw):
+    """Block 5 of type pid selected (through the selection store), the panel on `page`."""
+    f = Floor3(vlock=vlock, **kw)
+    f.select(5, path, pid)
+    f.store(5, path)
+    f.panel(page=page)
+    return f
+
+
+def changed(calls):
+    return [k for k in kinds(calls) if k in CHANGES]
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestEmptySlotStock(unittest.TestCase):
+    """The stock, no module: knob 3 on page 2 is hidden by the page draw, yet its presses come (and arm it)."""
+    def test_stock_hides_slot_3_and_arms_its_press(self):
+        f = Floor3(hooked=False)
+        f.panel(page=1)
+        self.assertEqual(f.slot(), [("visible", 2, 0)], "the stock hide")
+        f.press(2)
+        self.assertEqual(list(f.u.mem_read(PANEL + 0x80, 6)), [0, 0, 1, 0, 0, 0], "knob 3's press armed")
+        self.assertEqual(f.u.mem_read(vk.KEY_WORD3, 4), struct.pack("<I", vk.KEY_STOCK), "its release: the stock's")
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestDraw(unittest.TestCase):
+    def test_lite_family_page_2_draws_version(self):
+        for pid, want in zip(LITE, ((b"A2 Lite", 0), (b"Lite 16", 0x3F000000), (b"Lite 14", 0x3F800000))):
+            f = lite(pid)
+            calls = f.slot()
+            self.assertEqual(drawn(calls), want + (b"Version",), pid)
+            self.assertEqual(kinds(calls)[:5], ["styleA", "styleB", "styleC", "styleD", "cat"])
+            for c in (("styleA", 2, 0x11), ("styleB", 2, 0xABCDEF), ("styleC", 2, 0x00FFFFFF), ("styleD", 2, 0x22),
+                      ("colour", 2, 0xC0105), ("skind", 2, 0), ("visible", 2, 1)):
+                self.assertIn(c, calls, (pid, c))
+            self.assertEqual(calls[4][1], 7, "the block's category")
+            self.assertNotIn(("visible", 2, 0), calls)
+
+    def test_hidden_elsewhere(self):
+        for what, kw in (("Full", dict(pid=383)), ("Pedal", dict(pid=768)), ("an amp", dict(pid=tvk.AMP)),
+                         ("page 1", dict(page=0)), ("a second model", dict(path=1))):
+            f = lite(**kw)
+            self.assertEqual(f.slot(), [("visible", 2, 0)], what)
+        f = lite()
+        f.panel(kind=1, page=1)
+        self.assertEqual(f.slot(), [("visible", 2, 0)], "another panel kind")
+        f = lite()
+        self.assertEqual(f.slot(nohide=1), [("visible", 2, 0)], "the panel's hide-all word")
+        for s in (0, 1, 3, 4, 5):
+            f = lite()
+            self.assertEqual(f.slot(slot=s), [("visible", s, 0)], f"slot {s}")
+
+    def test_padlock_wanted_while_locked(self):
+        f = lite()
+        f.slot()
+        self.assertEqual((f.vstate(), f.vpad()), (None, 1), "the setting's (locked), not bound yet")
+        f = lite(vlock=0)
+        f.slot()
+        self.assertEqual((f.vstate(), f.vpad()), (None, 0))
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestLockAndPress(unittest.TestCase):
+    def test_default_locked_and_setting(self):
+        self.assertEqual(vk.VLOCK.default, 1)
+        self.assertEqual(settings.vid("version_knob.version_lock"), 0xE1)
+        f = lite()
+        f.short_press(2)
+        self.assertEqual(f.vstate(), "unlocked", "the default (locked), toggled")
+        f = lite(vlock=0)
+        f.short_press(2)
+        self.assertEqual(f.vstate(), "locked")
+
+    def test_press_toggles_and_redraws(self):
+        f = lite()
+        calls = f.short_press(2)
+        self.assertEqual((f.vstate(), f.vpad()), ("unlocked", 0))
+        self.assertIn(("redraw", PANEL, 1), [c[:3] for c in calls])
+        self.assertEqual(list(f.u.mem_read(PANEL + 0x80, 6)), [0] * 6, "disarmed")
+        self.assertEqual(changed(calls), [], "no reset")
+        f.short_press(2)
+        self.assertEqual((f.vstate(), f.vpad()), ("locked", 1))
+
+    def test_locks_are_independent(self):
+        f = lite()
+        f.short_press(2)
+        self.assertEqual((f.state(), f.vstate()), (None, "unlocked"), "the Model lock untouched")
+        f.panel(page=0)
+        f.short_press(0)
+        self.assertEqual((f.state(), f.vstate()), ("locked", "unlocked"))
+
+    def test_press_on_page_1_or_other_blocks_is_stock(self):
+        for what, kw in (("page 1", dict(page=0)), ("Full", dict(pid=383)), ("Pedal", dict(pid=768)),
+                         ("an amp", dict(pid=tvk.AMP))):
+            f = lite(**kw)
+            f.short_press(2)
+            self.assertIsNone(f.vstate(), what)
+
+    def test_hold_is_stock(self):
+        f = lite()
+        f.press(2)
+        f.hold(2)
+        f.release(2)
+        self.assertIsNone(f.vstate(), "a hold's release: the stock's")
+
+    def test_selection_starts_again(self):
+        f = lite()
+        f.short_press(2)
+        self.assertEqual(f.vstate(), "unlocked")
+        f.select(6, 0, 380)
+        f.store(6, 0)
+        f.select(5, 0, 380)
+        f.store(5, 0)
+        f.panel(page=1)
+        self.assertIsNone(f.vstate(), "from the setting again")
+        f.slot()
+        self.assertEqual(f.vpad(), 1, "locked")
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestTurn(unittest.TestCase):
+    def test_locked_turn_does_nothing(self):
+        f = lite()
+        self.assertEqual(changed(f.turn(2, 1)), [])
+        self.assertEqual(f.blocks[5], 380)
+
+    def test_unlocked_turn_steps_through_the_keep_stubbed_body(self):
+        f = lite(vlock=0)
+        before = list(f.params[5])
+        self.assertIn("change", kinds(f.turn(2, 1)))
+        self.assertEqual(f.blocks[5], 516)
+        self.assertIsNone(f.vstate(), "not bound: still the setting's (unlocked)")
+        f.draw(0, 516, page=1)
+        self.assertEqual(f.params[5], before, "the number and every value back")
+        f.turn(2, 1)
+        self.assertEqual(f.blocks[5], 572)
+        self.assertNotIn("change", kinds(f.turn(2, 1)), "Lite 14 is the last")
+        f.turn(2, -1)
+        self.assertEqual(f.blocks[5], 516)
+
+    def test_unlocked_by_press_stays_unlocked_across_steps_stubbed_body(self):
+        f = lite()
+        f.short_press(2)
+        for pid in (516, 572):
+            f.turn(2, 1)
+            self.assertEqual((f.blocks[5], f.vstate()), (pid, "unlocked"), "the step's own reselect keeps it")
+        f.select(6, 0, 380)
+        f.store(6, 0)
+        f.select(5, 0, 572)
+        f.store(5, 0)
+        f.panel(page=1)
+        self.assertEqual(changed(f.turn(2, -1)), [], "another selection: locked again")
+
+    def test_press_and_turn_does_nothing(self):
+        f = lite(vlock=0)
+        f.press(2)
+        got = [f.turn(2, 1) for _ in range(6)]               # past the stock's third detent too (it disarms there)
+        self.assertEqual(tvk.refused(got), [])
+        self.assertEqual(f.blocks[5], 380)
+        f.release(2)
+        self.assertEqual(f.vstate(), None, "a press-and-turn's release toggles nothing")
+        self.assertEqual(list(f.u.mem_read(PANEL + 0x80, 16)), [0] * 16, "armed and turn counts clear")
+        self.assertIn("change", kinds(f.turn(2, 1)), "released: a turn steps again")
+
+    def test_other_knobs_pages_blocks_stock(self):
+        f = lite(vlock=0, page=0)
+        self.assertNotIn("change", kinds(f.turn(2, 1)), "page 1's knob 3: the stock")
+        self.assertEqual(f.blocks[5], 380)
+        f = lite(vlock=0, pid=383)
+        self.assertNotIn("change", kinds(f.turn(2, 1)), "a Full block's knob 3: the stock")
+        f = lite(vlock=0)
+        self.assertNotIn("change", kinds(f.turn(1, 1)), "knob 2 on page 2: the stock")
+
+
+@unittest.skipUnless(tvk.HAVE, "HX_FLOOR_HXF (the stock 3.80.0 .hxf) is not set")
+class TestPadlock2(unittest.TestCase):
+    """The Version knob's padlock right of knob 3's label (PAD2), from the same vk_frame."""
+    def floor(self, vlock=None):
+        f = lite(vlock=vlock)
+        u = f.u
+        u.mem_write(SCREEN0, struct.pack("<I", 1))
+        u.mem_write(STATE60, b"\0")
+        u.mem_write(PRESENT_OLD, bytes.fromhex("77207047"))
+        u.mem_write(BASE + f.syms["vk_opres"], struct.pack("<I", PRESENT_OLD | 1))
+        return f
+
+    def label(self, f, fb, on=True):
+        for k, (x, y) in enumerate(vk.SIG2):
+            f.u.mem_write(fb + (y * 800 + x) * 2, struct.pack("<H", (0x7FFF if on else 0) if k < 8 else 0))
+
+    def fill(self, f, fb, v, labelled=True):
+        for y in range(-2, 22):
+            f.u.mem_write(fb + ((vk.PAD_Y + y) * 800 + vk.PAD2_X - 2) * 2, struct.pack("<H", v) * 24)
+        self.label(f, fb, labelled)
+
+    def region(self, f, fb, x=vk.PAD2_X):
+        return [bytes(f.u.mem_read(fb + ((vk.PAD_Y + y) * 800 + x) * 2, 36)) for y in range(20)]
+
+    def test_drawn_while_locked_on_page_2(self):
+        f = self.floor()
+        f.slot()
+        self.fill(f, FB0, 0)
+        f.call(BASE + f.syms["vk_frame"], FB0)
+        self.assertEqual(self.region(f, FB0), tvk.pad_rows())
+        f.short_press(2)                                    # unlocked: wiped from both buffers
+        self.assertEqual((self.region(f, FB0), self.region(f, FB1)), (tvk.pad_rows(False), tvk.pad_rows(False)))
+        f.short_press(2)
+        self.assertEqual(self.region(f, FB0), tvk.pad_rows())
+
+    def test_not_without_its_label_or_on_page_1(self):
+        f = self.floor()
+        f.slot()
+        self.fill(f, FB0, 0x4321, labelled=False)
+        f.call(BASE + f.syms["vk_frame"], FB0)
+        self.assertEqual(self.region(f, FB0), [struct.pack("<H", 0x4321) * 18] * 20, "no label: nothing")
+        f = self.floor()
+        f.slot()
+        self.fill(f, FB0, 0)
+        f.call(BASE + f.syms["vk_frame"], FB0)
+        f.u.mem_write(PANEL + 0x62, b"\0")
+        f.call(BASE + f.syms["vk_frame"], FB0)
+        self.assertEqual(self.region(f, FB0), tvk.pad_rows(False), "page 1: wiped")
+
+    def test_model_padlock_not_on_page_2(self):
+        f = self.floor()
+        tvk.TestPadlock.label(None, f, FB0)
+        f.slot()
+        f.call(BASE + f.syms["vk_frame"], FB0)
+        self.assertNotEqual(self.region(f, FB0, vk.PAD_X), tvk.pad_rows(), "Model's padlock is page 1's")
+
+    def test_place_beside_the_label(self):
+        self.assertEqual((vk.PAD_X, vk.PAD_Y, vk.PAD2_X), (103, 446, 380))
+        self.assertEqual(vk.PAD_Y + 19, 465, "the bottom on the labels' baseline (y 465)")
+        self.assertEqual(vk.PAD2_X - vk.PAD_X, 380 - 103)
+        self.assertTrue(all(not (vk.PAD2_X <= x < vk.PAD2_X + 18) for x, _ in vk.SIG2))
+
+
+if __name__ == "__main__":
+    unittest.main()

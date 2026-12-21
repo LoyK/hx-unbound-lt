@@ -23,7 +23,7 @@ from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_A
                                UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
 
 STOCK_HXF = os.environ.get("HX_FLOOR_HXF")
-BASE = 0x1001A8C0                       # where the SMNLFIV amp-list build puts it (any word-aligned RAM address works)
+BASE = vk.HOME                          # where the build puts it (bl vk_slot from 0x280ae0f4 must reach it)
 PANEL, SEL_WORD = vk.PANEL, vk.SEL_WORD
 LISTENER, TURNS = 0x280AFFFC, 0x280AE6D8
 PLACE = settings.registry("version_knob.lock")
