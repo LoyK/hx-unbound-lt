@@ -362,6 +362,27 @@ store **`f2aae9db3be0cc10f5be7d011ac09be0`**, +mirror store
 store image, fresh boot, editor closed → diag should show LDSP with cleared
 bits (`0x505`) within seconds, then Put/play/reboot as before.
 
+**Round 5 (IR-kernel DIAG image built, device A/B pending).** Bypass:
+`HX_LT_DIAG_IRKERNEL=1` + `NAM_LT=1` relaxes only the `NAM_LITE_POOL` term of
+`stage_store.rule()` (loud DIAG print; default builds unaffected — all four
+production MD5s rebuilt byte-identical: plain `d09f772f…`, +mirror
+`65ac8f07…`, plain store `f2aae9db…`, +mirror store `4d82618d…`).
+Diag image `Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_IRKERNEL_DIAG.hxf`
+MD5 **`bec2b4139d0bd49359e6e882cbe7e5c1`** (scratch): same ARM store modules,
+placements and 0x4f store table as the pool build; Entry 2 carries the IR
+kernel (IR_FLAG immediate ×6, POOL_FLAG absent — mirrored check on the pool
+image shows POOL_FLAG ×1), same Entry 2 size/room (0x7eb10, 5360 spare).
+Recipe: store switch set as round 4 minus `NAM_LITE_POOL`, plus
+`HX_LT_DIAG_IRKERNEL=1`, `NAM_SCREEN_MIRROR=1`, `--lt -o <name> …DIAG.hxf`.
+**A/B protocol (do not clear IR slots first — captures must still be in
+slots 40/111–119):** flash with recovery rehearsed, preset without NAM during
+flash, editor closed at flash time; boot NAM_Test (setlist 3, preset 40,
+Model 119) and listen. Plays → pool read path confirmed at fault (DSP cache
+base/descriptor hunt next; the IR copies then get cleared only after the
+pool path works). Still silent → fault is wider than the pool (kernel
+placement/block path on LT; compare Entry 2 placements and Model semantics
+next). Suite after the bypass: all established tests pass (probe subset 64).
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
