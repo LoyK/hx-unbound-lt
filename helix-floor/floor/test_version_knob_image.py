@@ -80,7 +80,7 @@ def version(rows):
 class TestImage(unittest.TestCase):
     def test_the_image_carries_this_module(self):
         p = plan()
-        self.assertTrue(p.image_module.startswith("v7"), p.image_module)
+        self.assertTrue(p.image_module.startswith("v8"), p.image_module)
         code, syms = vk.load()
         img = p.im.rd(p.base, len(code))
         self.assertEqual(img[:syms["vk_bound"]], p.module[:syms["vk_bound"]], "the committed module, its build words")
@@ -100,17 +100,25 @@ class TestImage(unittest.TestCase):
         self.assertEqual(seen, ["amp", "version", "locked", "amp"])
 
     def test_version_step_exp_entry(self):
-        f = version([t7.EXP_BASS, t7.SNAP_INPUT])
+        f = version([t7.EXP_BASS])
         f.turn(delta=1)
         self.assertEqual(f.blocks[5], 516, "A2 Lite -> Lite 16")
         f.draw(0, 516)
         f.draw(0, 516)
-        self.assertEqual(f.assigned, [(t7.MODEL, 1, 0, 5, 2, 0, 0)], "EXP 1 back; the snapshot entry left out")
+        self.assertEqual(f.assigned, [(t7.MODEL, 1, 0, 5, 2, 0, 0)], "EXP 1 back")
         row = f.sent[0][2]
         self.assertEqual(struct.unpack_from("<I", row, 0x1C)[0], t7.F012)
         self.assertEqual(struct.unpack_from("<I", row, 0x24)[0], t7.F084)
         self.assertEqual(t7.codes(f)[-3:], [(0x32, 0), (0x34, 0), (0x35, 0)])
         self.assertEqual(f.typed, [])
+
+    def test_snapshot_entry_holds_the_version(self):
+        """v8, the guard: Input on snapshot control (controller 0x13): SNAP in the text, a turn refused (T 39)."""
+        f = version([t7.EXP_BASS, t7.SNAP_INPUT])
+        self.assertEqual(f.draw(0, 380)[0], b"SNAP A2 Lite")
+        f.turn(delta=1)
+        self.assertEqual(f.blocks[5], 380)
+        self.assertEqual([x[3:6] for x in f.trace() if x[1] == 0x39], [(5, 1, 516)])
 
     def test_version_step_momentary_footswitch(self):
         """FS5 (controller 10) Momentary: back after the step with its type (the image's mask has the footswitches)."""
