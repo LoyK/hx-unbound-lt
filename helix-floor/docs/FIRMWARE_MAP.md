@@ -2897,12 +2897,12 @@ carries a tested mark [code] (the Floor builds table below).
 | C | `de4d33c71fa09bfa3955459bc0436f93` | no |
 | SPMC | `87eceaff117cb94a1c68edc962d535b5` | no |
 | F | `9f866da0ec175c7dd1b449b6cb82d819` | no |
-| SMNLF | `aae84938a22007ce3c3c4c70256a2ba4` | no |
+| SMNLF | `92eee18fe38f9ffadc28cfd3ca17320f` | no |
 | SPMLI | `57ae67fe3ba89666c2e0932a882a4534` | no |
-| MNLFI | `33640ee1be58371ff7edcbdcbca819d6` | no |
+| MNLFI | `52294ff55cf5437df00756ce8f9b709a` | no |
 | SPMNLV | `d93c6835a80c92eeb684613726be45ba` | no |
 | PMNLCIV | `4e8a0410f9e9e297c5a0f7e3029e73a7` | no |
-| SMNLFIV | `2dbdae52407af6691600b521d01329f3` | no |
+| SMNLFIV | `cfa311785428b09f7a8df207755fee22` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
