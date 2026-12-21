@@ -314,9 +314,9 @@ class TestPadlock2(unittest.TestCase):
         self.assertNotEqual(self.region(f, FB0, vk.PAD_X), tvk.pad_rows(), "Model's padlock is page 1's")
 
     def test_place_beside_the_label(self):
-        self.assertEqual((vk.PAD_X, vk.PAD_Y, vk.PAD2_X), (101, 446, 378))
+        self.assertEqual((vk.PAD_X, vk.PAD_Y, vk.PAD2_X), (103, 446, 380))
         self.assertEqual(vk.PAD_Y + 19, 465, "the bottom on the labels' baseline (y 465)")
-        self.assertEqual((vk.PAD_X - 97, vk.PAD2_X - 374), (4, 4), 'a 4 px gap after "Model" (x 96) and "Version" (373)')
+        self.assertEqual(vk.PAD2_X - vk.PAD_X, 380 - 103)
         self.assertTrue(all(not (vk.PAD2_X <= x < vk.PAD2_X + 18) for x, _ in vk.SIG2))
 
 

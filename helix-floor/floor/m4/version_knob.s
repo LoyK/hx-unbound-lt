@@ -2131,11 +2131,10 @@ vk_svals:   .space ENT_N * NSNAP * 4    @ v9: entry i's 8 values (the records' w
 .equ PAD_COLOUR, 0x7fff
 .equ PRESENT_LIT, 0x28156874        @ the frame present trampoline's literal (after its ldr.w pc, [pc])
 .equ LDR_PC, 0xf000f85f
-.equ PAD1, ((446 * 800 + 101) * 2)  @ the Model's padlock: x 101, y 446 (9 x 10 cells of 2 x 2 pixels, x 101..118,
+.equ PAD1, ((446 * 800 + 103) * 2)  @ the Model's padlock: x 103, y 446 (9 x 10 cells of 2 x 2 pixels, x 103..120,
                                     @ y 446..465): its bottom on the "Model" label's baseline (the label x 33..96, y 444..465),
-                                    @ a 4 px gap after its last letter (x 97..100; savedadodo's x 101, y 448 sat 2 px low;
-                                    @ step 2's first try x 103 left 6 px)
-.equ PAD2, ((446 * 800 + 378) * 2)  @ the Version knob's: x 378, y 446, as the Model's beside knob 3's "Version" (x 292..373)
+                                    @ 6 px clear of its last letter (two knobs, step 2; it was x 101, y 448: 2 px low, 4 px)
+.equ PAD2, ((446 * 800 + 380) * 2)  @ the Version knob's: x 380, y 446, as the Model's beside knob 3's "Version" (x 292..373)
 
 vk_padcode:
 vk_frame:                           @ r0 the finished frame the paint task is about to show

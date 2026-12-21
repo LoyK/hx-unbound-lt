@@ -5,8 +5,8 @@ version keep.
 - Model: knob 1 on the first page of a NAM block (NAM A2 Lite, Lite 16, Lite 14, A2 Full, Pedal) is the stock Model knob
   (a turn, press-and-turn: the stock per-snapshot assign, "[9]"; hold). A short press (a release with no turn since the
   press) toggles its lock in place of the stock reset. Locked: a turn and a press-and-turn change nothing, and a closed
-  padlock is drawn right of the "Model" label (x 101, y 446: its bottom on the label's baseline, a 4 px gap after its
-  last letter; the value keeps reading "9" / "[9]"); unlocked: nothing.
+  padlock is drawn right of the "Model" label (x 103, y 446: its bottom on the label's baseline, 6 px after its last
+  letter; the value keeps reading "9" / "[9]"); unlocked: nothing.
 - The padlock: savedadodo's drawing (model_lock.s, savedadodo/hx-unbound-floor 9585c39: the glyph, its place, the
   label's pixel check, the wipe), in its own part at the module's end (vk_padblit / vk_padhide take the place, for step
   2's Version knob). vk_frame goes in front of the frame present (the trampoline 0x28156870's literal 0x28156874, Look
@@ -19,7 +19,7 @@ version keep.
   a slot the stock leaves empty and hidden: vk_slot (the page draw's bl at 0x280ae0f4) draws it, "Version" with the
   version's name ("A2 Lite", "Lite 16", "Lite 14") and the slider at 0 / 0.5 / 1. A turn steps the block to the next
   version that way (vk_step: the number memory, the ends, then vk_keep); a short press toggles its own lock; a
-  press-and-turn does nothing; locked, a turn does nothing and a closed padlock is drawn right of its label (x 378,
+  press-and-turn does nothing; locked, a turn does nothing and a closed padlock is drawn right of its label (x 380,
   y 446). Its lock is RAM only and starts at every selection from Global Settings > Unbound "Version Knob / Lock"
   (On, the default: locked). Nothing is drawn on an A2 Full or Pedal block (the slot stays stock: hidden).
 - The browser's block-type cards NAM A2 Lite / Lite 16 / Lite 14 picked on a block of that family go the same way
@@ -99,8 +99,8 @@ HOME_MD5 = "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 PAD = (0x07C, 0x0C6, 0x082, 0x082, 0x1FF, 0x1FF, 0x1EF, 0x1EF, 0x1FF, 0x1FF)   # the padlock, 9 bits a row (savedadodo's)
-PAD_X, PAD_Y = 101, 446                 # its place: 9 x 10 cells of 2 x 2 pixels right of the "Model" label
-PAD2_X = 378                            # the Version knob's (knob 3): right of its "Version" label (x 292..373), y 446
+PAD_X, PAD_Y = 103, 446                 # its place: 9 x 10 cells of 2 x 2 pixels right of the "Model" label
+PAD2_X = 380                            # the Version knob's (knob 3): right of its "Version" label (x 292..373), y 446
 PRESENT_LITERAL = 0x28156874            # the frame present trampoline's literal (vk_padhook)
 # the "Model" label's pixels ((x, y): 8 bright, then 4 dark), savedadodo's ml_sig
 SIG = ((33, 447), (34, 463), (48, 447), (49, 463), (77, 446), (78, 455), (95, 446), (96, 462),
