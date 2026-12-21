@@ -505,6 +505,86 @@ only). **23** = base −0xE words (heap-B delta): same fix at −0xE. **5** =
 none of the three → window/page hunt or DSP disassembler project. Report
 the count (+ any amp sound, expected none).
 
+**Round 10 (multiprobe device result reconciled; probe2 built).** Device
+(multiprobe `bc5ca3ef…`, still flashed): slot 119 → **21 beeps loud, then a
+quieter repeat, then it repeats**; neighbour **Model 126** (Lichtlaerm
+Prometheus, migrated IR126 → store, editor panel confirms Model 126
+selected) → **clean repeating 5-beep pattern**. **Probe-equivalence audit
+(round-9 probe faithful):** at `n_chk` the kernel has already done
+`R0 = DM(7,I0)` (Model knob 1..128) and `R0 = R0 − 1` (`n_int`), bounds
+0..127; the probe gate compares that same `R0` to 118 and candidate 0 then
+executes the kernel's own instructions verbatim (`R1 = IR_FLAG; R1 += R0;
+I3 = R1; R1 = DM(0,I3)` — absolute DM index register, word units, no
+off-by-one: the decrement belongs to both). So 21 proves the flag word AT
+the kernel's exact address (`POOL_FLAG+118`) was nonzero when NAM_Test ran
+on the multiprobe image. **Code-5 caveat (correction to rounds 7–9
+wording):** in nam_floor5d all three `n_none` entries (model out of range,
+flag 0, TOP sig mismatch) beep the same code 5 — code 5 is "no model", not
+flag-specific (and `n_none` does not latch DCAUSE; it beeps per call via
+DIAG). **Timing/latch verdict:** the production kernel does NOT latch a
+missing model per instance — `n_zero` sets `P_SIGN = 0`, so the very next
+call rechecks (also every `SIGCHK_N=64` calls, and immediately on a knob
+write via `DM(3,I0)`). A load-before-feed artifact therefore cannot explain
+persistent production silence; at most it explains an early round-7 code 5.
+Feed timing: boot classify pushes stale numbers ascending (`fd_scan`:
+lowest set bit first), one tick-unit each (READ / data / flag-on per DSP);
+the 17 migrated slots complete within seconds of APP_STARTED (device diag:
+LMIR set at 1A within seconds). Round-7's load wait is unrecorded, so its
+code 5 stays ambiguous between flag-not-yet-pushed and sig fail; the
+multiprobe session (long after boot) is not ambiguous for the flag.
+**Host-vs-kernel index arithmetic (verbatim, shift refuted in our code):**
+host (`nam_afb.s fd_work`) flag-off/on offset = `POOL_CAP−1 + n`
+(`ldr r1,=(POOL_CAP-1); add r1,r6`, r6 = 1-based store number from LSTEP)
+→ cache-relative `POOL_CAP+(n−1)`, data at `POOL_DATA+(n−1)<<11`; kernel
+flag = `POOL_FLAG+(Model−1)` with `POOL_FLAG = CACHE_BASE+POOL_CAP`, top =
+`POOL_TOP+(Model−1)<<11` with `POOL_TOP = CACHE_BASE+POOL_DATA+0x7FF`.
+Identical `(n−1)` terms on both sides, and `fd_bit` confirms LMIR bit =
+number−1 (word `(n−1)>>5`, bit `(n−1)&31`): LMIR word3 `0x6fffc000` =
+numbers 111–124, 126, 127 — 125 (the migration-blocked duplicate) absent,
+118/119/120/126 present. A pure slot shift in either module is therefore
+refuted by the code; the residual shift suspect is the LT stock DSP cache
+manager placing uploads at `base+offset+1` word (flags then read
+predecessor-shifted AND data tops land one word high, sig fails) — only a
+device probe can see it. LMIR tracks host-side flag-on acceptance (bit set
+only after the flag-on `fd_msg` returns ≥0, `nam_afb.s w_on`), set at boot
+for every fed slot — flags are NOT on-demand (boot pushes precede any
+preset/block demand; `fd_scan` needs only a title-known stale number), so
+the on-demand explanation for 126 is refuted too. **Most consistent
+explanation:** flags reach the kernel address with identity indexing
+(119 flag nonzero ✓), but the TOP sig words at the kernel's tops do not
+match (126: flag present → `n_none` at the sig stage → code 5; production:
+same sig fail on every slot → `n_none`/`n_zero` sounds like silence, picker
+swaps included). Any coherent slot shift predicts wrong-or-right capture
+audio, not total silence, so production silence itself already points at
+sig-stage failure (or data one word/slot away from every kernel top).
+**Payload check:** the diag card copies' payload0–3
+`[0.5, −0.5, 3.0, 2^e]` are the ir head (`nam_lite.head`: words 0/2/4 =
+0.5/3.0/1871/1024 — exactly the kernel's three sig compares, read reversed
+at the slot top after `fd_rev`), i.e. `store_read_lite`'s CE-header skip is
+correct on LT; a header-size disagreement would put header garbage there,
+not the head floats. **Probe2 built** (`nam_floor5mp2.py`, shared `mp2_sig`
+subroutine to fit the kernel regions; `HX_LT_DIAG_PROBE2=1` + LT + store,
+loud DIAG banner, `NAM_DIAG=1` early — KernelCheck skipped per diag
+precedent, `pool_entry2_check` diag-aware acceptance extended to PROBE2
+with production check unchanged). Image
+`Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_PROBE2_DIAG.hxf` MD5
+**`3fea5651d88d131a5e204ecb91439fef`** (scratch): production ARM modules/
+placements identical, `l6ia_verify` ALL OK, partition fits (Entry 2
+0x7ee30, 4560 B spare), round-trip OK. Gate Model−1 == 118 only (other
+slots production path, so Model 126 still beeps 5 as control):
+flag[118]==0 → code 5 path; sig ok at `POOL_TOP+118<<11` → **24**;
+sig ok one word higher → **27** (manager +1-word placement: fix = kernel
+`POOL_FLAG`/`POOL_TOP` +1 word); both fail → flag[125]: nonzero → **21**
+(identity flags, data absent at kernel tops: manager data placement/
+window hunt), zero → **29** (+1-word pattern with data not at +1 either).
+**Listen protocol:** flash probe2 (recovery rehearsed, non-NAM preset
+first, editor/updater closed at flash, volume down), fresh boot → **wait
+60 s on the non-NAM preset** (feed completes in seconds; the wait removes
+the round-7 ambiguity) → NAM_Test (Model 119) → count beeps (24 ≈ 12 s,
+29 ≈ 15 s at ~0.5 s spacing, repeating) → report count (+ any amp sound,
+expected none). Production images rebuilt byte-identical (`d09f772f…`,
+`65ac8f07…`, `f2aae9db…`, `4d82618d…`); suite green (probe subset 64).
+
 **Round 4 (diag v2 on device): feed healthy, break is DSP-side of the push.**
 Readings on the BUSY-fixed image: LDSP=`0x505`, LCNT=70, LFAIL=0, LMIR bits
 for slot 119 set on both DSPs, LSTALE/LDIRTY drained, core state=2,
