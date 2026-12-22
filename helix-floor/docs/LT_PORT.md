@@ -1348,3 +1348,28 @@ Live protocol for the next round (device write round; do not skip steps):
    error, or any freeze — power-cycle the unit and stop; do **not**
    Resume-loop. The bulk stub is RAM-only (command `0x50`'s check in SDRAM):
    a reboot clears it, nothing is installed by the smoke.
+
+**Device result 2026-12-22:** bulk smoke passed (sector `0x400000` read 512
+zero bytes through the bulk path); a first Send attempt failed with
+`not-connected`-style USB claim errors because a stale send window from the
+earlier failed attempt still held the interface (killed; lesson: close failed
+send windows before retrying). The real Send then completed (519 pictures +
+25 scenes, 72.9 MB): the HXPC/HXPI/HXSB stores are written, and the LT shows
+pictures (Focus View / amp pictures visible per user). The editor's
+`floorLook` reading now reports ok; `picture_of_name`'s first-hit behaviour
+(wrong-capture pictures for amps) remains as a known separate bug to check on
+the list (spot-check a few amps against their names).
+
+**Amp-picture fix (2026-12-22, built, device test pending):** `picture_of_name`
+in `m4/look_panel.c` now searches the row's own list first
+(`listed()` -> `4*cat+type`, passed as `only_list`), then falls back to the
+global search; `row_name` passes the current list. The global first-hit made
+every Amp row show a Cab picture (the LT's Cabs list sorts before its Amps;
+e.g. WhoWatt 100 pid 44 resolved to pid 809). Floor/LT panel+far bins
+regenerated, `look_a*.json`/`browse.json` manifests refreshed, Floor
+behaviour: own-list first (correct where the global hit was already right).
+Combined image `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V4.hxf`
+MD5 **`5312c3bec8b3231914a0b3659680aec0`** (on `base_v3` + Settings fix +
+store/meter/art/splash + rebuilt panel; container unpacks, live.json MD5
+matches, partition fits). Focus View visibility itself is unchanged by this
+fix (it was the empty store; now written — recheck on device with V4).
