@@ -32,9 +32,9 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
+| NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots). **Version store (#89/#105) adopted on LT in the d2aa6b1 rebase (static): region `0x3C8100..0x3F0200` inside the measured `0x720000` card, feed constants stock-proven; device scan of the range + V5 flash pending (see LT_PORT.md)** |
 | Settings page, DSP meter display | **DONE on device (2026-12-22)** — DSP meter works; Settings fixed: LT `RECORDS` pointed at `0x284ef980` (high IDs) instead of `0x284f0e34` (low IDs 0x00..0x88; pack words 57..132); setter wrote the right table while `fs_step` read the fake slot; also fixed LT `TABLES` pointers + Look A `PACK_AT` + manifest hashes. Image `ART_LOOKA_V3` `2b964ba5…`; user confirms Unbound settings + Preferences page 2 changeable; Unicorn `tests/test_lt_settings.py` proves it |
-| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22)** — Send to Floor completed after the LT bulk fix (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes), LT shows pictures; knob dials, QWERTY, NAM sound, DSP usage all work. Settings fix device-confirmed (V3 `2b964ba5…`). Spot-checks remaining: amp picture correctness (`picture_of_name` fixed list-scoped in V4 `5312c3be…`, device spot-check pending), Input meter via `Re-amp Src (USB 7)` = Guitar. `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
+| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22)** — Send to Floor completed after the LT bulk fix (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes), LT shows pictures; knob dials, QWERTY, NAM sound, DSP usage all work. Settings fix device-confirmed (V3 `2b964ba5…`). Spot-checks remaining: amp picture correctness (`picture_of_name` fixed list-scoped in V4 `5312c3be…`, device spot-check pending), Input meter via `Re-amp Src (USB 7)` = Guitar. `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off. **Rebased onto `d2aa6b1` (2026-12-22): V5 `f92f5800…` built (upstream #100 page-number fix + version store; tuner trails #91 refused under `--lt`), device test pending** |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
@@ -178,6 +178,10 @@ Biggest risk item in the plan; schedule after store, variants, and meter are bor
 - **Bridge port** (`NAM_BRIDGE_PORT`) so the editor and tools can share the link on LT.
 - **Metronome, browsing settings, version knob, NAM features** (#86/#90/#93/#94):
   currently refused under `--lt`; retarget or keep refused per upstream motion.
+- **Tuner Trails** (#91): refused under `--lt` (no proven LT twins for its
+  wrapper site/return address; stock pattern matches three LT sites).
+  **Version store** (#89/#105): adopted and retargeted in the `d2aa6b1`
+  rebase (static; device range-scan + flash pending, LT_PORT.md protocol).
 - **Art packs / picture store** (`0x400000` blank, proven): 2026-12-22 the Floor
   tools reach the LT (pid resolution + LT boot signature, live status ok — see
   LT_PORT.md); the bulk-send blocker (Floor `live_bulk` literals on the LT) is

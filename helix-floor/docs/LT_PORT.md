@@ -1,7 +1,7 @@
 # Helix LT port: what is retargeted, proven, and still unknown
 
-Branch `lt-port` (local), rebased onto upstream `0de8dec` (PR #101 docs,
-PR #99/#96 Look A fixes; previously `a38704a`). Device-validated on Helix LT
+Branch `lt-port` (local), rebased onto upstream `d2aa6b1` (PR #105 version
+store fix-ups; previously `0de8dec`). Device-validated on Helix LT
 3.80.0: plain NAM A2 Lite, editor command `0x4f` (with manifest `mf`), screen
 mirror/poke channel (`0x50`–`0x52`), eMMC read & write probes, and the NAM
 store (`0x13`) + Lite pool (`CACHE_BASE = 0xEE62C0`), and **DSP meter
@@ -89,6 +89,153 @@ variants of `unbound_info --check`, Floor tests, LT-mode tests incl.
 screen_mirror unicorn, probe/emmc subset (55 passed) — all as before.
 Both LT images rebuilt **byte-identical** (plain `0ebf0a26…`, mirror
 `71cf4b53…`). Device probe run order unchanged.
+
+## Rebase onto d2aa6b1 (2026-12-22)
+
+Rebase (not merge) of the 65 `lt-port` commits onto `d2aa6b1` (19 upstream
+commits past `0de8dec`; backup `backup/lt-port-pre-d2aa6b1` at `816661b`
+kept locally; merge-base after: `d2aa6b1`). Fetched via the local origin
+clone (`hx-unbound-floor`, itself fetched from GitHub). Follow-up commits:
+tuner-trails refusal, stray-marker fix, regenerated bins/manifests (below).
+
+### Per-commit disposition (pre-rebase analysis, then as resolved)
+
+| Upstream | Disposition under `--lt` | Plain-path impact |
+|---|---|---|
+| `09b4f02` #89 version store + per-DSP Lite feed, `2fe1f55` merge | **Adopted, retargeted** (see sector/feed proof below). Every LT store bin regenerated; `store_table` gains `versions: 1`; `partition_guard.STORE_RESERVED` extended to `0x3F0200` (LT `INDEX` kept). Metronome prebuilt renames adopted (LT refuses `METRONOME` anyway). | None on plain/+mirror (byte-identical, below); store images change. |
+| `e27a32a`/`0884e72` #91 Tuner Trails (+ `92aaef8` review follow-ups) | **Refused under --lt** (`NAM_TUNER_TRAILS` added to the refusal list; verified refusal). Its wrapper constants have no proven LT twins: the stock prologue pattern matches **three** LT sites (`0x28141184`, `0x2814de78`, `0x2814df28`; Floor site `0x281474e0+0x6b08` is none of them), the Floor DSP-manager literal `0x284e5758` has **zero** hits in stock LT (LT core ptr is `0x284ee4e0`), and the tuner-open return address is not located (LT tuner view/node differ: `NODE_PTR 0x28196b44`, `TUNER_RECTS 0x29726550`). On upstream mixes it lands in `STORE_MIX`/`MIX_BASE_ENV`; `--lt` builds take neither, and `stage_main`'s `tt` path stays `None` without the env. | None (env-gated; plain byte-identical). |
+| `2323568`/`42dc506`/`9f7ab77`/`575978d` #92 `smoke.py` | **Adopted as-is** (new device tool under `floor/auto/`; no build path). It drives the shared poke tools, which resolve the LT by pid since `85113f1`. LT-specific smoke behaviour unverified (tons/tuner CC68 assumed as upstream documents). | None. |
+| `5def401`/`4918087`/`aece16b` #100 Look A page-number fix | **Adopted** (see conflict note below). `page_number`/`page_letters` rewrite + `page_drawn` state + unconditional `draw()` call; LT defines it needs (`MARKER`, `FONT`, `SETTINGS_NODE 0x2818eef8`, `GS_ON`, `FB0`) already exist under `LT_LOOK`. | None (Look A only). |
+| `2de0f72` merged-tree builder references/map/line_refs | **Adopted** (`floor-worker.js` references, `FIRMWARE_MAP*`, `line_refs.json` upstream regenerated). LT map failures unchanged in axis (below). | None. |
+| `6c33bfb`/`0aaed20` #102 `settings_one_page` test + cites | **Adopted** (test file + map cites). Not runnable in this env: `test_look_panel.py` needs a built **Floor** image (none here; it crashes on an LT image at the Floor layout routine — Floor-addressed harness, not an LT panel defect). LT panel evidence: clean `-Wall -Werror` compile of the merged source (Floor + LT), LT `stage_look` build, and the device protocol below. | None. |
+| `976e1e9` release/settings pins | **Adopted** (Floor MD5 pins; LT builds pin nothing there). | None. |
+| `db94457` #103 integrate (regenerated) | **Adopted** (merge plumbing; regenerated parts covered by the regen below). | None beyond #89/#91/#100 above. |
+| `47963fd`/`d2aa6b1` #105 version-store fix-ups | **Adopted, retargeted** with #89 (LIST clamp, `-65` on read error, DELETE `LDIRTY`, `fx_view` repair marking — all inside the same LT-regenerated cmd/emmc bins: lite LT cmd 7824 B, emmc lite LT 3908 B). | Store images only. |
+
+**#89 sector math on LT (adopt, not gate):** LT card `0x720000` sectors
+(device-measured twice); partitions end `0x3b7607` (table word-identical);
+LT store `0x3C0000..0x3C8100` (device-validated); version region
+`0x3C8100..0x3F0200` (641 files × `0x100`) ends before the picture store
+`0x400000` (measured blank) and well inside the card; manifest `0x45fff0`
+unaffected. **Feed constants proven on stock LT:** `BLOCK_DESC` LT twin
+`0x2814F664` carries the exact upstream bytes `f0b5064697b00846`
+(`check_host_stock` passes); `PRESET_OBJ` LT twin `0x2811B524` bytes
+`32f098bc` (same `b.w` shape; the address is dsp_meter's already-proven LT
+`PRESET_OBJ`). `VT` fits (`CAPBUF+RAW_BYTES 0x29FD9D2C ≤ VT 0x29FD9E00`,
+`VT+0x19C ≤ TPLBUF`); no aligned stock-LT literal references
+`SB+0x100..SB+0x1000` (6 unaligned mid-instruction false positives only).
+Residual risk, stated plainly: the version range itself was **not**
+device-scanned blank on this LT (neighbours were: store end, `0x400000`);
+the flash protocol below scans it read-only **before** the first V5 flash
+that could write versions. Existing v0.10.0 captures are untouched by the
+region (volume 0 semantics unchanged).
+
+### Conflicts encountered and resolutions (2 code, rest generated)
+
+1. `partition_guard.py` — LT `INDEX 0x2811CCE4` kept; upstream
+   `STORE_RESERVED` widened to `0x3F0200` adopted for both targets.
+2. `unbound_info.py` — `MAX_TABLE 208` (upstream, for the `versions` key)
+   adopted; LT variant machinery kept.
+3. `nam_afb.py`/`m4/nam_afb.s` (LT store-bins commit) — upstream #89 feed
+   (VT tables, `fd_types`/`fd_src`/`fd_vscan`) kept whole; LT guards added
+   around the new `PRESET_OBJ`/`BLOCK_DESC` equates; `LT_EQUS` gained
+   `PRESET_OBJ 0x2811B525`, `BLOCK_DESC 0x2814F665`; LT `STOCK` gained the
+   `PRESET_OBJ` twin entry; `BLOCK_DESC` is LT-conditional. All other LT
+   retargets (`BUSY 0x2818b470` via its later commit, boot hook `0x2811ae70`,
+   `RC_DSP` records, `dsp_model_lock`→core `0x284ee4e0`) untouched.
+4. `m4/look_panel.c` (LT Look A commit, #100) — pure adjacency: upstream
+   `page_drawn`/`page_number` block and the LT `COMMAND_NODE`/`TITLES`
+   `#ifdef LT_LOOK` block both kept; unconditional `draw()` call kept.
+   LT `PACK_AT` (`0x284f0e34…`) and `picture_of_name` list-scoping
+   (later commit) auto-merged clean against #100.
+5. `look_a*.json`/`browse.json` + `look_panel*.bin` (Settings commit,
+   picture-scope commit) — both sides had regenerated hashes. Took the
+   upstream side to finish the replay, then **regenerated everything from
+   the merged `look_panel.c`** (next paragraph); no binary was hand-picked
+   as final.
+
+### Regenerated artifacts (follow-up commits)
+
+- Floor panels: `look_panel.py` plain + `--variants` (all 8 variant pairs
+  + their `look_a_*.json` manifests via `write_nam_manifest`), then
+  `browse_prebuilt.py --prebuild` (browse pair + `browse.json` inputs).
+  Plain panel 10880 B (upstream #100 size), far 53276 B (+28 B = the LT
+  picture-scope delta, matching variant deltas +24/+28).
+- LT plain panel: `NAM_LT=1 look_panel.py` → `look_panel_lt.bin` (10820 B)
+  / `look_panel_far_lt.bin` (53332 B) on disk (gitignored *.bin, as before;
+  far tables extracted from the new Floor far bin).
+- `look_a.json`: panel/far parts MD5 refreshed, `sources` recomputed via
+  `stage_look.sources_md5()`; header/font/meter parts unchanged (verified
+  identical MD5s); `boot_lt` preserved.
+- LT store bins (`NAM_LT=1 nam_store.py --assemble --update-symbols`,
+  `nam_afb.py` host LT): cmd lite LT 7824 B, emmc lite LT 3908 B,
+  cmd LT 6772 B, emmc LT 3600 B, host LT 4188 B (+ symbol maps).
+  `nam_title` LT and `unbound_info` LT variants reassembled byte-identical.
+  Floor `--check` for store/AFB/title/info passes in both modes (the LT
+  guard-only `.s`/`.py` changes do not move Floor bins).
+
+### Verification
+
+- `check_stock` on stock LT Entry 0 (`Helix_LT_v3.80.0_0x7d01f5efb.hxf`):
+  `nam_store`, `nam_afb` (+ `check_host_stock` incl. the new feed
+  constants), `screen_mirror`, `dsp_meter` all PASS; settings/mirror/meter
+  behaviour covered by the script suites below.
+- Script suites after: `test_unbound_info` (Floor and `NAM_LT=1`) OK,
+  `test_screen_mirror` LT ALL PASS, `test_settings_lt` OK,
+  `test_arm_guards`/`test_ir_title` PASS, `test_live_bulk` OK,
+  upstream `test_tuner_trails` 627 cases OK (stock check skipped, no Floor
+  stock here), `browse_prebuilt --check` PASS (fixes a pre-rebase failure).
+- Pytest LT subset (`test_lt_emmc_probe`, `test_lt_emmc_write_probe`,
+  `test_floor_lt_connection`, `test_floor_lt_bulk`, `test_lt_settings`,
+  `test_lt_store_diag`): **52 passed, 1 skipped** before and after
+  (the skip is `HX_LT_HXF` unset; with it set, `test_lt_settings` 2 passed).
+- Pre-existing failures: `test_floor_web_build` ×3 (LT bins unlisted,
+  references fingerprint) + `test_firmware_map` ×4 — same axes before and
+  after; line-ref problems 447 → 450 (LT line shifts on the already-stale
+  LT map; code-check problems unchanged at 11). Counts: before 8 failed /
+  81 passed / 11 skipped (incl. the browse fresh-compile failure, now
+  fixed by the regeneration); after **7 failed / 82 passed / 11 skipped**.
+  Store-version/look-panel Floor-image tests (`test_store_versions`,
+  `test_look_panel` settings tests, `test_fn_release` pins) need a Floor
+  stock/image, unavailable in this env; they skipped or are inapplicable
+  exactly as before the rebase.
+
+### Rebuilt images (scratch/; KernelCheck PASS, `l6ia_verify` ALL OK, partition guard fits, container round-trip OK, live.json MD5 matches where a sidecar exists)
+
+| Image | MD5 before | MD5 after | Why |
+|---|---|---|---|
+| plain | `d09f772f…` | **`d09f772fdb9c34ec83cd42151e716d13`** | byte-identical: no upstream commit reaches the plain path |
+| plain+mirror | `65ac8f07…` | **`65ac8f07af70c51307b734ede1d4f6d3`** | byte-identical, same reason |
+| plain store | `f2aae9db…` | **`c85671c692c2c928adc631135bf0baab`** | #89/#105 store bins (cmd 7824 B @`0x100113dc`, emmc 3908 B @`0x1001326c`, host 4188 B @`0x100141b0`, table 143 B @`0x1001520c` with `versions:1`) |
+| mirror store | `4d82618d…` | **`5ec4f48696a6a26f428e684206da5015`** | same store change on the mirror base (table 150 B) |
+| ART_LOOKA_V5 (new) | V4 `5312c3be…` | **`f92f5800df0f1102f409812661024e2f`** | V4 recipe on the new base, plus upstream #100 page-number fix, #89/#105 version store/feed, LT picture-scope (carried); seg1 ends `0x10090f84` (124 B below reserve); incorporates #89, #91 (refused — no trails wrapper in image), #92 (tool only), #100, #102/#103 plumbing, #105 |
+
+V5 base recipe (unchanged switch set): store set + `NAM_SCREEN_MIRROR=1`
+`NAM_DSP_METER=1` `NAM_FOCUS_VIEW=1` `NAM_EMMC_ART=1`
+`NAM_SPLASH=<unbound_boot_lt.png>`, `--lt`, then `NAM_LT=1 LOOK_COMPILE=1
+stage_look.py` on top. No switch-set change was needed upstream.
+
+### V5 flash + test protocol (device; recovery rehearsed first)
+
+1. Read-only pre-scan (fresh boot, editor closed): confirm the version
+   range `0x3C8100..0x3F0200` blank-ish via the LT eMMC probe (`scan`
+   samples) — abort if it holds LT data (it should be all zero on a unit
+   that never ran a version store). Existing captures (volume 0) must
+   still list/play afterwards regardless.
+2. Flash V5 (`f92f5800…`) with recovery rehearsed (FS 6+12 + stock LT
+   file), non-NAM preset loaded first, editor/updater closed at flash.
+3. Settings: Global Settings > Unbound page numbers — enter Unbound
+   ("Page 1 of 6"), back to Displays: the stale page text must be gone
+   (#100). Change a setting, reboot, confirm persistence. Check the
+   editor's identify now carries `store.versions == 1` if the editor
+   shows it.
+4. NAM: `NAM_Test` listen (existing captures play; Put a new capture,
+   reboot, confirm it still plays — the new feed's per-DSP picks).
+5. Pictures: model list (amp pictures are the **right** gear — the
+   list-scoping fix), Focus View visible; tuner spot-check with Trails on
+   in a path1→path2 preset (stock behaviour expected: **no** trails fix
+   on LT — trails will still cut; that is the refused #91, not a
+   regression). Input meter: `Re-amp Src (USB 7)` = Guitar check stands.
 
 ## Phase 1: plain NAM A2 Lite + editor command 0x4f (built)
 
