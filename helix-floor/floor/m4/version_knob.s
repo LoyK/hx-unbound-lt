@@ -147,13 +147,6 @@ key_stock:
 
 @ ---- the turn --------------------------------------------------------------------------------------------------------
 vk_turn:                            @ r0 the panel, r1 the knob, r2 the delta, r3 1 for press-and-turn
-    push {r0-r3, r12, lr}           @ after a step (vk_after): the panel drawn again, the page back; any knob's turn
-    movs r0, #1                     @ while the page is pending is dropped (never page 1's knob 3)
-    bl vk_after
-    cmp r0, #0
-    pop {r0-r3, r12, lr}
-    it ne
-    bxne lr
     cmp r1, #2
     beq.w vk_vturn                  @ knob 3: the Version knob's (step 2)
     cmp r1, #0
@@ -204,8 +197,8 @@ vk_sel:                             @ (r0 the block, r1 its path): the locks sta
     bl vk_vsel                      @ the Version lock likewise (r12 kept)
     adr r3, vk_mem
     strb r12, [r3, #5]
-    adr r3, vk_busy                 @ and no page to come back to
-    strb r12, [r3, #3]
+    adr r3, vk_pg                   @ and no page to put back (vk_rst)
+    strb r12, [r3]
 1:  adr r3, vk_pend                 @ T 0B: a selection store while a restore is pending (block, path, the flag);
     ldrb r3, [r3]                   @ none otherwise: the ring is written only around a version step
     cbz r3, 2f
@@ -243,9 +236,13 @@ vk_drawstate:                       @ r4 the knob, r5 the descriptor; knob 1 on 
     ldrb r0, [r1, #P_KIND]
     cmp r0, #0
     bne 1f
-    bl vk_late                      @ a pending restore, once the new type shows (any page: the Version knob's step
+    bl vk_pgdraw                    @ the page mark's ends (vk_rst)
+    adr r0, vk_pg                   @ vk_after's own redraw: not one of the keep's draws
+    ldrb r0, [r0, #3]
+    cbnz r0, 2f
+    bl vk_late                     @ a pending restore, once the new type shows (any page: the Version knob's step
     bl vk_erun                      @ leaves the panel on page 2, where knob 1 is Ch Vol); v7: armed controller entries
-    bl vk_padhook                   @ re-created (v9.1: in the draw the late restore ended)
+2:  bl vk_padhook                   @ re-created (v9.1: in the draw the late restore ended)
     ldr r1, =PANEL
     ldrb r0, [r1, #P_PAGE]
     cmp r0, #0
@@ -392,6 +389,8 @@ vk_step:                            @ r0 the delta (its sign)
     ldrh r0, [r0, r6, lsl #1]
     adr r1, vk_tgt
     str r0, [r1]
+    mov r0, r5                      @ the unit, 2026-12-21: the page the panel is on, before the type change (vk_rst
+    bl vk_pgmark                    @ puts it back at the stock's reset of it)
     mov r0, r4
     mov r1, r5
     mov r2, sp
@@ -406,20 +405,15 @@ vk_step:                            @ r0 the delta (its sign)
     str r2, [r0, #16]
     ldr r2, [r1, #4]
     str r2, [r0, #20]
-    ldr r0, =PANEL                  @ the unit, 2026-12-21: a step from page 2 left the panel on page 1 (its knob 3
-    ldrb r1, [r0, #P_KIND]          @ then Bass): byte 3 the page to come back to + 1 (vk_pgback), until it shows
-    cbnz r1, 9f
-    ldrb r1, [r0, #P_PAGE]
-    cbz r1, 9f
-    adds r1, #1
-    adr r0, vk_busy
-    strb r1, [r0, #3]
-9:  ldrb r1, [sp, #44]              @ selected again, as the joystick does after its change
+    ldrb r1, [sp, #44]              @ selected again, as the joystick does after its change
     mov r0, r5
     ldr r3, =RESELECT
     blx r3
     b step_draw
 step_no:                            @ v9.1: refused by vk_keep itself (T 39: the guard, or this block's keep still
+    adr r0, vk_pg                   @ (no type change: no page to put back)
+    movs r1, #0
+    strb r1, [r0]
     adr r0, vk_busy                 @ pending): the panel is drawn again, as after a step (the stock's own refusal,
     ldrb r0, [r0, #1]               @ no DSP room, leaves the panel to the stock); the draw carries a pending keep on
     cbz r0, step_off
@@ -432,8 +426,7 @@ step_off:
     adr r0, vk_busy
     movs r1, #0
     strb r1, [r0]
-    movs r0, #0
-    bl vk_after                     @ the rows re-made in that draw: drawn again; the page back
+    bl vk_after                     @ the rows re-made in that draw: drawn again
 step_ret:
     add sp, #104
     pop {r4-r8, pc}
@@ -1782,6 +1775,8 @@ vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the 
             .word 0, 0                  @ the saved records (8 x 8 B)
             .space 64
 vk_kid:     .word 0                     @ v9.1: the keep's preset (PRESET_IDX at vk_keep)
+vk_pg:      .byte 0, 0, 0, 0            @ the page mark (vk_pgmark): the page + 1 (0 none), 0, draws, nocount (vk_after)
+            .word 0, 0                  @ the block, the preset (PRESET_IDX)
     .align 2
 vk_ret4:    .word 0                     @ a fourth caller of al_assign (Browsing's held pick; the build writes it), 0 none
 vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
@@ -2377,110 +2372,154 @@ vk_vok:
 9:  add sp, #24
     pop {r4-r6, pc}
 
-@ ---- after a step (the unit, 2026-12-21), outside any draw: the end of vk_step, and a turn (vk_turn) ----------------
-@ The keep re-makes the block's rows inside a knob draw (vk_erun: T 35 / 3D in the step's own redraw), after that draw
-@ drew the Model's value without its snapshot brackets: vk_tr marks vk_busy + 2 and the panel is drawn again here. A
-@ step from page 2 can leave the panel on page 1 (the stock re-made it with the new type): vk_busy + 3 names the page,
-@ brought back by the stock's own page keys (vk_pgback). -> r0 1: a page was pending (a turn now is dropped). (r0-r3,
-@ r12)
-vk_after:                           @ r0 vk_pgback's mode: 0 the step's end, 1 a turn
-    push {r4, r5, r6, lr}
-    mov r5, r0
+@ ---- after a step (the unit, 2026-12-21) ----------------------------------------------------------------------------
+@ B. The keep re-makes the block's rows inside a knob draw (vk_erun: T 35 / 3D in the step's own redraw), after that
+@ draw drew the Model's value without its snapshot brackets: vk_tr marks vk_busy + 2 and the panel is drawn again at
+@ the step's end. That redraw is not one of the keep's: vk_pg + 3 (nocount) makes vk_drawstate skip the late steps in
+@ it (their draw-counted waits stay the keep's). (r0-r3, r12)
+vk_after:
+    push {r4, lr}
     adr r4, vk_busy
     ldrb r0, [r4, #2]
     cbz r0, 1f
     movs r0, #0
     strb r0, [r4, #2]
+    adr r4, vk_pg
+    movs r0, #1
+    strb r0, [r4, #3]
     ldr r0, =PANEL
     movs r1, #1
     ldr r3, =REDRAW
     blx r3
-1:  mov r0, r5
-    bl vk_pgback
-    pop {r4, r5, r6, pc}
-
-@ r0 0 at the step's end (the panel on the page: still pending, the stock may yet page it from its queue), 1 at a turn
-@ (on the page: cleared) -> r0 1 while a page is pending and the panel is off it (it moved now, or cannot yet: page
-@ count short, another key held), 0 none (on it; or another block, panel kind, or the user's own page key: cleared).
-@ The stock's page keys (the listener's codes 6 / 7: 0x280afcd0 back, 0x280afde4 on) set P_PAGE and the saved page
-@ (PAGE_SAVED, 0x2809284c's object + 0x5d) and redraw, only inside the page count (P_PAGES; at either end the stock key
-@ selects the next block instead); the stock's own resets of P_PAGE (the draw's clamp to the page count, a new panel)
-@ leave the saved page: a saved page not the wanted one is the user's page key, never undone. (r0-r3, r12)
-.equ PAGE_PREV, 0x280afcd1
-.equ PAGE_NEXT, 0x280afde5
-.equ PAGE_SAVED, 0x28185491
-.equ P_PAGES, 0x63
-vk_pgback:
-    push {r4-r7, lr}
-    sub sp, #8
-    str r0, [sp, #4]
-    adr r4, vk_busy
-    ldrb r5, [r4, #3]
-    cmp r5, #0
-    beq 7f
-    subs r5, #1                     @ the page wanted
-    ldr r0, =PANEL
-    ldrb r1, [r0, #P_KIND]
-    cmp r1, #0
-    bne 6f
-    ldrb r1, [r0, #P_PAGE]
-    cmp r1, r5
-    bne 0f
-    ldr r0, [sp, #4]                @ on it
-    cmp r0, #0
-    beq 7f
-    b 6f
-0:  ldr r0, =PAGE_SAVED
-    ldrb r0, [r0]
-    cmp r0, r5
-    bne 6f                          @ the user paged
-    mov r0, sp
-    ldr r3, =SEL_BLOCK
-    blx r3
-    adr r1, vk_mem                  @ the stepped block still selected
-    ldr r2, [r1]
-    cmp r0, r2
-    bne 6f
-    ldrb r2, [r1, #4]
-    ldrb r0, [sp]
-    cmp r0, r2
-    bne 6f
-    movs r7, #4                     @ at most 4 page keys
-1:  ldr r0, =PANEL
-    ldrb r6, [r0, #P_PAGE]
-    cmp r6, r5
-    beq 4f                          @ there
-    bhi 2f
-    ldrb r1, [r0, #P_PAGES]
-    adds r2, r6, #1
-    cmp r2, r1
-    bhs 5f                          @ no next page yet: pending
-    ldr r3, =PAGE_NEXT
-    b 3f
-2:  cbz r6, 5f
-    ldr r3, =PAGE_PREV
-3:  blx r3
-    ldr r0, =PANEL
-    ldrb r0, [r0, #P_PAGE]
-    cmp r0, r6
-    beq 5f                          @ the key did nothing (another key held, a hold): pending
-    subs r7, #1
-    bne 1b
-5:  movs r0, #1
-    b 8f
-4:  movs r0, #0                     @ there: cleared; 1 when a page key brought it (the turn dropped)
-    strb r0, [r4, #3]
-    cmp r7, #4
-    it ne
-    movne r0, #1
-    b 8f
-6:  movs r0, #0
-    strb r0, [r4, #3]
     movs r0, #0
-    b 8f
-7:  movs r0, #0
-8:  add sp, #8
-    pop {r4-r7, pc}
+    strb r0, [r4, #3]
+1:  pop {r4, pc}
+
+@ A. The type change makes the engine post the panel a message of class 5, code 0x0a (and 0x0f), for the block; the
+@ panel's handler (0x280aeda0, its case at 0x280af4b8, the class 5 table words at 0x280aefc0 / 0x280aefd4) sets
+@ P_PAGE 0, P_NOSLOT 20 and rebuilds the panel (0x280adca8(panel, 0)): after the step returned (the queue), the
+@ panel came back on page 1. vk_pgmark (vk_step, before the type change) marks the page with this block and
+@ preset; vk_rst (both table words) runs the case as the stock does, with the marked page in place of 0, once, when
+@ the message is for the selected block, the mark's (its first model), in the same preset, a Lite family block on a block's
+@ panel; T 41 (the reset seen: code, page found, the mark's page | the draws << 8) and T 42 (put back: the page now,
+@ the code). The mark ends there, and at a selection (vk_sel), another preset, block, model or kind, the panel off the
+@ marked page (the user's page key), or PG_DRAWS draws (vk_pgdraw).
+.equ PG_DRAWS, 24
+.equ RST_CASE, 0x280af4b9           @ the stock case (its own block check first)
+.equ RST_DONE, 0x280aeddd           @ the handler's return (r4 its result)
+.equ RST_F1, 0x2808ee39             @ the case's calls, as it makes them
+.equ RST_F2, 0x280cda91
+.equ RST_F3, 0x2808ee45
+.equ P_NOSLOT_N, 0x14
+vk_pgmark:                          @ r0 the block (its first model: vk_selkind's): the mark, when the panel shows a
+    push {r4, lr}                   @ block's parameters off its first page (r0-r3, r12)
+    adr r4, vk_pg
+    movs r2, #0
+    strb r2, [r4]
+    ldr r2, =PANEL
+    ldrb r3, [r2, #P_KIND]
+    cbnz r3, 1f
+    ldrb r3, [r2, #P_PAGE]
+    cbz r3, 1f
+    str r0, [r4, #4]
+    movs r0, #0
+    strb r0, [r4, #2]
+    ldr r0, =PRESET_IDX
+    ldr r0, [r0]
+    str r0, [r4, #8]
+    adds r3, #1
+    strb r3, [r4]
+1:  pop {r4, pc}
+
+vk_rst:                             @ the class 5 case: r5 the message, r6 the selected block, r7 the panel, the
+    ldr r0, [r5, #8]                @ handler's frame (its path byte at sp + 0x1e)
+    cmp r0, r6
+    bne 9f
+    adr r1, vk_pg
+    ldrb r2, [r1]
+    cmp r2, #0
+    beq 9f
+    ldr r3, [r1, #4]                @ the mark's block, path and preset
+    cmp r3, r6
+    bne 8f
+    ldrb r0, [sp, #0x1e]            @ the block's first model (as vk_selkind's)
+    cmp r0, #0
+    bne 8f
+    ldr r3, [r1, #8]
+    ldr r0, =PRESET_IDX
+    ldr r0, [r0]
+    cmp r3, r0
+    bne 8f
+    ldrb r0, [r7, #P_KIND]
+    cmp r0, #0
+    bne 8f
+    mov r0, r6
+    bl vk_blockkind
+    cmp r0, #2
+    bne 8f
+    adr r1, vk_pg
+    movs r0, #0x41                  @ T 41: the reset seen (code, the page found, the mark's page | draws << 8)
+    ldrb r2, [r1]
+    subs r2, #1
+    ldrb r3, [r1, #2]
+    orr r3, r2, r3, lsl #8
+    ldrb r1, [r5, #5]
+    ldrb r2, [r7, #P_PAGE]
+    bl vk_tr
+    adr r1, vk_pg                   @ the case, the marked page in place of 0
+    ldrb r2, [r1]
+    subs r2, #1
+    movs r4, #0
+    strb r4, [r1]
+    strb r2, [r7, #P_PAGE]
+    movs r3, #P_NOSLOT_N
+    str.w r3, [r7, #0x9c]           @ P_NOSLOT
+    ldr r3, =RST_F1
+    blx r3
+    movs r1, #0
+    movs r0, #0
+    ldr r3, =RST_F2
+    blx r3
+    ldr r3, =RST_F3
+    blx r3
+    movs r1, #0
+    mov r0, r7
+    ldr r3, =REDRAW
+    blx r3
+    movs r0, #0x42                  @ T 42: put back (the page now, the code)
+    ldrb r1, [r7, #P_PAGE]
+    ldrb r2, [r5, #5]
+    movs r3, #0
+    bl vk_tr
+    movs r4, #0
+    ldr pc, =RST_DONE
+8:  adr r1, vk_pg                   @ not the mark's block, path, preset or kind: the mark ends
+    movs r0, #0
+    strb r0, [r1]
+9:  ldr pc, =RST_CASE
+
+vk_pgdraw:                          @ from vk_drawstate (knob 1's draws on a block's panel): the mark ends on another
+    adr r1, vk_pg                   @ preset, the panel off its page (the user's page key), or PG_DRAWS draws (r0-r3)
+    ldrb r2, [r1]
+    cbz r2, 9f
+    ldr r0, =PANEL
+    ldrb r3, [r0, #P_PAGE]
+    subs r2, #1
+    cmp r3, r2
+    bne 8f
+    ldr r3, [r1, #8]
+    ldr r0, =PRESET_IDX
+    ldr r0, [r0]
+    cmp r3, r0
+    bne 8f
+    ldrb r2, [r1, #2]
+    adds r2, #1
+    strb r2, [r1, #2]
+    cmp r2, #PG_DRAWS
+    blo 9f
+8:  movs r0, #0
+    strb r0, [r1]
+9:  bx lr
 
 vk_code2:
     .ltorg

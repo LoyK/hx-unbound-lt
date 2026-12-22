@@ -91,7 +91,7 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "
            "vk_svals", "vk_ssave", "vk_sfix", "vk_kid", "vk_same",
            "vk_frame", "vk_padhook", "vk_padnow", "vk_padblit", "vk_padhide", "vk_label", "vk_opres", "vk_lbs", "vk_pad",
            "vk_sig", "vk_slot", "vk_vturn", "vk_key3", "vk_vb", "vk_on2", "vk_fld2", "vk_vnames", "vk_vlabel",
-           "vk_sig2")
+           "vk_sig2", "vk_rst", "vk_pg", "vk_pgmark", "vk_after")
 # Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
 # 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
 # boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
@@ -148,6 +148,12 @@ TEXT8, TEXT7, TEXT_RET = 0x280AD368, 0x280AD4C4, 0x280AD370
 NAME, NAME_RET = 0x280AD3B4, 0x280AD37C
 SEL_WORD = 0x281F2030
 PANEL = 0x28185254
+# the panel's message handler (0x280aeda0): class 5's table (codes 0x0a.., ldr.w pc, [r2, r3, lsl #2] at 0x280aefba);
+# codes 0x0a and 0x0f (the type change's messages for a block) go to the case at 0x280af4b8 (P_PAGE 0, P_NOSLOT 20, the
+# rebuild): both words -> vk_rst (the unit, 2026-12-21: a Version step from page 2 came back on page 1)
+RST_TABLE = 0x280AEFC0
+RST_WORDS = (RST_TABLE + 4 * (0x0A - 0x0A), RST_TABLE + 4 * (0x0F - 0x0A))
+RST_CASE = 0x280AF4B8
 
 # The trace ring (version_knob.s vk_tr): sdram-top between trace_send's log (ends 0x29f03610) and floor_sharc's
 # control block (0x29f05000), which every v1 dump shows untouched (power-on noise, the same in each). Read it with the
@@ -216,7 +222,18 @@ STOCK = {
     0x280CDE7C: bytes.fromhex("052800d97047"),
     0x280CDE30: bytes.fromhex("052800d97047"),
     0x280ADCA8: bytes.fromhex("2de9f04f0446a9b00029"),
-    0x28148A8C: bytes.fromhex("0123"),                               # the joystick's stub: movs r3, #1 (or the filter's jump)
+    0x28148A8C: bytes.fromhex("0123"),
+    # the reset (vk_rst): class 5's dispatch, its table's two words, the case as vk_rst repeats it, the handler's head
+    # and return, and the three calls the case makes
+    0x280AEFA6: bytes.fromhex("3b78002b3ff416af6b790a3b1d2b3ff611af01a252f823f000bf"),
+    RST_WORDS[0]: struct.pack("<I", RST_CASE | 1),
+    RST_WORDS[1]: struct.pack("<I", RST_CASE | 1),
+    RST_CASE: bytes.fromhex("ab68b3427ff48dac0024142387f86240c7f89c30dff7b4fc214620461ef0dcfadff7b4fc21463846fef7e2fb7ae4"),
+    0x280AEDA0: bytes.fromhex("2de9f04f2ded028ba5b007460df11e00"),
+    0x280AEDDC: bytes.fromhex("204625b0bdec028bbde8f08f"),
+    0x2808EE38: bytes.fromhex("0148c7f0d1bc00bf"),
+    0x280CDA90: bytes.fromhex("062800d97047"),
+    0x2808EE44: bytes.fromhex("0148c7f0d7bd00bf"),                               # the joystick's stub: movs r3, #1 (or the filter's jump)
 }
 STOCK_OR_JUMP = {0x28148A8C}            # a stub another module may have turned into its jump (ldr.w pc, [pc])
 
@@ -441,6 +458,7 @@ def site_patches(base, syms):
         SEL_STORE: tramp(base + syms["vk_sel"]),
         TEXT8: tramp(base + syms["vk_text8"]),
         TEXT7: tramp(base + syms["vk_text7"]),
+        **{w: struct.pack("<I", (base + syms["vk_rst"]) | 1) for w in RST_WORDS},
     }
 
 
