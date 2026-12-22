@@ -1576,3 +1576,49 @@ all verified correct; the original report came from pressing PAGE keys in
 states that ignore them. Tests: `test_lt_page_keys.py --stock` all sections
 OK (merged from `lt-fix-pageleft` as `a65d874`+`a7d33ec`, BVIEW/BB5B4 defs
 restored after the cherry-pick merge dropped them).
+
+### PAGE-left investigation — summary and open point (2026-12-22)
+
+Report: "PAGE left button does not work on my LT" (right always works). The
+user's visible observation stands: on screen, PAGE LEFT never pages back in
+any state tried, while PAGE RIGHT visibly pages forward (e.g. Amp+Cab edit
+3→4). The byte-level evidence obtained with read-only peeks (editor closed)
+on ART_LOOKA_V5:
+
+- View A (`0x2818b3a4`, page `+0x62` = `0x2818b406`, pages `+0x63`): PAGE
+  RIGHT increments repeatedly in panel state (v1: 0→1 twice;
+  v6: 0→1 at 78.8 s; v8: 0→1 at 55.3/147.8/235.1 s). PAGE LEFT decrements
+  the byte in panel state (v6: 1→0 at 90.1 s with `pages` constant;
+  v8: 1→0 at 60.8/153.4 s, both coincident with the known paint-transient
+  rewrite of `+0x63` to 0). Later long stretches show no movement because
+  the panel was not topmost (Focus/expanded/home grid navigation — joystick
+  moves block selection there, panel inactive with `pages=0`).
+- View B (`0x2818b584`, page mirror `+0x5d`): stayed 0 in panel-A sessions
+  (mirror copy runs only when `92e38(2)` gates equal — B is not the active
+  view there, by design).
+- GS category byte (`0x2818e84e`): never moved in any poll — the poll
+  sessions never actually entered a GS category view (GS top ignores 6/7).
+
+Static side (all proven against stock LT Entry 0 + Unicorn on the built LT
+bins, `test_lt_page_keys.py` incl. the strips-state section `00e10ed`):
+`PAGE_BYTE` twin, key codes 6/7, `moved()` pass-through, `lp_keys`
+forwarding, afeec latches, DEC/INC with real helpers (92e10/92e38/92f64),
+pages-gate (`page < pages-1` caps INC), B-view own paging on 0x27/0x28, GS
+category `c2bf4` clamp 0..2 — all symmetric and correct as far as the
+harness models. No code fix was shipped (nothing provable); the one link no
+harness can model is the real framework dispatch order/topmost selection
+against the Look A strips paint.
+
+**Open point (visible behaviour):** in the strips/edit state the user still
+sees no backward paging on PAGE LEFT, while the stock byte can decrement
+without the visible strip page following. Remaining hypothesis: in strips
+state `afeec` is not reached for physical 6/7 (`lp_keys` forwards to stock
+`cb7bc`, which ignores them), so strips page only via joystick
+up/down virtualization. The designed fix for that branch (forward physical
+6/7 from `lp_keys` to afeec/DEC on LT only, Floor bins unchanged) is ready
+but must be proven by one device session entered in the strips state
+(Amp+Cab edit with parameter strips visible, joystick DOWN ×3 while polling
+A.page: increments there would exonerate dispatch; rows advancing without
+A.page moving proves the branch). Until then: PAGE buttons page in the
+panel state (Focus off, block move-selected), joystick up/down pages in
+picker/strips states, and inside GS categories after entering them.
