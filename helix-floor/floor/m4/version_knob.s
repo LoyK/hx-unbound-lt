@@ -206,7 +206,8 @@ vk_sel:                             @ (r0 the block, r1 its path): the locks sta
     mov r1, r5
     mov r2, r4
     bl vk_tr
-2:  ldr r12, =PRESET_OBJ
+2:  bl vk_nsel                      @ another block: the notice ends
+    ldr r12, =PRESET_OBJ
     blx r12
     ldr pc, =SEL_REST
 
@@ -318,18 +319,44 @@ vk_step:                            @ r0 the delta (its sign)
     mov r7, r0
     bl vk_present                   @ the versions this image has a folder item for
     and r7, r7, r0
+    adr r1, vk_nall                 @ the amp now's (with a folder item), and none refused by the snapshots yet
+    ldrb r2, [r1]
+    and r2, r2, r0
+    strb r2, [r1]
+    movs r2, #0
+    strb r2, [r1, #1]
 2:  cmp r8, #0                      @ the next version that way with its bit, or none
     blt 3f
     beq step_ret
     adds r6, #1
     cmp r6, #2
-    bhi step_ret
+    bhi step_why
     b 4f
 3:  subs r6, #1
-    bmi step_ret
+    bmi step_why
 4:  lsr r0, r7, r6
     lsls r0, r0, #31
+    bne step_go
+    adr r1, vk_nall                 @ one the amp now has but a snapshot's lacks: the nearest is the notice's
+    ldrb r0, [r1, #1]
+    cmp r0, #0
+    bne 2b
+    ldrb r0, [r1]
+    lsr r0, r0, r6
+    lsls r0, r0, #31
     beq 2b
+    adds r0, r6, #1
+    strb r0, [r1, #1]
+    b 2b
+step_why:                           @ none that way: the notice, when the snapshots refused one
+    adr r1, vk_nall
+    ldrb r0, [r1, #1]
+    cmp r0, #0
+    beq step_ret
+    subs r0, #1
+    bl vk_notice
+    b step_ret
+step_go:
     adr r0, vk_anc                  @ the key, as the joystick makes it: {0, model u16, 0, 0, -1 x 4}
     ldr r0, [r0, r6, lsl #2]
     ldr r0, [r0, #4]
@@ -405,6 +432,7 @@ vk_step:                            @ r0 the delta (its sign)
     str r2, [r0, #16]
     ldr r2, [r1, #4]
     str r2, [r0, #20]
+    bl vk_nclear                    @ a step: the notice ends
     ldrb r1, [sp, #44]              @ selected again, as the joystick does after its change
     mov r0, r5
     ldr r3, =RESELECT
@@ -1777,6 +1805,7 @@ vk_pend:    .byte 0, 0, 0, 0            @ the pending restore: 1 = pending, the 
 vk_kid:     .word 0                     @ v9.1: the keep's preset (PRESET_IDX at vk_keep)
 vk_pg:      .byte 0, 0, 0, 0            @ the page mark (vk_pgmark): the page + 1 (0 none), 0, draws, nocount (vk_after)
             .word 0, 0                  @ the block, the preset (PRESET_IDX)
+vk_nall:    .byte 0, 0, 0, 0            @ vk_step: the versions the amp now has; the notice's version + 1 (0 none)
     .align 2
 vk_ret4:    .word 0                     @ a fourth caller of al_assign (Browsing's held pick; the build writes it), 0 none
 vk_emask:   .word (1 << 1) | (1 << 2)   @ v7: the controllers kept (bit c: controller c; 1 EXP 1, 2 EXP 2); 0 off
@@ -2284,6 +2313,8 @@ vk_svers:
     push {r4-r11, lr}
     bl vk_versions
     mov r4, r0
+    adr r1, vk_nall                 @ the amp now's (vk_step's notice)
+    strb r0, [r1]
     adr r0, vk_sb                   @ (no store in the build: every version, no table read)
     ldr r0, [r0]
     cmp r0, #0
@@ -2310,6 +2341,51 @@ vk_svers:
     mov r0, r2
     bl vk_versions
     ands r4, r0
+3:  adds r7, #1
+    cmp r7, #NSNAP
+    blo 2b
+5:  add r6, #T_STRIDE
+    adds r9, #1
+    cmp r9, #T_N
+    blo 1b
+6:  mov r0, r4
+    pop {r4-r11, pc}
+
+vk_slack:                           @ r0 a version, r5 the block -> r0 the snapshots (bit j: snapshot j + 1) whose
+    push {r4-r11, lr}               @ Model entry lacks it (as vk_svers reads them) (r0-r3, r12)
+    mov r10, r0
+    movs r4, #0
+    adr r0, vk_sb
+    ldr r0, [r0]
+    cmp r0, #0
+    beq 6f
+    ldr r3, =UI_MODEL
+    blx r3
+    mov r11, r0
+    add r6, r0, #T_ROWS
+    movs r9, #0
+1:  bl erow_of
+    bne 5f
+    ldrb r0, [r6, #0x10]
+    cmp r0, #SNAP_CTL
+    bne 5f
+    ldr r0, [r6, #0x34]
+    cmp r0, #0
+    bne 5f
+    movs r7, #0
+2:  mov r1, r7
+    bl ent_find
+    cmp r0, #0
+    beq 3f
+    bl rd_val
+    mov r0, r2
+    bl vk_versions
+    lsr r0, r0, r10
+    lsls r0, r0, #31
+    bmi 3f
+    movs r0, #1
+    lsls r0, r7
+    orrs r4, r0
 3:  adds r7, #1
     cmp r7, #NSNAP
     blo 2b
@@ -2365,6 +2441,8 @@ vk_vok:
 3:  lsrs r0, r1
     lsls r0, r0, #31
     bmi 8f
+    mov r0, r1                      @ the notice: the snapshots without it
+    bl vk_notice
     movs r0, #7
     movs r1, #0
     b 9f
@@ -2556,6 +2634,7 @@ vk_frame:                           @ r0 the finished frame the paint task is ab
     push {r0-r6, lr}
     mov r4, r0
     bl vk_padone
+    bl vk_nframe                    @ the notice
     pop {r0-r6, lr}
     ldr.w pc, vk_opres              @ the old present
 
@@ -2967,3 +3046,469 @@ vk_sig2:    .word (445 * 800 + 292) * 2, (464 * 800 + 299) * 2, (457 * 800 + 314
             .word (454 * 800 + 314) * 2, (457 * 800 + 354) * 2, (447 * 800 + 299) * 2, (468 * 800 + 328) * 2
                                         @ knob 3's "Version" label's pixels: 8 bright, 4 dark (a Floor frame's knob 1
                                         @ "Version", 12-20 floor4 b4, 268 px right)
+
+@ ---- the notice (the lead, 2026-12-21) --------------------------------------------------------------------------------
+@ A Version turn the snapshots refuse (the knob: the nearest version that way the amp now has, but some snapshot's amp
+@ lacks, and none beyond it; a browser card: vk_vok's T 39 7) shows "Snapshot 3 has no Lite 16" / "Snapshots 3-8 have
+@ no Lite 16" / "Snapshots 1, 3, 5-8 have ..." in an amber box at the right of the knob panel's title row (x .. 793,
+@ y 304..331, black there on the Floor's block panel), the place of the lead's mock-up. vk_notice builds it (T 43:
+@ the snapshots' mask, the version) and draws it into both buffers; vk_nframe (from vk_frame, every finished frame)
+@ draws it again while it is wanted, and when it is not, wipes a box still exactly ours (its whole edge) to black. It
+@ ends after NOTICE_T (10 s, the 10 us timer), at the next step that changes the type (vk_step), and when another
+@ block is selected (vk_nsel); it is drawn only on the home screen with a block's knob panel (else it waits there).
+.equ TIMER, 0x28156c79              @ () -> the 10 us timer (a stock veneer; Look A's header reads it too)
+.equ NOTICE_T, 1000000              @ 10 s
+.equ NY0, 304
+.equ NBH, 28                        @ the box: y 304..331, its right edge x 793
+.equ NX1, 794
+.equ NXMIN, 400
+.equ NPAD, 10
+.equ N_EDGE, 0x7b06                 @ amber (240, 192, 48), RGB 555 as the frame's
+.equ N_FILL, 0x18a0                 @ its dark fill (52, 40, 4)
+.equ NH, 21                         @ the font's rows (notice_font.NH)
+
+vk_ncode:
+vk_notice:                          @ r0 the version, r5 the block: the snapshots without it named (r0-r3, r12)
+    push {r4-r8, lr}
+    mov r8, r0
+    bl vk_slack
+    cmp r0, #0
+    beq 9f
+    mov r6, r0
+    mov r1, r6
+    mov r2, r8
+    movs r3, #0
+    movs r0, #0x43                  @ T 43: the snapshots' mask, the version
+    bl vk_tr
+    adr r4, vk_nst                 @ an old one wiped first (its width may differ)
+    movs r0, #0
+    strb r0, [r4]
+    bl vk_nnow
+    adr r7, vk_nt
+    adr r1, vk_nsnap
+    bl vk_ncat
+    sub r0, r6, #1
+    ands r0, r6
+    beq 1f
+    movs r0, #'s'
+    strb r0, [r7], #1
+1:  movs r4, #0                     @ the list: each snapshot, three or more in a row as "a-b", ", " between
+2:  cmp r4, #8
+    bhs 6f
+    lsr r0, r6, r4
+    tst r0, #1
+    beq 5f
+    ldrb r0, [r7, #-1]
+    cmp r0, #'s'
+    beq 3f
+    cmp r0, #'t'
+    beq 3f
+    movs r0, #','
+    strb r0, [r7], #1
+3:  movs r0, #' '
+    strb r0, [r7], #1
+    adds r0, r4, #'1'
+    strb r0, [r7], #1
+    mov r5, r4                      @ the run's end
+4:  adds r0, r5, #1
+    cmp r0, #8
+    bhs 41f
+    lsr r1, r6, r0
+    tst r1, #1
+    beq 41f
+    mov r5, r0
+    b 4b
+41: sub r0, r5, r4
+    cmp r0, #2
+    blo 5f
+    movs r0, #'-'
+    strb r0, [r7], #1
+    adds r0, r5, #'1'
+    strb r0, [r7], #1
+    mov r4, r5
+5:  adds r4, #1
+    b 2b
+6:  adr r1, vk_nhas
+    sub r0, r6, #1
+    ands r0, r6
+    beq 7f
+    adr r1, vk_nhave
+7:  bl vk_ncat
+    adr r1, vk_vnames
+    add r1, r1, r8, lsl #3
+    bl vk_ncat
+    movs r0, #0
+    strb r0, [r7]
+    adr r0, vk_nt                  @ its width -> the box's left edge
+    bl vk_nwidth
+    add r0, r0, #(2 * NPAD)
+    movw r1, #NX1
+    subs r0, r1, r0
+    cmp r0, #NXMIN
+    it lo
+    movlo r0, #NXMIN
+    adr r4, vk_nst
+    strh r0, [r4, #2]
+    ldr r0, [sp, #4]                @ the block (the caller's r5)
+    str r0, [r4, #8]
+    ldr r3, =TIMER
+    blx r3
+    str r0, [r4, #4]
+    movs r0, #1
+    strb r0, [r4]
+    bl vk_padhook                   @ the frame step in (as the padlock's)
+    bl vk_nnow
+9:  pop {r4-r8, pc}
+
+vk_ncat:                            @ r7 the text's end, r1 a string: copied, r7 its new end (r0, r1)
+    ldrb r0, [r1], #1
+    cbz r0, 1f
+    strb r0, [r7], #1
+    b vk_ncat
+1:  bx lr
+
+vk_nclear:                          @ the notice ends (r0-r3, r12)
+    adr r0, vk_nst
+    ldrb r1, [r0]
+    cbz r1, 1f
+    movs r1, #0
+    strb r1, [r0]
+    b vk_nnow
+1:  bx lr
+
+vk_nsel:                            @ r5 the block a selection store is for: another block's ends it (r0-r3, r12)
+    adr r0, vk_nst
+    ldr r1, [r0, #8]
+    cmp r1, r5
+    bne vk_nclear
+    bx lr
+
+vk_nnow:                            @ both frame buffers, now (r0-r3, r12)
+    push {r4, lr}
+    ldr r4, =FB0
+    bl vk_nframe
+    ldr r4, =(FB0 + FB_SIZE)
+    bl vk_nframe
+    pop {r4, pc}
+
+vk_nframe:                          @ r4 a frame: the notice drawn in it, or a box of ours there wiped (r0-r3, r12)
+    push {r3-r11, lr}
+    ldr r0, =FB0
+    cmp r4, r0
+    beq 1f
+    ldr r0, =(FB0 + FB_SIZE)
+    cmp r4, r0
+    bne 9f
+1:  adr r5, vk_nst
+    ldrb r0, [r5]
+    cbz r0, 7f
+    ldr r3, =TIMER
+    blx r3
+    ldr r1, [r5, #4]
+    subs r0, r0, r1
+    ldr r1, =NOTICE_T
+    cmp r0, r1
+    blo 2f
+    movs r0, #0                     @ its time is up
+    strb r0, [r5]
+    b 7f
+2:  ldr r1, =SCREEN0                @ the home screen on top, no Action menu / move mode, a block's knob panel shown
+    ldr r1, [r1]
+    lsls r1, r1, #31
+    bpl 7f
+    ldr r1, =STATE60
+    ldrb r1, [r1]
+    cbnz r1, 7f
+    ldr r1, =PANEL
+    ldrb r0, [r1, #P_SHOWN]
+    cbz r0, 7f
+    ldrb r0, [r1, #P_KIND]
+    cbnz r0, 7f
+    ldrh r0, [r5, #2]               @ the box: filled, its edge, the text
+    movw r1, #NY0
+    movw r2, #NX1
+    subs r2, r2, r0
+    movs r3, #NBH
+    movw r6, #N_FILL
+    movs r7, #0
+    bl vk_nrect
+    movw r6, #N_EDGE
+    bl vk_nedge
+    ldrh r6, [r5, #2]
+    adds r6, #NPAD
+    movw r7, #(NY0 + (NBH - NH) / 2)
+    bl vk_ntext
+    b 9f
+7:  movw r6, #N_EDGE                @ not wanted: a box whose whole edge is ours goes black
+    movs r7, #1
+    bl vk_nedge
+    cbz r0, 9f
+    ldrh r0, [r5, #2]
+    movw r1, #NY0
+    movw r2, #NX1
+    subs r2, r2, r0
+    movs r3, #NBH
+    movs r6, #0
+    movs r7, #0
+    bl vk_nrect
+9:  pop {r3-r11, pc}
+
+vk_nedge:                           @ r4 a frame, r5 vk_nst, r6 a colour, r7 0 draw / 1 compare: the box's four edges
+    push {r8, lr}                   @ -> r0 1 all equal (compare) (r0-r3, r12)
+    ldrh r0, [r5, #2]
+    movw r1, #NY0
+    movw r2, #NX1
+    subs r2, r2, r0
+    movs r3, #1
+    bl vk_nrect
+    mov r8, r0
+    ldrh r0, [r5, #2]
+    movw r1, #(NY0 + NBH - 1)
+    movw r2, #NX1
+    subs r2, r2, r0
+    movs r3, #1
+    bl vk_nrect
+    and r8, r8, r0
+    ldrh r0, [r5, #2]
+    movw r1, #NY0
+    movs r2, #1
+    movs r3, #NBH
+    bl vk_nrect
+    and r8, r8, r0
+    movw r0, #(NX1 - 1)
+    movw r1, #NY0
+    movs r2, #1
+    movs r3, #NBH
+    bl vk_nrect
+    and r0, r0, r8
+    pop {r8, pc}
+
+vk_nrect:                           @ r4 a frame, r0 x, r1 y, r2 w, r3 h, r6 a colour, r7 0 fill / 1 compare -> r0 1
+    push {r5, r8, lr}               @ all equal (compare) (r0-r3, r12)
+    movw r12, #800
+    mla r0, r1, r12, r0
+    add r0, r4, r0, lsl #1
+1:  cbz r3, 8f
+    mov r8, r2
+    mov r5, r0
+2:  cmp r8, #0
+    beq 4f
+    cbz r7, 3f
+    ldrh r1, [r5]
+    cmp r1, r6
+    bne 7f
+    b 31f
+3:  strh r6, [r5]
+31: adds r5, #2
+    subs r8, #1
+    b 2b
+4:  add.w r0, r0, #ROW
+    subs r3, #1
+    b 1b
+7:  movs r0, #0
+    pop {r5, r8, pc}
+8:  movs r0, #1
+    pop {r5, r8, pc}
+
+vk_nglyph_of:                       @ r0 a character -> r1 its glyph entry, 0 none (r2)
+    adr r1, vk_nglyph
+1:  ldrb r2, [r1]
+    cbz r2, 2f
+    cmp r2, r0
+    beq 3f
+    adds r1, #8
+    b 1b
+2:  movs r1, #0
+3:  bx lr
+
+vk_nwidth:                          @ r0 a text -> r0 its width (r1-r3)
+    push {r4, lr}
+    mov r3, r0
+    movs r4, #0
+1:  ldrb r0, [r3], #1
+    cbz r0, 2f
+    bl vk_nglyph_of
+    cmp r1, #0
+    beq 1b
+    ldrb r0, [r1, #2]
+    add r4, r0
+    b 1b
+2:  mov r0, r4
+    pop {r4, pc}
+
+vk_ntext:                           @ r4 a frame, r6 x, r7 y: vk_nt's glyphs, their coverage in vk_nshade's colours
+    push {r4-r11, lr}               @ (r0-r3, r12)
+    adr r5, vk_nt
+1:  ldrb r0, [r5], #1
+    cmp r0, #0
+    beq 9f
+    bl vk_nglyph_of
+    cmp r1, #0
+    beq 1b
+    ldrb r8, [r1, #1]               @ the width
+    ldrh r0, [r1, #4]
+    adr r9, vk_nbits
+    add r9, r0                      @ its bits
+    add r11, r8, #3
+    lsrs r11, r11, #2               @ bytes a row
+    ldrb r0, [r1, #2]
+    push {r0}                       @ the advance
+    sub sp, #4
+    movw r12, #800
+    mla r10, r7, r12, r6
+    add r10, r4, r10, lsl #1        @ the glyph's first pixel
+    movs r3, #0                     @ row
+2:  cmp r3, #NH
+    bhs 6f
+    movs r2, #0                     @ column
+3:  cmp r2, r8
+    bhs 5f
+    lsrs r0, r2, #2
+    ldrb r0, [r9, r0]
+    and r1, r2, #3
+    lsls r1, r1, #1
+    lsrs r0, r1
+    ands r0, r0, #3
+    beq 4f
+    adr r1, vk_nshade
+    ldrh r0, [r1, r0, lsl #1]
+    strh r0, [r10, r2, lsl #1]
+4:  adds r2, #1
+    b 3b
+5:  add r9, r11
+    add.w r10, r10, #ROW
+    adds r3, #1
+    b 2b
+6:  add sp, #4
+    pop {r0}
+    add r6, r0
+    b 1b
+9:  pop {r4-r11, pc}
+
+vk_ncode_end:
+    .ltorg
+    .align 2
+vk_nst:     .byte 0, 0                  @ the notice: 1 on, 0
+            .hword 0                    @ the box's left edge
+            .word 0                     @ its start (TIMER)
+            .word 0                     @ the block it is for
+vk_nshade:  .hword 0, 0x3962, 0x5a24, N_EDGE   @ coverage 1..3 over the fill
+vk_nsnap:   .asciz "Snapshot"
+vk_nhas:    .asciz " has no "
+vk_nhave:   .asciz " have no "
+vk_nt:      .space 48                   @ the text (at most "Snapshots 1, 3, 5, 7 have no A2 Lite")
+@ ---- the notice font (notice_font.py writes this block) ----
+    .align 2
+vk_nglyph:
+    .byte 32, 0, 5, 0
+    .hword 0, 0
+    .byte 44, 4, 4, 0
+    .hword 0, 0
+    .byte 45, 7, 8, 0
+    .hword 21, 0
+    .byte 49, 6, 7, 0
+    .hword 63, 0
+    .byte 50, 10, 10, 0
+    .hword 105, 0
+    .byte 51, 10, 10, 0
+    .hword 168, 0
+    .byte 52, 10, 10, 0
+    .hword 231, 0
+    .byte 53, 9, 9, 0
+    .hword 294, 0
+    .byte 54, 9, 10, 0
+    .hword 357, 0
+    .byte 55, 9, 10, 0
+    .hword 420, 0
+    .byte 56, 9, 10, 0
+    .hword 483, 0
+    .byte 65, 12, 12, 0
+    .hword 546, 0
+    .byte 76, 9, 9, 0
+    .hword 609, 0
+    .byte 83, 11, 12, 0
+    .hword 672, 0
+    .byte 97, 9, 9, 0
+    .hword 735, 0
+    .byte 101, 9, 9, 0
+    .hword 798, 0
+    .byte 104, 9, 10, 0
+    .hword 861, 0
+    .byte 105, 3, 4, 0
+    .hword 924, 0
+    .byte 108, 5, 5, 0
+    .hword 945, 0
+    .byte 110, 9, 10, 0
+    .hword 987, 0
+    .byte 111, 9, 9, 0
+    .hword 1050, 0
+    .byte 112, 9, 9, 0
+    .hword 1113, 0
+    .byte 115, 9, 9, 0
+    .hword 1176, 0
+    .byte 116, 6, 6, 0
+    .hword 1239, 0
+    .byte 118, 10, 10, 0
+    .hword 1281, 0
+    .byte 0, 0, 0, 0
+    .hword 0, 0
+vk_nbits:
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 124, 124, 124, 124, 44, 8, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 254, 63, 254, 63, 84, 21, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 228, 7, 253, 7, 253, 7, 217, 7, 208
+    .byte 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 208, 7, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 144, 111, 0, 244, 255, 1, 248, 250, 3, 188, 224, 3, 104, 208, 3
+    .byte 0, 224, 3, 0, 240, 2, 0, 248, 0, 0, 189, 0, 0, 63, 0, 128, 31, 0, 208, 11, 0, 240, 3, 0
+    .byte 248, 86, 1, 252, 255, 3, 252, 255, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 144, 111, 0, 244, 255, 0, 248, 250, 2, 188, 240, 2, 84, 224, 2, 0, 224, 2, 0, 245, 1, 0, 127, 0
+    .byte 0, 255, 0, 0, 240, 2, 0, 224, 3, 20, 224, 3, 125, 224, 3, 252, 250, 2, 248, 255, 1, 144, 111, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 47, 0, 64, 31, 0, 128, 15, 0
+    .byte 192, 11, 0, 208, 7, 0, 224, 3, 0, 240, 2, 0, 248, 244, 1, 188, 244, 1, 125, 244, 1, 62, 244, 1
+    .byte 191, 254, 7, 255, 255, 7, 169, 250, 2, 0, 244, 1, 0, 244, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 253, 255, 0, 253, 255, 0, 189, 106, 0, 61, 0, 0, 61, 0, 0, 189, 47, 0
+    .byte 253, 191, 0, 189, 254, 0, 41, 244, 0, 0, 244, 1, 0, 244, 1, 21, 244, 1, 62, 244, 0, 189, 254, 0
+    .byte 252, 127, 0, 224, 27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0
+    .byte 0, 62, 0, 64, 31, 0, 128, 15, 0, 192, 11, 0, 224, 3, 0, 240, 23, 0, 244, 255, 0, 248, 255, 2
+    .byte 188, 240, 2, 124, 224, 3, 124, 208, 3, 188, 224, 3, 248, 250, 2, 244, 255, 1, 144, 111, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 253, 255, 2, 253, 255, 2, 125, 245, 2, 125, 244, 1
+    .byte 125, 244, 0, 0, 184, 0, 0, 188, 0, 0, 125, 0, 0, 61, 0, 0, 46, 0, 0, 47, 0, 64, 31, 0
+    .byte 64, 15, 0, 128, 15, 0, 192, 11, 0, 208, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 224, 31, 0, 252, 191, 0, 189, 249, 0, 62, 244, 1, 46, 240, 1, 62, 244, 1, 188, 249, 0
+    .byte 244, 63, 0, 248, 191, 0, 126, 244, 1, 46, 240, 2, 47, 240, 2, 46, 240, 2, 190, 254, 1, 252, 191, 0
+    .byte 224, 47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 125, 0
+    .byte 0, 190, 0, 0, 255, 0, 64, 255, 1, 128, 235, 2, 192, 215, 3, 208, 195, 3, 208, 195, 7, 224, 130, 11
+    .byte 240, 150, 15, 244, 255, 31, 248, 255, 47, 188, 0, 62, 125, 0, 125, 62, 0, 188, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0
+    .byte 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0, 62, 0, 0
+    .byte 126, 85, 1, 254, 255, 3, 254, 255, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 128, 191, 1, 224, 255, 7, 244, 214, 15, 184, 64, 11, 184, 0, 0, 248, 0, 0, 244, 7, 0, 224, 191, 1
+    .byte 64, 254, 11, 0, 208, 31, 0, 0, 31, 0, 0, 31, 184, 64, 31, 248, 234, 31, 244, 255, 11, 128, 191, 1
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 228, 27, 0, 252, 127, 0, 125, 253, 0, 0, 244, 0, 228, 255, 0, 253, 255, 0
+    .byte 46, 244, 0, 31, 244, 0, 47, 248, 0, 254, 255, 0, 248, 246, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 228, 27, 0
+    .byte 252, 127, 0, 126, 249, 0, 47, 244, 0, 191, 250, 0, 255, 255, 0, 31, 0, 0, 47, 16, 0, 126, 185, 0
+    .byte 253, 127, 0, 228, 31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 46, 0, 0
+    .byte 46, 0, 0, 46, 0, 0, 46, 0, 0, 46, 0, 0, 110, 110, 0, 254, 255, 0, 190, 249, 1, 62, 240, 1
+    .byte 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 46, 46, 0, 0, 46, 46, 46, 46, 46, 46, 46
+    .byte 46, 46, 46, 46, 0, 0, 0, 0, 0, 46, 0, 46, 0, 46, 0, 46, 0, 46, 0, 46, 0, 46, 0, 46
+    .byte 0, 46, 0, 46, 0, 46, 0, 46, 0, 46, 0, 126, 0, 253, 1, 248, 1, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 110, 0, 254, 255, 0
+    .byte 190, 249, 1, 62, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1
+    .byte 46, 240, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 228, 27, 0, 253, 127, 0, 126, 253, 0, 47, 244, 0, 47, 244, 0
+    .byte 47, 244, 0, 47, 244, 0, 47, 244, 0, 126, 253, 0, 253, 127, 0, 228, 27, 0, 0, 0, 0, 0, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 110, 47, 0, 254, 191, 0, 190, 249, 0, 62, 244, 1, 46, 240, 1, 46, 240, 1, 46, 240, 1, 62, 244, 1
+    .byte 190, 249, 0, 254, 191, 0, 110, 47, 0, 46, 0, 0, 46, 0, 0, 46, 0, 0, 46, 0, 0, 25, 0, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 208, 111, 0, 248, 255, 0, 188, 245, 1
+    .byte 124, 0, 0, 252, 26, 0, 244, 255, 0, 64, 249, 2, 16, 224, 2, 189, 245, 2, 252, 255, 1, 224, 111, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0, 244, 0, 244, 0, 244
+    .byte 0, 254, 11, 254, 11, 248, 1, 244, 0, 244, 0, 244, 0, 244, 0, 244, 0, 244, 1, 240, 11, 208, 11, 0
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .byte 61, 208, 7, 124, 208, 3, 184, 224, 2, 180, 240, 1, 240, 244, 0, 224, 185, 0, 208, 122, 0, 192, 63, 0
+    .byte 128, 47, 0, 128, 31, 0, 64, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    .align 2
+@ ---- the notice font's end ----
+

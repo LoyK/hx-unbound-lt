@@ -91,7 +91,8 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "
            "vk_svals", "vk_ssave", "vk_sfix", "vk_kid", "vk_same",
            "vk_frame", "vk_padhook", "vk_padnow", "vk_padblit", "vk_padhide", "vk_label", "vk_opres", "vk_lbs", "vk_pad",
            "vk_sig", "vk_slot", "vk_vturn", "vk_key3", "vk_vb", "vk_on2", "vk_fld2", "vk_vnames", "vk_vlabel",
-           "vk_sig2", "vk_rst", "vk_pg", "vk_pgmark", "vk_after")
+           "vk_sig2", "vk_rst", "vk_pg", "vk_pgmark", "vk_after",
+           "vk_notice", "vk_nst", "vk_nt", "vk_nnow", "vk_nframe", "vk_nclear", "vk_slack", "vk_nall")
 # Where the module goes (v7.3): a fixed home in the NAM block of segment 2's unused DSP-program copy (amp_list.BLOCK,
 # 0x28040000..0x28050000, right below Browsing), above the amp list's ITEMS and NAMES. Segment 2 is part of Entry 0: the
 # boot loader copies it from the image into SDRAM as it does Browsing's module, the NAM tables (0x28001000) and the
@@ -185,7 +186,9 @@ snapshot values all in place (draws
 including the step's, entries, block); 37 gave up (1 more than 8 rows, 2 another preset or the block not of the
 target type, 3 the late restore ran out of looks without the new type, 4 the block's rows still there after 16
 draws, 5 the type change failed, 6 a snapshot entry not in its records after 4 draws, 7 the block changed after its
-new type showed; then the entries, the block)."""
+new type showed; then the entries, the block). Two knobs, step 2 (2026-12-21): 41 the page reset seen (the
+message's code, the page found, the mark's page | its draws << 8); 42 the page put back (the page now, the code); 43
+the notice (the snapshots without the version, a bit each; the version)."""
 
 
 def decode_trace(b):
@@ -306,6 +309,8 @@ def check_adr(code, labels, text):
         spans.append((labels["vk_padcode"], labels["vk_code3"]))
     if "vk_vcode" in labels:                                # the Version knob's part (step 2), last in the module
         spans.append((labels["vk_vcode"], labels["vk_code4"]))
+    if "vk_ncode" in labels:                                # the notice
+        spans.append((labels["vk_ncode"], labels["vk_ncode_end"]))
     for lo, hi in spans:                                    # the code (its pools and the data between not decoded)
         for i in md.disasm(code[lo:hi], lo):
             ops = i.operands

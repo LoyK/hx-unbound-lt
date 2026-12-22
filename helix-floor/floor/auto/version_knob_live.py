@@ -85,8 +85,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import version_knob as vk  # noqa: E402
 
-TBASE, TEND = 0x28064000, 0x28066000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800;
-#                                                 v7.3: 8 KB, the module is 4232 B; v9 5316 B)
+TBASE, TEND = 0x28064000, 0x28067000            # the trial's module (e2-copy; amp_list_live uses 0x28060000..0x28063800;
+#                                                 v7.3: 8 KB, the module is 4232 B; v9 5316 B; 2026-12-21 12 KB: the notice
+#                                                 makes it 10,040 B; the copy is unclaimed to 0x28078000)
 HOME_VIEW = 0x2818C21C
 V2_SYMS = {"vk_key": 0, "vk_turn": 168, "vk_sel": 284, "vk_text8": 336, "vk_text7": 340, "vk_name": 460,
            "vk_on": 1996, "vk_old": 2000, "vk_anc": 2004, "vk_fld": 2024, "vk_buf": 2116}
@@ -121,7 +122,7 @@ DELAY_SLOT = 0x28156AF4                 # Look A's boot code's delay word in the
 V10_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 194, "vk_text8": 260, "vk_text7": 264, "vk_on": 3576, "vk_old": 3580, "vk_anc": 3584, "vk_fld": 3604, "vk_emask": 3748, "vk_ret4": 3744,
             "size": 5352}
 # two knobs, step 2: the Version knob (knob 3 on page 2: vk_key3 on the release table, vk_slot on the page draw's bl)
-V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 294, "vk_text7": 298, "vk_on": 3936, "vk_old": 3940, "vk_anc": 3944, "vk_fld": 3964, "vk_emask": 4128, "vk_ret4": 4124, "vk_key3": 7038, "vk_slot": 6788, "vk_rst": 5762, "size": 7380}
+V11_SYMS = {"vk_key": 0, "vk_turn": 132, "vk_sel": 200, "vk_text8": 298, "vk_text7": 302, "vk_on": 4000, "vk_old": 4004, "vk_anc": 4008, "vk_fld": 4028, "vk_emask": 4196, "vk_ret4": 4192, "vk_key3": 7234, "vk_slot": 6984, "vk_rst": 5954, "size": 10040}
 IMAGE_SYMS = (("v2 (commit e844ff8)", V2_SYMS), ("v6 (commit 8db891d)", V6_SYMS), ("v7 (v7.2 in the build)", V7_SYMS),
               ("v7.3 (segment 2)", V73_SYMS), ("v8 (the snapshot guard)", V8_SYMS), ("v9 (the snapshot keep)", V9_SYMS),
               ("v9.1 (the keep in the step's draw)", V91_SYMS), ("v9.2 (entries found by row)", V92_SYMS),
