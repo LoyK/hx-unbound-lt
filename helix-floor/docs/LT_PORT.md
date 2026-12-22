@@ -1542,3 +1542,7 @@ MD5 **`5312c3bec8b3231914a0b3659680aec0`** (on `base_v3` + Settings fix +
 store/meter/art/splash + rebuilt panel; container unpacks, live.json MD5
 matches, partition fits). Focus View visibility itself is unchanged by this
 fix (it was the empty store; now written — recheck on device with V4).
+
+**Input meter device result (2026-12-22):** after setting
+Global Settings > Ins/Outs > `Re-amp Src (USB 7)` = Guitar, the input bar
+moves (overview) — the dry-tap hypothesis confirmed; no code change needed.
