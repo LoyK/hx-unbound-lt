@@ -1101,9 +1101,9 @@ MD5 **`2b964ba58506c23e68e912241f3203b9`** (47,919,892 B; payload
 `22e8a0dc84e9245be13b6215af905486`), built from `lt-port` sources (identical
 to the `lt-fix-settings` build; `l6ia_verify` ALL OK, partition guard 0,
 round-trip OK, Entries 1..15 identical to ART_V2, settings blob marked
-`0xCF→0xD0`, `0xD1→0xD2`). Device test pending (Unbound: DSP Meter knobs;
-Preferences page 2: Model List/View, Name Entry/Keyboard; one full detent may
-be needed for stock `SET_STEP`).
+`0xCF→0xD0`, `0xD1→0xD2`). **Device test 2026-12-22: PASS** — Unbound settings
+and Preferences page 2 are changeable (values persist); the remaining
+Look-A gaps are unchanged (Focus View/amp pictures, see above).
 
 ### Input meter at 0: code is right, check `Re-amp Src (USB 7)`
 
