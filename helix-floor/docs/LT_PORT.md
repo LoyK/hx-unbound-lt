@@ -1548,3 +1548,19 @@ Global Settings > Ins/Outs > `Re-amp Src (USB 7)` = Guitar, the input bar
 moves (overview) — the dry-tap hypothesis confirmed; no code change needed.
 **Second art pack — Real Gear with names (2026-12-22):** sent successfully,
 pictures look good on device (user report).
+
+**PAGE-left button: works as designed (2026-12-22, no code fix).** Device
+polls (A `0x2818b406` / GS-cat `0x2818e84e`, editor closed) plus the Unicorn
+harness (`test_lt_page_keys.py`, stock LT afeec/DEC/INC and Look A
+`moved()`/`lp_hkeys`/`lp_keys`/`lp_ekeys` chains) prove: with the knob panel
+topmost (Home, Focus off, block moved-to but not joystick-pressed), PAGE
+RIGHT increments and PAGE LEFT decrements (poll: 0→1 at 78.8 s, 1→0 at
+90.1 s). In Focus/expanded view, on Home itself and at GS top level the stock
+handlers ignore codes 6/7 by design — there, paging is via joystick up/down
+(virtualized PAGE_LEFT/RIGHT in picker/strip states). Inside a GS category,
+PAGE◀/▶ page the category byte (clamp 0..2) as stock. LT `PAGE_BYTE`
+(`0x2818b406` = view `0x2818b3a4`+0x62), key codes 6/7 and the #100 merge are
+all verified correct; the original report came from pressing PAGE keys in
+states that ignore them. Tests: `test_lt_page_keys.py --stock` all sections
+OK (merged from `lt-fix-pageleft` as `a65d874`+`a7d33ec`, BVIEW/BB5B4 defs
+restored after the cherry-pick merge dropped them).
