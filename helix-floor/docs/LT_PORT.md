@@ -1549,6 +1549,18 @@ moves (overview) — the dry-tap hypothesis confirmed; no code change needed.
 **Second art pack — Real Gear with names (2026-12-22):** sent successfully,
 pictures look good on device (user report).
 
+**PAGE-left button: works as designed (device-proven 2026-12-22).** Polling
+view A (`0x2818b406`) with the panel topmost (block move-selected, Focus off):
+PAGE RIGHT increments (0→1, repeatedly) and PAGE LEFT decrements (1→0) — both
+directions proven on device. In Focus/expanded view, on Home itself and at GS
+top level the stock handlers ignore codes 6/7 by design (and at page 0 LEFT
+clamps), which matched the original "left dead everywhere" report: the
+presses happened in those states. Paging guidance: panel visible → PAGE◀▶;
+Focus/expanded → exit Focus (joystick press) or joystick navigation;
+GS top → enter the category first (joystick press on tile), then PAGE◀▶
+(clamp 0..2). No code fix; regression net is `test_lt_page_keys.py`
+(`lt-fix-pageleft` 52c8c36+6633de3, merged as a65d874+a7d33ec).
+
 **PAGE-left button: works as designed (2026-12-22, no code fix).** Device
 polls (A `0x2818b406` / GS-cat `0x2818e84e`, editor closed) plus the Unicorn
 harness (`test_lt_page_keys.py`, stock LT afeec/DEC/INC and Look A
