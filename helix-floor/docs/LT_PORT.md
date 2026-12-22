@@ -1512,6 +1512,10 @@ at `0x3C8100`, `0x3CFF00`, `0x3D8100`, `0x3E8100`, `0x3F0100`, `0x3F01C0`
 (64 sectors each, via `floor_emmc_lt.py scan` on a fresh V4 boot) all read
 blank `0x00` (md5 `bb7df04e…`) — the #89 version region
 `0x3C8100..0x3F0200` is unused on this LT, V5 flash cleared.
+**V5 device result (2026-12-22):** identify answers with `store.versions=1`
+and `mf` parses `ok` (manifest from the 2026-12-22 send, 519 pictures @240,
+25 scenes, `look_a:true`, persisted across the flash); user reports V5 looks
+good overall (page number gone, NAM sound, Focus View/pictures).
 
 **Amp-picture fix (2026-12-22, built, device test pending):** `picture_of_name`
 in `m4/look_panel.c` now searches the row's own list first
