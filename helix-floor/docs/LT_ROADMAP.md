@@ -33,8 +33,8 @@ device-tested is said explicitly where it happened.)
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
 | NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up (remaining optional checks: reboot persistence + clearing migrated User IR slots) |
-| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings `SET_STEP` fix built (2026-12-22)** — `SET_STEP` fixed (`0x28128ff1` → `0x28129591`) in `LT_PRELUDE` (Unicorn PASS; included in `ART_V2` `1af53a87…` and `ART_LOOKA_V2` `e7750c96…`; device retest pending) |
-| Focus View, eMMC art, Boot Splash | **Base `30c9bd9a…` device-tested OK (2026-12-22); `ART_V2` built** — `1af53a87…` adds `SET_STEP` fix + LT splash `splash/unbound_boot_lt.png` (**"HELIX LT / UNBOUND"** on image `370`); Look A built in `ART_LOOKA_V2` (`e7750c96…`); `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
+| Settings page, DSP meter display | **DSP meter DONE on device (2026-12-21); Settings `SET_STEP` fix in `ART_LOOKA_V2` — device retest 2026-12-22: STILL NOT CHANGEABLE** (Unbound settings + new Preferences page 2 not changeable; `SET_STEP` `0x28128ff1` → `0x28129591` in `LT_PRELUDE`; next: RECORDS[58]/SETTER write path audit) |
+| Focus View, eMMC art, Boot Splash, Look A | **Base `30c9bd9a…` device-tested OK (splash/art/Focus View/DSP meter/NAM); `ART_LOOKA_V2` (`e7750c96…`) device test 2026-12-22 PARTIAL** — WORKS: knob dials, QWERTY keyboard, NAM sound, DSP usage; OPEN: Focus View not visible, amp pictures in model list missing, Input meter stays 0, Settings switches not changeable. `ART_V2` = `SET_STEP` fix + LT splash; `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
@@ -141,7 +141,7 @@ now allows `NAM_DSP_METER=1`. Combined image:
 the LT Home View. Remaining optional: calibrate real LT NAM DSP cost vs
 declared `3600`.
 
-## Phase 7: Look A screens — BUILT & Unicorn-verified (2026-12-22), device test pending
+## Phase 7: Look A screens — built; DEVICE TEST PARTIAL (2026-12-22)
 Implemented via `#ifdef LT_LOOK` guards across `m4/look_header.c`,
 `m4/io_meter.c`, `m4/look_boot.c`, and `m4/look_panel.c` plus `NAM_LT=1`
 support in `look_header.py`, `io_meter.py`, `look_panel.py`, `look_layout.py`,
@@ -155,9 +155,12 @@ Floor address leaks. Full image (`ART_LOOKA_V2`, includes `SET_STEP` fix and
 `unbound_boot_lt.png`):
 `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V2.hxf` (MD5
 **`e7750c9685d441387418ee678df354fb`**; supersedes `82015296…`), Unicorn M4
-verified (`look_reset`, `lb_delay`, `check()`, `switch_on()`). Remaining: device
-test (header, block tiles, I/O meters, knob dials, preset/model/settings screens,
-keyboard, Focus View crop, and Preferences switches).
+verified (`look_reset`, `lb_delay`, `check()`, `switch_on()`).
+**Device test 2026-12-22 (user report):** WORKS: knob dials, QWERTY keyboard,
+NAM sound and DSP usage (unchanged). OPEN: (1) Focus View not visible;
+(2) amp pictures in the model list not visible; (3) Unbound settings and new
+Preferences on page 2 still not changeable (`SET_STEP` fix alone insufficient);
+(4) Input meter stays at 0.
 
 ## Phase 8: NAM Full (FN6c)
 Depends on Phase 3d (store + Lite pool working on device; the built-in table is

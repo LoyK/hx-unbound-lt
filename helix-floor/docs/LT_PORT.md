@@ -897,7 +897,28 @@ Every earlier blocker resolved cleanly:
      splash img 370 + Look A).
    - Segments: `0x10000000: 0x1fff0`, `0x10088a10: 0x8568` (ends `0x10090f78`, `136 B` below `RESERVE`), `0x28000000: 0x17c570` (`126,784 B` SDRAM parts blob), `0x20000000: 0x6754`.
    - Verification: container/HEAD/dinf MD5 & partition guard PASS; Entries 1..15 byte-identical to `ART_V2`; `0x28129591` (`SET_STEP`) present in Entry 0; `settings.mark_shown(look_a)` (`0xcf` → `0xd0`, `0xd1` → `0xd2` at `0x1001e629`/`0x1001e639`) PASS; Unicorn `look_reset` copied all 4 SDRAM parts byte-identically and called `ZERO(0x2815d630, 0x285accd8)`; Unicorn M4 (`UC_MODE_THUMB | UC_MODE_MCLASS`) `lb_delay` non-FS passthrough + `NODE_PTR=0` guard + tick-3000 `TASK_CREATE` + full `check()` (0 errors) + `switch_on()` (all 4 nodes, 8 setters, `PRESENT`, `POST`, `TEXT`, `SLOT_AT`, Focus View patches, `io_meter`, 4 Home redraw events) all PASS.
-   - **Device test pending:** verify header/cards/tiles/I/O meters, knob dials, preset/model/settings screens, keyboard, Focus View crop (rows 52..299), and Settings switches (`Model List / View`, `Name Entry / Keyboard`).
+   - **Device test 2026-12-22 (`e7750c96…`, `ART_LOOKA_V2`): PARTIAL — open items.**
+     Works: knob dials, QWERTY keyboard, NAM sound (store captures) and DSP
+     usage meter still work (`Look A` header/cards/screens render).
+     Does NOT work yet (reported by user):
+     1. **Focus View not visible** — the Look A Focus View screen/patch does not
+        show (need: is the Focus View entry in the view cycle? `look_boot`/
+        `dsp_meter` `POST`/`dm_event` patches vs the LT `focus_emmc_lt` sites;
+        check `switch_on` nodes / `Focus View` path with Look A active).
+     2. **Amp pictures in the model list not visible** — model list shows no
+        gear pictures under Look A (vs `eMMC art` working on `30c9bd9a…` under
+        non-Look-A; suspect Look A's model-list paint path (`look_panel`
+        model tiles) does not pick up the LT `focus_emmc`/image store pictures
+        or the `TYPE_BITS`/picture index table on LT).
+     3. **Unbound settings and new Preferences on page 2 still not changeable**
+        — the `SET_STEP` fix did not resolve it on device (the value still does
+        not change when turned; investigate `RECORDS[58]` write path, `SETTER`
+        call, the knob's `SET_STEP`/`fs_step` gating on the LT, and the
+        Preferences page 2 slots `0x280c42d6/…`).
+     4. **Input meter stays at 0** — Look A's `io_meter` reads no input level
+        (`IO_PICTURES`/meter input site mismatch on LT; check `io_meter.c`
+        input level buffer/address and `IN_TYPE`/`LOOP_A` twins).
+     NAM sound and DSP usage unaffected (still work).
 
 ## Phase 4 (original inventory — Settings/Meter above superseded)
 
