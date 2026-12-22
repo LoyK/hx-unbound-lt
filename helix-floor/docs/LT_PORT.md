@@ -413,7 +413,9 @@ from the unit (`source=floor`, NAM A2 Lite 3600, `store=None` until 3c). The
 user's settings have `floorFirmwareAsk` back on. A long-session soak (repeated
 identifies across preset switches) remains a worthwhile extra check, but the
 MFBUF evidence (literal scan + measured-clean window + two device identifies)
-holds so far.
+holds so far. The user cleared the migrated User IR slots afterwards
+(2026-12-22) — the NAM captures now live only in the store (and the PC
+library), the IR slots are free for real cab IRs.
 
 **3c store groundwork (constants proven, build not wired).** Every `nam_store`
 FW site has a unique exact-pattern LT twin in stock LT Entry 0: RJFS×6 + CRC
