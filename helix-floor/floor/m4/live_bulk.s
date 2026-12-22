@@ -1,5 +1,6 @@
 @ live_bulk.s: a bulk write for the live poke, uploaded at run time (auto/floor_poke.py bulk), nothing installed.
-@ It replaces command 0x50's params check (NO_PARAMS) in the editor's command table (0x281c927c + 20 x 0x50 + 8):
+@ It replaces command 0x50's params check (NO_PARAMS) in the editor's command table (0x281c927c + 20 x 0x50 + 8;
+@ the LT's table is at 0x281d0624, its slot 0x281d0c6c with NO_PARAMS 0x280f7df5: asm_live.py's LT prelude):
 @ the check gets the raw request, r1 = {buffer, end, offset of the params}. A byte string param (bin8/16, str8/16)
 @ is copied to the poke pointer (the mirror's fm_ptr, whose address the host writes into bulk_ptr), which steps on.
 @ Any other param (nil) does nothing; the check returns 0 like NO_PARAMS, and the command runs as before.
@@ -61,10 +62,18 @@ unset_check:
     str r1, [r0]
     bx lr
 
+@ the two firmware addresses (the .ifndef guards keep the Floor bin identical; the LT prelude names its own)
+.ifndef BULK_CHECK_SLOT
+.equ BULK_CHECK_SLOT, 0x281c98c4    @ command 0x50's check pointer (0x281c927c + 20 x 0x50 + 8)
+.endif
+.ifndef BULK_NO_PARAMS
+.equ BULK_NO_PARAMS, 0x280f77fd     @ NO_PARAMS, the check unset_check restores
+.endif
+
 .balign 4
 bulk_ptr:
     .word 0                         @ the mirror's fm_ptr (host-filled)
 check_slot:
-    .word 0x281c98c4                @ command 0x50's check pointer
+    .word BULK_CHECK_SLOT
 no_params:
-    .word 0x280f77fd
+    .word BULK_NO_PARAMS
