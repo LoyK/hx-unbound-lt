@@ -107,7 +107,7 @@ def tail_keys():
     """The keys the module sends after the table, which the map's head counts: "mf" (its head ends the table) and, with
     the settings module, "set" (its blob for the editor, settings.py fs_desc)."""
     return 2 if with_set() else 1
-<MAX_TABLE = 208                         # the reply stays far below an editor message's size (the manifest adds 4 KB);
+MAX_TABLE = 208                         # the reply stays far below an editor message's size (the manifest adds 4 KB);
                                         # the store map's "versions" key (10 B) puts the debug twin's tables at 201..207 B
 MAX_TABLE_LITE = 256                    # a table whose `store` map has the kinds marker (NAM_STORE_LITE, nam_store.STORE_KINDS:
                                         # 10 B more): its own limit, so the Full store's slot stays 208. Six NAM models on one build

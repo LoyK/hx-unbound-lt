@@ -437,7 +437,7 @@ def preamble(lite=False, host=False, debug=False, lt=None):
           ("LITE_PLEN", NS.LITE_PLEN), ("LITE_NW", NS.LITE_NW), ("RC0", RC_DSP0), ("LBUF", LBUF),
           ("STAGING", NS.STAGING), ("SESS_KIND", NS.REGION["SESS"][0] + NS.SESS["S_KIND"]), ("TITLE", NS.TITLE),
           ("T_SHIFT", NS.TITLE_ENTRY.bit_length() - 1), ("T_TAG", NS.TITLE_TAG), ("IR_MUTEX_A", NS.IR_MUTEX_A),
-<          ("KIND_LITE", NS.KIND_LITE), ("KIND_PEDAL", NS.KIND_PEDAL), ("VT", VT))
+          ("KIND_LITE", NS.KIND_LITE), ("KIND_PEDAL", NS.KIND_PEDAL), ("VT", VT))
     if LT if lt is None else lt:
         eq = eq + LT_EQUS
     return "".join(f".equ {k}, {v:#x}" + "\n" for k, v in eq)

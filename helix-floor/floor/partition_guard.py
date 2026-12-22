@@ -22,7 +22,7 @@ sys.path.insert(0, TOOLS)
 import patch_amp as pa  # noqa: E402
 import stage_main  # noqa: E402
 
-<LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
+LT = os.environ.get("NAM_LT") == "1"     # --lt (build_floor2.py): the Helix LT's relinked addresses
 INDEX = 0x2811CCE4 if LT else 0x2811619C   # LT: the same table word for word (records 0x2811CC24), Floor +0x6b48
 STORE_RESERVED = (0x3C0000, 0x3F0200)    # sectors, end exclusive: the captures store (rJFS, 129 x 0x100) and the version
                                          # region after it (641 x 0x100, nam_store VBASE_SEC..VEND_SEC); no partition may touch it
