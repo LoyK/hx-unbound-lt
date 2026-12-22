@@ -1546,3 +1546,5 @@ fix (it was the empty store; now written — recheck on device with V4).
 **Input meter device result (2026-12-22):** after setting
 Global Settings > Ins/Outs > `Re-amp Src (USB 7)` = Guitar, the input bar
 moves (overview) — the dry-tap hypothesis confirmed; no code change needed.
+**Second art pack — Real Gear with names (2026-12-22):** sent successfully,
+pictures look good on device (user report).
