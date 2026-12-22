@@ -1119,3 +1119,46 @@ the input bar; if already Guitar, record USB 7 on a PC to discriminate routing
 vs code. No code change; diagnostic image (not needed for this check):
 `lt-fix-looka-iometer` branch `b593f5c`, `…_IOMETER_DIAG.hxf` MD5 `8466ef0d…`
 (throwaway bar floors), not merged.
+
+### Look A pictures: the eMMC stores were never written (measured 2026-12-22)
+
+Step-1 check (editor logs + firmware load chain + on-device reads):
+
+- Editor: `floor-seen.json` = `{ok:false, why:not-connected, message:"No Floor
+  on USB (error: no 0e41:4248 device found…)"}`; `floorLook read` has been
+  `not-connected` at every start since 2026-12-14; **no `floor-sent.json`**
+  exists (no send ever completed); `floor-send.json` has only plan data.
+  Root: `helix-floor/floor/auto/floor_poke.py:62` hardcodes
+  `hx_ctl.HxCtl(pid=0x4248, …)` (Floor PID) and `UsbLink(pid=None)` only
+  auto-detects Stomp PIDs — on the LT (`0x424A`) the tool exits "no
+  0e41:4248 device found", which `floor_look.connect()` maps to
+  `why="not-connected"`. Reproduced by running `floor_look.py status --json`
+  (HX_LINK=usb) with the editor's `.venv` python. Upstream `d2aa6b1` has no
+  LT PID handling either (grep `0x424A` in `helix-floor/floor/auto` = none).
+- Firmware load chain (correct, proven in code): `fe_img` reads `STORE`
+  (`0x400000`, HXPC, 12 header sectors -> HDR `0x29900000`) once and latches
+  `fe_state=2` (no store) on magic mismatch; `fh_icons` reads `ICON_STORE`
+  (`0x440000`, HXPI, 10 header sectors -> TBL `0x29a00000`, then pictures)
+  once and latches `fi_state=2`; `fe_stored` reads `STORED_SEC 0x45fffe`
+  (HXSB) into STB. No store -> nothing drawn, ever (until restart).
+- On-device read-back (fresh boot, read-only via `floor_emmc_lt.LTProbe.read`,
+  through the firmware READ): sectors `0x400000` (HXPC), `0x440000` (HXPI)
+  and `0x45fff0` (manifest, already known blank) are **all zero** — the
+  picture/icon stores were never written to this LT's eMMC. Peek meanwhile:
+  `0x29a00000` all-zero (ICONS never loaded, consistent), `FE_CFG->dm_cfg =
+  0x1001fedc`, `*dm_cfg = 0x10201`, MODELS view fields plausible
+  (`+0x43=2 +0x4f=12 +0x51=0 +0x54=18`), SEL fields `id=5 dsp=0`, FB0 row 177
+  all zero.
+
+Conclusion: Focus View and amp pictures are missing because nothing was ever
+sent — the editor's Floor steps cannot reach the LT at the USB layer
+(`0x4248` hardcode; secondarily `look_a_running()` does not know the LT boot
+signature, so even a connected send would use stock 256/288 geometry instead
+of Look A's). Fix order: (1) Floor tools: accept LT PID (env `HX_PID` or both
+PIDs in `UsbLink`/`Poke`, plus `floor_look`/`floor_emmc_art` geometry via the
+LT boot signature); (2) editor: run the same `floor_look.py status` path on
+LT (its `device_path()` already accepts both PIDs); (3) then "Send to Floor"
+with Look A geometry writes HXPC/HXPI/HXSB, and the firmware draws them.
+Known separate bug (would show wrong pictures, not missing ones):
+`picture_of_name` first-name-match (`look_panel.c:1681`) — all Amp names hit
+Cabs list 44 first.
