@@ -1549,7 +1549,10 @@ moves (overview) — the dry-tap hypothesis confirmed; no code change needed.
 **Second art pack — Real Gear with names (2026-12-22):** sent successfully,
 pictures look good on device (user report).
 
-**PAGE-left button: works as designed (device-proven 2026-12-22).** Polling
+**PAGE-left button: works as designed (device-proven 2026-12-22).** User
+follow-up: the physical PAGE LEFT button sticks and needs a firmer press —
+that explains the intermittent registrations (byte decremented only on some
+presses) and the "dead left" perception; no firmware fault. Polling
 view A (`0x2818b406`) with the panel topmost (block move-selected, Focus off):
 PAGE RIGHT increments (0→1, repeatedly) and PAGE LEFT decrements (1→0) — both
 directions proven on device. In Focus/expanded view, on Home itself and at GS
