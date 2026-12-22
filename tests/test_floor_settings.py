@@ -58,7 +58,7 @@ def reference(mix):
 # The store's plain mix C and the meter's mix M without the metronome and browsing settings (as --mix with
 # METRONOME=0 BROWSE=0): no feature of C's
 # declares a setting then. The framework-adds-nothing check pins the build itself.
-MAIN_PLAIN = "d78002c5b58bc90d26ad809052e6e889"
+MAIN_PLAIN = "7b0d922cb5d62978e47a572565c89805"   # two knobs, step 2 (29c9c40) moved C as its reference
 METER_PLAIN = "1b013d7bf40389e80a620e1ee25fa3b6"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
@@ -418,7 +418,7 @@ def test_filter_switch_with_full(tmp_path, monkeypatch):
     assert im.rd(base + syms["if_fld"], 6) == bytes((3, 1, 1, 0, 1, 1)), "lsb 3, mask, default - min, min, max, default"
     ktab = [struct.unpack_from("<HBB", im.rd(base + syms["if_ktab"] + 4 * k, 4)) for k in range(IF.MAX_KTAB + 1)]
     ktab = ktab[:[k[0] for k in ktab].index(0)]
-    assert ktab == [(380, 2, 7), (383, 1, 1), (768, 3, 1), (516, 2, 6), (572, 2, 4)], ktab
+    assert ktab == [(380, 2, 1), (383, 1, 1), (768, 3, 1), (516, 2, 2), (572, 2, 4)], ktab   # exact classes (VMASK)
     assert ktab == [(p,) + IF.KTAB[p] for p in stage_full.filter_ktab()] and 517 not in [k[0] for k in ktab], ktab
     assert im.rd(base, len(code)) == code, "the lite filter, as stage_main builds it"
     assert im.segs[0][3] + im.segs[0][2] <= 0x1001FF00, hex(im.segs[0][3] + im.segs[0][2])

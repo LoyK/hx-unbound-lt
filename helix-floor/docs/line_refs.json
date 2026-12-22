@@ -1012,6 +1012,7 @@
   "helix-floor/floor/test_version_knob_image.py:27": ["65a7baeb12", "IMAGE = os.environ.get(\"HX_VK_IMAGE\", \"\")"],
   "helix-floor/floor/test_version_knob_live.py:27": ["c5fcf00e4f", "TRIAL = os.environ.get(\"HX_VK_TRIAL\") or (V2 if os.path.isfi"],
   "helix-floor/floor/test_version_knob_live.py:292": ["23a759f142", "KEEP = os.environ.get(\"HX_VK_KEEP\") or \\"],
+  "helix-floor/floor/test_version_knob_live.py:402": ["ddc07021f5", "STEP1 = os.environ.get(\"HX_VK_STEP1_MODULE\") or \\"],
   "helix-floor/floor/test_version_knob_refs.py:19": ["e935c2f909", "REFS = os.environ.get(\"HX_FLOOR_REFS\", \"\")"],
   "helix-floor/floor/tuner_trails.py:35": ["5b74caed82", "ENABLED = os.environ.get(\"NAM_TUNER_TRAILS\") == \"1\""],
   "helix-floor/floor/tuner_trails.py:37-41": ["b6f79f970a", "SITE = 0x281474E0                                    # the T"],

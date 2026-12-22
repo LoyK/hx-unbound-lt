@@ -19384,6 +19384,17 @@
    "floor_evidence": ""
   },
   {
+   "name": "HX_VK_STEP1_MODULE",
+   "default": "the step-1 trial module's bytes under firmware-tests (two-knobs-20261221\\step1-module-938af1f.bin)",
+   "what": "The step-1 trial module (938af1f, 5352 B) the reads must write over when nothing points into the trial range (test_version_knob_live.py TestTrialOverKeep)",
+   "needs": [],
+   "excludes": [],
+   "group": "tool",
+   "read_at": "helix-floor/floor/test_version_knob_live.py:402",
+   "offline_evidence": "",
+   "floor_evidence": ""
+  },
+  {
    "name": "HX_VK_IMAGE",
    "default": "",
    "what": "The version knob test image the emulator runs (test_version_knob_image.py; docs/TESTING-VERSION-KNOB.md's build)",
