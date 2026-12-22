@@ -161,6 +161,7 @@ class UsbLink:
             sys.exit('error: no %04x:%04x device found (is the unit on and running its normal firmware?)'
                      % (VID_LINE6, pid))
         self.dev = dev
+        self.pid = dev.idProduct          # the resolved pid (explicit, HX_PID, or the one device found)
         try:
             cfg = dev.get_active_configuration()
         except usb.core.USBError as e:

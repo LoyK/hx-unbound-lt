@@ -695,12 +695,14 @@ class HxCtl:
         elif isinstance(link, str):
             link = hx_link.choose(dict(os.environ, HX_LINK=link))
         self.link_kind = link.kind
+        self.pid = None                   # the connected unit's USB pid (the bridge's is unknown here)
         if link.kind == 'bridge':
             self._open_bridge(link, connect)
             return
         with _Quiet(verbose):
             self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose)
             self.link.purge(0.5)
+        self.pid = getattr(self.link, 'pid', None)
         self.ed = Channel(self.link, verbose=verbose, timeout=timeout, **EDITOR)
         self._lib = None
         # HX Edit keeps the notify stream open: 0x14/0x15 complete there, ~9 messages a preset write

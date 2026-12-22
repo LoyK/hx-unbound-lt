@@ -8,8 +8,9 @@ HX Edit Unbound's link bridge (hx/hx_link.py: HX_LINK).
   floor_poke.py call ADDR [ARG]           call the Thumb code at ADDR with r0 = ARG (0..255), in the editor's task
   floor_poke.py hword ADDR V [V ...]      write 16-bit values at ADDR
 
-One request carries one byte (a few ms each), the pointer takes three. `bulk` first uploads m4/live_bulk.bin and makes
-it command 0x50's params check: then a request carries 496 bytes (~157 KB/s measured; gone at the next restart).
+One request carries one byte (a few ms each), the pointer takes three. `bulk` first uploads m4/live_bulk.bin (the LT's
+m4/live_bulk_lt.bin on an LT, pid 0x424A: its editor table's 0x50 check slot and NO_PARAMS differ) and makes it command
+0x50's params check: then a request carries 496 bytes (~157 KB/s measured; gone at the next restart).
   floor_poke.py bulk ADDR FILE            fast write of a file at ADDR Free RAM for uploaded code: SDRAM
 0x29900000..0x2a000000 still holds the boot's memory test pattern (0xaaaaaaaa / 0x55555555) after start-up.
 live.json beside this tool holds the addresses of the build on the unit ({"meter": the DSP meter module's base, ...}).
@@ -26,10 +27,21 @@ import hx_ctl  # noqa: E402
 import hx_link  # noqa: E402
 
 CMD_PEEK = 0x50
-# m4/live_bulk.s assembled (test_live_bulk.py): the bulk write, made command 0x50's params check at run time
+# m4/live_bulk.s assembled (test_live_bulk.py): the bulk write, made command 0x50's params check at run time. The LT's
+# differs only in the last two words (its 0x50 check slot 0x281d0c6c, its NO_PARAMS 0x280f7df5; asm_live.py --lt).
 BULK_BIN = bytes.fromhex(
     "0a688b681a4412f8013bc42b0cd0d92b0ad0c52b01d0da2b12d112f8013b12f8010b40ea032301e012f8013b0b480168013b04d412"
     "f801cb01f801cbf8e70160002070470648aff2480141f0010101607047034803490160704700bf00000000c4981c28fd770f28")
+BULK_BIN_LT = bytes.fromhex(
+    "0a688b681a4412f8013bc42b0cd0d92b0ad0c52b01d0da2b12d112f8013b12f8010b40ea032301e012f8013b0b480168013b04d412"
+    "f801cb01f801cbf8e70160002070470648aff2480141f0010101607047034803490160704700bf000000006c0c1d28f57d0f28")
+PID_LT = 0x424A
+
+
+def bulk_bin(pid):
+    """live_bulk for a unit pid: the LT's own on pid 0x424A (hx_dfu_reboot.PID_HX_LT), the Floor's on any other pid
+    (and on none, as before)."""
+    return BULK_BIN_LT if pid == PID_LT else BULK_BIN
 BULK_SET, BULK_UNSET, BULK_PTR = 68, 82, 92
 BULK_AT = 0x29f00800
 RAM = ((0x10000000, 0x10020000), (0x10080000, 0x10092000), (0x20000000, 0x20010000), (0x28000000, 0x2A000000))
@@ -59,6 +71,7 @@ class Poke:
         by a pause as long as took * (1 - duty) / duty, so HX Edit's requests get the Floor's command queue between
         ours. Reads (the peek windows, floor_peek) are not paced."""
         self.own = ctl is None
+        self.pid = pid
         self.bulk = False
         self.ctl = ctl or hx_ctl.HxCtl(pid=pid, timeout=10.0, link=link)
         try:
@@ -80,6 +93,31 @@ class Poke:
 
     def __exit__(self, *a):
         self.close()
+
+    def _pid(self):
+        """The connected unit's USB pid, as far as known here: this Poke's pid argument, else its session's (HxCtl.pid,
+        its USB link's pid or opened device), else HX_PID (hx_dfu_reboot.resolve_pid's override; the link already
+        validated it or never saw USB). None: unknown here, enable_bulk then uploads the Floor bulk as before."""
+        if getattr(self, "pid", None) is not None:
+            return self.pid
+        ctl = getattr(self, "ctl", None)
+        for o in (ctl, getattr(ctl, "link", None)):
+            p = getattr(o, "pid", None)
+            if isinstance(p, int):
+                return p
+            p = getattr(getattr(o, "dev", None), "idProduct", None)
+            if isinstance(p, int):
+                return p
+        raw = os.environ.get("HX_PID") or ""
+        if not raw:
+            return None
+        try:
+            return int(raw, 0)
+        except ValueError:
+            try:
+                return int(raw, 16)
+            except ValueError:
+                return None
 
     def _send(self, seq):
         ed = self.ctl.ed
@@ -140,9 +178,9 @@ class Poke:
         self.call(stub)
 
     def enable_bulk(self, base=BULK_AT):
-        """Upload m4/live_bulk.bin (byte by byte, ~3 s) and make it command 0x50's params check, so write_bulk works.
-        Gone at the next restart."""
-        code = bytearray(BULK_BIN)
+        """Upload the unit's m4/live_bulk.bin (byte by byte, ~3 s) and make it command 0x50's params check, so
+        write_bulk works. Gone at the next restart."""
+        code = bytearray(bulk_bin(self._pid()))
         struct.pack_into("<I", code, BULK_PTR, live()["fm_ptr"])
         self.write(base, code)
         self.call(base + BULK_SET)
