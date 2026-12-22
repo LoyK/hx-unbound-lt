@@ -51,15 +51,16 @@ def live():
 
 
 class Poke:
-    def __init__(self, ctl=None, link=None, pace=None):
+    def __init__(self, ctl=None, link=None, pace=None, pid=None):
         """ctl: a shared session; else one of its own, on the link HX_LINK chooses or `link` (hx_ctl.HxCtl's).
+        pid: the USB product id (hx_dfu_reboot.resolve_pid: None finds the one connected HX, Floor or LT).
         pace: the duty of the writes (hx_link.pace_duty: --pace, else HX_LINK_PACE, else 0.5 through HX Edit's link
         bridge and 1.0, no pause, on USB). Every write request (the pointer, a byte, a call, a bulk chunk) is followed
         by a pause as long as took * (1 - duty) / duty, so HX Edit's requests get the Floor's command queue between
         ours. Reads (the peek windows, floor_peek) are not paced."""
         self.own = ctl is None
         self.bulk = False
-        self.ctl = ctl or hx_ctl.HxCtl(pid=0x4248, timeout=10.0, link=link)
+        self.ctl = ctl or hx_ctl.HxCtl(pid=pid, timeout=10.0, link=link)
         try:
             duty = hx_link.pace_duty(getattr(self.ctl, "link_kind", "usb"), pace)
         except hx_link.LinkSettingError:
