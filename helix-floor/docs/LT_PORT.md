@@ -1266,3 +1266,85 @@ key, and `boot` keys are dm_cfg addresses other code parses as hex).
 4. First Send is a device write (next round): blank sectors pass `probe()`,
    headers cleared first / written last, then a restart loads HXPC/HXPI
    once. The separate `picture_of_name` wrong-picture bug remains open.
+
+## LT bulk-send fix: the Floor's live_bulk patched the wrong table (2026-12-22, offline)
+
+Symptom (from the editor's "Send to Floor" on the LT, after the pid fix above
+let the tools reach the unit): the first store read failed with
+`read 0x400000 x 1: the stub did not run (no result)`. `0x400000` is the
+picture store's first sector; `floor_emmc.read` raises that message when the
+read stub's result word still holds `PENDING` after the call — i.e. the stub
+bytes never reached RAM. Root cause is the bulk write underneath it:
+`floor_poke.enable_bulk` uploads `m4/live_bulk.bin` and makes it command
+`0x50`'s params check, but that stub hardcodes the Floor's editor table.
+set_check wrote the stub's address into the Floor slot
+(`0x281c98c4`, a word that is not any LT table entry), so on the LT the real
+`0x50` check was never replaced, every bulk chunk was copied nowhere, and the
+read stub upload silently did nothing. (Byte-by-byte pokes still worked —
+the read-only status path above is byte-wise — which is why only bulk
+transfers were dead.)
+
+Per-literal Floor → LT, every value re-verified independently in stock LT
+Entry 0 (`Helix_LT_v3.80.0_0x7d01f5efb.hxf`) on 2026-12-22:
+
+| Literal | Floor | LT | Provenance in stock LT Entry 0 |
+|---|---|---|---|
+| editor table base | `0x281c927c` | `0x281d0624` | REGISTER (`0x280ee744`) `ldr r6,[pc,#0x1c]` at `0x280ee74e` loads the pool word at `0x280ee76c`, which reads `0x281d0624`. REGISTER is `cmp r0,#0x7b; bhi …; add.w r5,r0,r0,lsl#2; lsls r5,r5,#2` (r5 = cmd×20), memcpy 12 B to table+r5+4, `strb` cmd at table+r5 — entry {cmd, handler, check, 0}. The table sits in zero-init SDRAM past seg2's file end (`0x2815d630`), boot-filled, so the base is proven by the literal, not by file contents. |
+| cmd `0x50` check slot | `0x281c98c4` | `0x281d0c6c` | base + 20×`0x50` + 8 (the check is the triplet's 2nd word). Same arithmetic on the Floor numbers lands on the known Floor slot, cross-checking the method. |
+| NO_PARAMS (restore value) | leaf `0x280f77fc`, thumb `0x280f77fd` | leaf `0x280f7df4`, thumb `0x280f7df5` | bytes at the LT leaf are `00207047` (`movs r0,#0; bx lr`), semantics identical to the Floor's; the thumb pointer `0x280f7df5` occurs 10× as a stock literal in seg2's registration code (`0x280f59c8…0x280f638c`), i.e. stock registers it as a check. Matches the proven LT mirror/info variants (`screen_mirror.py`/`unbound_info.py` LT preludes already use `0x280f7df5`). |
+
+Fix commits on `lt-port` (local only; nothing flashed, no device touched):
+
+- `ad3c651` — `live_bulk.s` guards the two literals (`.ifndef` defaults keep
+  the Floor values); `asm_live.py --lt m4/live_bulk.s` assembles
+  `m4/live_bulk_lt.bin` (104 B) with the LT prelude. The committed Floor
+  `live_bulk.bin` is untouched (same git blob before/after; MD5
+  `86f8ac28…` as before) and reassembles byte-identical.
+- `b9522a7` — `floor_poke` picks the bin by the connected unit's pid:
+  `bulk_bin(pid)` returns the LT bin only on `0x424A`; `Poke._pid()` resolves
+  explicit pid → session pid (`HxCtl.pid`, set from `UsbLink.pid` =
+  `dev.idProduct`, or the link's opened device) → `HX_PID` override →
+  `None` (Floor bin, as before — e.g. through the bridge, where no USB pid
+  is seen; set `HX_PID=0x424A` there). Explicit-pid callers are untouched.
+- `0a238ec` — tests (below).
+
+Bulk-path address audit on LT (no change made): `BULK_AT 0x29f00800` (+104 B
+ends `0x29f00868`), `floor_emmc` `STUB 0x29F02000` (asserted
+`STUB+0x100 <= BUF`), `BUF 0x29F20000` with `MAX` = 512 sectors ending
+exactly at `0x29F60000` (exclusive) — none of these collide with LT Look A
+(boot `0x29f60000`, io_meter `0x29f70000`, font `0x29f80000`, far
+`0x29f90000`, per `m4/look_a.json`). One residual, documented not changed:
+the Floor window `0x29F00000..` is not pattern-clean on the LT (the
+`0xD5555555` header word at `0x29F53880`, inside BUF's span only for
+transfers over ~412 sectors — that is why `floor_emmc_lt` uses the measured
+`0x29C00000..0x29C60000` window). No pool-referenced literal in stock LT
+points into the Floor window (re-scanned 2026-12-22; the single apparent hit
+is a mid-instruction false positive), and `floor_emmc` readback-asserts its
+stub/data before every call, so the window stays until a live failure proves
+part of it live on the LT; the `0x29C` window is then the pid-guarded fix.
+
+Tests (offline): `tests/test_floor_lt_bulk.py` (19 passed — LT bin on
+`0x424A`, Floor bin on `0x4248`/Stomp/`None`, explicit pid and `HX_PID`
+precedence, bins differ only in the slot/NO_PARAMS words, embedded bins ==
+committed bins, both reassemble from `live_bulk.s` incl. the `--lt` CLI;
+Floor bin MD5 unchanged) and `helix-floor/floor/test_live_bulk.py` emulator
+run on both bins against their own slots (OK). Relevant subsets before and
+after: link/look/emmc/probe/store files 231 passed + 16 passed (13 + 5
+skipped: `HX_FLOOR_HXF` unset), same as baseline; the pre-existing
+`test_floor_web_build` ×3 and `test_firmware_map` ×4 failures are untouched
+by this fix and were not re-run.
+
+Live protocol for the next round (device write round; do not skip steps):
+
+1. Fresh boot, preset 1A; HX Edit **and** Line 6 Updater closed (direct USB;
+   if the `HX_LINK` bridge is used instead, set `HX_PID=0x424A` — the bridge
+   path has no pid, see above). `HX_LIVE_JSON` pointing at the LT image's
+   `.live.json` (`fm_ptr` source for `enable_bulk`).
+2. Read-only bulk smoke: `python auto/floor_emmc.py read 0x400000 1 <file>`
+   — this enables bulk (must upload the LT bin) and reads one sector through
+   the bulk path. Expect 512 zero bytes (sector `0x400000` measured blank)
+   and **no** "the stub did not run".
+3. Only then the real Send. Abort criteria: the same "stub did not run"
+   error, or any freeze — power-cycle the unit and stop; do **not**
+   Resume-loop. The bulk stub is RAM-only (command `0x50`'s check in SDRAM):
+   a reboot clears it, nothing is installed by the smoke.

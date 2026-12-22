@@ -180,8 +180,10 @@ Biggest risk item in the plan; schedule after store, variants, and meter are bor
   currently refused under `--lt`; retarget or keep refused per upstream motion.
 - **Art packs / picture store** (`0x400000` blank, proven): 2026-12-22 the Floor
   tools reach the LT (pid resolution + LT boot signature, live status ok — see
-  LT_PORT.md). Remaining: editor alignment (tools root + LT developer file),
-  `art_map` LT twins, then a first Send (device write) + restart check.
+  LT_PORT.md); the bulk-send blocker (Floor `live_bulk` literals on the LT) is
+  fixed offline the same day, live bulk smoke pending. Remaining: editor
+  alignment (tools root + LT developer file), `art_map` LT twins, then a first
+  Send (device write) + restart check.
 - **Custom/real-gear names**: the model list is the Floor's 863 minus the two DSP
   models, so the names data should carry over; verify the name-table sites on LT.
 
