@@ -44,6 +44,8 @@ from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
 from unicorn.arm_const import *  # noqa: E402,F403
 
 VIEW = 0x2818B3A4            # knob panel view (stock getter 0x28092d78 returns it): +0x60 mode, +0x62 page, +0x63 pages
+BVIEW = 0x2818B584           # second panel struct (getter 0x28092d48): +0x5d page, +0x5e pages, +0x60 mode (halfword)
+BB5B4 = 0x280BB5B4           # its key handler: press codes 0x27/0x28 decrement/increment its own +0x5d
 EVENT = 0x28190000
 SCRATCH = 0x28190100
 STACK = 0x20018000
