@@ -103,5 +103,26 @@
     "WIPE_WORD": "0x1008c42c"
    }
   }
+ },
+ "boot_lt": {
+  "0x1001fedc": {
+   "file": "look_boot_lt.bin",
+   "md5": "84544740c92dbec2381add0db7a200cb",
+   "symbols": {
+    "lb_background": "0x29f60fd8",
+    "lb_status": "0x29f60fd0",
+    "lb_ticks": "0x29f60fd4",
+    "lb_delay": "0x29f6098a"
+   },
+   "layout": {
+    "HOME_PAINT": "0x1001f82d",
+    "FILL_AT": "0x1001fc54",
+    "FE_CFG": "0x1008c298",
+    "PROBE_AT": "0x1008c464",
+    "WIPE_AT": "0x1008c440",
+    "PICTURE_AT": "0x1008c09c",
+    "WIPE_WORD": "0x1008c40c"
+   }
+  }
  }
 }

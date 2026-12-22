@@ -561,15 +561,16 @@ def erase():
 LOOK_A_SIZE = 240               # the largest picture size (a multiple of 16) in Look A's 248 rows of Focus View
 
 
-def look_a_running():
-    """Whether the Floor runs Look A now: its boot module in SDRAM (as m4/look_a.json lists it) and its status 2 (switched
-    on). The pictures are composited where Look A's Focus View puts them (bg_store.use_look_a)."""
+def look_a_running(pk=None):
+    """Whether Look A runs now: its boot module in SDRAM (as m4/look_a.json lists it, the LT build's under boot_lt with
+    its own lb_status) and its status 2 (switched on). The pictures are composited where Look A's Focus View puts them
+    (bg_store.use_look_a). pk: a peek session to reuse (tests pass a fake); it is screened and closed either way."""
     man = json.load(open(os.path.join(FLOOR, "m4", "look_a.json")))
     va = int(man["boot_va"], 16)
-    pk = floor_peek.Peek()
+    pk = pk or floor_peek.Peek()
     try:
         head = pk.read(va, 16)
-        for boot in man["boot"].values():
+        for boot in list(man["boot"].values()) + list(man.get("boot_lt", {}).values()):
             if head == open(os.path.join(FLOOR, "m4", boot["file"]), "rb").read(16):
                 status = struct.unpack("<I", pk.read(int(boot["symbols"]["lb_status"], 16), 4))[0]
                 return status == 2
