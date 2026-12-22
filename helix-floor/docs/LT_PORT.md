@@ -1067,3 +1067,55 @@ scan expects.
 `check_lt_model_ids.py`, `dis_lt_panel.py`, `scan_view_fields.py`,
 `real_icons/hxpi.bin`, and the reproduced `.hxf` images above. No tracked
 changes except this section.
+
+## Look A LT: Settings fix (proven, merged) and Input-meter finding (2026-12-22)
+
+Both branches from the parallel debug subagents were reviewed; the Settings
+fix is merged into `lt-port` (`81b343e`), the Focus/amp-pictures notes above
+as `c269dc2`.
+
+### Settings: wrong LT record table (proven against stock LT Entry 0)
+
+`settings.py` pointed `RECORDS` at the LT's *high*-ID table `0x284ef980`
+(IDs 0xFA..0x17D); the pack-word IDs (0x39..0x84: 57..132) live in the LT's
+*low*-ID table **`0x284f0e34`** (IDs 0x00..0x88, 137 records), which the stock
+setter path (`0x28157c80` init, `limits_get 0x28157548`, `getval 0x28155c38`,
+setter `0x281563ce`, literal `0x28157604`/`0x28156434`) uses. So the stock
+setter wrote word 58 to `0x284f0e34 + 0x28*58 + 0xc = 0x284f1750`, while
+`fs_step`/`fs_gv` read the untouched fake slot `0x284ef980 + 0x28*58 + 0xc =
+0x284f029c` — knob moved, value never changed. Unicorn with the real stock LT
+code showed it (`fs_gv` 1 before, 2 after the fix). Also fixed: `TABLES`
+category pointers (`Ins/Outs 0x280C4270`, `Preferences 0x280C42C4`,
+`MIDI/Tempo 0x280C4294`, `Footswitches 0x280C4264`, `EXP Pedals 0x280C4258`,
+`Displays 0x280C424C`), Look A `PACK_AT` in `m4/look_panel.c` (same wrong
+table -> `0x284f0e34 + 0x28*58 + 0xc`), manifest hashes. `SET_STEP
+0x28129591` and `SETTER 0x28157275` verified correct. Floor binaries
+byte-identical. Commit `81b343e`; tests: `tests/test_lt_settings.py` (2), new
+`test_settings_lt.py` (+stock), suite subset 43 passed. CI/pre-existing
+failures left: `test_floor_web_build.py::test_data_files_listed` (LT bin not in
+web builder list), `test_firmware_map.py` (map not updated for LT commits).
+
+**Combined image (all fixes so far):**
+`scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V3.hxf` —
+MD5 **`2b964ba58506c23e68e912241f3203b9`** (47,919,892 B; payload
+`22e8a0dc84e9245be13b6215af905486`), built from `lt-port` sources (identical
+to the `lt-fix-settings` build; `l6ia_verify` ALL OK, partition guard 0,
+round-trip OK, Entries 1..15 identical to ART_V2, settings blob marked
+`0xCF→0xD0`, `0xD1→0xD2`). Device test pending (Unbound: DSP Meter knobs;
+Preferences page 2: Model List/View, Name Entry/Keyboard; one full detent may
+be needed for stock `SET_STEP`).
+
+### Input meter at 0: code is right, check `Re-amp Src (USB 7)`
+
+Output bars move on device (ring alive; hypothesis 2 ruled out). `io_meter.c`
+`sample()` reads 6 frames x 8 channels per ring entry: `s[f]`/`s[f+1]` = USB
+record 1/2 (main output), `s[f+6]` = USB record channel 7 = the dry tap set by
+Global Settings > Ins/Outs > `Re-amp Src (USB 7)` (fed from analog Guitar In
+when set to Guitar; not the preset's USB 7 input block, needs no PC stream).
+On the LT the labels and M0 seg3/ring addresses are unchanged; tile/type path
+is consistent (Guitar picture group = 2). Most likely cause: `Re-amp Src (USB
+7)` is `Variax`/`Variax Mags` on the unit. Check/set to **Guitar** and watch
+the input bar; if already Guitar, record USB 7 on a PC to discriminate routing
+vs code. No code change; diagnostic image (not needed for this check):
+`lt-fix-looka-iometer` branch `b593f5c`, `…_IOMETER_DIAG.hxf` MD5 `8466ef0d…`
+(throwaway bar floors), not merged.
