@@ -1162,3 +1162,107 @@ with Look A geometry writes HXPC/HXPI/HXSB, and the firmware draws them.
 Known separate bug (would show wrong pictures, not missing ones):
 `picture_of_name` first-name-match (`look_panel.c:1681`) — all Amp names hit
 Cabs list 44 first.
+
+## Floor tools reach the LT: pid resolution + LT boot signature (2026-12-22)
+
+Fixes implemented and live-verified read-only (no sends, no eMMC writes).
+Commits on `lt-port`: `85113f1` (pid), `031299d` (boot_lt), `ccb61ae` (tests).
+
+### Root cause (confirmed in code, then live)
+
+- `floor_poke.Poke`, `floor_peek.Peek`, `floor_mirror.Mirror`, `floor_input`
+  and `floor_info.main` opened `HxCtl(pid=0x4248)`; `UsbLink(pid=None)` only
+  auto-detected Stomp PIDs. On the LT (`0x424A`) that is "no 0e41:4248 device
+  found", which `floor_look.connect` maps to `why="not-connected"` — the
+  editor's recorded state since 2026-12-14 (its `floor-seen.json`).
+- `look_a_running()` compared the boot at `0x29f60000` only against the Floor
+  prebuilts, so a connected LT send would still have used stock geometry.
+
+### PID resolution design
+
+One resolver, `hx_dfu_reboot.resolve_pid(pid, found, env)`, now used by
+`UsbLink` when pid is None: an explicit pid is returned unchanged (so
+`HxCtl(pid=0x4248)` callers mean the Floor exactly as before); else `HX_PID`
+(hex, `0x`-prefixed or bare) wins; else the single editor device among the
+enumerated Line 6 ids {Stomp 4246, Floor 4248, LT 424A, Stomp XL 4253} wins
+(Stomp pid=None users keep working). Several candidates stop with the
+existing "several Line 6 devices; pick one with --pid" error (now "or
+HX_PID"); none stops listing the four pids. Trade-off, intended: a Floor and
+an LT both plugged in is now an error until `HX_PID`/`--pid` picks one,
+where the Floor tools silently took the Floor before. The five tools above
+take `pid=None` by default (plumbed as a `pid=` argument); spy/reboot/demo
+scripts keep their explicit Floor pid. The bridge link ignores pid as before.
+
+### LT boot signature
+
+No committed LT boot binary existed. The LT boot blob at `0x29f60000` was
+extracted from the scratch ART_LOOKA_V3 image (identical in V2) and
+recompiled from current sources (`look_boot.boot(..., lt=True)` with the LT
+layout read from that image): byte-identical, so its symbols are proven for
+the built image — `lb_status` LT `0x29f60fd0` (Floor `0x29f60f58`),
+`lb_ticks` `0x29f60fd4`, `lb_background` `0x29f60fd8`, `lb_delay`
+`0x29f6098a`, head `00f0c3bc84b044f67c760120c2f61906`, 13288 bytes.
+Committed as `m4/look_boot_lt.bin` + a `boot_lt` entry in `m4/look_a.json`
+(separate key: the LT `dm_cfg` `0x1001fedc` collides with a Floor variant
+key, and `boot` keys are dm_cfg addresses other code parses as hex).
+`look_a_running()` iterates `boot` then `boot_lt` and reads that variant's
+`lb_status`; optional injected peek for tests. Floor entries unchanged.
+
+### Tests (offline) and live read-only verification
+
+- New `tests/test_floor_lt_connection.py` (19 tests): resolver over fake
+  device lists (Floor only, LT only, Stomp/XL kept, other Line 6 ids ignored,
+  both → error, none → error, `HX_PID` override incl. bare hex, bad `HX_PID`,
+  explicit pid untouched), tool-default pid plumbing (fake `HxCtl`), and
+  `look_a_running` with a fake peek (LT head at the LT `lb_status` on/off,
+  Floor head at the Floor `lb_status` on/off, unknown head → stock, LT bin
+  MD5/head pinned).
+- Subset before: 170 passed / 7 failed. After: 189 passed / same 7 failed —
+  `test_floor_web_build.py` (data list, store modules, references) and
+  `test_firmware_map.py` (constants, build flags, whole check, line refs;
+  line-ref problem count 434 → 438 from line shifts in the edited files).
+  All pre-existing on this branch, per LT_PORT.md above.
+- Live (HX Edit closed, `HX_LINK=usb`, this repo as `HX_UNBOUND_FLOOR`,
+  read-only status, identical under the editor `.venv` and this repo's
+  `.venv`): the LT enumerates as `0e41:424a`, and `floor_look.py status
+  --json` answers a `status` event, exit 0: `via "emmc"`, `store false`,
+  `icons false`, `manifest_state "none"`, `verified true`, firmware
+  identify true, version 1, names "helix", feat
+  `[mirror, meter, focus, art, store, store_emmc]`, `artPacks true`.
+  `look_a_running()` against the live LT returns True (LT head +
+  `lb_status` 2), so a send would take the Look A geometry branch.
+- Editor adapter (offline import of `floor_send.seen_from_status` /
+  `floor_side` on that live answer): `ok true`, no `why` (not
+  `not-connected`), `store false`, `manifest_state "none"`, `verified
+  true`, `firmware.blocks false`; `floor_side` source "read". With the tools
+  pointed at this repo that is the headline `no-store` / chip `behind`
+  ("Floor is behind · no pictures yet", card "Your Floor has no pictures
+  yet"); `floor_pictures` stays None (no manifest).
+
+### What remains for an actual Send
+
+1. Editor alignment (not done this round): the editor settings have no
+   `floorTools`, so its tools root is still the sibling upstream clone
+   (`hx-unbound-floor`, without this fix) — point it at this repo; and no
+   developer file is configured (`floorLiveJson`/`HX_LIVE_JSON` unset, no
+   Downloads `*.live.json`), which status does not need but a send's bulk
+   transfer does (`fm_ptr` from the LT build's `.live.json`). Assumed, not
+   proven by status: the unit runs ART_LOOKA_V3, whose `.live.json`
+   `fm_ptr` is `0x1001f024`; a send would fail safe with
+   `why="no-developer-file"` if that assumption is wrong.
+2. Geometry: fixed for sends — live `look_a_running()` is True, so
+   `floor_look.send` takes the Look A branch (background 248 rows, picture
+   size capped at 240). Offline `plan` on the user's `floor-send.json`:
+   411 pictures of 240 px, 25 backgrounds, icons, 242 pieces / 60.2 MB
+   (the plan command forces the Look A branch; the live check above is the
+   send-path proof, plus the fake-peek tests).
+3. Packs: `floor-send.json` is present with plan/packs data; art-pack
+   download state was not re-verified beyond editor readiness (which
+   complained only about the developer file). `art_map` has no LT handling
+   yet; the offline plan above built pictures from the editor resources, but
+   the LT model/icon mapping is unverified until a Send is read back on the
+   unit. Send over USB with HX Edit closed (the LT firmware has no bridge
+   port in feat; Phase 9).
+4. First Send is a device write (next round): blank sectors pass `probe()`,
+   headers cleared first / written last, then a restart loads HXPC/HXPI
+   once. The separate `picture_of_name` wrong-picture bug remains open.

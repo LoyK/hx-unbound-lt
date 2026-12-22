@@ -178,8 +178,10 @@ Biggest risk item in the plan; schedule after store, variants, and meter are bor
 - **Bridge port** (`NAM_BRIDGE_PORT`) so the editor and tools can share the link on LT.
 - **Metronome, browsing settings, version knob, NAM features** (#86/#90/#93/#94):
   currently refused under `--lt`; retarget or keep refused per upstream motion.
-- **Art packs / picture store** (`0x400000` blank, proven): needs 3b (manifest, done)
-  plus `art_map` LT twins; delivers gear pictures on the unit.
+- **Art packs / picture store** (`0x400000` blank, proven): 2026-12-22 the Floor
+  tools reach the LT (pid resolution + LT boot signature, live status ok — see
+  LT_PORT.md). Remaining: editor alignment (tools root + LT developer file),
+  `art_map` LT twins, then a first Send (device write) + restart check.
 - **Custom/real-gear names**: the model list is the Floor's 863 minus the two DSP
   models, so the names data should carry over; verify the name-table sites on LT.
 
