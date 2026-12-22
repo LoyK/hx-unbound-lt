@@ -1509,6 +1509,16 @@ pictures (Focus View / amp pictures visible per user). The editor's
 (wrong-capture pictures for amps) remains as a known separate bug to check on
 the list (spot-check a few amps against their names).
 
+**Author rewrite (2026-12-22):** the 72 LT commits on `lt-port` were rewritten
+from the machine's old global identity (`David <david@users.noreply.github.com>`,
+which GitHub linked to a different account named David) to
+`LoyK <3369222+LoyK@users.noreply.github.com>`; tree unchanged, merge-base with
+upstream `d2aa6b1` preserved, force-pushed to `LoyK/hx-unbound-lt`. Hash
+citations in older sections are pre-rewrite/pre-rebase history and may not
+resolve on this branch anymore. Global git identity on this machine is LoyK
+now; the editor change (floorPid -> HX_PID) lives on `LoyK/hx-edit-unbound`
+branch `lt-floor-look`.
+
 **Version-store region blank check (device, 2026-12-22, read-only):** samples
 at `0x3C8100`, `0x3CFF00`, `0x3D8100`, `0x3E8100`, `0x3F0100`, `0x3F01C0`
 (64 sectors each, via `floor_emmc_lt.py scan` on a fresh V4 boot) all read
