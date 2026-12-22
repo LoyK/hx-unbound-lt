@@ -17,6 +17,17 @@ page keys work in the picker. (The device report that motivated this -- PAGE lef
 dead in all screens on ART_LOOKA_V5 -- is not reproduced by any of these paths;
 see the branch report for the discriminating device peeks.)
 
+Round 3 adds the other states a user can be in, each with its real stock handler:
+the home view (stock 0x280d588c behind Look A's lp_hkeys, Focus View's dm_event
+in front of the post -- both ignore 6/7, the home handler by its press/release
+tables), the picker with the real stock cb7bc behind lp_keys (also ignores 6/7;
+the page turn there is afeec's, delivered by the post to the panel node), the
+name editor (stock cfdfc: press 6/7 are cursor -1/+1, lp_ekeys forwards them),
+and Global Settings (top handler c4480 pages on joystick 8-11 only; the category
+handler c2bf4 pages its arg view's +0x42 on 6/7 press-flag + release, like afeec).
+The name editor ignores 6/7 in stock too (its press table returns for them;
+8/9 step the character).
+
 Without a stock LT image (arg, HX_LT_HXF, or the usual Helix_LT_FW path) the test
 prints a skip and passes.
 """
@@ -42,6 +53,16 @@ NODEPTR = 0x28190500
 KEYS_VIEW = 0x2818F008       # +0x43 the picker column
 MARKER = 0x281BFCD4          # +0xc its width (800 / pages)
 AFEEC = 0x280AFEEC           # stock LT knob panel key handler (event, view)
+HOMEKEYS = 0x280D588C        # stock LT home view key handler (event, view): press 6/7 -> return, release 6/7 -> return
+HOME_STUB = 0x28190600       # scratch home view for HOMEKEYS (its +0x5c/+0x5d are the merge flags its code 4 sets)
+PICKKEYS = 0x280CB7BC        # stock LT model list key handler (event, view): press/release 6/7 -> return
+EDITKEYS = 0x280CFDFC        # stock LT name editor key handler (event, view): press only; 6/7 -> return, 8 -> char -1, 9 -> char +1
+GSKEYS = 0x280C4480          # stock LT Global Settings top key handler: press 8-11 (joystick) only
+GSCATKEYS = 0x280C2BF4       # stock LT Global Settings category key handler: 6/7 press flags (+0x4d/+0x4e), release pages +0x42
+GS_STUB = 0x28190700         # scratch top settings view
+GSCAT_STUB = 0x28190800      # scratch settings category view (the real one is 0x2818e80c; +0x42 its page, +0x40 its mode)
+METER_VA = 0x100A0000        # where the LT DSP meter module (dm_event, Focus View) is loaded for the Focus chain
+PACK_LT = 0x284F0E34 + 0x28 * 58 + 0xC   # pack word 58 (look_panel.c LT_LOOK): Grid/Kb switches, stored inverted
 
 
 def find_stock(argv):
@@ -85,6 +106,20 @@ def main(argv):
         mu.mem_write(dst, e0[poff:poff + slen])
     mu.mem_write(0x1008E540, near)
     mu.mem_write(0x29F90000, far)
+    for base, size in ((0x284F0000, 0x10000), (0x285A0000, 0x180000)):   # pack word 58; LT framebuffers (Focus fill)
+        try:
+            mu.mem_map(base, size)
+        except Exception:
+            pass
+    mu.mem_write(PACK_LT, struct.pack("<I", 0xA << 27))     # magic, Grid and Kb stored 0: both switches on (their default)
+    import json as _json
+    meter_p, meter_j = (os.path.join(HERE, "m4", n) for n in ("floor_dsp_meter_lt.bin", "floor_dsp_meter_lt.json"))
+    if not os.path.exists(meter_p):
+        import dsp_meter
+        dsp_meter.assemble(lt=True)
+    meter_syms = _json.load(open(meter_j))
+    mu.mem_write(METER_VA, open(meter_p, "rb").read())
+    dm_event, dm_cfg = METER_VA + meter_syms["dm_event"], METER_VA + meter_syms["dm_cfg"]
 
     def r8(a):
         return mu.mem_read(a, 1)[0]
@@ -121,7 +156,8 @@ def main(argv):
             stubs[address](mu_)
             mu_.reg_write(UC_ARM_REG_PC, mu_.reg_read(UC_ARM_REG_LR))
         elif not (0x28000000 <= address < 0x28160000 or address == SENT
-                  or 0x1008E540 <= address < 0x10092000 or 0x29F90000 <= address < 0x29FB0000):
+                  or 0x1008E540 <= address < 0x10092000 or METER_VA <= address < METER_VA + 0x2000
+                  or 0x29F90000 <= address < 0x29FB0000):
             mu_.emu_stop()
             raise AssertionError(f"PC left mapped/stubbed code: {address:#x}")
 
@@ -201,6 +237,178 @@ def main(argv):
     # joystick left/right (10/11) are suppressed in the picker, by design (moved zeroes the value)
     assert chain(10, 1) == (10, 0) and chain(11, 1) == (11, 0), "joystick left/right not suppressed in picker"
     print("moved(): joystick left/right suppressed in the picker (value 0): OK")
+
+    def recorder(addr):
+        seen = []
+
+        def fn(m):
+            p = m.reg_read(UC_ARM_REG_R0)
+            seen.append((mu.mem_read(p + 1, 1)[0], struct.unpack_from("<I", mu.mem_read(p + 4, 4))[0], m.reg_read(UC_ARM_REG_R1)))
+            ret0(m, 0)
+        stub(addr, fn)
+        return seen
+
+    def near_at(off):                     # a Look A near entry-table branch (b.w to the far part)
+        return 0x1008E540 + off
+
+    # --- home view, Focus View off or on: lp_hkeys -> stock d588c, both ignore 6/7 (stock tables) ---
+    assert chain(2, 1) == (2, 1)          # slid := 0 (moved clears it on a class-1 event), whatever the picker left
+    seen = recorder(HOMEKEYS)
+    set_view(1, 2)
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        seen.clear()
+        event(code, val)
+        call(near_at(164), EVENT, HOME_STUB)      # lp_hkeys (HKEYS_AT): not merging, not 19: forwards to the stock
+        assert seen == [(code, val, HOME_STUB)], (code, val, seen)
+    stubs.pop(HOMEKEYS)
+    print("lp_hkeys (home): physical 6/7 forwarded unchanged to the stock home handler: OK")
+    for i in range(0x70):
+        w8(HOME_STUB + i, 0)
+    w8(BVIEW + 0x5D, 9)
+    set_view(1, 2)
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        event(code, val)
+        call(HOMEKEYS, EVENT, HOME_STUB)
+        assert page() == 1 and r8(BVIEW + 0x5D) == 9 and r8(HOME_STUB + 0x5D) == 0, (code, val)
+    event(4, 1)                           # sanity: the press table is really reached (code 4 sets the merge flag)
+    call(HOMEKEYS, EVENT, HOME_STUB)
+    assert r8(HOME_STUB + 0x5D) == 1, "stock home press 4 did not set +0x5d"
+    print("stock home handler (d588c): press/release 6/7 ignored (tables), press 4 sets +0x5d: OK")
+
+    # --- Focus View's dm_event (in the post chain after lp_post's moved): only Home (2) flips it ---
+    stub(0x2808B504, lambda m: ret0(m, 0))          # the stock post body it jumps to (LT POST_BODY)
+    posted = []
+
+    def post_entry(m):                              # POST_ENTRY: the synthetic repaint sequence of a Home release;
+        p = m.reg_read(UC_ARM_REG_R0)               # stop after it (the stubbed return never reaches its loop end)
+        posted.append((mu.mem_read(p + 1, 1)[0], struct.unpack_from("<I", mu.mem_read(p + 4, 4))[0]))
+        ret0(m, 0)
+        if len(posted) >= 4:
+            m.emu_stop()
+    stub(0x2808B4FC, post_entry)
+    w8(dm_cfg + 2, 0)
+    w8(dm_cfg + 3, 0)
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        event(code, val)
+        call(dm_event, EVENT, 0)
+        assert ev() == (code, val) and r8(dm_cfg + 2) == 0, (code, val)
+    print("dm_event (Focus): physical 6/7 pass to the stock post unchanged, Focus byte untouched: OK")
+    mu.mem_write(0x281935C0, struct.pack("<I", 1))  # the LT home view word dm_event tests
+    event(2, 1)
+    call(dm_event, EVENT, 0)
+    assert r8(dm_cfg + 2) == 1, "dm_event Home press did not turn Focus View on"
+    event(2, 1)
+    call(dm_event, EVENT, 0)
+    assert r8(dm_cfg + 2) == 0, "dm_event Home press did not turn Focus View off"
+    event(2, 1)
+    call(dm_event, EVENT, 0)                        # on again, repaint due (dm_cfg+3 bit 0)
+    posted.clear()
+    event(2, 2)
+    call(dm_event, EVENT, 0)
+    assert posted == [(19, 1), (19, 2), (2, 1), (2, 2)], posted
+    print("dm_event (Focus): Home press toggles Focus View; its release posts the 19,19,2,2 repaint sequence: OK")
+    mu.mem_write(0x281935C0, struct.pack("<I", 0))
+    stubs.pop(0x2808B504)
+    stubs.pop(0x2808B4FC)
+
+    # --- picker open, real stock cb7bc behind lp_keys: 6/7 forwarded, then ignored there ---
+    chain(2, 1)                                     # slid := 0 again
+    stub(0x2808A49C, lambda m: ret0(m, 0))          # FN_REDRAW (LT odd 0x2808a49d): lp_keys asks for a paint on release
+    mu.mem_write(NODEPTR, struct.pack("<I", 1))
+    w8(KEYS_VIEW + 0x43, 3)                         # SPLITS column: the panel strips are up
+    seen = recorder(PICKKEYS)
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        seen.clear()
+        event(code, val)
+        call(near_at(128), EVENT, KEYS_VIEW)        # lp_keys (KEYS_AT)
+        assert seen == [(code, val, KEYS_VIEW)], (code, val, seen)
+    stubs.pop(PICKKEYS)
+    print("lp_keys (picker): physical 6/7 forwarded unchanged to the stock model-list handler: OK")
+    before = bytes(mu.mem_read(KEYS_VIEW + 0x40, 0x30))
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        event(code, val)
+        call(PICKKEYS, EVENT, KEYS_VIEW)
+        assert bytes(mu.mem_read(KEYS_VIEW + 0x40, 0x30)) == before, (code, val)
+    print("stock model-list handler (cb7bc): press/release 6/7 ignored (its page turn is afeec's, via the post): OK")
+    mu.mem_write(NODEPTR, struct.pack("<I", 0))
+    stubs.pop(0x2808A49C)
+
+    # --- name editor (Rename/Save): lp_ekeys forwards 6/7 to the stock, which moves the cursor ---
+    seen = recorder(EDITKEYS)
+    for code, val in ((6, 1), (6, 2), (7, 1), (7, 2)):
+        seen.clear()
+        event(code, val)
+        call(near_at(176), EVENT, 0x28191724)       # lp_ekeys (EKEYS_AT) at the LT editor view
+        assert seen == [(code, val, 0x28191724)], (code, val, seen)
+    stubs.pop(EDITKEYS)
+    print("lp_ekeys (name editor): physical 6/7 forwarded unchanged to the stock editor handler: OK")
+    chars = []
+
+    def edit_char(m):
+        chars.append(m.reg_read(UC_ARM_REG_R0))
+        ret0(m, 0)
+    stub(0x280CFB94, edit_char)                     # EDIT_CHAR (LT odd ...b95): (step, view)
+    for code, val in ((6, 1), (7, 1), (6, 2), (7, 2)):
+        event(code, val)
+        call(EDITKEYS, EVENT, 0x28191724)
+    assert chars == [], chars                       # 6/7 ignored (press table returns; releases ignored outright)
+    event(8, 1)
+    call(EDITKEYS, EVENT, 0x28191724)
+    event(9, 1)
+    call(EDITKEYS, EVENT, 0x28191724)
+    assert chars == [0xFFFFFFFF, 1], chars          # sanity: joystick up/down step the character
+    stubs.pop(0x280CFB94)
+    print("stock name-editor handler (cfdfc): 6/7 ignored, press 8/9 = char -1/+1: OK")
+
+    # --- Global Settings: top handler pages on joystick 8-11 only; category handler pages +0x42 on 6/7 ---
+    for i in range(0x80):
+        w8(GS_STUB + i, 0)
+    dirs = []
+
+    def gs_dir(m):
+        dirs.append(m.reg_read(UC_ARM_REG_R1))
+        ret0(m, 0)
+    stub(0x280C430C, gs_dir)                        # the top handler's page/step routine (view, dir)
+    for code, val, want in ((6, 1, []), (7, 1, []), (6, 2, []), (7, 2, []), (8, 1, [0]), (9, 1, [1]), (10, 1, [2]), (11, 1, [3])):
+        dirs.clear()
+        event(code, val)
+        call(GSKEYS, EVENT, GS_STUB)
+        assert dirs == want, (code, val, dirs)
+    stubs.pop(0x280C430C)
+    print("stock GS top handler (c4480): 6/7 ignored, joystick 8-11 -> dirs 0-3: OK")
+    for i in range(0x80):
+        w8(GSCAT_STUB + i, 0)
+    w8(GSCAT_STUB + 0x42, 1)
+    stub(0x280C28F0, lambda m: ret0(m, 0))          # the category paint the release tail-calls
+    event(6, 1)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x4D) == 1 and r8(GSCAT_STUB + 0x42) == 1, "GS-cat press 6 did not set its flag"
+    event(6, 2)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x4D) == 0 and r8(GSCAT_STUB + 0x42) == 0, "GS-cat release 6 did not page -1"
+    event(6, 1)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    event(6, 2)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x42) == 0, "GS-cat page went below 0"
+    event(7, 1)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x4E) == 1 and r8(GSCAT_STUB + 0x42) == 0, "GS-cat press 7 did not set its flag"
+    event(7, 2)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x4E) == 0 and r8(GSCAT_STUB + 0x42) == 1, "GS-cat release 7 did not page +1"
+    event(7, 1)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    event(7, 2)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x42) == 2, "GS-cat page did not reach 2"
+    event(7, 1)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    event(7, 2)
+    call(GSCATKEYS, EVENT, GSCAT_STUB)
+    assert r8(GSCAT_STUB + 0x42) == 2, "GS-cat page went past 2 (its 3 pages are 0..2)"
+    stubs.pop(0x280C28F0)
+    print("stock GS category handler (c2bf4): press 6/7 set +0x4d/+0x4e, release pages +0x42 -1/+1 clamped 0..2: OK")
 
     print("OK")
 
