@@ -117,10 +117,12 @@ REGISTRY = (
 )
 KEPT_VIDS = (0xDC,)                 # promised to a line that is not here yet: next_place passes over them
 
-RECORDS, RECORD, VALUE = (0x284EF980 if LT else 0x284E80AC), 0x28, 0xC      # the main store: 137 records of 0x28 bytes, the value at +0xc
+# the main store's low-ID records (IDs 0..0x88; LT's 0xFA..0x17D table at 0x284EF980 is another one): 137 records of
+# 0x28 bytes, the value at +0xc
+RECORDS, RECORD, VALUE = (0x284F0E34 if LT else 0x284E80AC), 0x28, 0xC
 TITLE_MAX = 63                      # the knob panel's title takes 64 bytes with its NUL
-TABLES = ({"Ins/Outs": 0x280C4264, "Preferences": 0x280C42C4, "MIDI/Tempo": 0x280C4294, "Footswitches": 0x280C4258,
-           "EXP Pedals": 0x280C424C, "Displays": 0x280C4240} if LT else
+TABLES = ({"Ins/Outs": 0x280C4270, "Preferences": 0x280C42C4, "MIDI/Tempo": 0x280C4294, "Footswitches": 0x280C4264,
+           "EXP Pedals": 0x280C4258, "Displays": 0x280C424C} if LT else
           {"Ins/Outs": 0x280C3E2C, "Preferences": 0x280C3E8C, "MIDI/Tempo": 0x280C3E5C, "Footswitches": 0x280C3E20,
            "EXP Pedals": 0x280C3E14, "Displays": 0x280C3E08})    # u16 setting IDs, 6 per page
 COUNTS = 0x280C42AC if LT else 0x280C3E74                 # u32 pages per category, in CATEGORIES order
@@ -486,7 +488,7 @@ LT_PRELUDE = (".equ LT_SHOW7, 1\n"
               ".equ LAB_REST, 0x280945ed\n.equ STEP_REST, 0x28157619\n.equ RESET_REST, 0x28157299\n"
               ".equ CTX, 0x2812cae1\n.equ SET_STEP, 0x28129591\n.equ SETTER, 0x28157275\n"
               ".equ MEMCPY, 0x2815ce05\n.equ SLOT_ID, 0x280c312d\n"
-              ".equ BOOT_STATE, 0x282ce4d8\n.equ RECORDS, 0x284ef980\n"
+              ".equ BOOT_STATE, 0x282ce4d8\n.equ RECORDS, 0x284f0e34\n"
               ".equ SAVED_REST, 0x28157e0d\n.equ BOOT_LO, 0x28157c80\n"
               ".equ LOCK, 0x2808ef1d\n.equ UNLOCK, 0x2808ef29\n"
               ".equ SET_IMAGE, 0x2808e6e9\n.equ SET_COLOUR, 0x2808e161\n"

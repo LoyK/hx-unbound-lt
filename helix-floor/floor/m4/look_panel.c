@@ -110,7 +110,7 @@ typedef unsigned int u32;
 #define R8(a) (*(volatile u8 *)(a))
 #define R32(a) (*(volatile u32 *)(a))
 #ifdef LT_LOOK
-#define PACK_AT (0x284ef980u + 0x28u * 58u + 0xcu)  /* pack word 58's value (settings.py): the two switches' bits */
+#define PACK_AT (0x284f0e34u + 0x28u * 58u + 0xcu)  /* pack word 58's value (settings.py): the two switches' bits */
 #define FN_WLOCK 0x2808ef1du
 #define FN_WUNLOCK 0x2808ef29u
 #define FN_DIRTY 0x2808ef0du

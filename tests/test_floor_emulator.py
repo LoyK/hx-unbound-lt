@@ -53,6 +53,8 @@ HAND_RUN_SCRIPTS = [
     # the Version knob's (HX_FLOOR_HXF; the image's and the trial's HX_VK_IMAGE / HX_VK_TRIAL) and cb_log's
     "test_version_knob", "test_version_knob_v7", "test_version_knob_live", "test_version_knob_image",
     "test_cb_log_live",
+    # the LT settings' (tests/test_lt_settings.py; no stock firmware for its fast mode, HX_LT_HXF for --stock)
+    "test_settings_lt",
 ]
 
 # The metronome's checks: pytest modules, run by hand in helix-floor/floor (python -m pytest -n 16 ...).
