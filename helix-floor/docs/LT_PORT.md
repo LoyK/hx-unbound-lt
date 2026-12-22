@@ -959,3 +959,111 @@ Adjacent, since built: `screen_mirror`'s LT retarget (see “Screen mirror /
 poke channel” above; spy variant excluded). `fn1_*` (NAM Full facts,
 11 literals) twins are not located and Full is out of scope for the LT
 plain build.
+
+
+## Look A LT: Focus View / amp pictures static investigation (2026-12-22, no fix committed)
+
+Worktree `C:\Users\David\hx-unbound-lt-fix-focus`, branch
+`lt-fix-looka-focus-art`, base `4b33f74`. No source commits were made; only
+this note. All harnesses are gitignored under `scratch/`. Images reproduced
+byte-identically from `scratch/stock_lt.hxf` (MD5
+`7505704bd858864e38147e776b3cb7b2`): ART_V2 `scratch/art_v2_rebuild.hxf`
+(`1af53a87b0472ddb9e6b0367c3a07ccd`), Look A
+`scratch/looka_v2_rebuild.hxf` (`e7750c9685d441387418ee678df354fb`).
+
+### Checked / emulated
+
+- Look A image parts verified against `m4/` bins: header `look_header_lt.bin`
+  at `0x1008cd00`, panel `look_panel_lt.bin` at `0x1008e540`, boot image
+  `0x29f60000` equals a fresh compile (13288 B, MD5 `84544740`), far code at
+  `0x29f90000`, io_meter `0x29f70000`, font `0x29f80000`.
+- Unicorn full-path harness (`scratch/emu_lt_looka_paint.py`,
+  `scratch/emu_lt_focus.py`): boot redraw drives
+  `lh_paint -> dm_paint -> fe_pre -> fe_hook -> focus_fill -> fe_img`; Focus
+  View paint draws picture `0x2211` at centre row 177 after the Look A
+  `switch_on` patches (`FILL_AT`, `PICTURE_AT`, `WIPE_AT`, `PROBE_AT`,
+  `BG_AT`, `FE_CFG`). The `dm_event` path toggles `dm_cfg+2` and calls
+  `focus_fill` on both frame buffers; it works in emulation with synthetic
+  state.
+- Stock LT model-list code verified: `SEL_BLOCK` `0x2810c248` (setter
+  `0x2810c274`, caller `0x2810afcc`), view fields `+0x4f` category / `+0x51`
+  type / `+0x54` chosen model per DSP, view constructor `0x280cc838`
+  (`MODELS` widgets `view+0x113c`), model-list paint `0x280cbdd4`, name copy
+  `0x2812d7f4`, model tables at `0x2813abb8` (19x4 lists, max 94 entries).
+- Look A far code verified: `stored_picture` `0x29f932c8` (sector s 1..38,
+  id<N, NAM marker skip 1912, map `[144+2*id]`), `picture_of_name`
+  `0x29f9348e`, `row_name` `0x29f93330`, `model_grid` `0x29f91872`,
+  `empty_selected` `0x29f92c00`.
+- Built a real HXPI header from the user's `floor-send.json` with
+  `floor_look.captures_plan` + `floor_emmc_art.icons_build(36)`: S=36, N=833,
+  412 pictures, spp=6, NAM marker at 1784 = 380; all 1056 model-table entries
+  map to valid pictures. Emulating `lp_models` with this store
+  (`scratch/emu_lt_models_real.py`) draws non-background card pictures in
+  column 0 and column 2, using realistic model-name buffers.
+- `picture_of_name` matches by name over the flattened table and returns the
+  first hit: all 94 names in the Amp list (cat 12, list 48) are found earlier
+  in list 44 (Cabs), so column-2 lookup by name would show the wrong picture
+  for every amp (e.g. WhoWatt 100 pid 44 -> pid 809), not a missing picture.
+- `look_a_running()` in `auto/floor_look.py` and `auto/floor_emmc_art.py`
+  compares the first 16 boot bytes at `0x29f60000` with Floor's prebuilt
+  `look_boot_1001fb34/fedc.bin`; LT Look A's boot starts `00f0c3bc...`, so it
+  returns False and `floor_look.py send` writes stock geometry (HXPC size
+  256, 288-row bg) even with Look A running (firmware rows/centre patches
+  still run).
+
+### Ruled out / not supported
+
+- Missing code or wrong addresses in the Look A Focus View chain and the
+  model-grid picture chain on the built image; all key sites disassemble and
+  emulate as intended on the LT image.
+- Wrong icon mapping table: the real HXPI store has valid pictures for every
+  model pid, including all Amps.
+- GRID=1 fallback culprit: Look A's `PACK_AT` reads the LT high-ID table at
+  `0x284f029c` and `setting()` returns false (defaults GRID=1/KB=1), so GRID
+  is already on.
+
+### Ranked hypotheses
+
+1. **Focus View not visible (device state differs from emulation).**
+   `lp_home` hides Focus View while `empty_selected()` is true and
+   `*focus == 1`; `empty_selected` returns 1 only when block-descriptor bytes
+   1..5 are `0xffffffff`. Device likely has such a descriptor (empty/default
+   selected block or I/O special path), or `dm_cfg`/HDR read in `focus_fill`
+   fails on the device store, or the stock page/present paint path (not
+   modeled in Unicorn) overwrites rows 61..300 after `lh_paint`.
+2. **Amp pictures missing (device store/view state).** Either `ICONS`
+   (`0x29a00000`) is not populated with a valid HXPI on the device (store
+   written with stock geometry by `look_a_running()==False`, missing/blank
+   HXPI, or sector mismatch), or `dm_cfg+2` tile-skip / `fi_state` is set in
+   the real paint, or the stock model-list `MODELS` widget string pointers on
+   device fall outside the `0x28000000..0x29ffffff` range so `row_name` drops
+   cards. The `picture_of_name` duplicate-name bug is real but would show
+   wrong pictures, not absent ones, unless the lookup fails validation for
+   another reason.
+
+### Exact next experiment (device, read-only)
+
+With Look A running, peek and save:
+`0x1008c298` (`FE_CFG` -> `dm_cfg`), `*(dm_cfg)`, `*(dm_cfg+2)`,
+`0x29a00000` first 32 bytes (HXPI magic/S/N/pics/spp) and
+`map[pid]` for a visible Amp, `0x281faee8+0xd8/+0xdc` (SEL_BLOCK block id/DSP
+index) plus descriptor bytes at that block, `0x2818f008+0x43/+0x4f/+0x51/+0x54`
+(model-list view state), and FB0 (`0x285accd8`) crops: rows around 177 for
+Focus View, and the column-2 card-0 rectangle for the model list. Compare with
+the Unicorn harness output. If the descriptor bytes are `0xffffffff` or FB0
+has the picture before a later overwrite, hypothesis 1 is confirmed; if
+`0x29a00000` lacks `HXPI` or has stock 256/288 geometry, fix the LT store
+geometry/`look_a_running()` check first.
+
+Discriminating quick check for the tooling defect: read the HXPC/HXPI header
+words on device and print what `floor_look.plan()` emits for the same
+`floor-send.json` (`size 256, rows 288` today) vs what Look A `PACK_AT`/far
+scan expects.
+
+### Files left in the worktree (all under ignored `scratch/`)
+
+`emu_lt_looka_paint.py`, `_dbg_paint.py`, `emu_lt_looka_event.py`,
+`emu_lt_models.py`, `emu_lt_models_real.py`, `emu_lt_focus.py`,
+`check_lt_model_ids.py`, `dis_lt_panel.py`, `scan_view_fields.py`,
+`real_icons/hxpi.bin`, and the reproduced `.hxf` images above. No tracked
+changes except this section.
