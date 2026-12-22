@@ -197,10 +197,10 @@ build) [emulator]. The second table is the Full-only fallback's (`NAM_FN_FULL_ON
 The DSP meter, the IR filter and Look A declare on-unit settings, so the settings module (`settings.py`, 2,988 bytes
 with their pages) is in the mix too. With NAM Full it goes in the tables' hole (`stage_full.settings_place`): the
 allocator reserves a room of the module's built size from the hole's top, right below the info module's room, at
-`0x1001e218` (`0x1001e244` in the NAM store fallback) [emulator]. FN's modules are placed from the hole's start up,
+`0x1001e1f8` (`0x1001e244` in the NAM store fallback) [emulator]. FN's modules are placed from the hole's start up,
 below it, and the allocator refuses a module that would reach it. Segment 1 ends with the screen mirror, and the 4 KB
 reserve above Look A's place stays free [emulator]. Without NAM Full, `stage_main.py`'s rule still holds: the cave, else
-behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 27,480 bytes of the
+behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 27,448 bytes of the
 hole between FN's tail (it ends `0x100176c0`) and the settings module, 108 bytes of headroom in the info module, 852
 bytes of the seg0 cave (after the tuner trails wrapper's 100), 408 bytes of segment 1 before Look A's header, and after Look A 64 bytes up to the reserve plus
 the reserve's 4,096; the FN6c 0x4f table, with its six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`).
@@ -223,10 +223,10 @@ in the info module, the same 852, 408, 64 and 4,096, and the 0x4f table is 180 o
 | boot stub | `0x10017428..0x10017454` | 44 |
 | FN6c 0x4f table | `0x10017454..0x10017554` | 256 |
 | store title module | `0x10017554..0x100176c0` | 364 |
-| free (tables' hole) | `0x100176c0..0x1001e218` | 27,480 |
-| settings module | `0x1001e218..0x1001edc4` | 2,988 |
-| editor info module | `0x1001edc4..0x1001efc0` | 508 |
-| IR filter | `0x1001efc0..0x1001f2e4` | 804 |
+| free (tables' hole) | `0x100176c0..0x1001e1f8` | 27,448 |
+| settings module | `0x1001e1f8..0x1001eda4` | 2,988 |
+| editor info module | `0x1001eda4..0x1001efa0` | 508 |
+| IR filter | `0x1001efa0..0x1001f2e4` | 836 |
 | IR title | `0x1001f2e4..0x1001f32c` | 72 |
 | zeros (meter pad) | `0x1001f32c..0x1001f484` | 344 |
 | DSP meter | `0x1001f484..0x1001fc48` | 1,988 |

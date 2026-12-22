@@ -192,17 +192,17 @@ OVERLAY_ENV = "NAM_FN_OVERLAY"
 # The release carries the Lite captures in the store (fn_profile.RELEASE: NAM_STORE_LITE, NAM_LITE_POOL);
 # NAM_FN_FULL_ONLY (fn_profile.FULL_ONLY_ENV, FULL_ONLY_EXTRA as a build's extra) builds it without them: the Full-only's bytes, the fallback image.
 FULL_ONLY_EXTRA = ("NAM_FN_FULL_ONLY=1",)
-RELEASE_S4_MD5 = "1bb3b930ed05e4bc01bc74a8a63a2864"     # the release --full s4 (the blank Full table, tables in SDRAM)
+RELEASE_S4_MD5 = "cd5ba1140a5c397a7a92fd9bef9fa0fd"     # the release --full s4 (the blank Full table, tables in SDRAM)
 FULL_ONLY_PLAIN_S4_MD5 = "9bd9cd5a8f9e99a56c4b2147af806ebe"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "e7cf2e4e0efa07a2e98126e085eeb49c"
-LITE_RELEASE_MD5 = "3d64a8be62b9a9ddc80c3dca87435d67"
+LITE_RELEASE_S4_MD5 = "58a5877a2d1d12fa1455f2fd4588bec1"
+LITE_RELEASE_MD5 = "59e6a46f4857d1fe0d223c4a0b491b5c"
 FULL_ONLY_RELEASE_S4_MD5 = "4bbd1b044806cc54d7037fa9bbd6c52b"
 FULL_ONLY_RELEASE_MD5 = "bd91f1a1355f495022b6a20c0cfd8065"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "da6fca5b3e857fc1e58036d2d81e5c0a"
+LITE_NOFILTER_S4_MD5 = "42a95f55c30fcb14804dba3129d51e07"
 FULL_ONLY_NOFILTER_S4_MD5 = "f6110ba823335a0d1635a47fa2675995"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
@@ -1268,7 +1268,7 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "d78002c5b58bc90d26ad809052e6e889"   # the web builder's store mix with no other option, without the metronome and
+MAIN_LITE_MD5 = "7b0d922cb5d62978e47a572565c89805"   # the web builder's store mix with no other option, without the metronome and
                                                      # browsing settings (METRONOME=0 BROWSE=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
@@ -3631,7 +3631,7 @@ NOFILTER_MIX = tuple(x for x in LOOK_A_MIX if not x.startswith("NAM_IR_FILTER=")
 # the filter's room and the info module's per profile: the lite release's filter is bigger (ir_filter's lite variant; by
 # 20 B with the settings module, as in this mix with the meter), its room and every place below it that much lower
 # (fullnam_route.filter_room(lite))
-FILTER_OFF = {"lite": (LITE_NOFILTER_S4_MD5, 804, "0x1001efc0", "0x1001edc4"),   # (six blocks: the info room is 24 B bigger)
+FILTER_OFF = {"lite": (LITE_NOFILTER_S4_MD5, 836, "0x1001efa0", "0x1001eda4"),   # (six blocks: the info room is 24 B bigger)
               "full_only": (FULL_ONLY_NOFILTER_S4_MD5, 784, "0x1001efd4", "0x1001edf0")}
 
 
