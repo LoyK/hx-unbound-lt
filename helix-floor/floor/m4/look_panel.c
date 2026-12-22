@@ -1325,7 +1325,7 @@ FAR static void page_letters(u16 *fb, int right, int mid, u32 marker, int erase)
     }
 }
 
-</* the settings' page number as each frame last had it (x << 16 | w, 0 none), and the frames that may still show one */
+/* the settings' page number as each frame last had it (x << 16 | w, 0 none), and the frames that may still show one */
 static u32 page_drawn[2] __attribute__((section(".far.data"))) = { 0 };
 static u32 page_left __attribute__((section(".far.data"))) = 0;
 
