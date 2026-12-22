@@ -1705,22 +1705,29 @@ FAR static u32 entry_name(u32 e)
 #define entry_name(e) ((e) + 14)
 #endif
 
-/* the picture of the first model called name (0: none) */
-FAR static u32 picture_of_name(u32 name)
+FAR static int listed(int *type);    /* below: the category and type the list is at */
+
+/* the picture of the model called name in list (only_list, -1: every list): the row's own list first, because a
+ * cab can share an amp's name (on the LT the Cabs list sorts before the Amps, so the first global name hit is the
+ * cab's picture); then every list (favorites and the NAM rail name their rows otherwise) (0: none) */
+FAR static u32 picture_of_name(u32 name, int only_list)
 {
-    for (int k = 0; k < 19 * 4; k++) {
-        u32 e = R32(MODEL_TABLE + 4 * k), n = R32(MODEL_COUNTS + 4 * k);
-        if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n > 200)    /* amps: local */
-            continue;
-        for (; n; n--, e += 48) {
-            int j = 0;
-            while (j < 25 && R8(name + j) && R8(e + 14 + j) == R8(name + j))
-                j++;
-            if (R8(name + j) || R8(e + 14 + j))
+    for (int pass = only_list >= 0 ? 0 : 1; pass < 2; pass++) {
+        int from = pass ? 0 : only_list, to = pass ? 19 * 4 : only_list + 1;
+        for (int k = from; k < to; k++) {
+            u32 e = R32(MODEL_TABLE + 4 * k), n = R32(MODEL_COUNTS + 4 * k);
+            if ((e - 0x28000000 >= 0x1000000 && e - 0x10000000 >= 0x100000) || n > 200)    /* amps: local */
                 continue;
-            int side = 0;
-            u32 at = entry_picture(e, &side);
-            return side == 36 ? at : 0;
+            for (; n; n--, e += 48) {
+                int j = 0;
+                while (j < 25 && R8(name + j) && R8(e + 14 + j) == R8(name + j))
+                    j++;
+                if (R8(name + j) || R8(e + 14 + j))
+                    continue;
+                int side = 0;
+                u32 at = entry_picture(e, &side);
+                return side == 36 ? at : 0;
+            }
         }
     }
     return 0;
@@ -1894,8 +1901,9 @@ FAR static u32 row_name(int i, u32 *hash)
     for (int j = 0; j < 26 && R8(s + j); j++)
         h = h * 33 + R8(s + j);
     if (named[i] != h) {
+        int type = 0, cat = listed(&type);
         named[i] = h;
-        pictured[i] = picture_of_name(s);
+        pictured[i] = picture_of_name(s, cat >= 0 ? 4 * cat + type : -1);
     }
     *hash = h;
     return s;
