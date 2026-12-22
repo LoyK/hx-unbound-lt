@@ -1507,6 +1507,12 @@ pictures (Focus View / amp pictures visible per user). The editor's
 (wrong-capture pictures for amps) remains as a known separate bug to check on
 the list (spot-check a few amps against their names).
 
+**Version-store region blank check (device, 2026-12-22, read-only):** samples
+at `0x3C8100`, `0x3CFF00`, `0x3D8100`, `0x3E8100`, `0x3F0100`, `0x3F01C0`
+(64 sectors each, via `floor_emmc_lt.py scan` on a fresh V4 boot) all read
+blank `0x00` (md5 `bb7df04e…`) — the #89 version region
+`0x3C8100..0x3F0200` is unused on this LT, V5 flash cleared.
+
 **Amp-picture fix (2026-12-22, built, device test pending):** `picture_of_name`
 in `m4/look_panel.c` now searches the row's own list first
 (`listed()` -> `4*cat+type`, passed as `only_list`), then falls back to the
