@@ -12,10 +12,11 @@ post (moved(), entered by the near stub at VA+156) runs in front of it, picker
 closed and open, and with the joystick's up/down (virtual page keys).
 
 Proves the LT constants and the chain they form: physical PAGE left/right (6/7)
-pass moved() unchanged and turn stock pages both ways, and the joystick's virtual
-page keys work in the picker. (The device report that motivated this -- PAGE left
-dead in all screens on ART_LOOKA_V5 -- is not reproduced by any of these paths;
-see the branch report for the discriminating device peeks.)
+pass moved() unchanged and turn stock pages both ways (mirrored into the second
+panel struct at B+0x5d, which pages itself on codes 0x27/0x28 via 0x280bb5b4),
+and the joystick's virtual page keys work in the picker. (The device report
+that motivated this -- PAGE left dead in all screens on ART_LOOKA_V5 -- is not
+reproduced by any of these paths; see the branch report for the peeks.)
 
 Round 3 adds the other states a user can be in, each with its real stock handler:
 the home view (stock 0x280d588c behind Look A's lp_hkeys, Focus View's dm_event
@@ -171,19 +172,22 @@ def main(argv):
     stub(0x28157188, lambda m: (m.mem_write(m.reg_read(UC_ARM_REG_R1), bytes(32)), ret0(m, 0)))
     for a in (0x2814EEC0, 0x2814EEE0):
         stub(a, lambda m: ret0(m, 1))
-    stub(0x28092D48, lambda m: ret0(m, SCRATCH))
+    stub(0x28092D48, lambda m: ret0(m, BVIEW))
     stub(0x28092D78, lambda m: ret0(m, VIEW))
     stub(0x28092DC8, lambda m: ret0(m, VIEW))
     stub(0x28092DE8, lambda m: (w8(SCRATCH, r8(VIEW + 0x60)), ret0(m, SCRATCH)))
-    for a in (0x28092E38, 0x28092F64, 0x28092E10, 0x28092BB8, 0x280ADB5C, 0x2808EF1C, 0x2808EF28,
+    stub(0x28092E38, lambda m: ret0(m, 1))    # DEC/INC copy the page into B+0x5d only when this compares unequal
+    for a in (0x28092F64, 0x28092E10, 0x28092BB8, 0x280ADB5C, 0x2808EF1C, 0x2808EF28,
               0x2810AFCC, 0x2815C894, 0x281108C8, 0x280CE100, 0x280AB294, 0x280AD030, 0x2808A49C,
-              0x28093520, 0x28092D58, 0x280D72A0):
+              0x28093520, 0x28092D58, 0x280D72A0, 0x280BAA98, 0x280B9B0C):
         stub(a, lambda m: ret0(m, 0))
 
-    def call(fn, r0, r1, count=2000000):
+    def call(fn, r0, r1=0, r2=0, r3=0, count=2000000):
         mu.reg_write(UC_ARM_REG_SP, STACK)
         mu.reg_write(UC_ARM_REG_R0, r0)
         mu.reg_write(UC_ARM_REG_R1, r1)
+        mu.reg_write(UC_ARM_REG_R2, r2)
+        mu.reg_write(UC_ARM_REG_R3, r3)
         mu.reg_write(UC_ARM_REG_LR, SENT)
         try:
             mu.emu_start(fn | 1, SENT, count=count)
@@ -207,13 +211,33 @@ def main(argv):
         call(AFEEC, EVENT, VIEW)
         return code2, val2
 
-    # stock alone: press sets the flag, release turns the page, both ways
+    # stock alone: press sets the flag, release turns the page, both ways; DEC/INC mirror the page into B+0x5d
     set_view(1, 2)
+    w8(BVIEW + 0x5D, 9)
     assert chain(6, 1, through_moved=False) == (6, 1) and r8(VIEW + 0x93) == 1 and page() == 1, "stock press6"
     assert chain(6, 2, through_moved=False) == (6, 2) and page() == 0, "stock release6 did not decrement"
+    assert r8(BVIEW + 0x5D) == 0, f"DEC did not mirror page 0 into B+0x5d (got {r8(BVIEW + 0x5D)})"
     assert chain(7, 1, through_moved=False) == (7, 1) and r8(VIEW + 0x94) == 1, "stock press7"
     assert chain(7, 2, through_moved=False) == (7, 2) and page() == 1, "stock release7 did not increment"
+    assert r8(BVIEW + 0x5D) == 1, f"INC did not mirror page 1 into B+0x5d (got {r8(BVIEW + 0x5D)})"
     print("stock LT afeec: code6 press(+0x93)/release decrements, code7 press(+0x94)/release increments: OK")
+    print("stock LT DEC/INC: page mirrored into the second panel struct at B+0x5d: OK")
+
+    # the second panel pages itself, on its own codes (0x27/0x28 press), not on 6/7
+    for i in range(0x70):
+        w8(BVIEW + i, 0)
+    w8(BVIEW + 0x5D, 1)
+    w8(BVIEW + 0x5E, 3)
+    event(0x27, 1)
+    call(BB5B4, EVENT, BVIEW)
+    assert r8(BVIEW + 0x5D) == 0, f"B press 0x27 did not decrement its page (got {r8(BVIEW + 0x5D)})"
+    event(0x28, 1)
+    call(BB5B4, EVENT, BVIEW)
+    assert r8(BVIEW + 0x5D) == 1, f"B press 0x28 did not increment its page (got {r8(BVIEW + 0x5D)})"
+    event(6, 1)
+    call(BB5B4, EVENT, BVIEW)
+    assert r8(BVIEW + 0x5D) == 1, "B press 6 must not page B (its page keys are 0x27/0x28)"
+    print("stock LT second panel (bb5b4): press 0x27/0x28 pages its +0x5d; code 6 does not: OK")
 
     # Look A's moved() in front, picker closed: physical page keys pass unchanged
     preset(400)
@@ -411,6 +435,140 @@ def main(argv):
     assert r8(GSCAT_STUB + 0x42) == 2, "GS-cat page went past 2 (its 3 pages are 0..2)"
     stubs.pop(0x280C28F0)
     print("stock GS category handler (c2bf4): press 6/7 set +0x4d/+0x4e, release pages +0x42 -1/+1 clamped 0..2: OK")
+
+    # --- DEC/INC interlocks with the real helpers (92e10 byte391==mode, 92e38 cell compare, 92f64; poller v7) ---
+    # The earlier sections stubbed 92e10/92e38/92f64. Unstub them and set the device cells: byte[0x2818b391]=0
+    # (== mode 0, so 92e10 returns 1), words [0x2818b388]==[0x2818b5e8] (92e38(2)==1: mirror runs),
+    # byte[0x281916d1]=0 (92f64 early-returns). Sequential presses must turn pages both ways until the
+    # stock pages-byte gate (page < pages-1, pages=2 here) stops INC at page 1; an overlapped LEFT-hold +
+    # RIGHT tap sets +0x97 (INC path) which the next DEC consumes without decrementing -- then it heals.
+    for a in (0x28092E10, 0x28092E38, 0x28092F64):
+        stubs.pop(a, None)
+    w8(0x2818B391, 0)
+    mu.mem_write(0x2818B388, struct.pack("<I", 0x1111))
+    mu.mem_write(0x2818B5E8, struct.pack("<I", 0x1111))
+    w8(0x281916D1, 0)
+    set_view(0, 2)
+    for code, val, want in ((7, 1, 0), (7, 2, 1), (7, 1, 1), (7, 2, 1), (6, 1, 1), (6, 2, 0), (6, 1, 0), (6, 2, 0)):
+        event(code, val)
+        call(AFEEC, EVENT, VIEW)
+        assert page() == want, f"real-helper sequence code{val}={code}: page {page()} != {want}"
+    assert r8(BVIEW + 0x5D) == 0, "real DEC mirror into B+0x5d missing"
+    # INC gate: pages byte is 2, so INC stops at page 1 even though DEC below still works
+    event(7, 1); call(AFEEC, EVENT, VIEW); event(7, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 1, "INC from 0 did not reach 1"
+    event(7, 1); call(AFEEC, EVENT, VIEW); event(7, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 1, "INC past the pages-byte gate (page<pages-1 with pages=2) must stop at 1"
+    event(6, 1); call(AFEEC, EVENT, VIEW); event(6, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 0, "DEC from 1 did not run after the INC gate stopped at 1"
+    # overlap: LEFT held while RIGHT taps -> INC sets +0x97 and is itself blocked; LEFT release consumes
+    # +0x97 without decrementing; the following taps work again (no deadlock in stock DEC/INC)
+    set_view(1, 2)
+    event(6, 1); call(AFEEC, EVENT, VIEW)
+    event(7, 1); call(AFEEC, EVENT, VIEW)
+    event(7, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 1 and r8(VIEW + 0x97) == 1, "overlapped RIGHT release did not set the +0x97 interlock"
+    event(6, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 1 and r8(VIEW + 0x97) == 0, "LEFT release did not consume +0x97 (and must not decrement)"
+    event(6, 1); call(AFEEC, EVENT, VIEW); event(6, 2); call(AFEEC, EVENT, VIEW)
+    assert page() == 0, "DEC did not heal after the overlapped pair"
+    print("stock DEC/INC real helpers (92e10/92e38/92f64): sequential both-ways, pages-gate at 1 (pages=2), overlap interlock self-heals: OK")
+
+    # --- strips state (picker open, Look A strips up): physical 6/7 through moved -> lp_keys -> afeec,
+    # then the real strips_once paint and the rows-bar thumb row it derives. Both dispatch orders modeled
+    # (afeec before/after lp_keys) give the same visible rows: RIGHT advances, LEFT returns. ---
+    import look_panel as _lp
+    _code, _far = _lp.compiled(["-DLT_LOOK=1"], symbols=("lp_keys", "moved", "strips_once", "row_sub", "row_extra"), debug=True)
+    _S = dict(_lp.LAST_SYMBOLS)
+    mu.mem_write(0x1008E540, _code)
+    mu.mem_write(0x29F90000, _far)
+    stub(0x2808A49C, lambda m: ret0(m, 0))          # FN_REDRAW requested by lp_keys on 6/7 release (async paint request)
+    NAMES_LT, VALUES_LT, SLIDERS_LT = 0x281BFF00, 0x281C0394, 0x281C05A4
+    FB0_LT = 0x285ACCD8
+    PAGE_NAMES = [["Drive", "Bass", "Mid", "Treble", "Presence", "Level"],
+                  ["Pan", "Balance", "Route", "In-Z", "Pad", "Polarity"]]
+    STRBASE = 0x28190200
+
+    def set_page_widgets(pg):
+        for i in range(6):
+            mu.mem_write(STRBASE + 0x40 * i, PAGE_NAMES[min(pg, 1)][i].encode() + b"\0")
+            mu.mem_write(STRBASE + 0x100 + 0x40 * i, b"0.5\0")
+            w32(NAMES_LT + 0x30 * i, STRBASE + 0x40 * i)
+            w32(VALUES_LT + 0x30 * i, STRBASE + 0x100 + 0x40 * i)
+            w8(NAMES_LT + 0x30 * i + 0x2A, 1)
+            w8(SLIDERS_LT + 0x5C * i + 0x3D, 1)
+            w32(SLIDERS_LT + 0x5C * i + 0x30, 0x40008000)
+
+    def thumb_rows():
+        wdt = r32(MARKER + 0xC)
+        pages = (800 + wdt // 2) // wdt if 89 <= wdt <= 400 else 1
+        rows = pages + r8(_S["row_extra"])
+        tall = 366 // rows if rows else 0
+        edge = (22 << 10) | (14 << 5) | 28
+        return [r for r in range(rows) if struct.unpack_from("<H", mu.mem_read(FB0_LT + ((85 + tall * r + 3) * 800 + 791) * 2, 2))[0] == edge]
+
+    def w32(a, v):
+        mu.mem_write(a, struct.pack("<I", v))
+
+    def r32(a):
+        return struct.unpack_from("<I", mu.mem_read(a, 4))[0]
+
+    def strip_setup():
+        w32(_S["row_sub"], 0)
+        w32(_S["row_extra"], 0)
+        w8(0x2818B391, 0)
+        mu.mem_write(0x2818B388, struct.pack("<I", 0x1111))
+        mu.mem_write(0x2818B5E8, struct.pack("<I", 0x1111))
+        w8(0x281916D1, 0)
+        set_view(0, 2)
+        mu.mem_write(MODELS_NODE, struct.pack("<I", NODEPTR))
+        mu.mem_write(NODEPTR, struct.pack("<I", 1))
+        w8(KEYS_VIEW + 0x43, 3)
+        w32(MARKER + 0xC, 200)
+        mu.mem_write(0x29F80000, b"LAF5")
+        mu.mem_write(FB0_LT, bytes(0x10000))
+        set_page_widgets(0)
+
+    def strip_cycle(code, order):
+        for val in (1, 2):
+            event(code, val)
+            call(_S["moved"], EVENT)
+            if order == "V1":
+                call(_S["lp_keys"], EVENT, KEYS_VIEW)
+                call(AFEEC, EVENT, VIEW)
+            else:
+                call(AFEEC, EVENT, VIEW)
+                call(_S["lp_keys"], EVENT, KEYS_VIEW)
+            set_page_widgets(r8(VIEW + 0x62))
+            raw_call(_S["strips_once"], FB0_LT, 0, 3, 0)
+
+    def raw_call(fn, r0=0, r1=0, r2=0, r3=0):
+        mu.reg_write(UC_ARM_REG_SP, STACK)
+        mu.reg_write(UC_ARM_REG_R0, r0); mu.reg_write(UC_ARM_REG_R1, r1)
+        mu.reg_write(UC_ARM_REG_R2, r2); mu.reg_write(UC_ARM_REG_R3, r3)
+        mu.reg_write(UC_ARM_REG_LR, SENT)
+        try:
+            mu.emu_start(fn | 1, SENT, count=3000000)
+        except Exception as e:
+            print(f"  raw_call {fn:#x} exc {e} PC={mu.reg_read(UC_ARM_REG_PC):#x} LR={mu.reg_read(UC_ARM_REG_LR):#x}")
+
+    for order in ("V1", "V2"):
+        strip_setup()
+        raw_call(_S["strips_once"], FB0_LT, 0, 3, 1)
+        assert thumb_rows() == [0], (order, "init", thumb_rows())
+        strip_cycle(7, order)
+        assert page() == 1 and thumb_rows() == [2], (order, "RIGHT", page(), thumb_rows())
+        strip_cycle(7, order)
+        assert page() == 1 and thumb_rows() == [2], (order, "RIGHT gate (pages=2)", page(), thumb_rows())
+        strip_cycle(6, order)
+        assert page() == 0 and thumb_rows() == [0], (order, "LEFT", page(), thumb_rows())
+        strip_cycle(9, order)
+        assert r8(_S["row_sub"]) == 1 and thumb_rows() == [1], (order, "JOY DOWN row", thumb_rows())
+        strip_cycle(9, order)
+        assert page() == 1 and thumb_rows() == [2], (order, "JOY DOWN page", page(), thumb_rows())
+        strip_cycle(8, order)
+        assert page() == 0 and r8(_S["row_sub"]) == 1 and thumb_rows() == [1], (order, "JOY UP to row", page(), thumb_rows())
+    print("strips state (real moved/lp_keys/afeec/strips_once, both dispatch orders): physical 6 returns the thumb row, 7 advances it, joystick virtualizes both ways: OK")
 
     print("OK")
 
