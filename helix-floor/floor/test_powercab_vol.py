@@ -13,9 +13,11 @@ nothing at the event). A move of a source no cab uses forgets the source's level
 and so does pv_fini for every source. Each EXP input has its own calibration span. Source levels are scaled by Max
 Volume (k = floor(v x 25.5 x (idx + 1) + 0.5) in single precision; a report's own value is not scaled).
 pv_exp (the EXP listener): only posts from the scan task count; a move needs the app ready, its jack plugged (EXP 2 /
-3) and a calibrated travel; an accepted move becomes its source's level and goes at once to every present cab with
+3) and a calibrated travel; an accepted move becomes its source's level and goes to every present cab with
 that source. An EXP event whose learned range (calibration min / max raw) differs from the one seen at the
-pedal's previous event (pv_snap) is turned away: nothing goes out while the range still grows. EXP 2 / 3 values are held
+pedal's previous event (pv_snap) is turned away: nothing goes out while the range still grows, nor, after power-on, a
+re-plug or a clearly wider range, before the pedal has been no louder than its source's level or the quiet end (pv_base,
+pv_low). EXP 1 sends its latest value every EXP1_TICKS ticks while it moves. EXP 2 / 3 values are held
 first (pv_tick, the scan pass's tick listener): sent at the HOLD_TICKS-th tick (pv_holdn, written by the build) with the
 same k (+-1), after the jack and travel are read again, so a value posted while a plug is pulled is dropped; pv_fini
 drops held values and the source levels. pv_send: k/255 as the link's 4+7+7+7+7 bit float, the vmax cap, the store mutex
@@ -70,10 +72,12 @@ def write(addr, k, sub=1):
 
 class Machine:
     def __init__(self, src=(2, 2), cabs=((1, 1), (2, 1)), keys=KEYS, cal_span=P.CAL_SPAN, hold_ticks=None, linked=False,
-                 max_key=MAX, max_idx=9, quiet=None):
+                 max_key=MAX, max_idx=9, quiet=None, exp1=None):
         self.hold = P.HOLD_TICKS if hold_ticks is None else hold_ticks
         self.quiet = P.QUIET_TICKS if quiet is None else quiet
-        self.code, self.syms = P.build(keys, cal_span, hold_ticks=self.hold, max_key=max_key, quiet_ticks=self.quiet)
+        self.exp1 = P.EXP1_TICKS if exp1 is None else exp1
+        self.code, self.syms = P.build(keys, cal_span, hold_ticks=self.hold, max_key=max_key, quiet_ticks=self.quiet,
+                                       exp1_ticks=self.exp1)
         u = self.u = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
         for base, size in ((BASE, 0x1000), (0x20000000, 0x10000), (0x28082000, 0x1000), (0x280C5000, 0x1000),
                            (0x28156000, 0x1000), (0x284E8000, 0x2000), (0x10007000, 0x1000), (0x10086000, 0x1000),
@@ -223,14 +227,19 @@ class Machine:
 
     def set_pedal(self, p, lo, hi, connected, learned=True):
         """Pedal p's calibration record: min raw, max raw, connected byte. learned: the module saw this range at the
-        pedal's previous event (its snapshot holds it, valid), so the range counts as settled; learned=False leaves the
-        snapshot alone (a range that has just grown, or one the module has not seen)."""
+        pedal's previous event (its snapshot holds it, valid) and picked the pedal up in it, so the range counts as settled;
+        learned=False leaves both alone (a range that has just grown, or one the module has not seen)."""
         rec = P.PEDALS + 0x14 * p
         self.u.mem_write(rec, struct.pack("<II", lo, hi))
         self.u.mem_write(rec + 0x12, bytes([connected]))
         if learned:
             self.u.mem_write(self.sym("pv_snap") + 8 * p, struct.pack("<II", lo, hi))
             self.poke("pv_sset", [self.bytes_at("pv_sset", 1)[0] | 1 << p])
+            self.u.mem_write(self.sym("pv_base") + 4 * p, struct.pack("<I", max(hi - lo, 0)))
+
+    def base(self, p):
+        """The span pedal p was last picked up in (0: not picked up)."""
+        return struct.unpack("<I", self.u.mem_read(self.sym("pv_base") + 4 * p, 4))[0]
 
     def snap(self, p):
         """(valid, min raw, max raw) of pedal p's snapshot."""
@@ -305,13 +314,12 @@ class Machine:
         return self.post(3, 0, 0.0, via=via)
 
     def pedal(self, p, value=None, bits=None, via=False):
-        """An EXP move that passes its gates, as the cabs see it: EXP 1 (pedal 0) is sent at once; EXP 2 / 3 is held
-        and sent at the hold's last tick (each post and tick is its own run: m.calls / m.sends are the last one's)."""
+        """An EXP move that passes its gates, as the cabs see it: held and sent at the hold's last tick (each post and tick
+        is its own run: m.calls / m.sends are the last one's)."""
         self.post(6, p, value, bits, via)
-        if p in (1, 2):
-            assert self.calls == [] and self.sends == [], "an EXP 2 / 3 value is held"
-            self.ticks(self.hold - 1, via)
-            self.tick(via)
+        assert self.calls == [] and self.sends == [], "a value is held first"
+        self.ticks((self.hold if p else self.exp1) - 1, via)
+        self.tick(via)
 
     def ticks(self, n, via=False):
         """n ticks that send nothing and take no lock."""
@@ -339,8 +347,8 @@ class Machine:
         return self.bytes_at("pv_aset", 1)[0]
 
     def held(self):
-        """(pv_hset, pv_hold): bit p = pedal p holds a value; per pedal 1 / 2 its k and its ticks."""
-        return self.bytes_at("pv_hset", 1)[0], self.bytes_at("pv_hold", 4)
+        """(pv_hset, pv_hold): bit p = pedal p holds a value; per pedal its k and its ticks."""
+        return self.bytes_at("pv_hset", 1)[0], self.bytes_at("pv_hold", 6)
 
     def gated(self, cls, code, value=0.5):
         """The event is turned away: nothing sent or changed, no lock taken, pv_cnt[4] up by one."""
@@ -496,19 +504,19 @@ def test_foreign_reports_ignored():
 
 def test_targets_from_the_driver_table():
     m = Machine(linked=True, src=(1, 1), cabs=((2, 3), (1, 1)))      # record order and subtype come from the table
-    m.post(6, 0, 60 / 255)
+    m.pedal(0, 60 / 255)
     assert [s for s, _ in m.sends] == [write(2, 60, sub=3), write(1, 60)]
     m = Machine(linked=True, src=(1, 1))
     m.u.mem_write(P.DRV + 0x18 + 0x18 + 0x14, b"\0")    # cab 2 not present: no send
-    m.post(6, 0, 60 / 255)
+    m.pedal(0, 60 / 255)
     assert [s for s, _ in m.sends] == [write(1, 60)]
     m = Machine(linked=True, src=(1, 1))
     m.u.mem_write(P.DRV + 0x18 + 0x18 + 0x11, b"\x15")  # record 2 is not a Powercab
-    m.post(6, 0, 60 / 255)
+    m.pedal(0, 60 / 255)
     assert [s for s, _ in m.sends] == [write(1, 60)]
     m = Machine(linked=True, src=(1, 1))
     m.set_cabs(((1, 1), (2, 1)), count=9)            # a count above 4 reads 4 records only
-    m.post(6, 0, 60 / 255)
+    m.pedal(0, 60 / 255)
     assert [s for s, _ in m.sends] == [write(1, 60), write(2, 60)]
     m = Machine(linked=True, src=(1, 1), cabs=((2, 3), (1, 1)))      # a report's answer: the cab's own subtype
     set_group(m, 1, 128)
@@ -624,8 +632,8 @@ def test_lock_order():
     m = Machine(src=(3, 3), cabs=((1, 1),))          # an EXP move with one cab in its group
     m.pedal(2, 0.5)                                  # (the post and the ticks before the last take no lock)
     assert m.calls == [("lock", 1), ("lock", 2), ("send", 2), ("unlock", 1), ("unlock", 0)], m.calls
-    m = Machine(src=(1, 1), cabs=((2, 1),))          # an EXP 1 move (sent at once)
-    m.post(6, 0, 0.5)
+    m = Machine(src=(1, 1), cabs=((2, 1),))          # an EXP 1 move
+    m.pedal(0, 0.5)
     assert m.calls == [("lock", 1), ("lock", 2), ("send", 2), ("unlock", 1), ("unlock", 0)], m.calls
     m = Machine()                                    # registration: after stock, with no lock held; then the join
     m.event(0)
@@ -650,7 +658,7 @@ def test_exp_drives_its_group():
 
 def test_exp_groups_are_separate():
     m = Machine(src=(1, 2))                          # cab 1 on EXP 1, cab 2 on EXP 2
-    m.post(6, 0, 0.2)
+    m.pedal(0, 0.2)
     assert [s for s, _ in m.sends] == [write(1, 51)]
     m.pedal(1, 0.4)
     assert [s for s, _ in m.sends] == [write(2, 102)]
@@ -737,7 +745,7 @@ def test_scan_task_found_by_entry():
 def test_exp1_onboard_no_jack_gate():
     m = Machine(src=(1, 1))
     m.set_pedal(0, 242, 750, 0)                      # EXP 1 is the treadle: its connected byte is not looked at
-    m.post(6, 0, 0.345098)
+    m.pedal(0, 0.345098)
     assert [s for s, _ in m.sends] == [write(1, 88), write(2, 88)]
 
 
@@ -766,7 +774,7 @@ def test_word_without_magic_is_defaults():
         assert m.pending() == 0 and m.answer() == [], hex(w)
         m.poke("pv_over", [1, 1, 0, 0])              # Max Volume: the sources from RAM, the cap from the word
         m.poke("pv_cfg", [1])
-        m.post(6, 0, 1.0)
+        m.pedal(0, 1.0)
         assert [s for s, _ in m.sends] == [write(1, 255), write(2, 255)], hex(w)
 
 
@@ -777,7 +785,7 @@ def test_fields_of_the_word():
     m.set_word(S.PACK_WORD)
     m.unused(6, 0)                                   # every field 0: both cabs Off ...
     m.set_word(S.PACK_WORD | 1 << AT1 | 1 << AT2)
-    m.post(6, 0, 1.0)                                # ... and Max Volume 100 %
+    m.pedal(0, 1.0)                                # ... and Max Volume 100 %
     assert [s for s, _ in m.sends] == [write(1, 255), write(2, 255)]
     for other in (0, 0x7FFFFFF & ~(3 << AT1 | 3 << AT2 | 15 << ATM)):
         for c1, c2 in itertools.product(range(4), repeat=2):
@@ -787,7 +795,7 @@ def test_fields_of_the_word():
                 if 1 not in (c1, c2):
                     m.unused(6, 0)
                     continue
-                m.post(6, 0, 1.0)
+                m.pedal(0, 1.0)
                 k = scaled(1.0, idx)
                 assert [s for s, _ in m.sends] == [write(a, k) for a, c in ((1, c1), (2, c2)) if c == 1], (other, c1, c2, idx)
 
@@ -815,7 +823,7 @@ def test_group_value_kept_without_cab():
 def test_source_value_clamps_and_vmax():
     for bits, k in ((f32(1.5), 255), (0x7F800000, 255), (f32(-0.25), 0), (0x7FC00000, 0), (0x80000000, 0)):
         m = Machine(src=(1, 1), cabs=((1, 1),))
-        m.post(6, 0, bits=bits)
+        m.pedal(0, bits=bits)
         assert [s for s, _ in m.sends] == [write(1, k)], hex(bits)
     m = Machine(src=(3, 3))
     m.poke("pv_vmax", [40])
@@ -856,7 +864,7 @@ def test_listener_records():
     m.pedal(2, 0.345098, via=True)                   # as the dispatcher calls it: handler(ev, ctx)
     assert [s for s, _ in m.sends] == [write(1, 88), write(2, 88)]
     m.set_src((1, 1))
-    m.post(6, 0, 0.5, via=True)
+    m.pedal(0, 0.5, via=True)
     assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
 
 def test_exp_value_held_until_stable():
@@ -865,10 +873,10 @@ def test_exp_value_held_until_stable():
     m = Machine(src=(3, 3))                          # both cabs on EXP 3 (pedal 2)
     m.post(6, 2, 88 / 255)                           # passes its gates: held, nothing sent or counted yet
     assert m.calls == [] and m.sends == [] and m.cnt() == [0] * 5
-    assert m.held() == (1 << 2, [0, 0, 88, 0])
+    assert m.held() == (1 << 2, [0, 0, 0, 0, 88, 0])
     for t in range(1, h):
         m.tick()
-        assert m.calls == [] and m.held() == (1 << 2, [0, 0, 88, t])
+        assert m.calls == [] and m.held() == (1 << 2, [0, 0, 0, 0, 88, t])
     m.tick()                                         # the hold's last tick: sent, under the store mutex
     assert [s for s, _ in m.sends] == [write(1, 88), write(2, 88)]
     assert m.calls == [("lock", 1), ("lock", 2), ("send", 2), ("unlock", 1), ("lock", 2), ("send", 2), ("unlock", 1),
@@ -883,7 +891,7 @@ def test_exp_value_held_until_stable():
     m.post(6, 2, 128 / 255)
     m.tick()
     m.post(6, 2, 129 / 255)
-    assert m.held() == (1 << 2, [0, 0, 129, 1])
+    assert m.held() == (1 << 2, [0, 0, 0, 0, 129, 1])
     m.ticks(h - 2)
     m.tick()
     assert [s for s, _ in m.sends] == [write(1, 129), write(2, 129)]
@@ -896,7 +904,7 @@ def test_exp_value_held_until_stable():
     m.post(6, 2, 50 / 255)                           # a change of 2 starts the count again
     m.ticks(h - 1)
     m.post(6, 2, 52 / 255)
-    assert m.held() == (1 << 2, [0, 0, 52, 0])
+    assert m.held() == (1 << 2, [0, 0, 0, 0, 52, 0])
     m.ticks(h - 1)
     m.tick()
     assert [s for s, _ in m.sends] == [write(1, 52), write(2, 52)] and m.cnt()[1] == 3
@@ -914,7 +922,7 @@ def test_exp_value_held_until_stable():
     m.post(6, 1, 0.2)
     m.tick()
     m.post(6, 2, 0.4)
-    assert m.held() == (0b110, [51, 1, 102, 0])
+    assert m.held() == (0b110, [0, 0, 51, 1, 102, 0])
     m.ticks(h - 2)
     m.tick()
     assert [s for s, _ in m.sends] == [write(1, 51)]
@@ -926,16 +934,16 @@ def test_exp_value_held_until_stable():
     m.tick()
     assert [s for s, _ in m.sends] == [write(1, 153), write(2, 204)] and m.cnt() == [0, 4, 4, 0, 0]
 
-    m = Machine(src=(1, 1))                          # EXP 1 (the treadle, no plug) is sent at once
-    m.post(6, 0, 0.2)
-    assert [s for s, _ in m.sends] == [write(1, 51), write(2, 51)] and m.held() == (0, [0] * 4)
+    m = Machine(src=(1, 1))                          # EXP 1 (the treadle) is held its own count, whatever it does then
+    m.pedal(0, 0.2)
+    assert [s for s, _ in m.sends] == [write(1, 51), write(2, 51)] and m.held() == (0, [51, P.EXP1_TICKS, 0, 0, 0, 0])
 
     m = Machine(src=(3, 3))                          # ticks posted by another task do not count
     m.post(6, 2, 0.5)
     m.set_task(22, entry=0x10009AE5)
     for _ in range(h + 1):
         m.tick()
-        assert m.calls == [] and m.held() == (1 << 2, [0, 0, 128, 0])
+        assert m.calls == [] and m.held() == (1 << 2, [0, 0, 0, 0, 128, 0])
     m.set_task(SCAN)
     m.ticks(h - 1)
     m.tick()
@@ -1000,17 +1008,18 @@ def test_transient_then_unplug_sends_nothing():
 def test_hold_ticks_from_the_build():
     """The hold's length is a data byte (pv_holdn) the build writes from HOLD_TICKS (or hold_ticks), so a live test can
     change it in RAM without a new module."""
-    assert P.build()[0][P.build()[1]["pv_holdn"]] == P.HOLD_TICKS
+    code, syms = P.build()
+    assert list(code[syms["pv_holdn"]:syms["pv_holdn"] + 3]) == [P.EXP1_TICKS, P.HOLD_TICKS, P.HOLD_TICKS]
     for n in (1, 2, 5, P.HOLD_TICKS + 1):
         m = Machine(src=(3, 3), hold_ticks=n)
-        assert m.bytes_at("pv_holdn", 1) == [n]
+        assert m.bytes_at("pv_holdn", 3) == [P.EXP1_TICKS, n, n]
         m.post(6, 2, 0.5)
         m.ticks(n - 1)
         m.tick()
         assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)], n
         assert m.held()[0] == 0
     m = Machine(src=(3, 3), hold_ticks=5)            # changed in RAM: the next hold uses the new length
-    m.poke("pv_holdn", [2])
+    m.poke("pv_holdn", [2] * 3)
     m.post(6, 2, 0.5)
     m.tick()
     assert m.calls == []
@@ -1022,6 +1031,12 @@ def test_hold_ticks_from_the_build():
         except AssertionError:
             continue
         raise AssertionError(f"hold_ticks={bad} accepted")
+    for bad in (0, 256):
+        try:
+            P.build(exp1_ticks=bad)
+        except AssertionError:
+            continue
+        raise AssertionError(f"exp1_ticks={bad} accepted")
 
 
 def test_fini_drops_held_values():
@@ -1033,7 +1048,7 @@ def test_fini_drops_held_values():
             m.run("pv_init", ())
         m.post(6, 2, 0.5)
         m.tick()
-        assert m.held() == (1 << 2, [0, 0, 128, 1])
+        assert m.held() == (1 << 2, [0, 0, 0, 0, 128, 1])
         m.run("pv_fini", ())
         assert m.held()[0] == 0 and m.calls == (([("remove", 6), ("remove", 3)] if registered else [])
                                                 + [("lock", 1), ("unlock", 0)])
@@ -1073,14 +1088,19 @@ def test_first_sweep_sends_nothing():
 
 
 def test_range_stable_then_sends():
-    """After the sweep, a move inside the learned range (min and max as at the previous event) goes out as usual."""
+    """After the sweep, a move inside the learned range (min and max as at the previous event) goes out once the pedal has
+    been at the quiet end; what it did before that is turned away."""
     for p, src, steps in ((2, (3, 3), [(100, 500), (100, 800), (100, 990)]), (0, (1, 1), [(300, 750), (242, 750)])):
         m = Machine(src=src)
         sweep(m, p, steps)
-        assert m.sends == []
-        m.pedal(p, 0.5)                              # the range has stopped growing: sent (EXP 3 after the hold)
+        assert m.sends == [] and m.base(p) == 0
+        m.gated(6, p, 0.5)                           # the range has stopped growing, but the pedal was not at the quiet end
+        m.pedal(p, 0.0)
+        assert [s for s, _ in m.sends] == [write(1, 0), write(2, 0)], p
+        assert m.base(p) == steps[-1][1] - steps[-1][0]
+        m.pedal(p, 0.5)                              # picked up: sent (after the hold)
         assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)], p
-        assert m.cnt() == [0, 1, 2, 0, len(steps)]
+        assert m.cnt() == [0, 2, 4, 0, len(steps) + 1]
         m.pedal(p, 0.2)
         assert [s for s, _ in m.sends] == [write(1, 51), write(2, 51)], p
 
@@ -1092,12 +1112,12 @@ def test_range_growth_drops_held_value():
     m = Machine(src=(3, 3))                          # max grows between the post and the last tick
     m.post(6, 2, 0.5)
     m.ticks(h - 1)
-    m.set_pedal(2, 200, 950, 1, learned=False)
+    m.set_pedal(2, 200, 940, 1, learned=False)
     m.tick()
     assert m.calls == [] and m.held()[0] == 0 and m.cnt() == [0, 0, 0, 0, 1]
-    assert m.snap(2) == (1, 200, 950), "the grown range is the new snapshot"
+    assert m.snap(2) == (1, 200, 940), "the grown range is the new snapshot"
     m.ticks(h + 1)
-    m.pedal(2, 0.5)                                  # the range settled: the next move goes out
+    m.pedal(2, 0.5)                                  # the range settled, only a little wider: the next move goes out
     assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
 
     m = Machine(src=(3, 3))                          # min shrinks: the same
@@ -1113,7 +1133,7 @@ def test_range_growth_drops_held_value():
     m.tick()
     m.set_pedal(2, 200, 1000, 1, learned=False)
     m.post(6, 2, 1.0)
-    assert m.calls == [] and m.held() == (1 << 1, [77, 1, 128, 1]) and m.cnt() == [0, 0, 0, 0, 1]
+    assert m.calls == [] and m.held() == (1 << 1, [0, 0, 77, 1, 128, 1]) and m.cnt() == [0, 0, 0, 0, 1]
     m.ticks(h - 2)
     m.tick()                                         # pedal 1 (its range unchanged) still goes out
     assert [s for s, _ in m.sends] == [write(1, 77)] and m.held()[0] == 0
@@ -1123,7 +1143,7 @@ def test_range_growth_drops_held_value():
 
 def test_first_event_after_boot_not_sent():
     """At power-on no range has been seen (no snapshot): a pedal's first event only takes the snapshot, counted as
-    gated; with the range unchanged the next one goes out."""
+    gated; with the range unchanged the next one from the quiet end goes out."""
     h = P.HOLD_TICKS
     for p, src in ((0, (1, 1)), (1, (2, 2)), (2, (3, 3))):
         m = Machine(src=src)
@@ -1133,10 +1153,161 @@ def test_first_event_after_boot_not_sent():
         assert m.calls == [] and m.held()[0] == 0 and m.cnt() == [0, 0, 0, 0, 1], p
         assert m.snap(p) == ((1,) + ((242, 750) if p == 0 else (200, 900)))
         m.ticks(h + 1)
+        m.gated(6, p, 0.5)                           # nor the next: the pedal has not been at the quiet end
+        m.pedal(p, 0.0)
+        assert [s for s, _ in m.sends] == [write(1, 0), write(2, 0)], p
         m.pedal(p, 0.5)
         assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)], p
     code, syms = P.build()
     assert code[syms["pv_sset"]] == 0 and code[syms["pv_snap"]:syms["pv_snap"] + 24] == bytes(24)
+
+
+class Pedal:
+    """A pedal on EXP input p as the scan task handles it, one pass per 10 ms: the raw reading widens the learned range, a
+    changed reading posts its value scaled against that range, then the pass's tick. up: the loud end is the raw maximum
+    (a knob box), else the minimum (the treadle)."""
+
+    def __init__(self, m, p, raw, up=True):
+        self.m, self.p, self.up, self.raw = m, p, up, raw
+        self.replug()
+
+    def replug(self):
+        """The range as after power-on or a re-plug: only where the pedal stands."""
+        self.lo = self.hi = self.raw
+        self.m.set_pedal(self.p, self.lo, self.hi, 1, learned=False)
+
+    def to(self, raw):
+        """One pass with the pedal at raw: the ks sent to cab 1 in it."""
+        m, out = self.m, []
+        if raw != self.raw:
+            self.raw, self.lo, self.hi = raw, min(self.lo, raw), max(self.hi, raw)
+            m.set_pedal(self.p, self.lo, self.hi, 1, learned=False)
+            v = (raw - self.lo) / (self.hi - self.lo)
+            m.post(6, self.p, v if self.up else 1 - v)
+            out += m.sends
+        m.tick()
+        return [sent_k(s) for s, _ in out + m.sends if s[7] == 1]
+
+    def move(self, raw, step=20, rest=12):
+        """To raw, step counts a pass, then rest passes there with the last count of noise."""
+        out = []
+        while self.raw != raw:
+            out += self.to(self.raw + max(-step, min(step, raw - self.raw)))
+        for i in range(rest):
+            out += self.to(raw + (0 if i % 2 else 1 if raw < self.hi else -1))
+        return out + self.to(raw)
+
+
+def test_part_way_first_push_does_not_jump():
+    """After power-on or a re-plug a pedal pushed only part-way has a settled range that is not its whole travel, so half way
+    reads as the loud end. Nothing goes out until it has been at the quiet end; then the cabs start from there."""
+    for p, src, up in ((0, (1, 1), False), (1, (2, 2), True), (2, (3, 3), True)):
+        at = (lambda x: 200 + x) if up else (lambda x: 900 - x)          # x: 0 the quiet end .. 700 the loud end
+        for max_idx in (9, 0):
+            m = Machine(src=src, max_idx=max_idx)
+            m.poke("pv_sset", [0])
+            m.poke("pv_base", [0] * 12)
+            d = Pedal(m, p, at(0), up)
+            assert d.move(at(400)) == [], "pushed part-way and left there"
+            assert d.move(at(380)) == [] and d.move(at(390)) == [], "small moves there: 0.98 of the learned range"
+            sent = d.move(at(0))
+            assert sent and sent[0] <= P.LOW_K and sent[-1] <= 1, (p, sent)
+            sent = d.move(at(300), step=5)
+            assert abs(sent[-1] - scaled(0.75, max_idx)) <= 1, "from the quiet end it follows (0.75 of the range learned so far)"
+            d.move(at(700))
+            assert d.move(at(0))[-1] <= 1 and abs(d.move(at(350))[-1] - scaled(0.5, max_idx)) <= 1
+            top = d.move(at(700))[-1]
+            assert top >= scaled(1.0, max_idx) - 1, "and the whole travel is Max Volume"
+
+    m = Machine(src=(3, 3))                          # the test sees the jump: with the pick-up test let through (every k
+    m.poke("pv_sset", [0])                           # counts as quiet) the small move sends nearly full volume
+    m.poke("pv_low", [255])
+    d = Pedal(m, 2, 200)
+    d.move(600)
+    assert max(d.move(590)) >= 240
+
+
+def test_replug_follows_from_the_level_it_has():
+    """A re-plugged pedal moves its source again once it is no louder than the level the cabs already have."""
+    m = Machine(src=(3, 3))
+    d = Pedal(m, 2, 200)
+    d.move(900), d.move(200)
+    assert d.move(480)[-1] in (102, 103)             # 0.4
+    m.set_pedal(2, 950, 200, 0)                      # pulled out, and in again
+    m.gated(6, 2, 0.0)
+    d.replug()
+    assert d.move(900) == [], "up to the loud end: nothing"
+    sent = d.move(200, step=2, rest=0) + d.move(200)
+    assert all(k <= 103 for k in sent) and sent[-1] <= 1
+    level = m.bytes_at("pv_grp", 4)[3]
+    assert level <= 1 and d.move(900)[-1] >= 254
+
+
+def test_small_growth_keeps_the_pedal():
+    """A used pedal still gains a few counts now and then: up to 1/16 more than the span it was picked up in changes
+    nothing, more than that has to be picked up again; many small gains add up."""
+    m = Machine(src=(3, 3))
+    d = Pedal(m, 2, 200)
+    d.move(840), d.move(200)
+    assert m.base(2) == 640
+    assert d.move(880)[-1] >= 254, "640 + 40: still picked up"
+    m = Machine(src=(3, 3))
+    d = Pedal(m, 2, 200)
+    d.move(840), d.move(200)
+    for raw in range(841, 900):                      # one count at a time, each settled, never sent on the way
+        d.to(raw)
+    assert m.base(2) == 640 and m.bytes_at("pv_grp", 4)[3] <= 1
+    sent = d.move(898)
+    assert sent == [], "59 counts more: not picked up any more"
+    d.move(200)                                      # (the cabs are still at the quiet end: nothing to send)
+    assert m.base(2) == 699 and d.move(550)[-1] in (127, 128)
+
+
+def test_never_a_jump_up():
+    """Any movement after power-on, on any input: a write is louder than the one before (the first: than the quiet end) only
+    by what the pedal has travelled since then, plus the 1/16 a range may gain."""
+    import random
+    for seed in range(12):
+        rnd = random.Random(seed)
+        p = seed % 3
+        up, step = p != 0, rnd.choice((3, 15, 60))
+        m = Machine(src=(p + 1, p + 1))
+        m.poke("pv_sset", [0])
+        m.poke("pv_base", [0] * 12)
+        d = Pedal(m, p, rnd.randrange(200, 901), up)
+        last, travelled = None, 0                    # travelled: raw counts since the last write (before the first one:
+        quiet = lambda: (d.raw - d.lo if up else d.hi - d.raw) <= P.LOW_K / 255 * (d.hi - d.lo)     # since the quiet end)
+        for _ in range(14):
+            goal = rnd.choice((200, 900, rnd.randrange(200, 901), rnd.randrange(200, 901)))
+            rest = rnd.choice((0, 1, 8))
+            while d.raw != goal or rest:
+                was = d.raw
+                if d.raw == goal:
+                    rest -= 1
+                sent = d.to(d.raw + max(-step, min(step, goal - d.raw)))
+                travelled = 0 if last is None and d.hi - d.lo >= P.CAL_SPAN and quiet() else travelled + abs(d.raw - was)
+                for k in sent:
+                    before = P.LOW_K if last is None else last
+                    assert k - before <= 255 * travelled / (d.hi - d.lo) + 255 / 16 + 2, (seed, last, k, travelled)
+                    last, travelled = k, 0
+
+
+def test_exp1_send_rate():
+    """A treadle kept on the move sends its latest value once every EXP1_TICKS scan passes, not once per pass, and the
+    value it rests at always goes out."""
+    for n in (P.EXP1_TICKS, 2):
+        m = Machine(src=(1, 1), exp1=n)
+        sent = []
+        for i in range(100):
+            m.post(6, 0, (i + 1) / 100)
+            assert m.sends == []
+            m.tick()
+            sent.append([sent_k(s) for s, _ in m.sends if s[7] == 1])
+        assert [i for i, s in enumerate(sent) if s] == list(range(n - 1, 100, n))
+        assert [s[0] for s in sent if s] == [scaled((i + 1) / 100, 9) for i in range(n - 1, 100, n)]
+        assert m.cnt()[1:3] == [100 // n, 2 * (100 // n)]
+        m.post(6, 0, 0.3)                            # one last move, then at rest
+        assert m.wait(n) == [write(1, 77), write(2, 77)] and m.wait(3 * n) == []
 
 
 def test_settings_declared():
@@ -1164,10 +1335,7 @@ def test_settings_declared():
             for p in range(3):
                 m.unused(6, p)
         else:
-            m.post(6, v - 1, 0.5)
-            m.ticks(m.hold - 1 if v > 1 else 0)
-            if v > 1:
-                m.tick()
+            m.pedal(v - 1, 0.5)
         assert m.bytes_at("pv_gset", 1) == ([0] if name == "Off" else [1 << v]), name
 
 def test_every_stored_source_is_a_choice():
@@ -1212,7 +1380,7 @@ def test_max_volume_declared():
 
 
 def test_source_scaled_by_max():
-    """A source move sends k = scaled(v, idx): EXP 2 / 3 (held) and EXP 1 (at once) alike."""
+    """A source move sends k = scaled(v, idx): EXP 2 / 3 and EXP 1 alike."""
     for idx, k in ((4, 128), (9, 255), (0, 26)):
         m = Machine(src=(2, 2), max_idx=idx)         # EXP 2: held, then sent scaled
         m.pedal(1, 1.0)
@@ -1226,8 +1394,8 @@ def test_source_scaled_by_max():
     for idx, k in ((0, 26), (4, 128)):
         m.set_max(idx)
         for v in (1.5, float("inf")):
-            m.post(6, 0, 0.0)
-            m.post(6, 0, v)
+            m.pedal(0, 0.0)
+            m.pedal(0, v)
             assert [s for s, _ in m.sends] == [write(1, k), write(2, k)], (idx, v)
             assert scaled(v, idx) == k
     m = Machine(src=(1, 1))                          # the rule, for every idx over a sweep of values
@@ -1235,7 +1403,7 @@ def test_source_scaled_by_max():
     for idx in range(10):
         m.set_max(idx)
         for v in values:
-            m.post(6, 0, v)
+            m.pedal(0, v)
             assert m.bytes_at("pv_grp", 4)[1] == scaled(v, idx), (idx, v)
 
 
@@ -1253,23 +1421,23 @@ def test_max_out_of_range_is_100():
     """A Max Volume value out of 0..9, or no setting in the build, is 100 % (half travel: 128, not more)."""
     for idx in range(10, 16):                        # (what the 4-bit field can hold past the last choice)
         m = Machine(src=(1, 1), max_idx=idx)
-        m.post(6, 0, 0.5)
+        m.pedal(0, 0.5)
         assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)], idx
-        m.post(6, 0, 1.0)
+        m.pedal(0, 1.0)
         assert [s for s, _ in m.sends] == [write(1, 255), write(2, 255)], idx
     m = Machine(src=(1, 1), max_key=None, max_idx=0)     # no Max Volume setting in the build: 100 %
-    m.post(6, 0, 0.5)
+    m.pedal(0, 0.5)
     assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
 
 
 def test_vmax_after_max():
     m = Machine(src=(1, 1), max_idx=4)               # 50 % -> 128, then the RAM cap
     m.poke("pv_vmax", [40])
-    m.post(6, 0, 1.0)
+    m.pedal(0, 1.0)
     assert [s for s, _ in m.sends] == [write(1, 40), write(2, 40)]
     m = Machine(src=(1, 1), max_idx=4)
     m.poke("pv_vmax", [200])
-    m.post(6, 0, 1.0)
+    m.pedal(0, 1.0)
     assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
 
 
@@ -1285,13 +1453,13 @@ def test_join_sends_scaled_value():
 
 def test_max_read_each_event():
     m = Machine(src=(1, 1))
-    m.post(6, 0, 1.0)
+    m.pedal(0, 1.0)
     assert [s for s, _ in m.sends] == [write(1, 255), write(2, 255)]
     m.set_max(4)
-    m.post(6, 0, 0.8)
+    m.pedal(0, 0.8)
     assert [s for s, _ in m.sends] == [write(1, 102), write(2, 102)]
     m.set_max(0)
-    m.post(6, 0, 0.8)
+    m.pedal(0, 0.8)
     assert [s for s, _ in m.sends] == [write(1, 20), write(2, 20)]
 
 
@@ -1439,7 +1607,7 @@ def test_report_at_uncapped_level_capped():
     """A cab reporting exactly the source's level when that level is above pv_vmax is sent the capped level."""
     m = Machine(src=(1, 1), cabs=((1, 1),), linked=True)
     m.poke("pv_vmax", [40])
-    m.post(6, 0, 128 / 255)                          # level 128, sent capped
+    m.pedal(0, 128 / 255)                          # level 128, sent capped
     assert [s for s, _ in m.sends] == [write(1, 40)] and m.bytes_at("pv_grp", 4)[1] == 128
     m.event(1, report(1, 128))
     assert m.answer() == [write(1, 40)] and m.known()[0] == 40
@@ -1454,7 +1622,7 @@ def test_levels_forgotten_by_fini():
     """pv_fini (the feature off) forgets every source's level: after it, a source has none until its next move."""
     m = Machine(src=(2, 1), linked=True)
     m.pedal(1, 38 / 255)
-    m.post(6, 0, 0.2)
+    m.pedal(0, 0.2)
     assert [s for s, _ in m.sends] == [write(2, 51)] and m.bytes_at("pv_gset", 1) == [1 << 1 | 1 << 2]
     m.run("pv_fini", ())
     assert m.bytes_at("pv_gset", 1) == [0] and m.bytes_at("pv_grp", 4) == [0xFF] * 4
@@ -1678,7 +1846,7 @@ def test_topology_sends_only_to_joined_cabs():
 def test_stale_group_value_not_sent():
     """The reproduced case: cab 1 on a source at 230, then set Off, its knob to 40, the source moved (no cab on it),
     cab 1 set back to the source: 230 never comes back. The source has no level until its next move."""
-    for pedal in (1, 0):                             # EXP 2 (held) and EXP 1 (at once)
+    for pedal in (1, 0):                             # EXP 2 and EXP 1
         src = pedal + 1
         m = Machine(src=(src, 0))
         m.event(0)
@@ -1791,7 +1959,7 @@ def test_power_on_then_cab_rejoin_every_order():
         assert vol == knob and m.pending() == 0, case   # nothing sent before EXP 1 has a level
         m.set_pedal(0, 242, 750, 1, learned=False)
         for v in (0.0, 0.4):
-            m.post(6, 0, v)
+            m.pedal(0, v)
             got(m.sends)
         level = 102
         assert vol == {1: level, 2: level}, case
@@ -1840,7 +2008,7 @@ def test_burst_answered_once_after_quiet():
     m.poke("pv_vmax", [30])
     assert m.answer() == [write(2, 30)]
     m = Machine(src=(1, 1), max_idx=4, linked=True)  # the level is the scaled one
-    m.post(6, 0, 1.0)
+    m.pedal(0, 1.0)
     m.event(1, report(1, 255))
     assert m.answer() == [write(1, 128)]
     m = Machine(src=(2, 2), linked=True, quiet=1)    # the build's quiet time: 1 tick
@@ -1873,7 +2041,7 @@ def test_answers_per_cab():
     assert m.pending() == 0b11 and m.answer() == [write(1, 38), write(2, 38)]
     m = Machine(src=(1, 1), cabs=((1, 1), (2, 1), (3, 1), (4, 1)), keys=KEYS + KEYS, linked=True)
     m.set_src((1, 1, 1, 1))                          # four positions, each its own answer
-    m.post(6, 0, 0.2)
+    m.pedal(0, 0.2)
     for a in (4, 2):
         m.event(1, report(a, 200))
     assert m.answer() == [write(2, 51), write(4, 51)]
@@ -1895,10 +2063,10 @@ def test_source_move_during_quiet_time():
     m.pedal(1, 90 / 255)
     m.event(1, report(2, 121))
     assert m.answer() == [write(2, 90)]
-    m = Machine(src=(1, 1), linked=True)             # EXP 1 (at once) during the quiet time
-    m.post(6, 0, 0.2)
+    m = Machine(src=(1, 1), linked=True)             # EXP 1 during the quiet time
+    m.pedal(0, 0.2)
     m.event(1, report(1, 200))
-    m.post(6, 0, 0.4)
+    m.pedal(0, 0.4)
     assert [s for s, _ in m.sends] == [write(1, 102), write(2, 102)]
     m.event(1, report(1, 201))
     assert m.answer() == [write(1, 102)]
@@ -1928,10 +2096,10 @@ def test_off_cabs_never_answered():
     m.set_src((0, 2))
     assert m.wait(3 * m.quiet) == [] and m.pending() == 0
     m = Machine(src=(1, 1), linked=True)             # the source's level forgotten while pending (moved with no
-    m.post(6, 0, 0.2)                                # cab on it): dropped
+    m.pedal(0, 0.2)                                  # cab on it): dropped
     m.event(1, report(2, 200))
     m.set_src((0, 0))
-    m.post(6, 0, 0.3)
+    m.unused(6, 0, 0.3)
     m.set_src((1, 1))
     assert m.wait(3 * m.quiet) == [] and m.pending() == 0
     m = Machine(src=(2, 2), linked=True)             # cab 2 leaves while pending: dropped at the topology event
@@ -2038,7 +2206,9 @@ def test_failed_gate_forgets_snapshot():
         assert m.snap(2)[0] == 0, (lo, hi, plugged)
         m.set_pedal(2, 200, 900, 1, learned=False)   # plugged again, the same range as before
         m.gated(6, 2)
-        assert m.snap(2) == (1, 200, 900)
+        assert m.snap(2) == (1, 200, 900) and m.base(2) == 0, "and it has to be picked up again"
+        m.gated(6, 2)
+        m.pedal(2, 0.05)
         m.pedal(2, 0.5)
         assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
     m = Machine(src=(3, 3))                          # at the hold's last tick too
@@ -2073,13 +2243,15 @@ def test_build():
     assert code[syms["pv_cnt"]:syms["pv_cnt"] + 20] == bytes(20)
     assert code[syms["pv_kset"]] == 0 and code[syms["pv_gset"]] == 0
     assert code[syms["pv_pres"]] == 0
-    assert code[syms["pv_hset"]] == 0 and code[syms["pv_hold"]:syms["pv_hold"] + 4] == bytes(4)
+    assert code[syms["pv_hset"]] == 0 and code[syms["pv_hold"]:syms["pv_hold"] + 6] == bytes(6)
     assert code[syms["pv_sset"]] == 0 and code[syms["pv_snap"]:syms["pv_snap"] + 24] == bytes(24)
     assert syms["pv_snap"] % 4 == 0 and syms["pv_cal"] % 2 == 0
     raw, rsyms = P.load()                            # the module as assembled is safe to load without build()
-    assert raw[rsyms["pv_holdn"]] == 3, "the assembled default: powercab_vol.HOLD_TICKS's value"
+    assert list(raw[rsyms["pv_holdn"]:rsyms["pv_holdn"] + 3]) == [P.EXP1_TICKS, P.HOLD_TICKS, P.HOLD_TICKS], "as assembled"
+    assert raw[rsyms["pv_low"]] == P.LOW_K == code[syms["pv_low"]]
+    assert code[syms["pv_base"]:syms["pv_base"] + 12] == bytes(12) and syms["pv_base"] % 4 == 0
     assert struct.unpack_from("<3H", raw, rsyms["pv_cal"]) == (P.CAL_SPAN,) * 3
-    assert code[syms["pv_holdn"]] == P.HOLD_TICKS and P.build(hold_ticks=7)[0][syms["pv_holdn"]] == 7
+    assert list(P.build(hold_ticks=7, exp1_ticks=9)[0][syms["pv_holdn"]:syms["pv_holdn"] + 3]) == [9, 7, 7]
     assert raw[rsyms["pv_quiet"]] == P.QUIET_TICKS == code[syms["pv_quiet"]], "the assembled default: QUIET_TICKS"
     assert P.build(quiet_ticks=5)[0][syms["pv_quiet"]] == 5
     assert code[syms["pv_aset"]] == 0 and code[syms["pv_now"]] == 0
@@ -2107,7 +2279,8 @@ for name, fn in list(globals().items()):
 print("powercab_vol: report path (length rule, known volume, de-dup, vmax), "
       "k/255 encode and round decode, stock chained with its result, EXP listeners (scan task, "
       "ready, jack, calibration gates; EXP 2 / 3 held for the build's ticks, an unplug transient "
-      "dropped, pv_fini drops held values; nothing sent while the learned range grows; Max Volume scaling), "
+      "dropped, pv_fini drops held values; nothing sent while the learned range grows or before the pedal is picked up; "
+      "EXP 1 limited to one send per EXP1_TICKS ticks; Max Volume scaling), "
       "settings and the image patch, "
       "listeners registered once with no lock held, topology "
       "(a joined cab gets its source's level, leave forgets), the Floor in charge (a report off the level gets the "

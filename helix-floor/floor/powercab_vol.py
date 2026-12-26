@@ -36,10 +36,14 @@ sources 1..3; the other listener takes the scan pass's tick (class 3), which dri
 A source moves only on posts from the input scan task (SCAN_ENTRY, found through CUR_TASK / TASKS) with the app ready
 (READY), its jack plugged (EXP 2 / 3), a calibrated travel of at least its cal_span (PEDALS) and a learned range that
 has stopped growing (min and max raw as at the pedal's previous event, pv_snap): nothing is sent while a first sweep
-after power-on or re-plug is still widening it. Its level then goes at once to every present Powercab with that
-source. EXP 2 / 3 values (the jacks) are held until they have been steady (k within 1) for HOLD_TICKS ticks (a data
-byte the build writes, pv_holdn) and the jack and travel tests still pass, so a value posted while a plug is being
-pulled is dropped; EXP 1 (the onboard treadle) moves at once.
+after power-on or re-plug is still widening it. The pedal must also be picked up in that range (pv_base): after
+power-on, a re-plug or a clearly wider range (more than 1/16) it moves its source only once its value is no louder than
+the level the source has, or than LOW_K (the quiet end) when that is louder or there is no level. So a pedal pushed only
+part-way, whose range is not yet its whole travel, cannot jump the cabs up to nearly Max Volume. Its level then goes to
+every present Powercab with that source. EXP 2 / 3 values (the jacks) are held until they have been steady (k within 1)
+for HOLD_TICKS ticks (data bytes the build writes, pv_holdn, one per pedal) and the tests still pass, so a value posted
+while a plug is being pulled is dropped; EXP 1 (the onboard treadle) sends its latest value at most every EXP1_TICKS
+ticks while it moves.
 
 Assembled with zig's clang like the other M4 modules: `python powercab_vol.py --assemble` writes m4/powercab_vol.bin
 and m4/powercab_vol.json; `--check` verifies both. Every pv_ label in the source is exported (SYMBOLS, in the map) or
@@ -75,13 +79,15 @@ CUR_TASK, TASKS = 0x10086274, 0x10086280   # the running task's index; task reco
 SCAN_ENTRY = 0x2808B8C1                 # the input scan task's entry (Thumb)
 POSITIONS = 4                           # chain positions 1..4
 CAL_SPAN = 350                          # raw EXP travel (max - min) before an EXP source counts (each pedal's default)
-HOLD_TICKS = 3                          # scan ticks an EXP 2 / 3 value is held (build writes it into pv_holdn;
-                                        # m4/powercab_vol.s assembles the same default)
+HOLD_TICKS = 3                          # scan ticks an EXP 2 / 3 value must be steady (build writes both into pv_holdn;
+EXP1_TICKS = 5                          # m4/powercab_vol.s assembles the same defaults); EXP 1: one send per this many ticks
+LOW_K = 20                              # the quiet end: the loudest k that picks a pedal up when its source has no level
+                                        # (pv_low, m4/powercab_vol.s; 8 % of a cab's full volume)
 QUIET_TICKS = 20                        # scan ticks (10 ms sleep each, plus the pass) a cab must be quiet before its
                                         # answer goes out (build writes it into pv_quiet; the .s default is the same)
 SYMBOLS = ("pv_cb", "pv_send", "pv_exp", "pv_tick", "pv_init", "pv_fini", "pv_ids", "pv_cfg", "pv_over",
            "pv_vmax", "pv_cal", "pv_known", "pv_grp", "pv_kset", "pv_gset", "pv_pres", "pv_hset", "pv_hold", "pv_holdn",
-           "pv_snap", "pv_sset", "pv_maxid", "pv_cnt", "pv_reg", "pv_lexp", "pv_ltick", "pv_due", "pv_aset", "pv_now",
+           "pv_snap", "pv_sset", "pv_base", "pv_low", "pv_maxid", "pv_cnt", "pv_reg", "pv_lexp", "pv_ltick", "pv_due", "pv_aset", "pv_now",
            "pv_quiet")
 INTERNAL = ("pv_report", "pv_topo", "pv_move", "pv_pedal", "pv_learn", "pv_gated", "pv_scan", "pv_used",
             "pv_forget", "pv_know", "pv_cab", "pv_src", "pv_round", "pv_scale", "pv_max", "pv_level", "pv_msg",
@@ -194,26 +200,29 @@ def field(key, width):
     return p.word | p.lsb << 8
 
 
-def build(cabs=CAB_KEYS, cal_span=CAL_SPAN, hold_ticks=None, max_key=MAX_KEY, quiet_ticks=None):
+def build(cabs=CAB_KEYS, cal_span=CAL_SPAN, hold_ticks=None, max_key=MAX_KEY, quiet_ticks=None, exp1_ticks=None):
     """The module's bytes with its settings written: cabs the Vol Source setting's key per chain position from 1 (None =
     no setting: that position is Off), cal_span the EXP calibration span (one for all three pedals, or one per pedal
     EXP 1..3), hold_ticks the scan ticks an EXP 2 / 3 value is held (default HOLD_TICKS), max_key the Max
     Volume setting's key (None = no setting: 100 %), quiet_ticks the scan ticks a cab must be quiet before its answer (default
-    QUIET_TICKS, 1..127). Returns (code, syms)."""
+    QUIET_TICKS, 1..127), exp1_ticks the scan ticks between two sends of a moving EXP 1 (default EXP1_TICKS). Returns
+    (code, syms)."""
     code, syms = load()
     cabs = tuple(cabs)
     hold_ticks = HOLD_TICKS if hold_ticks is None else hold_ticks
     quiet_ticks = QUIET_TICKS if quiet_ticks is None else quiet_ticks
+    exp1_ticks = EXP1_TICKS if exp1_ticks is None else exp1_ticks
     assert 1 <= len(cabs) <= POSITIONS, cabs
     ids = tuple(field(k, SRC_WIDTH) if k else 0 for k in cabs)
     spans = tuple(cal_span) if isinstance(cal_span, (tuple, list)) else (cal_span,) * 3
     assert len(spans) == 3 and all(isinstance(s, int) and 0 < s < 0x10000 for s in spans), cal_span
     assert 1 <= hold_ticks <= 255, hold_ticks
+    assert 1 <= exp1_ticks <= 255, exp1_ticks
     assert 1 <= quiet_ticks <= 127, quiet_ticks
     c = bytearray(code)
     struct.pack_into("<%dH" % POSITIONS, c, syms["pv_ids"], *(ids + (0,) * (POSITIONS - len(ids))))
     struct.pack_into("<3H", c, syms["pv_cal"], *spans)
-    c[syms["pv_holdn"]] = hold_ticks
+    c[syms["pv_holdn"]:syms["pv_holdn"] + 3] = bytes((exp1_ticks, hold_ticks, hold_ticks))
     c[syms["pv_quiet"]] = quiet_ticks
     struct.pack_into("<H", c, syms["pv_maxid"], field(max_key, MAX_WIDTH) if max_key else 0)
     return bytes(c), syms

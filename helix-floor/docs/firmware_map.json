@@ -3119,7 +3119,7 @@
    "space": "arm",
    "owner": "powercab-volume",
    "kind": "floating",
-   "what": "Powercab volume module, 1,868 B (position independent, its data inside it; the settings' fields, the EXP calibration span, the hold and quiet ticks are written in by powercab_vol.build): right behind the settings module, in its room in the tables' hole (with the captures store and NAM Full below the editor info module's room, else behind the metronome's). Wraps the L6 Link app callback (slot 0x28082680): the stock callback always runs first",
+   "what": "Powercab volume module, 1,988 B (position independent, its data inside it; the settings' fields, the EXP calibration span, the hold and quiet ticks are written in by powercab_vol.build): right behind the settings module, in its room in the tables' hole (with the captures store and NAM Full below the editor info module's room, else behind the metronome's). Wraps the L6 Link app callback (slot 0x28082680): the stock callback always runs first",
    "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py; helix-floor/floor/powercab_vol.py",
@@ -9965,7 +9965,7 @@
    "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
    "installed": "build",
    "asserts_stock": true,
-   "source": "helix-floor/floor/powercab_vol.py:102",
+   "source": "helix-floor/floor/powercab_vol.py:108",
    "evidence": "CODE",
    "evidence_note": "stock bytes asserted (STOCK) with eight more addresses the module calls or reads; an earlier build with the module in the seg0 cave ran on a Floor (2026-12-02)",
    "stock_sha": "98b886642a10b8bd"
@@ -16792,7 +16792,7 @@
     "values": "Off, EXP 1, EXP 2, EXP 3; default Off",
     "stored": "field of pack word 62: lsb 14, width 2; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 1",
     "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
-    "source": "helix-floor/floor/powercab_vol.py:93-96",
+    "source": "helix-floor/floor/powercab_vol.py:99-102",
     "evidence": "CODE"
    },
    {
@@ -16803,7 +16803,7 @@
     "values": "Off, EXP 1, EXP 2, EXP 3; default Off",
     "stored": "field of pack word 62: lsb 16, width 2; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 2",
     "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
-    "source": "helix-floor/floor/powercab_vol.py:93-96",
+    "source": "helix-floor/floor/powercab_vol.py:99-102",
     "evidence": "CODE"
    },
    {
@@ -16814,7 +16814,7 @@
     "values": "10 % .. 100 % in steps of 10 %; default 100 %",
     "stored": "field of pack word 62: lsb 18, width 4; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 3",
     "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
-    "source": "helix-floor/floor/powercab_vol.py:93-96",
+    "source": "helix-floor/floor/powercab_vol.py:99-102",
     "evidence": "CODE"
    },
    {
@@ -19229,7 +19229,7 @@
    "group": "everyday",
    "read_at": "helix-floor/floor/nam_pedal.py:9",
    "offline_evidence": "test_nam_pedal.py",
-   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:280)"
+   "floor_evidence": "FOCUS28_NAMPEDAL 2026-11-17 on savedadodo's Floor (helix-floor/README.md:283)"
   },
   {
    "name": "NAM_PEDAL_COST",
@@ -20650,7 +20650,7 @@
    "needs": [],
    "excludes": [],
    "group": "everyday",
-   "read_at": "helix-floor/floor/powercab_vol.py:58",
+   "read_at": "helix-floor/floor/powercab_vol.py:62",
    "offline_evidence": "test_powercab_vol.py (the module in the emulator, with the link driver's callback, the EXP listeners and the cabs' reports), tests/test_floor_settings_powercab.py, tests/test_floor_web_build.py (test_powercab_volume_fits)",
    "floor_evidence": "an earlier build, with the module in the seg0 cave and its settings stored as plain values, ran on a Floor with two Powercab 112 Plus cabs (2026-12-02); the placement in the tables' hole and the settings on pack word 62 ran on a Floor with two Powercab 112 Plus cabs on EXP 3 (2026-12-26: level, Max Volume, a cab's own knob put back, Off, settings kept over a restart); EXP 1 and EXP 2 have not run on a Floor in this placement",
    "set_by": "build_floor2.py --mix (MIX_BASE_ENV) and the web builder's worker (BASE_ENV); NAM_PC_VOLUME=0 in the shell builds a --mix without it, to compare with"
@@ -21065,7 +21065,7 @@
    "date": "2026-11-17",
    "whose_floor": "savedadodo's",
    "outcome": "NAM unchanged, pedal plays, refusals both ways, 30 s steady",
-   "source": "helix-floor/README.md:280"
+   "source": "helix-floor/README.md:283"
   },
   {
    "name": "savedadodo's 2026-11-20 image",

@@ -49,26 +49,36 @@
 @ got this far (pv_snap, valid bit p of pv_sset). While the range still grows (a first sweep after power-on or
 @ re-plug: the value is scaled against a range that is not yet the pedal's whole travel, so it reads near the top
 @ while the pedal moves towards the loud end) the event only takes the new range as the snapshot, drops what the
-@ pedal holds and counts as gated; so the first event after power-on or after pv_fini is never sent. A source counts
-@ from its first event that passes. An event turned away by the scan task or app ready test counts as gated; one that
+@ pedal holds and counts as gated; so the first event after power-on or after pv_fini is never sent.
+@ A settled range can still be a part of the travel (a pedal pushed half way after power-on and left there), and then
+@ half way reads as the loud end. So a pedal must also have been picked up in its range (pv_learn): an event whose k is
+@ no louder than its source's level, or than pv_low (the quiet end) when that is louder or there is no level, picks
+@ the pedal up and records the range's span (pv_base, max - min; 0 not picked up); a louder one passes only while the
+@ span is at most 1/16 more than that, else it is turned away like one of a growing range. So after power-on, a re-plug
+@ or a clearly wider range the cabs never jump up: they follow again from the quiet end or from the level they have,
+@ and the few counts a used pedal still gains do not mute it.
+@ A source counts from its first event that passes. An event turned away by the scan task or app ready test counts as gated; one that
 @ passed those two and is for a source no cab uses forgets that source's value (pv_gset bit cleared under the store
 @ mutex, so a cab set to it later does not get a value its knob box no longer shows) and counts nothing; one that is
-@ not a pedal (code 3 or more) does nothing; one turned away by the jack, travel or range test counts as gated.
+@ not a pedal (code 3 or more) does nothing; one turned away by the jack, travel, range or pick-up test counts as gated.
 @ A move sets the source's value k and sends it to every present Powercab with that source. k is scaled by Max
 @ Volume (the field in pv_maxid, read at every event; index 0..9 = 10 % .. 100 %, anything else or no setting
 @ 100 %): v clamped to at most 1.0, then k = floor(v * (25.5 * (index + 1)) + 0.5) in single precision, clamped to
 @ 0..255, so k never exceeds Max Volume (index 9: round(v * 255), the rule a cab's report uses; a half rounds up).
 @ The source's level is the scaled k; pv_vmax caps what is sent, after the scaling (the level itself is kept). A
 @ report's own value is never scaled: it is the cab's known volume as it is.
-@ EXP 1 (the onboard treadle) moves at once. EXP 2 / 3 are held first, because while a plug is being pulled the jack
-@ still reads connected and the averaged reading can post up to 1.0 until a raw sample reaches the unplug level (that
-@ pass clears the connected byte before it posts): an EXP 2 / 3 event that passed its gates becomes the pedal's held k
-@ (pv_hold, bit p of pv_hset), and its tick count starts again at 0 unless the pedal already held a k within 1 of it.
-@ pv_tick (scan task posts only, like the EXP listener) adds a tick to every held pedal; at pv_holdn ticks (the build
-@ writes powercab_vol.HOLD_TICKS) it reads the jack, travel and range tests again and moves the source with the held k
-@ (scaled at its post), or drops it (counted as gated); a held value whose source no cab uses any more by then is
-@ dropped and the source's value forgotten. With 3 ticks held values go out at the tick two scan passes after their
-@ post, and a pedal kept on the move is sent once it rests. Then pv_tick sends the answers that are due (pv_answer). It
+@ An event that passed its gates becomes the pedal's held k (pv_hold, bit p of pv_hset). EXP 2 / 3 are held until they
+@ rest, because while a plug is being pulled the jack still reads connected and the averaged reading can post up to 1.0
+@ until a raw sample reaches the unplug level (that pass clears the connected byte before it posts): their tick count
+@ starts again at 0 unless the pedal already held a k within 1 of it. EXP 1 (the onboard treadle, no plug to pull) is
+@ held only so that a moving treadle does not send a write per scan pass (a burst of writes to a cab can drop it off
+@ the link): its count runs on from the first held k, and the latest k goes.
+@ pv_tick (scan task posts only, like the EXP listener) adds a tick to every held pedal; at the pedal's pv_holdn ticks
+@ (the build writes powercab_vol.EXP1_TICKS and HOLD_TICKS) it reads the jack, travel, range and pick-up tests again and
+@ moves the source with the held k (scaled at its post), or drops it (counted as gated); a held value whose source no cab
+@ uses any more by then is dropped and the source's value forgotten. With 3 ticks held values go out at the tick two
+@ scan passes after their post; an EXP 2 / 3 pedal kept on the move is sent once it rests, a moving treadle once every
+@ 5 ticks. Then pv_tick sends the answers that are due (pv_answer). It
 @ counts its ticks in pv_now (8 bits; an answer is due once pv_now - pv_due, as a signed byte, is not negative, so
 @ pv_quiet is at most 127). With nothing held or pending pv_tick returns at once and the clock stands still; with the
 @ feature off it drops what is held and pending, and pv_fini drops both, the snapshots and every source's level.
@@ -77,7 +87,7 @@
 @     F0 00 01 0C 23 <sub> 73 <addr> 01 09 v0..v4 F7   (v = k / 255 as a float, its bits split 4+7+7+7+7 from the top)
 @ goes through the link's sender with the store mutex held (the mutex is recursive; every update of the module's
 @ shared state happens under it too, except pv_reg, which only pv_init / pv_fini touch, the gated count, which
-@ is updated with exclusive access, pv_hold / pv_hset / pv_snap / pv_sset, which only the scan task touches, one
+@ is updated with exclusive access, pv_hold / pv_hset / pv_snap / pv_sset / pv_base, which only the scan task touches, one
 @ listener at a time, and pv_fini, pv_now, which only the scan task writes (a report reads it), and pv_aset's clear
 @ while the feature is off). Sends come from two tasks: the timer task (joins) and the scan task (source moves and
 @ answers, with the listener mutex held around the listener: the stock lock order, listener then store); the link
@@ -85,7 +95,8 @@
 @ pv_cnt counts reports, source events, sends, sends left out because the cab was already there, and gated source
 @ events (a held value dropped at its tick counts as gated; a source event is counted when it moves its source).
 @ Position independent: the build places it anywhere in RAM and writes pv_ids, pv_maxid, pv_cal, pv_holdn and pv_quiet
-@ (the assembled defaults: no Max Volume setting (100 %), 350 per pedal, 3 ticks, 20 ticks).
+@ (the assembled defaults: no Max Volume setting (100 %), 350 per pedal, 5 ticks for EXP 1 and 3 for EXP 2 / 3, 20
+@ ticks).
 .syntax unified
 .thumb
 .fpu fpv4-sp-d16
@@ -140,7 +151,7 @@
 .equ O_KNOWN, 0x08
 .equ O_GRP, 0x0c
 .equ O_DUE, 0x10
-.equ O_HOLD, 0x14
+.equ O_HOLDN, 0x14
 .equ O_KSET, 0x18
 .equ O_GSET, 0x19
 .equ O_PRES, 0x1a
@@ -154,13 +165,15 @@
 .equ O_CAL, 0x36
 .equ O_VMAX, 0x3c
 .equ O_REG, 0x3d
-.equ O_HOLDN, 0x3e
+.equ O_LOW, 0x3e
 .equ O_QUIET, 0x3f
 .equ O_OVER, 0x40
 .equ O_SNAP, 0x44
-.equ O_LEXP, 0x5c
-.equ O_LTICK, 0x78
-.equ O_MSG, 0x94
+.equ O_BASE, 0x5c
+.equ O_HOLD, 0x68
+.equ O_LEXP, 0x70
+.equ O_LTICK, 0x8c
+.equ O_MSG, 0xa8
 .equ C_REPORTS, O_CNT
 .equ C_MOVES, O_CNT + 4
 .equ C_SENDS, O_CNT + 8
@@ -377,40 +390,38 @@ pv_exp:
     mov r0, r5
     bl pv_pedal
     cbz r0, ex_gated
-    mov r0, r5
-    bl pv_learn
-    cbz r0, ex_growing
     bl pv_max
     mov r1, r0
     ldr r0, [r4, #4]
     bl pv_scale
-    mov r1, r0                      @ k, scaled by Max Volume
-    cbnz r5, ex_hold
-    movs r0, #1                     @ EXP 1, the onboard treadle (no plug to pull): moves at once
-    pop {r4, r5, r6, lr}
-    b pv_move
-ex_hold:                            @ EXP 2 / 3: held until pv_tick has seen it steady
-    add r2, r6, r5, lsl #1          @ the pedal's pv_hold entry, from O_HOLD - 2
+    mov r4, r0                      @ k, scaled by Max Volume
+    mov r1, r0
+    mov r0, r5
+    bl pv_learn
+    cbz r0, ex_growing
+    mov r1, r4
+    add r2, r6, r5, lsl #1          @ held until pv_tick lets it go: the pedal's pv_hold entry, from O_HOLD
     ldrb r3, [r6, #O_HSET]
     lsr r0, r3, r5
     lsls r0, #31
     beq ex_restart                  @ nothing held: count from 0
-    ldrb r0, [r2, #O_HOLD - 2]
+    cbz r5, ex_keep                 @ EXP 1: the count goes on, the latest k goes when it is due
+    ldrb r0, [r2, #O_HOLD]          @ EXP 2 / 3: until it is steady
     subs r0, r1, r0
     adds r0, #1
     cmp r0, #2
     bls ex_keep                     @ within 1 of the held k: the count goes on
 ex_restart:
     movs r0, #0
-    strb r0, [r2, #O_HOLD - 1]
+    strb r0, [r2, #O_HOLD + 1]
 ex_keep:
-    strb r1, [r2, #O_HOLD - 2]
+    strb r1, [r2, #O_HOLD]
     movs r0, #1
     lsls r0, r5
     orrs r3, r0
     strb r3, [r6, #O_HSET]
     b ex_out
-ex_growing:                         @ the learned range still grows: nothing sent, what the pedal holds dropped
+ex_growing:                         @ the range still grows, or the pedal is not picked up: what it holds is dropped
     movs r0, #1
     lsls r0, r5
     ldrb r1, [r6, #O_HSET]
@@ -425,7 +436,7 @@ ex_unused:                          @ no cab on this source: its value is forgot
     pop {r4, r5, r6, lr}
     b pv_forget
 
-@ pv_tick(r0 event, r1 ctx): the tick listener (class 3, once per scan pass). Moves or drops held EXP 2 / 3 values,
+@ pv_tick(r0 event, r1 ctx): the tick listener (class 3, once per scan pass). Moves or drops held values,
 @ then sends the answers that are due (pv_answer).
 pv_tick:
     adr r0, pv_ids
@@ -446,17 +457,18 @@ tk_work:
     ldrb r1, [r5, #O_CFG]
     lsls r1, r1, #30                @ CFG_OFF to the sign
     bmi tk_off
-    movs r4, #1                     @ pedals 1, 2
+    movs r4, #0                     @ pedals 0..2
 tk_each:
     ldrb r0, [r5, #O_HSET]
     lsr r1, r0, r4
     lsls r1, #31
     beq tk_next
     add r2, r5, r4, lsl #1
-    ldrb r1, [r2, #O_HOLD - 1]
+    ldrb r1, [r2, #O_HOLD + 1]
     adds r1, #1
-    strb r1, [r2, #O_HOLD - 1]
-    ldrb r3, [r5, #O_HOLDN]
+    strb r1, [r2, #O_HOLD + 1]
+    adds r3, r5, r4
+    ldrb r3, [r3, #O_HOLDN]
     cmp r1, r3
     blo tk_next
     movs r1, #1                     @ due: no longer held, whatever the gates say
@@ -466,6 +478,8 @@ tk_each:
     mov r0, r4
     bl pv_pedal                     @ the jack and travel again: a plug pulled meanwhile drops the value
     cbz r0, tk_gated
+    add r2, r5, r4, lsl #1
+    ldrb r1, [r2, #O_HOLD]
     mov r0, r4
     bl pv_learn                     @ and the range: one that grew meanwhile drops it too
     cbz r0, tk_gated
@@ -473,7 +487,7 @@ tk_each:
     bl pv_used                      @ and a cab still on its source: else dropped and the source's value forgotten
     cbz r0, tk_unused
     add r2, r5, r4, lsl #1
-    ldrb r1, [r2, #O_HOLD - 2]
+    ldrb r1, [r2, #O_HOLD]
     adds r0, r4, #1
     bl pv_move
     b tk_next
@@ -713,41 +727,81 @@ pd_fail:
     movs r0, #0
     bx lr
 
-@ pv_learn(r0 pedal 0..2) -> r0 non-zero when the pedal's learned range (calibration min raw, max raw) is the one in
-@ its snapshot (pv_snap, valid bit p of pv_sset). Otherwise (the range grew, or no snapshot yet) the snapshot takes the
-@ current range, becomes valid, and r0 = 0. Uses r1-r3.
+@ pv_learn(r0 pedal 0..2, r1 k) -> r0 non-zero when k may move the pedal's source: the learned range (calibration min
+@ raw, max raw) is the one in the pedal's snapshot (pv_snap, valid bit p of pv_sset), and the pedal is picked up in it.
+@ Otherwise r0 = 0. A range that differs (it grew, or no snapshot yet) becomes the snapshot; with no snapshot yet, or
+@ when the span is smaller than the snapshot's (a new calibration), the pedal is not picked up any more (pv_base 0).
+@ A k at most the source's level (none: pv_low; never less than pv_low) picks the pedal up, on a growing range too (a
+@ range growing at the quiet end): pv_base takes the span. A louder k needs a span of at most pv_base + pv_base / 16.
+@ (The level is read without the store mutex: only this task writes it, and pv_fini.) Uses r1-r3.
 pv_learn:
-    push {r4, lr}
+    push {r4, r5, r6, lr}
+    mov r5, r1                      @ k
+    mov r6, r0
     ldr r1, =PEDALS
     movs r2, #PEDAL
     mla r1, r0, r2, r1
     ldr r2, [r1, #P_MIN]
     ldr r3, [r1, #P_MAX]
     adr r4, pv_ids
-    add r1, r4, r0, lsl #3          @ the pedal's snapshot, from O_SNAP
-    ldrb r4, [r4, #O_SSET]
-    lsrs r4, r0
-    lsls r4, #31
+    add r1, r4, r6, lsl #3          @ the pedal's snapshot, from O_SNAP
+    ldrb r0, [r4, #O_SSET]
+    lsrs r0, r6
+    lsls r0, #31
     beq ln_new
-    ldr r4, [r1, #O_SNAP]
-    cmp r4, r2
-    bne ln_new
-    ldr r4, [r1, #O_SNAP + 4]
-    cmp r4, r3
-    bne ln_new
-    movs r0, #1
-    pop {r4, pc}
+    ldr r0, [r1, #O_SNAP]
+    cmp r0, r2
+    bne ln_moved
+    ldr r0, [r1, #O_SNAP + 4]
+    cmp r0, r3
+    bne ln_moved
+    subs r3, r2                     @ the span
+    movs r4, #1                     @ settled
+    b ln_pick
+ln_moved:
+    ldr r12, [r1, #O_SNAP]
+    ldr r0, [r1, #O_SNAP + 4]
+    sub r0, r0, r12                 @ the snapshot's span
+    sub r12, r3, r2
+    cmp r12, r0
+    bge ln_take                     @ it grew: pv_base stands
 ln_new:
+    add r12, r4, r6, lsl #2
+    movs r0, #0
+    str r0, [r12, #O_BASE]          @ not picked up
+ln_take:
     str r2, [r1, #O_SNAP]
     str r3, [r1, #O_SNAP + 4]
-    adr r4, pv_ids
+    subs r3, r2                     @ the span
     ldrb r1, [r4, #O_SSET]
     movs r2, #1
-    lsls r2, r0
+    lsls r2, r6
     orrs r1, r2
     strb r1, [r4, #O_SSET]
-    movs r0, #0
-    pop {r4, pc}
+    movs r4, #0                     @ not settled
+ln_pick:
+    mov r2, r3
+    adds r0, r6, #1
+    bl pv_level                     @ (r2 stays)
+    adr r1, pv_ids
+    ldrb r3, [r1, #O_LOW]
+    cmp r0, r3
+    it lt
+    movlt r0, r3                    @ no level, or one below the quiet end
+    add r1, r1, r6, lsl #2          @ the pedal's pv_base, from O_BASE
+    cmp r5, r0
+    bhi ln_louder
+    str r2, [r1, #O_BASE]           @ no jump up from here: picked up
+    b ln_out
+ln_louder:
+    ldr r0, [r1, #O_BASE]
+    add r0, r0, r0, lsr #4
+    cmp r2, r0
+    it hi
+    movhi r4, #0                    @ not picked up in this range
+ln_out:
+    mov r0, r4
+    pop {r4, r5, r6, pc}
 
 @ pv_gated: one more gated source event. Counted with an exclusive load / store, not the store mutex, because the
 @ event may come from a task (MIDI) that must not take it here. Uses r0-r2.
@@ -803,7 +857,7 @@ pv_init:
 in_out:
     pop {r4, pc}
 
-@ pv_fini: removes the two listeners if they are registered, drops any held EXP 2 / 3 value (it would go out at a
+@ pv_fini: removes the two listeners if they are registered, drops any held value (it would go out at a
 @ tick after the next registration), forgets the range snapshots and, under the store mutex, every pending answer and
 @ every source's level (so none is sent again after the feature comes back on). Never with the store mutex held.
 pv_fini:
@@ -1036,8 +1090,8 @@ pv_grp:
     .byte 0xff, 0xff, 0xff, 0xff    @ each source's level k (0xff none yet; entry 0, Off, unused)
 pv_due:
     .byte 0, 0, 0, 0                @ per position: the pv_now at which its answer is due (valid with its pv_aset bit)
-pv_hold:
-    .byte 0, 0, 0, 0                @ per pedal 1, 2: the held k, then the ticks it has been held
+pv_holdn:
+    .byte 5, 3, 3, 0                @ per pedal 0..2: ticks a value is held before it moves its source (the build writes it)
 pv_kset:
     .byte 0                         @ bit i: pv_known[i] holds a volume
 pv_gset:
@@ -1045,7 +1099,7 @@ pv_gset:
 pv_pres:
     .byte 0                         @ bit i: a Powercab was present at position i at the last topology event
 pv_hset:
-    .byte 0                         @ bit p: pedal p (1, 2: EXP 2 / 3) holds a value in pv_hold
+    .byte 0                         @ bit p: pedal p holds a value in pv_hold
 pv_sset:
     .byte 0                         @ bit p: pv_snap holds pedal p's range
 pv_aset:
@@ -1064,14 +1118,19 @@ pv_vmax:
     .byte 255                       @ the highest k sent
 pv_reg:
     .byte 0                         @ 1 while the listeners are registered
-pv_holdn:
-    .byte 3                         @ ticks an EXP 2 / 3 value is held before it moves its source (the build writes it)
+pv_low:
+    .byte 20                        @ the loudest k that still picks a pedal up when its source has no level (8 %)
 pv_quiet:
     .byte 20                        @ quiet ticks before a cab's answer goes out (the build writes it)
 pv_over:
     .byte 0, 0, 0, 0                @ the source per chain position when pv_cfg bit 0 is set
 pv_snap:
     .word 0, 0, 0, 0, 0, 0          @ per pedal 0..2: min raw, max raw at its previous event past the travel test
+pv_base:
+    .word 0, 0, 0                   @ per pedal 0..2: the span (max - min raw) it was last picked up in (0: not)
+pv_hold:
+    .byte 0, 0, 0, 0, 0, 0          @ per pedal 0..2: the held k, then the ticks it has been held
+    .hword 0
 pv_lexp:                            @ the EXP listener's record
     .space 8                        @ list links (the list's own)
     .word 0                         @ handler, written by pv_init
@@ -1106,6 +1165,9 @@ pv_msg:
 .error "the data layout moved: update the O_ offsets"
 .endif
 .if (pv_hset - pv_ids) != O_HSET || (pv_ltick - pv_ids) != O_LTICK || (pv_hold - pv_ids) != O_HOLD
+.error "the data layout moved: update the O_ offsets"
+.endif
+.if (pv_base - pv_ids) != O_BASE || (pv_low - pv_ids) != O_LOW
 .error "the data layout moved: update the O_ offsets"
 .endif
 .if (pv_holdn - pv_ids) != O_HOLDN || (pv_snap - pv_ids) != O_SNAP || (pv_sset - pv_ids) != O_SSET

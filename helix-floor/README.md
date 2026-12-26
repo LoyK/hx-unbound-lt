@@ -111,14 +111,17 @@ the L6 Link chain, **Powercab 1 / Vol Source** and **Powercab 2 / Vol Source**, 
   a source's first sweep (below); until then the cabs play at their own knob. Moving a source while no cab is set to
   it clears its level, so a cab set to it later keeps its own knob until the source moves again.
 - After every power-on, and after plugging a pedal or knob into EXP 2 / EXP 3 again, move each EXP input you use as a
-  source from one end to the other once, and end the sweep at the quiet end. Nothing goes to the cabs while the Floor
-  is still learning the input's range (each time the input reaches further than before); then set the volume.
+  source from one end to the other once, and end the sweep at the quiet end; then set the volume. Nothing goes to the
+  cabs while the Floor is still learning the input's range, nor after that until the input is at the quiet end or no
+  louder than what it last set. So an input moved only part-way after power-on, whose half way the Floor still takes
+  for its loud end, does not turn the cabs up. The same holds when it later reaches clearly further than before.
 - The cab volume is one more target on that EXP input, shared with whatever the presets assign to it (a wah, a
   volume pedal): moving the input moves both. For a control that only sets the cabs, use an EXP input no preset uses.
 - EXP 2 and EXP 3 count only while something is plugged into their jack. With nothing in the EXP 2 jack the toe
   switch can make the onboard treadle EXP 2; that does not move the cabs, and a cab on EXP 1 follows the treadle only
   while the toe switch has it in EXP 1 mode.
-- EXP 2 / EXP 3 values are sent when the input settles (about 30 ms); EXP 1 is sent as it moves.
+- EXP 2 / EXP 3 values are sent when the input settles (about 30 ms); EXP 1 is sent as it moves, at most about 20 times
+  a second.
 - MIDI CC 1-3 (the Floor's EXP pedals over MIDI) do not move the cabs.
 - Written for the Powercab 112 Plus; the Powercab 212 Plus is untested. Cabs 3 and 4 in the chain: not yet.
 - The module (`powercab_vol.py`, `m4/powercab_vol.s`, `test_powercab_vol.py`) sits in the tables' hole behind the settings
