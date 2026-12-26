@@ -2935,7 +2935,7 @@ carries a tested mark [code] (the Floor builds table below).
 | MNLFI | `3bfa8a9069f137ae4aa8876b00410532` | no |
 | SPMNLV | `c21be0a1bfbe090caa03f1bab2a7f54a` | no |
 | PMNLCIV | `00a20d5983a904f8a5f3e073cd95ecbb` | no |
-| SMNLFIV | `09e031996db3d36726e9bce37ea0f1dd` | no |
+| SMNLFIV | `09e031996db3d36726e9bce37ea0f1dd` | yes |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
@@ -3031,7 +3031,6 @@ survive. The details, and the tip to leave the unit on a preset without a NAM bl
   weights on channel 0.
 - Commit f1caaa5 claims "32 groups proven on a Floor"; `DSP_OPT.md` and the JSON list 24, because six pitch groups froze
   the Floor (26 until 2026-12-08, when the Non-Linear pair was dropped: it froze the Floor too). `index.html`'s "about 15% less DSP" rests on the 32-group figure.
-- `index.html` says "Tested on one Helix Floor"; builds have run on the test Floor, savedadodo's and headnoodle's Floors.
 - `helix-floor/README.md` lists three test images; `build_floor2.py` has eight. It gives the pedal's id as "768 if
   free"; the code asserts 768 with no fallback.
 - The comment in `floor-worker.js` calls `c4cdd52b` "SPMN"; commit aa9ac64 called it "SPMNL" (L then meant Lite).
