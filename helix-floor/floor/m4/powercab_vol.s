@@ -46,7 +46,8 @@
 @ cab uses that source, the jack plugged (EXP 2 / 3; EXP 1 is the onboard treadle), the pedal's calibrated travel
 @ (max raw - min raw, signed) at least the pedal's own pv_cal (a pedal turned away by the jack or travel test also
 @ forgets its snapshot), and the pedal's learned range settled: its min raw and max raw as at its previous event that
-@ got this far (pv_snap, valid bit p of pv_sset). While the range still grows (a first sweep after power-on or
+@ got this far (pv_snap, valid bit p of pv_sset); a range that has only gained a little (below) counts as settled. While
+@ the range still grows (a first sweep after power-on or
 @ re-plug: the value is scaled against a range that is not yet the pedal's whole travel, so it reads near the top
 @ while the pedal moves towards the loud end) the event only takes the new range as the snapshot, drops what the
 @ pedal holds and counts as gated; so the first event after power-on or after pv_fini is never sent.
@@ -55,8 +56,9 @@
 @ no louder than its source's level, or than pv_low (the quiet end) when that is louder or there is no level, picks
 @ the pedal up and records the range's span (pv_base, max - min; 0 not picked up); a louder one passes only while the
 @ span is at most 1/16 more than that, else it is turned away like one of a growing range. So after power-on, a re-plug
-@ or a clearly wider range the cabs never jump up: they follow again from the quiet end or from the level they have,
-@ and the few counts a used pedal still gains do not mute it.
+@ or a clearly wider range a small move cannot jump the cabs up: they follow again from the quiet end or from the level
+@ they have, and the few counts a used pedal still gains do not mute it. (What the loud end is stays unknown until the
+@ pedal has been there: moved between the quiet end and half way only, half way is Max Volume.)
 @ A source counts from its first event that passes. An event turned away by the scan task or app ready test counts as gated; one that
 @ passed those two and is for a source no cab uses forgets that source's value (pv_gset bit cleared under the store
 @ mutex, so a cab set to it later does not get a value its knob box no longer shows) and counts nothing; one that is
@@ -727,13 +729,14 @@ pd_fail:
     movs r0, #0
     bx lr
 
-@ pv_learn(r0 pedal 0..2, r1 k) -> r0 non-zero when k may move the pedal's source: the learned range (calibration min
-@ raw, max raw) is the one in the pedal's snapshot (pv_snap, valid bit p of pv_sset), and the pedal is picked up in it.
-@ Otherwise r0 = 0. A range that differs (it grew, or no snapshot yet) becomes the snapshot; with no snapshot yet, or
+@ pv_learn(r0 pedal 0..2, r1 k) -> r0 non-zero when k may move the pedal's source: the pedal is picked up and its span is
+@ at most 1/16 more than the one it was picked up in (whether the range has just grown or not: the last few counts of a
+@ fast push still count), or the learned range (calibration min raw, max raw) is the one in the pedal's snapshot
+@ (pv_snap, valid bit p of pv_sset) and k picks the pedal up. Otherwise r0 = 0. A range that differs (it grew, or no snapshot yet) becomes the snapshot; with no snapshot yet, or
 @ when the span is smaller than the snapshot's (a new calibration), the pedal is not picked up any more (pv_base 0).
 @ A k at most the source's level (none: pv_low; never less than pv_low) picks the pedal up, on a growing range too (a
-@ range growing at the quiet end): pv_base takes the span. A louder k needs a span of at most pv_base + pv_base / 16.
-@ (The level is read without the store mutex: only this task writes it, and pv_fini.) Uses r1-r3.
+@ range growing at the quiet end; that k itself does not count): pv_base takes the span.
+@ (The level is read without the store mutex: only this task writes it, and pv_fini.) Uses r1-r3, r12.
 pv_learn:
     push {r4, r5, r6, lr}
     mov r5, r1                      @ k
@@ -789,18 +792,18 @@ ln_pick:
     it lt
     movlt r0, r3                    @ no level, or one below the quiet end
     add r1, r1, r6, lsl #2          @ the pedal's pv_base, from O_BASE
+    ldr r3, [r1, #O_BASE]
+    add r3, r3, r3, lsr #4
+    cmp r2, r3
+    ite ls
+    movls r3, #1                    @ picked up in this range, or in one not much smaller
+    movhi r3, #0
     cmp r5, r0
-    bhi ln_louder
-    str r2, [r1, #O_BASE]           @ no jump up from here: picked up
-    b ln_out
-ln_louder:
-    ldr r0, [r1, #O_BASE]
-    add r0, r0, r0, lsr #4
-    cmp r2, r0
-    it hi
-    movhi r4, #0                    @ not picked up in this range
+    bhi ln_out
+    str r2, [r1, #O_BASE]           @ no jump up from here: picked up,
+    orrs r3, r4                     @ and k counts when the range is settled
 ln_out:
-    mov r0, r4
+    mov r0, r3
     pop {r4, r5, r6, pc}
 
 @ pv_gated: one more gated source event. Counted with an exclusive load / store, not the store mutex, because the

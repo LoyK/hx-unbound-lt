@@ -1112,13 +1112,24 @@ def test_range_growth_drops_held_value():
     m = Machine(src=(3, 3))                          # max grows between the post and the last tick
     m.post(6, 2, 0.5)
     m.ticks(h - 1)
-    m.set_pedal(2, 200, 940, 1, learned=False)
+    m.set_pedal(2, 200, 960, 1, learned=False)
     m.tick()
     assert m.calls == [] and m.held()[0] == 0 and m.cnt() == [0, 0, 0, 0, 1]
-    assert m.snap(2) == (1, 200, 940), "the grown range is the new snapshot"
+    assert m.snap(2) == (1, 200, 960), "the grown range is the new snapshot"
     m.ticks(h + 1)
-    m.pedal(2, 0.5)                                  # the range settled, only a little wider: the next move goes out
+    m.gated(6, 2)                                    # clearly wider: from the quiet end again
+    m.pedal(2, 0.0)
+    m.pedal(2, 0.5)
     assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)]
+
+    m = Machine(src=(3, 3))                          # up to 1/16 of the span (700 + 43): nothing is dropped
+    m.post(6, 2, 0.5)
+    m.ticks(h - 1)
+    m.set_pedal(2, 200, 943, 1, learned=False)
+    m.tick()
+    assert [s for s, _ in m.sends] == [write(1, 128), write(2, 128)] and m.cnt() == [0, 1, 2, 0, 0]
+    m.set_pedal(2, 200, 944, 1, learned=False)
+    m.gated(6, 2)
 
     m = Machine(src=(3, 3))                          # min shrinks: the same
     m.post(6, 2, 0.5)
@@ -1188,13 +1199,13 @@ class Pedal:
         m.tick()
         return [sent_k(s) for s, _ in out + m.sends if s[7] == 1]
 
-    def move(self, raw, step=20, rest=12):
-        """To raw, step counts a pass, then rest passes there with the last count of noise."""
+    def move(self, raw, step=20, rest=12, still=False):
+        """To raw, step counts a pass, then rest passes there, with the last count of noise or (still) without."""
         out = []
         while self.raw != raw:
             out += self.to(self.raw + max(-step, min(step, raw - self.raw)))
         for i in range(rest):
-            out += self.to(raw + (0 if i % 2 else 1 if raw < self.hi else -1))
+            out += self.to(raw + (0 if i % 2 or still else 1 if raw < self.hi else -1))
         return out + self.to(raw)
 
 
@@ -1254,13 +1265,24 @@ def test_small_growth_keeps_the_pedal():
     m = Machine(src=(3, 3))
     d = Pedal(m, 2, 200)
     d.move(840), d.move(200)
-    for raw in range(841, 900):                      # one count at a time, each settled, never sent on the way
-        d.to(raw)
+    assert d.move(899, step=300) == [], "59 counts more at once: not picked up any more"
     assert m.base(2) == 640 and m.bytes_at("pv_grp", 4)[3] <= 1
-    sent = d.move(898)
-    assert sent == [], "59 counts more: not picked up any more"
     d.move(200)                                      # (the cabs are still at the quiet end: nothing to send)
     assert m.base(2) == 699 and d.move(550)[-1] in (127, 128)
+
+
+def test_last_count_of_a_fast_push():
+    """A push that ends a count further than ever, the pedal dead still from then on (no more events): the end value still goes
+    out, at either end, on every input."""
+    for p, step, up in itertools.product(range(3), (9, 60, 176, 700), (True, False)):
+        m = Machine(src=(p + 1, p + 1))
+        d = Pedal(m, p, 200, up)
+        d.move(900), d.move(200), d.move(900), d.move(200)
+        for goal in (901, 199, 903, 197):
+            d.move(goal, step=step, still=True)
+            loud = (goal > 500) == up
+            assert m.bytes_at("pv_grp", 4)[p + 1] == (255 if loud else 0), (p, step, up, goal)
+            assert m.known()[:2] == [255 if loud else 0] * 2
 
 
 def test_never_a_jump_up():

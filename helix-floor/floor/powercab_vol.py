@@ -39,7 +39,8 @@ has stopped growing (min and max raw as at the pedal's previous event, pv_snap):
 after power-on or re-plug is still widening it. The pedal must also be picked up in that range (pv_base): after
 power-on, a re-plug or a clearly wider range (more than 1/16) it moves its source only once its value is no louder than
 the level the source has, or than LOW_K (the quiet end) when that is louder or there is no level. So a pedal pushed only
-part-way, whose range is not yet its whole travel, cannot jump the cabs up to nearly Max Volume. Its level then goes to
+part-way, whose range is not yet its whole travel, cannot jump the cabs up to nearly Max Volume by a small move (until
+its first full sweep, half way can still be Max Volume: the Floor cannot know the ends before). Its level then goes to
 every present Powercab with that source. EXP 2 / 3 values (the jacks) are held until they have been steady (k within 1)
 for HOLD_TICKS ticks (data bytes the build writes, pv_holdn, one per pedal) and the tests still pass, so a value posted
 while a plug is being pulled is dropped; EXP 1 (the onboard treadle) sends its latest value at most every EXP1_TICKS

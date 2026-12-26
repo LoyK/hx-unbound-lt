@@ -113,8 +113,9 @@ the L6 Link chain, **Powercab 1 / Vol Source** and **Powercab 2 / Vol Source**, 
 - After every power-on, and after plugging a pedal or knob into EXP 2 / EXP 3 again, move each EXP input you use as a
   source from one end to the other once, and end the sweep at the quiet end; then set the volume. Nothing goes to the
   cabs while the Floor is still learning the input's range, nor after that until the input is at the quiet end or no
-  louder than what it last set. So an input moved only part-way after power-on, whose half way the Floor still takes
-  for its loud end, does not turn the cabs up. The same holds when it later reaches clearly further than before.
+  louder than what it last set. So a small move of an input that was pushed part-way after power-on does not turn the
+  cabs up. The same holds when it later reaches clearly further than before. **Do the full sweep before you play:** until
+  then the Floor takes the part it has seen for the whole travel, and half way can already be Max Volume.
 - The cab volume is one more target on that EXP input, shared with whatever the presets assign to it (a wah, a
   volume pedal): moving the input moves both. For a control that only sets the cabs, use an EXP input no preset uses.
 - EXP 2 and EXP 3 count only while something is plugged into their jack. With nothing in the EXP 2 jack the toe
