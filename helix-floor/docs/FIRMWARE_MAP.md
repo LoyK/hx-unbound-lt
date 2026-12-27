@@ -2939,7 +2939,7 @@ carries a tested mark [code] (the Floor builds table below).
 | SMNLF | `dbb02e181916394f2e73265460e205b2` | no |
 | SPMLI | `ab5e94b1600df9bd78a005e714ab6869` | no |
 | MNLFI | `572bd4372e5d1d8968aceec53214d7e5` | no |
-| SPMNLV | `885f9f5fcf66f867c9252c1bc177a6ec` | no |
+| SPMNLV | `885f9f5fcf66f867c9252c1bc177a6ec` | yes |
 | PMNLCIV | `ad1634fedb69d201ab87f06fabf39f38` | no |
 | SMNLFIV | `afc927abe1acdb7755e6089cf516d898` | yes |
 <!-- END TABLE -->
