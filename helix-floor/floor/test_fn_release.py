@@ -1401,7 +1401,7 @@ def worker_env():
     body = re.search(r"var BASE_ENV = \{(.*?)\};", src, re.S)[1]
     store = re.search(r"var TOGGLE_ENV = \{.*?\n  store: \{([^}]*)\}", src, re.S)[1]
     env = dict(re.findall(r'(\w+): "([^"]*)"', body) + re.findall(r'(\w+): "([^"]*)"', store))
-    assert env.pop("METRONOME") == env.pop("BROWSE") == env.pop("NAM_PC_VOLUME") == "1"
+    assert env.pop("METRONOME") == env.pop("BROWSE") == env.pop("NAM_PC_VOLUME") == env.pop("NAM_3BAND_FIX") == "1"
     return env
 
 

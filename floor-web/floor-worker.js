@@ -24,28 +24,26 @@ var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 // REFERENCE holds a short list of mixes (helix-floor/scripts/builder_references.py REFERENCE_MIXES says why these):
 // the page asks for two of them (index.html's optionsFor); a mix not on it reports reference "none" (not checked against a PC build).
 var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> --mix <mix>): builder_references.py writes it
-  "": "5547db702f49535d9916fc097945e914",
-  "M": "f7ccb89b9f5e738a30ccaf26bd3e3ffe",
-  "SPMN": "55369f5e91ce8a851b85c502d6d6d09d",
-  "C": "88a4493e6700af98e57bf6e38f6cb72b",
-  "SPMC": "451c87302ff6520257f47559e359a4fe",
-  "F": "005e3e7194a090272036598cf950ccd4",
-  "SMNLF": "dbb02e181916394f2e73265460e205b2",
-  "SPMLI": "ab5e94b1600df9bd78a005e714ab6869",
-  "MNLFI": "572bd4372e5d1d8968aceec53214d7e5",
-  "SPMNLV": "885f9f5fcf66f867c9252c1bc177a6ec",
-  "PMNLCIV": "ad1634fedb69d201ab87f06fabf39f38",
-  "SMNLFIV": "afc927abe1acdb7755e6089cf516d898",
+  "": "a73e2f2d18783355c7b7d873fb9f52af",
+  "M": "f659e1b65d549daa814dd82057b4c495",
+  "SPMN": "3a95c86b997228bf5146bedf90cda0da",
+  "C": "d0af6f7c737a99b53e430a1ffc36086f",
+  "SPMC": "4f4fbebb2a7c9a2b1690bb226cc65e80",
+  "F": "3257074cbaac06fc5ff85218cd70f40e",
+  "SMNLF": "30bbc35a3a7aeef401f351ed877cf6cd",
+  "SPMLI": "113ef121d598a8a4ae82254e6fd24acc",
+  "MNLFI": "7ec387d75da4a3cc02d5c586b8200b1b",
+  "SPMNLV": "c9a2cb0686ceb26d167970b9dcde25c5",
+  "PMNLCIV": "4e6e5a5f4860ecd400550ccbeb9463f7",
+  "SMNLFIV": "5ea2163a126ae44177fe7514bfd1394d",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
-  "SPMNLV": "885f9f5fcf66f867c9252c1bc177a6ec",
-  "SMNLFIV": "afc927abe1acdb7755e6089cf516d898",
 };
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "f4d138c9477244c0d0c5b5098176c0cd09172abdcbc67fd5ca08bb8f8fc0abf7";
+var INPUTS_SHA256 = "a1430bd091642b84e7460b04acd7ba5658a350daebd3ad11f597bd90d0229a79";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global
@@ -65,6 +63,7 @@ var BASE_ENV = {
   METRONOME: "1",
   BROWSE: "1",
   NAM_PC_VOLUME: "1",
+  NAM_3BAND_FIX: "1",      // a fault of the stock stereo 3-Band Comp, fixed (stage_3band_fix.py, docs/STOCK_3BAND.md)
 };
 var TOGGLE_ENV = {
   pedal: { NAM_PEDAL: "1", NAM_LAYERS: "1" },        // NAM Pedal, NAM Lite 16 and NAM Lite 14
@@ -140,6 +139,7 @@ var SOURCES = [
   "helix-floor/floor/stage_slots2.py",
   "helix-floor/floor/stage_model.py",
   "helix-floor/floor/stage_kernel.py",
+  "helix-floor/floor/stage_3band_fix.py",            // the stock stereo 3-Band Comp (every build)
   "helix-floor/floor/stage_main.py",
   "helix-floor/floor/stage_dsp_opt.py",
   "helix-floor/floor/dsp_opt_port.py",
@@ -399,7 +399,7 @@ async function build(stock, options) {
     throw new Error("The new screens, NAM Pedal and Lite blocks and the IR/NAM filter, with real-gear names or live look, do not fit in the firmware's free room together without the NAM store: with the store their modules move into the larger space the store build makes, so switch the NAM store on (or one of them off).");
   if (options.full) options = Object.assign({}, options, { store: false });   // NAM Full already includes the NAM store (no C)
   var mix = mixOf(options), n = 0;
-  var total = options.full ? 2 : 10 + (options.splash ? 1 : 0) + (options.look ? 1 : 0);
+  var total = options.full ? 2 : 11 + (options.splash ? 1 : 0) + (options.look ? 1 : 0);
   function step(text) { post({ type: "progress", step: ++n, of: total, text: text }); }
   step("Loading Python and the build tools (first time: about a minute)");
   if (!py) await boot();
@@ -449,6 +449,7 @@ async function build(stock, options) {
     stage("Making room in the DSP memory", function (a, b) { return [F + "stage_slots2.py", a, b]; });
     stage("Adding the NAM model", function (a, b) { return [F + "stage_model.py", a, b]; });
     stage("Assembling the NAM kernel", function (a, b) { return [F + "stage_kernel.py", a, b]; });
+    stage("Fixing the stereo 3-Band Comp", function (a, b) { return [F + "stage_3band_fix.py", a, b]; });
     stage("Patching the main program", function (a, b) { return [F + "stage_main.py", a, b]; });
     try {
       var liveText = py.FS.readFile(cur + ".live.json", { encoding: "utf8" });
