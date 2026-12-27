@@ -34,12 +34,12 @@
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel.bin",
-   "md5": "6adac415b7ee11f3a39b0c24b05c6914"
+   "md5": "b01c4e9de8c0acba8675a46cbf5cbda5"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far.bin",
-   "md5": "42596a3e52dd00f1012a45df61b8f22c"
+   "md5": "690f41effc69276bb7d56eb19afda905"
   },
   "meter": {
    "at": "0x29f70000",

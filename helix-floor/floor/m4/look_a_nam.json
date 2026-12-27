@@ -23,12 +23,12 @@
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_nam.bin",
-   "md5": "4f0c38bbc29f9df4a652c338d1a396af"
+   "md5": "de96c24dedad0a288c28cdc76d77ef84"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_nam.bin",
-   "md5": "4512b283e16371b23abf6971019b9814"
+   "md5": "5f18698badb00a024891be436dd1c6b4"
   }
  },
  "places": {

@@ -1291,7 +1291,7 @@ class TestModule(unittest.TestCase):
         code, syms = vk.build([1, 2, 3], OLD)
         self.assertEqual(struct.unpack_from("<I", code, syms["vk_on"])[0], LOCK_WORD)
         self.assertEqual(struct.unpack_from("<4I", code, syms["vk_old"]), (OLD, 1, 2, 3))
-        self.assertEqual(code[syms["vk_fld"]:syms["vk_fld"] + 6], bytes([PLACE.lsb, 1, 0, 0, 1, 0]))
+        self.assertEqual(code[syms["vk_fld"]:syms["vk_fld"] + 6], bytes([PLACE.lsb, 1, 1, 0, 1, 1]))
         self.assertEqual(struct.unpack_from("<I", code, syms["vk_pnext"])[0], vk.PRESENT | 1)
 
     def test_registry_line(self):
