@@ -11,7 +11,9 @@ After a change to m4/io_art.c: python io_art.py --build    (compiles it with zig
 --check: both again, compared with the committed file. --sheet out.png: a look at all of them (needs Pillow).
 
 The place: segment 2's unused copy of the DSP program (FIRMWARE_MAP e2-copy), behind Look A's model cards. The picture module
-(m4/focus_emmc.s, fe_io) calls the first instruction with r0 the frame and r1 the centre's row. Tests: test_io_pictures.py.
+(m4/focus_emmc.s, fe_io) calls the first instruction with r0 the frame and r1 the centre's row, and the second one (HOME + 4)
+in place of the stock's description call: row B's own input and output then read as an input and an output, not as the split
+and the merge whose positions they share. Tests: test_io_pictures.py.
 """
 import hashlib
 import math
@@ -306,8 +308,8 @@ def compiled():
         "-mcpu=cortex_m4", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin", "-fno-unwind-tables",
         "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-Wall", "-Werror", "-Wl,-e,io_draw", "-fno-lto",
         f"-DART={ART:#x}u", f"-DSIDE={SIDE}", f"-DINPUTS={len(INPUTS)}", f"-DOUTPUTS={len(OUTPUTS)}",
-        f"-DTR_STATE={title_row.HOME:#x}u", f"-DWHEEL_FADED={browse.MARKS + 6:#x}u"], HOME, ("io_draw",), ld=LD)
-    assert syms["io_draw"] & ~1 == HOME and len(code) <= ART - HOME, (syms, len(code))
+        f"-DTR_STATE={title_row.HOME:#x}u", f"-DWHEEL_FADED={browse.MARKS + 6:#x}u"], HOME, ("io_draw", "io_desc"), ld=LD)
+    assert (syms["io_draw"] & ~1, syms["io_desc"] & ~1) == (HOME, HOME + 4) and len(code) <= ART - HOME, (syms, len(code))
     return code + bytes(ART - HOME - len(code))
 
 

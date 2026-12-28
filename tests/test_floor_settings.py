@@ -60,11 +60,11 @@ def reference(mix):
 # --mix with METRONOME=0 BROWSE=0 NAM_PC_VOLUME=0): no feature of C's
 # declares a setting then. The framework-adds-nothing check pins the build itself.
 MAIN_PLAIN = "35e34229eb5448a69e33c5b30e10aebe"
-METER_PLAIN = "00bc01fc37d6c6262b41b88842ee03f6"
+METER_PLAIN = "fb517a0b1b669a34f275431fc0221e86"
 # The builder's PM without the tables in SDRAM and the store (NO_STORE): #38's own placement, the settings module in
 # the reserve above Look A's place (a PC build without NAM_TABLES_SDRAM and the store)
 NO_STORE = {"NAM_TABLES_SDRAM": "", "NAM_STORE_CMD": "", "NAM_STORE_EMMC": ""}
-PM_NO_STORE = "70a74698745e80cfd0116c8d7698208f"
+PM_NO_STORE = "cf4e37521aa08babf5347366cdc55d32"
 
 
 def test_no_settings_no_module(tmp_path):

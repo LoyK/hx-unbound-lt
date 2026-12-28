@@ -1,10 +1,10 @@
 /* Focus View's drawing of the input or output chosen (io_art.py: the drawings, their format and this module's place).
- * m4/focus_emmc.s calls io_draw where it has no stored picture to show. */
+ * m4/focus_emmc.s calls io_draw where it has no stored picture to show, and io_desc for what the selected block is. */
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 
-#define SEL_BLOCK ((u32 (*)(void *))0x281043e9u)                        /* the selected block's id */
+#define SEL_BLOCK ((u32 (*)(u8 *))0x281043e9u)                          /* the selected block's id; its half */
 #define PRESET_OBJ ((void *(*)(void))0x28114a1du)
 #define BLOCK_DESC ((int (*)(void *, u32, void *))0x28148ccdu)          /* < 0: cannot be read; the preset id at + 1 */
 #define INPUT_OF ((int (*)(void *, u32, u8 *))0x28139a25u)              /* the stock's own picker: which input, < 0 on error */
@@ -19,16 +19,35 @@ typedef unsigned int u32;
 #define SHADOW 18                               /* of 32; DOWN pixels lower and further right */
 #define DOWN 3
 
+__asm__(".section .head,\"ax\"\n .syntax unified\n"         /* the module's two entries, at HOME and HOME + 4 */
+        ".global io_draw\n .thumb_func\nio_draw: b.w draw_chosen\n"
+        ".global io_desc\n .thumb_func\nio_desc: b.w describe\n .text\n");
+
+/* The selected block's description, as BLOCK_DESC gives it, but for row B's own input and output: they are the second half of the
+ * split's and the merge's positions, whose description is all the stock has there. Their preset id is as row A's. */
+__attribute__((used)) static int describe(void *preset, u32 block, u8 *desc)
+{
+    int r = BLOCK_DESC(preset, block, desc);
+    u8 half = 0;
+    u32 n = block % 20;
+    SEL_BLOCK(&half);
+    if (r >= 0 && half && (n == 10 || n == 19)) {
+        desc[1] = n == 19 ? 181 : 147 + block / 20;
+        desc[2] = desc[3] = desc[4] = 0;
+    }
+    return r;
+}
+
 /* The choice on show: the one that waits while the title shows it, else the loaded one. -> its place in the table, or -1 */
 static int chosen(void)
 {
-    u32 room[3], desc[13], waits = STATE;
+    u32 desc[13], waits = STATE;
     u8 n = 0xff;
     void *preset;
-    u32 block = SEL_BLOCK(room), pid;
+    u32 block = SEL_BLOCK(0), pid;
     for (u32 i = 0; i < 13; i++) ((volatile u32 *)desc)[i] = 0;
     preset = PRESET_OBJ();
-    if (BLOCK_DESC(preset, block, desc) < 0) return -1;
+    if (describe(preset, block, (u8 *)desc) < 0) return -1;
     pid = desc[0] >> 8 | desc[1] << 24;
     int out = pid == 181;                       /* every output; the inputs of path 1 and 2: */
     if (!out && pid - 147 > 1) return -1;
@@ -73,7 +92,7 @@ static void draw(u16 *row, const u8 *p, u32 ink, u32 full)
     }
 }
 
-__attribute__((section(".head"), used)) void io_draw(u16 *frame, u32 centre)
+__attribute__((used)) static void draw_chosen(u16 *frame, u32 centre)
 {
     int k = chosen();
     if (k < 0) return;

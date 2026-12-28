@@ -2932,17 +2932,17 @@ carries a tested mark [code] (the Floor builds table below).
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
 | (none) | `492322061319d1ef7fdcae7d01274f33` | no |
-| M | `7a456048f185bb7de63b9b0b29a1ed7f` | no |
-| SPMN | `ed69ea7d2b21a8cc2b16ad5beb522280` | no |
+| M | `b0644b8d23e1db662e78784e013f35a8` | no |
+| SPMN | `00703b7fd85650e0de16cf673769372c` | no |
 | C | `a89b6c3a6dbe767a04c0adac5875e071` | no |
-| SPMC | `8da8668a45635ac79e6053d5b7b63c14` | no |
+| SPMC | `7e3f54af26d099f1e5406c5a28f040b3` | no |
 | F | `0662da6a8dee547ee69fd0216fa50468` | no |
-| SMNLF | `12c3b24eaf774da1b95fc56a24634396` | no |
-| SPMLI | `d9dec0023c9f7a36fe6490a840f5cf1b` | no |
-| MNLFI | `551527c9f356c94b7327bc2d644f6fc6` | no |
-| SPMNLV | `332d31d7ed48074e3d971d602d00a44f` | no |
-| PMNLCIV | `e84fcf947aa9d17fae2ac28babde0189` | no |
-| SMNLFIV | `e8ed8130444ec956248032ca015db355` | yes |
+| SMNLF | `d41ed2fce85bb73610614b55a0afa122` | no |
+| SPMLI | `8ce2fa87abe645b0145d59d51b488667` | no |
+| MNLFI | `504f6c6613963e87cbd96a5e53f5d1f9` | no |
+| SPMNLV | `774185656350434b0356e5560ab4ee98` | no |
+| PMNLCIV | `bad315e3927394bf43590baf1f71a6a9` | no |
+| SMNLFIV | `ea6790e15252798b5f196317eb8b1487` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

@@ -30,8 +30,9 @@ INPUTS = ["none", "multi", "guitar", "aux", "variax", "mags", "mic"] + ["return"
 OUTPUTS = ["none", "outs", "path", "path", "path", "jack", "xlr", "send", "send", "digital", "usb", "usb", "usb"]
 GREY, DOWN, BOX = 0x6739, 3, 240                                # the ink, the shadow's offset, a drawing's side
 SCENE = 0x7E8C                                                  # a bright scene's colour
-ENDS = [(0, IN1, INPUTS), (10, IN1, INPUTS), (20, IN2, INPUTS), (30, IN2, INPUTS),
-        (9, OUT, OUTPUTS), (19, OUT, OUTPUTS), (29, OUT, OUTPUTS), (39, OUT, OUTPUTS)]
+OWN = 0x100                                                     # with a position: its half 1. Row B's own input and output are at
+ENDS = [(0, IN1, INPUTS), (OWN | 10, SPLIT, INPUTS), (20, IN2, INPUTS), (OWN | 30, SPLIT, INPUTS),     # the split's and the
+        (9, OUT, OUTPUTS), (OWN | 19, JOIN, OUTPUTS), (29, OUT, OUTPUTS), (OWN | 39, JOIN, OUTPUTS)]   # merge's, with their ids
 
 
 def header(scene=False, magic=b"HXPC", size=S):
@@ -96,13 +97,15 @@ class View:
         r0, r1, r2 = (uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2))
         answer = 0
         if at == SEL:
-            answer = self.block
+            answer = self.block & 0xFF
+            if r0:
+                uc.mem_write(r0, bytes([self.block >> 8]))      # (one byte: the rest stays as the caller had it)
         elif at == OBJ:
             answer = 0x20004000
         elif at == MEMSET:
             uc.mem_write(r0, bytes([r1 & 255]) * r2)
         elif at == DESC:
-            assert (r0, r1) == (0x20004000, self.block)
+            assert (r0, r1) == (0x20004000, self.block & 0xFF)
             uc.mem_write(r2, struct.pack("<Bi", 0, self.pid) + bytes(0x2F))
             answer = self.desc
         elif at in (INPUT_OF, OUTPUT_OF):
@@ -163,7 +166,7 @@ class View:
 def test_every_choice_has_its_drawing(block, pid, kinds):
     v = View(header())
     assert [v.drawn(block, pid, k) for k in range(len(kinds))] == kinds
-    assert v.asked == [(OUTPUT_OF if pid == OUT else INPUT_OF, block)]
+    assert v.asked == [(OUTPUT_OF if kinds is OUTPUTS else INPUT_OF, block & 0xFF)]
 
 
 @pytest.mark.parametrize("hdr", [None, header(magic=b"HXPX"), header(size=300)], ids=["card fails", "no store", "too big"])
@@ -179,6 +182,18 @@ def test_they_are_drawn_over_the_scene():
     px, want = v.paint(0, IN1, 6), bytearray(frame("mic", SCENE))
     want[320 * 1600:] = bytes(160 * 1600)                       # the scene's rows end there, the drawing ends before
     assert px == bytes(want)
+
+
+@pytest.mark.parametrize("own, first, theirs", [(OWN | 10, IN1, SPLIT), (OWN | 30, IN2, SPLIT), (OWN | 19, OUT, JOIN),
+                                                (OWN | 39, OUT, JOIN)])
+def test_row_b_s_own_ends_have_the_scene_of_row_a_s(own, first, theirs):
+    """The split's or merge's scene is not theirs, nor theirs the split's."""
+    for with_scene, want in ((first, (SCENE, 0)), (theirs, (0, SCENE))):
+        hdr = bytearray(header(scene=True))
+        hdr[2072:2072 + N] = b"\xff" * N
+        hdr[2072 + with_scene] = 0
+        v = View(bytes(hdr))
+        assert tuple(struct.unpack("<H", v.paint(b, theirs, 1)[:2])[0] for b in (own, own & 0xFF)) == want
 
 
 def test_look_a_has_them_higher():
@@ -207,12 +222,13 @@ def test_a_block_that_cannot_be_read_draws_nothing():
 def test_other_blocks_keep_the_store_s_pictures():
     v = View(header())
     v.title(0x1D2 << 16 | 2 << 8 | 8 | 16)
-    assert [v.drawn(10, SPLIT), v.drawn(19, JOIN), v.drawn(3, 12)] == [2, 3, None] and v.asked == []
+    assert [v.drawn(b, pid) for b, pid in ((10, SPLIT), (30, SPLIT), (19, JOIN), (39, JOIN), (3, 12), (OWN | 3, 12))] == \
+        [2, 2, 3, 3, None, None] and v.asked == []
 
 
 @pytest.mark.parametrize("block, pid, kinds", ENDS)
 def test_a_preview_shows_the_previewed_choice(block, pid, kinds):
-    v, bit = View(header()), 16 if pid == OUT else 8
+    v, bit = View(header()), 16 if kinds is OUTPUTS else 8
     for k in range(len(kinds)):
         v.title(0x1B2 << 16 | k << 8 | bit, icon=0x1B2)
         assert v.drawn(block, pid, 1) == kinds[k]
@@ -240,6 +256,20 @@ def test_a_blocks_own_picture_still_wins():
     assert v.drawn(0, IN1, 2) == 30
     v.uc.mem_write(0x281EE64C, struct.pack("<I", 6))
     assert v.drawn(0, IN1, 2) == "guitar"
+
+
+@pytest.mark.parametrize("own, first, theirs, kind", [(OWN | 10, IN1, SPLIT, "guitar"), (OWN | 30, IN2, SPLIT, "guitar"),
+                                                      (OWN | 19, OUT, JOIN, "path"), (OWN | 39, OUT, JOIN, "path")])
+def test_a_split_s_own_picture_is_not_row_b_s_input_s(own, first, theirs, kind):
+    """And the other way round; the same for the merge and row B's output."""
+    import block_look
+    at = 0x1001E000
+    for who, want in ((theirs, (kind, 30)), (first, (30, STORED[theirs]))):
+        v = View(header(), block_look.patched_focus(focus_emmc.load(), at))
+        v.uc.mem_write(at, block_look.build(at))
+        v.others = {block_look.BL_SEC: block_look.table({block_look.key(5, who): block_look.value(picture=30)})}
+        v.uc.mem_write(0x281EE64C, struct.pack("<I", 5))
+        assert (v.drawn(own, theirs, 2), v.drawn(own & 0xFF, theirs, 2)) == want
 
 
 # ---- the drawings and their bytes ----

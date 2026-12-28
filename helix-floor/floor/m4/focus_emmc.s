@@ -31,6 +31,7 @@
 .equ SETB_MAP, 3072                 @ set B (theme pack): u16 map[preset id] here, u8 slot[preset id] at SETB_SLOT (ids <= 1000)
 .equ SETB_SLOT, 5072
 .equ IO_DRAW, 0x28035001            @ io_art.py HOME: (r0 the frame, r1 the centre's row) draws the input or output chosen
+.equ IO_DESC, 0x28035005            @ ... HOME + 4: BLOCK_DESC with row B's own input and output told from the split and the merge
 .equ BG_HDR, 2048                   @ in the header read at HDR: "HXBG", u16 count, u16 sectors a background, u32 first sector,
 .equ MAGICBG, 0x47425848            @ u16 y0, u16 rows, then u8 slot[preset id] (0xff none); the PC side is bg_store.py
 .equ STORED_SEC, 0x45fffe           @ the per-preset scene table, 2 sectors just before the backgrounds: "HXSB", +4 u16 N (at most
@@ -641,7 +642,7 @@ fe_ready:
     blx r3
     mov r1, r5
     mov r2, sp
-    ldr r3, =BLOCK_DESC
+    ldr r3, =IO_DESC                @ (row B's own input and output are not the split and the merge there)
     blx r3
     cmp r0, #0
     blt fe_io

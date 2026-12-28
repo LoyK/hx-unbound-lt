@@ -514,11 +514,18 @@ def test_the_dashed_line_goes_when_a_move_to_path_2_is_refused(home):
         home.select(3)
 
 
-@pytest.mark.parametrize("pid", [147, None])
-@pytest.mark.parametrize("chosen", [0, 9, 10, 19, 20, 29, 30 | 256, 39 | 256])
-def test_focus_view_on_an_input_output_split_or_merge(home, chosen, pid):
-    """With an input's description its drawing (Multi here), on the scene. Without one, the whole chain as with Focus View off."""
-    home.ends = {} if pid is None else {chosen & 255: pid}
+# (position, + 256: row B's own, whose description is the split's or the merge's) -> the preset id, the drawing of its choice
+DESCRIBED = {0: (147, "multi"), 20: (148, "multi"), 9: (181, "outs"), 29: (181, "outs"), 10: (257, None), 19: (151, None),
+             10 | 256: (257, "multi"), 30 | 256: (257, "multi"), 19 | 256: (151, "outs"), 39 | 256: (151, "outs")}
+
+
+@pytest.mark.parametrize("described", [True, False])
+@pytest.mark.parametrize("chosen", list(DESCRIBED))
+def test_focus_view_on_an_input_output_split_or_merge(home, chosen, described):
+    """With its description the drawing of an input's or output's choice (Multi here), none of ours for the split and the merge.
+    Without one, the whole chain as with Focus View off."""
+    pid, kind = DESCRIBED[chosen]
+    home.ends = {chosen & 255: pid} if described else {}
 
     def at(on):
         home.grid(LAYOUT, BLOCKS, 2)
@@ -532,11 +539,11 @@ def test_focus_view_on_an_input_output_split_or_merge(home, chosen, pid):
     finally:
         home.ends = {}
     assert any(off)
-    if pid is None:
+    if not described:
         assert on == off, sum(a != b for a, b in zip(on, off))
     else:
         from test_io_pictures import frame
-        assert on == chain_of(frame("multi", 0, 177 if home.look == "A" else 196)), "(no picture store here: on black)"
+        assert on == chain_of(frame(kind, 0, 177 if home.look == "A" else 196)), "(no picture store here: on black)"
 
 
 @pytest.mark.parametrize("presses", (0, 1, 2))
