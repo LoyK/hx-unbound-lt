@@ -2831,7 +2831,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_STORE_TITLE` | experimental | on in builder mixes with the store (with C: build_floor2.py store_mix_env, floor-worker.js's store toggle); --full sets it | The store title module (nam_title): a NAM block's inspector title shows the name of the store number its Model selects (the stock empty-slot text for an empty one), as a … | NAM_STORE_EMMC | helix-floor/floor/stage_full.py:474 | test_nam_title.py, test_store_cmd.py | the store title ran on a Floor on 2026-12-12: the names in the titles and the knob filter on the NAM store release, the lite title module on the lite release and the … |
 | `NAM_RELEASE` | tool | build_floor2.py --full sets it in the release profile (fn_profile: NAM_FN_OVERLAY unset), and --mix with C (store_mix_env: every builder store mix without NAM Full; … | The release profile: a build with NAM_STORE_DEBUG=1 is refused (stage_full.fn6c_switches, nam_store), and so is a 0x4f table that names store_debug … |  | helix-floor/floor/stage_full.py:477 | test_fn6c_main.py, test_fn_release.py |  |
 | `NAM_FN_TEST_MODELS` | diagnostic | off; build_floor2.py --full sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set) | The debug twin's test Model values (FN6c's Model semantics on the Full block); no build step of this tree reads it yet | NAM_FN6C | helix-floor/floor/fn_profile.py:35 | test_fn6c_main.py, test_fn_release.py |  |
-| `NAM_FULL_A2` | diagnostic | unset (the release's blank Full table) | Absolute path of an A2 8-channel Full .nam capture built in as the Full's table (debug and comparison builds only; the capture is not in the repository) |  | helix-floor/floor/nam_full_floor.py:871 | test_fn_release.py |  |
+| `NAM_FULL_A2` | diagnostic | unset (the release's blank Full table) | Absolute path of an A2 8-channel Full .nam capture built in as the Full's table (debug and comparison builds only; the capture is not in the repository) |  | helix-floor/floor/nam_full_floor.py:873 | test_fn_release.py |  |
 | `NAM_FN_OVERLAY` | diagnostic | unset (the release build) | The debug twin's selector, a local folder: set, --full and a single --mix with C build the debug twin (fn_profile; such a --mix refuses an -o name without _DEBUG), unset … |  | helix-floor/floor/fn_overlay.py:27 | test_fn_release.py |  |
 | `NAM_FN_FULL_ONLY` | tool | unset (the release and the debug twin take the Lite store) | Set to 1: NAM Full builds the Full-only fallback, its profile without fn_profile.LITE (no NAM_STORE_LITE, no NAM_LITE_POOL): the NAM store with Lite captures in the User … |  | helix-floor/floor/fn_profile.py:38 | test_lite_build.py, test_fn_release.py |  |
 | `FN_IMAGE_L_SLOT` | tool | unset (a process takes its own profile's: 192 words, 190 with NAM_FN_FULL_ONLY=1); build_floor2.py --full sets it | Image L's slot size in words, which selects Blob 0's layout row (fn6a_island.IMAGE_L_SLOT; fn6a_images.slot_span, fn6b_images.ROWS, fn6b_island.K_F0L13_ROWS): 192 in the … |  | helix-floor/floor/fn6a_island.py:180 | test_fn_slot192.py, test_fn_pair_layout.py |  |
@@ -2935,13 +2935,13 @@ carries a tested mark [code] (the Floor builds table below).
 | SPMN | `55369f5e91ce8a851b85c502d6d6d09d` | no |
 | C | `88a4493e6700af98e57bf6e38f6cb72b` | no |
 | SPMC | `451c87302ff6520257f47559e359a4fe` | no |
-| F | `005e3e7194a090272036598cf950ccd4` | no |
-| SMNLF | `05dedc4cd6612c7cb47608d5461f4be1` | no |
+| F | `e3b01d4eb42efeea612de71cca16b9df` | no |
+| SMNLF | `2f95ae26bdd422a49eaac313ef79434e` | no |
 | SPMLI | `26a37c000b076b64aeacb35f218d1fcb` | no |
-| MNLFI | `c36b5596d822ca3e6c4b9db4d97ea850` | no |
+| MNLFI | `5b205f58b76556db2bbc57a5763e15a8` | no |
 | SPMNLV | `b31601f51b7207a8283578266bfe94a5` | yes |
 | PMNLCIV | `c425d3123c030a5777f5a28edac3e239` | no |
-| SMNLFIV | `72052b31d502a9c84e4e4706fc4cb208` | yes |
+| SMNLFIV | `fad543755d840033f5d32dff23b878f9` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

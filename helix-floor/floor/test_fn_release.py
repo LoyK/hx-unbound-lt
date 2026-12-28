@@ -193,18 +193,18 @@ OVERLAY_ENV = "NAM_FN_OVERLAY"
 # The release carries the Lite captures in the store (fn_profile.RELEASE: NAM_STORE_LITE, NAM_LITE_POOL);
 # NAM_FN_FULL_ONLY (fn_profile.FULL_ONLY_ENV, FULL_ONLY_EXTRA as a build's extra) builds it without them: the Full-only's bytes, the fallback image.
 FULL_ONLY_EXTRA = ("NAM_FN_FULL_ONLY=1",)
-RELEASE_S4_MD5 = "13d77a0def32f599fc9a7c2ae8397905"     # the release --full s4 (the blank Full table, tables in SDRAM)
+RELEASE_S4_MD5 = "fdb2ad86703b976329f633565e9d4697"     # the release --full s4 (the blank Full table, tables in SDRAM)
 FULL_ONLY_PLAIN_S4_MD5 = "b972aad274d3d97c874cc9458d9226e9"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "48bdcd480a9977e46576aef0873faaf3"
-LITE_RELEASE_MD5 = "8716aa7aa38161d98d37bf52088f7761"
-FULL_ONLY_RELEASE_S4_MD5 = "64ee4bd9c9260b51a3a0303035fbcf08"
-FULL_ONLY_RELEASE_MD5 = "cf9e9ef654ae8eff1cfce1ff4db37509"
+LITE_RELEASE_S4_MD5 = "6fa135bba66329b86ad5fb6001b54417"
+LITE_RELEASE_MD5 = "1f3ed56cf07a54bb50fe27f752c5228c"
+FULL_ONLY_RELEASE_S4_MD5 = "1a8082e1906c12fd4d4f459a0641e8d1"
+FULL_ONLY_RELEASE_MD5 = "87037868338d0dc3e19950a632018201"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "ffd827fa7af23f11f3de42bc3b90726f"
-FULL_ONLY_NOFILTER_S4_MD5 = "bdf8be5b2807a06a2edd0aa6b53fb9cc"
+LITE_NOFILTER_S4_MD5 = "416c44581089c64b8bfbf00849edd41f"
+FULL_ONLY_NOFILTER_S4_MD5 = "a5098a18faf9e6fdd5e8587d0530ec63"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
 # Prebuild (FN_RELEASE_JOBS, see prebuild() at the end): the results it computed wait in _CACHE like any build's, the lines
@@ -266,7 +266,7 @@ def test_overlay_partial_refused():
 
 # ------------------------------------------------------------------ the blank Full table (no built-in capture)
 BLANK_W2 = 0x5BFB3633                        # the blank table's W[2] (the structure words' sum)
-BLANK_TPL_HASH = 0xDEE4266E                  # nam_afb.tpl_hash of the blank table (the AFB template check)
+BLANK_TPL_HASH = 0x020B3A3F                  # nam_afb.tpl_hash of the blank table (the AFB template check)
 _TABLE = r"""
 import json, os, struct, sys
 sys.path.insert(0, sys.argv[1])
