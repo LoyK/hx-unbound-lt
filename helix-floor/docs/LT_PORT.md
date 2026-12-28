@@ -1649,3 +1649,26 @@ settings binary (unlike V3/V4, which had `0x284f0e40`).
   present, V5b boot blob byte-identical to committed `m4/look_boot_lt.bin`
   (`13,288 B`), Unicorn M4 (`look_reset`, `lb_delay`, `check()`, `switch_on()`,
   `settings.mark_shown(look_a)`) ALL PASS.
+
+### Four static Quick Wins retargeted & combined (`V6`, 2026-12-28, device test pending)
+
+Enabled under `build_floor2.py --lt` (`NAM_LT=1`), all Floor binaries byte-identical (`--check` PASS):
+
+1. **`NAM_NAMES` (Real-Gear names, `stage_main.rename`):**
+   - Already table-relative (`TAB2_BASE_PTR`, `TAB2_CNT_INSN`, `BLIST_PTR_TAB`, `BLIST_CNT_TAB`).
+   - Verified `helix-floor/names/real_names.csv` against stock LT Entry 4: **533 / 533 models found** (0 missing), renaming 533 Table 2 rows and 751 browser items.
+2. **`NAM_BLOCK_LOOK` (`m4/block_look.s` → `m4/block_look_lt.bin`, `300 B`; Floor `292 B` unchanged):**
+   - Guarded `.equ` literals + `.if LT_STORED` branch in `fe_block` (`STORED_WORD = 0x281f73f8`, `[+0]*128 + [+4]`, matching `focus_emmc_lt`).
+   - All three `focus_emmc_lt.bin` patch offsets (`FE_NAM_SLOT 0x4c4`, `FE_STORED_CALL 0x6ea`, `FE_PICK_SITE 0x62c`) match verbatim.
+   - Unicorn M4 verified `fe_choose`/`fe_pick` on `setlist=2, preset=5` (`stored=261`, `pid=42` → `scene=3, pic=7`). Placed at `0x1008c474` after `focus_emmc_lt`.
+3. **`NAM_BRIDGE_PORT` (`m4/bridge_port.s` → `m4/bridge_port_lt.bin`, `632 B`; Floor `632 B` unchanged):**
+   - All LT twins verified against stock LT Entry 0: `REGION` (`0x28078000..0x2807a800`, `REGION_MD5 = 1696d4bae0c6893f5cbc3a92c7225a40`), boot call `SITE = 0x2811c510`, `EDIT_INIT = 0x280e9628`, `SERVICES = 0x280f8054` / `SERVICE_TABLE = 0x280f805c`, `CTOR/HEARTBEAT/OPTION/BIND/LISTEN` at `+0x6be0` (`0x281123d4..`), `VT = 0x28112a18` (`VT_FLUSH = 0x28112a24`, `FLUSH = 0x28111c39`), `PREFIX_RESET = 0x280edb84` (`HEADS = 0x281d04bc`), `REPLY_FUNCS` (`0x280edcac`/`0x280edf08`/`0x280ee16c`/`0x280ee3ac`), `UNLOCK_SITES` (`+0x5f8` → `0x2815d2b8`), `TASKS = 0x10086258`, `LOCK/UNLOCK/CURRENT/TASK_NEW/TASK_START` veneers verified.
+   - `bridge_port.check_stock` / `apply` / `verify` PASS on stock LT Entry 0; Floor `test_bridge_port.py` PASS.
+4. **`NAM_IR_FILTER` (`m4/ir_filter.s` → `m4/ir_filter_lt.bin` `784 B`, `m4/ir_filter_lite_lt.bin` `804 B`; Floor `784`/`804 B` unchanged):**
+   - All 6 LT patch sites & literals verified in stock LT Entry 0: `VENEER = 0x2815d160` (`KERNEL_SEND = 0x1000d9d9`), `WINDOW = 0x281517c8` (`STEP_FN = 0x28129591`, `STEP_RET = 0x281517d1`), `ASSIGN = 0x2814f41c` / `ASSIGN1 = 0x2814f424` (`ASSIGN_BODY = 0x2814f2a1`), `CORE = 0x2814e760` (`CORE_REST = 0x2814e769`), `CORE7 = 0x2814e82c` (`CORE7_REST = 0x2814e835`), `CORE_ADJUST = 0x28151acd`.
+   - Adds Global Settings > Unbound page 2 (`0xce ir_filter.enabled`).
+
+**Combined V6 images (built & Unicorn-verified; device test pending):**
+- Base (`V6_base`): `scratch/Helix_LT_v3.80.0_NAM2_V6_base.hxf` — MD5 **`f18213417c8a58993c472855a9a2aa29`** (`47,842,363 B`, payload `faa3d58174acaa8872579ff1b64510c9`).
+- Look A (`V6_LOOKA`): `scratch/Helix_LT_v3.80.0_NAM2_V6_LOOKA.hxf` — MD5 **`29f3b067390b50344e86cb65a3616460`** (`47,917,052 B`, payload `3d7be97db8f1d804231bee353f861026`).
+- Verified: `KernelCheck` (34,877), `l6ia_verify`, `test_arm_guards`, `test_ir_title`, `bridge_port.verify`, `0x284f0e40` + `0x28129591` present, V6 boot blob byte-identical to `m4/look_boot_lt.bin`, Unicorn M4 (`look_reset`, `lb_delay`, `check()`, `switch_on()`, `settings.mark_shown(look_a)`) ALL PASS.

@@ -50,15 +50,22 @@ SRC = os.path.join(HERE, "m4", "ir_filter.s")
 BIN = os.path.join(HERE, "m4", "ir_filter.bin")
 SYMS = os.path.join(HERE, "m4", "ir_filter.json")
 BIN_LITE, SYMS_LITE = BIN[:-4] + "_lite.bin", SYMS[:-5] + "_lite.json"       # the NAM_STORE_LITE variant (LITE 1; build(ktab=...))
+BIN_LT, SYMS_LT = BIN[:-4] + "_lt.bin", SYMS[:-5] + "_lt.json"
+BIN_LITE_LT, SYMS_LITE_LT = BIN[:-4] + "_lite_lt.bin", SYMS[:-5] + "_lite_lt.json"
+LT = os.environ.get("NAM_LT") == "1"
+LT_PRELUDE = (".equ KERNEL_SEND, 0x1000d9d9\n"
+              ".equ STEP_FN, 0x28129591\n.equ STEP_RET, 0x281517d1\n"
+              ".equ ASSIGN_BODY, 0x2814f2a1\n.equ CORE_ADJUST, 0x28151acd\n"
+              ".equ CORE_REST, 0x2814e769\n.equ CORE7_REST, 0x2814e835\n")
 ENABLED = os.environ.get("NAM_IR_FILTER") == "1"
 # Global Settings > Unbound: the filter can be switched Off on the unit (settings.py wires it in)
 SETTINGS = (settings.Setting("ir_filter.enabled", ("IR/NAM", "Slot Filter"), ("Off", "On"), default=1),)
 SETTINGS_TITLE = "IR/NAM Filter"     # its page in Global Settings > Unbound
 
-VENEER, VENEER_WORD = 0x281567B0, 0x281567B4
-WINDOW, WINDOW_RET = 0x2814AE30, 0x2814AE38
-ASSIGN, ASSIGN1 = 0x28148A84, 0x28148A8C       # the model assignment stubs (8 bytes each; r3 = 0 / 1)
-CORE, CORE7 = 0x28147DC8, 0x28147E94           # the core's assignments (their first 8 bytes)
+VENEER, VENEER_WORD = (0x2815D160, 0x2815D164) if LT else (0x281567B0, 0x281567B4)
+WINDOW, WINDOW_RET = (0x281517C8, 0x281517D0) if LT else (0x2814AE30, 0x2814AE38)
+ASSIGN, ASSIGN1 = (0x2814F41C, 0x2814F424) if LT else (0x28148A84, 0x28148A8C)
+CORE, CORE7 = (0x2814E760, 0x2814E82C) if LT else (0x28147DC8, 0x28147E94)
 MAX_PIDS = 7                                  # if_pids holds 8 halfwords, the last one ends the list
 MAX_KTAB = 7                                  # the lite variant's if_ktab: 8 entries {pid, kind, class mask}, a pid of 0 ends it
 # The lite variant's blocks (stage_main's preset ids): pid -> (kind, class mask: bit c = layer class c, nam_store.TITLE_CLASS:
@@ -68,6 +75,19 @@ KTAB = {383: (1, 0b001), 380: (2, 0b111), 516: (2, 0b110), 572: (2, 0b100), 768:
 
 # The stock bytes the patches replace, and the ones the module relies on (firmware 3.80.0)
 STOCK = {
+    VENEER: bytes.fromhex("5ff800f0d9d90010"),            # ldr.w pc, [pc, #-0] ; .word 0x1000d9d9
+    WINDOW: bytes.fromhex("13a94846d7f7e0fe"),            # add r1, sp, #0x4c ; mov r0, sb ; bl 0x28129590
+    0x281517D0: bytes.fromhex("b0f1000b"),                # subs.w fp, r0, #0: where if_step comes back
+    0x28151818: bytes.fromhex("9df88820"),                # ldrb.w r2, [sp, #0x88]: the category the stock code reads
+    0x281519CA: bytes.fromhex("9df88920"),                # ldrb.w r2, [sp, #0x89]: the subcategory (Dual IR)
+    0x28151710: bytes.fromhex("0793"),                    # str r3, [sp, #0x1c]: the step, read by if_step
+    ASSIGN: bytes.fromhex("0023fff73fbf00bf"),            # movs r3, #0 ; b.w 0x2814f2a0 ; nop
+    ASSIGN1: bytes.fromhex("0123fff73bbf00bf"),           # movs r3, #1 ; b.w 0x2814f2a0 ; nop
+    CORE: bytes.fromhex("f0b585b000230446"),              # push {r4-r7, lr} ; sub sp, #0x14 ; movs r3, #0 ; mov r4, r0
+    CORE7: bytes.fromhex("2de9f04188b00027"),             # push.w {r4-r8, lr} ; sub sp, #0x20 ; movs r7, #0
+    0x2814F2A0: bytes.fromhex("2de9f043"),                # push.w {r4-r9, lr}: the assignment's body
+    0x28151ACC: bytes.fromhex("2de9f047"),                # push.w {r4-sl, lr}: the knob's parameter adjust
+} if LT else {
     VENEER: bytes.fromhex("5ff800f0a1df0010"),            # ldr.w pc, [pc, #-0] ; .word 0x1000dfa1
     WINDOW: bytes.fromhex("13a94846d7f708fe"),            # add r1, sp, #0x4c ; mov r0, sb ; bl 0x28122a48
     0x2814AE38: bytes.fromhex("b0f1000b"),                # subs.w fp, r0, #0: where if_step comes back
@@ -83,16 +103,23 @@ STOCK = {
 }
 
 
-def assemble(*, check=False, update_symbols=False, source=None, lite=False):
+def _variant(lite=False, lt=None):
+    use_lt = LT if lt is None else lt
+    if use_lt:
+        return (BIN_LITE_LT, SYMS_LITE_LT, LT_PRELUDE) if lite else (BIN_LT, SYMS_LT, LT_PRELUDE)
+    return (BIN_LITE, SYMS_LITE, "") if lite else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, source=None, lite=False, lt=None):
     """Assemble in temporary files; validate the symbol layout before publishing (as unbound_info.assemble). source:
     the .s text to assemble instead of the file (test_ir_filter's mutants): (code, syms), nothing written or compared.
     lite: the NAM_STORE_LITE variant (LITE 1: m4/ir_filter_lite.bin / .json)."""
     text = source
-    pbin, psyms = (BIN_LITE, SYMS_LITE) if lite else (BIN, SYMS)
+    pbin, psyms, pre = _variant(lite=lite, lt=lt)
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
-            g.write((b".equ LITE, 1\n" if lite else b"") + (f.read() if text is None else text.encode("ascii")))
+            g.write((b".equ LITE, 1\n" if lite else b"") + pre.encode("ascii") + (f.read() if text is None else text.encode("ascii")))
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))
@@ -135,8 +162,9 @@ def assemble(*, check=False, update_symbols=False, source=None, lite=False):
     return code, syms
 
 
-def load(lite=False):
-    return open(BIN_LITE if lite else BIN, "rb").read(), json.load(open(SYMS_LITE if lite else SYMS))
+def load(lite=False, lt=None):
+    pbin, psyms, _ = _variant(lite=lite, lt=lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 # The store's values the Full's branch uses (m4/ir_filter.s's .equ lines: the module has no generated preamble, so
@@ -266,7 +294,11 @@ def apply(im, base, syms):
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
         for lite in (False, True):          # the Full store module and the NAM_STORE_LITE variant
-            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lite=lite)
-            print(f"{'lite ' if lite else ''}{len(code)} bytes; {syms}")
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lite=lite, lt=False)
+            print(f"floor {'lite ' if lite else ''}{len(code)} bytes; {syms}")
+        if LT:
+            for lite in (False, True):
+                code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lite=lite, lt=True)
+                print(f"lt {'lite ' if lite else ''}{len(code)} bytes; {syms}")
     else:
         sys.exit(__doc__)

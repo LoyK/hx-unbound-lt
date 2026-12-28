@@ -24,21 +24,55 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "bridge_port.s")
 BIN = os.path.join(HERE, "m4", "bridge_port.bin")
 SYMS = os.path.join(HERE, "m4", "bridge_port.json")
+BIN_LT = os.path.join(HERE, "m4", "bridge_port_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "bridge_port_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
 ENABLED = os.environ.get("NAM_BRIDGE_PORT") == "1"
+
+LT_PRELUDE = (".equ TASKS, 0x10086258\n"
+              ".equ EDIT_INIT, 0x280e9629\n.equ SERVICES, 0x280f8055\n"
+              ".equ SELECT, 0x280e95bd\n.equ CLOSED, 0x280e959d\n"
+              ".equ CTOR, 0x281123d5\n.equ HEARTBEAT, 0x281128f1\n.equ OPTION, 0x28112881\n"
+              ".equ BIND, 0x281124dd\n.equ LISTEN, 0x28112525\n.equ TASK_ENTRY, 0x280ea3b9\n"
+              ".equ TASK_NEW, 0x2815d259\n.equ TASK_START, 0x2815d089\n"
+              ".equ LOCK, 0x2815d101\n.equ UNLOCK, 0x2815d2b9\n.equ CURRENT, 0x2815d339\n"
+              ".equ FLUSH, 0x28111c39\n.equ HEADS, 0x281d04bc\n"
+              ".equ JD709, 0x280edcb1\n.equ JD965, 0x280edf0d\n.equ JDBC9, 0x280ee171\n"
+              ".equ JDE09, 0x280ee3b1\n.equ JD5E1, 0x280edb89\n")
 
 BASE = 0x28078000                       # m4/bridge_port.s BASE: inside the Entry 2 copy (0x28000000..0x2807bdc0)
 REGION = (BASE, BASE + 0x2800)          # code 0x400 at most, data to BASE + 0x2410 (the stack's end), rounded up
 STATE = BASE + 0x498                    # m4/bridge_port.s BP_STATE (a word a read-only RAM peek can check)
 PORT = 0x03F1
-SITE = 0x28115982                       # the boot's bl 0x280e9080 (the editor server's init)
-TASKS, TASK_SLOTS, MIN_FREE = 0x10086280, 40, 2
+SITE = 0x2811C510 if LT else 0x28115982             # the boot's bl EDIT_INIT (the editor server's init)
+EDIT_INIT_VA = 0x280E9628 if LT else 0x280E9080
+UNLOCK_VENEER = 0x2815D2B8 if LT else 0x281569F8
+FLUSH_FN = 0x28111C39 if LT else 0x2810B059
+TASKS, TASK_SLOTS, MIN_FREE = (0x10086258 if LT else 0x10086280), 40, 2
 STATES = {0: "not run", 1: "port 0x03F1 up", 2: "stock's editor init failed (nothing added)",
           3: "fewer than 2 free task slots (nothing added)", 0x81: "port constructor failed", 0x82: "bind failed",
           0x83: "listen failed", 0x84: "task creation failed"}
-REGION_MD5 = "9b268e13e6ee8c382b7c361c94b15726"   # the stock bytes of REGION (part of the DSP program copy), 3.80.0
+REGION_MD5 = "1696d4bae0c6893f5cbc3a92c7225a40" if LT else "9b268e13e6ee8c382b7c361c94b15726"
 
 # The stock bytes the module rests on (checked before anything is written)
 STOCK = (
+    (SITE - 2, "3068cdf78af8", "the boot's ldr r0, [r6]; bl 0x280e9628"),
+    (0x280e9628, "30b5334d334a344b", "the editor server's init (push {r4, r5, lr}; ...)"),
+    (0x280e96fc, "bd95", "(its literal 0x280e95bd, the select callback: low half)"),
+    (0x280e967c, "ed21", "its bind of 0xed (movs r1, #0xed)"),
+    (0x280e9696, "4ff4c0531a4a1a48", "its task: stack size 0x1800, stack and entry literals"),
+    (0x280e96a0, "1921", "its task's priority (movs r1, #0x19)"),
+    (0x281123d4, "2de9f843", "MsgStreamPort's constructor"),
+    (0x280ea3b8, "70b50446", "the generic server task"),
+    (0x280e95bc, "2de9f843", "the select-service callback"),
+    (0x280e959c, "7047", "the after-close callback (bx lr)"),
+    (0x2815d258, "5ff800f0958c0810", "the task creator's veneer (ldr.w pc, [pc]; .word 0x10088c95)"),
+    (0x10088cb2, "174b", "the task creator's table literal (ldr r3, =0x10086258)"),
+    (0x10088cc2, "bcf1280f", "its slot count (cmp.w ip, #0x28)"),
+    (0x10088cc8, "def81440e207", "its used-slot test (ldr.w r4, [lr, #0x14]; lsls r2, r4, #31)"),
+    (0x10088d10, "58620810", "(the literal 0x10086258)"),
+    (0x280ea154, "d7f8e8111e690e40", "the session's mask test (ldr.w r1, [r7, #0x1e8]; ldr r6, [r3, #0x10]; ands)"),
+) if LT else (
     (SITE - 2, "3068d3f77dfb", "the boot's ldr r0, [r6]; bl 0x280e9080"),
     (0x280e9080, "30b5334d334a344b", "the editor server's init (push {r4, r5, lr}; ldr r5, =0x281bb7d0; ...)"),
     (0x280e9154, "1590", "(its literal 0x280e9015, the select callback: low half)"),
@@ -57,11 +91,17 @@ STOCK = (
     (0x280e9bac, "d7f8e8111e690e40", "the session's mask test (ldr.w r1, [r7, #0x1e8]; ldr r6, [r3, #0x10]; ands)"),
 )
 # The editor init's calls, which bp_init repeats for its port: (va of the bl, target)
-INIT_CALLS = ((0x280e9094, 0x280f7a5c), (0x280e90b0, 0x2810b7f4), (0x280e90c4, 0x2810bd10), (0x280e90ce, 0x2810bca0),
+INIT_CALLS = ((0x280e963c, 0x280f8054), (0x280e9658, 0x281123d4), (0x280e966c, 0x281128f0), (0x280e9676, 0x28112880),
+              (0x280e9682, 0x281124dc), (0x280e968e, 0x28112524), (0x280e96a2, 0x2815d258), (0x280e96aa, 0x2815d088)) if LT else (
+              (0x280e9094, 0x280f7a5c), (0x280e90b0, 0x2810b7f4), (0x280e90c4, 0x2810bd10), (0x280e90ce, 0x2810bca0),
               (0x280e90da, 0x2810b8fc), (0x280e90e6, 0x2810b944), (0x280e90fa, 0x28156770), (0x280e9102, 0x28156ac8))
-SERVICE_TABLE = 0x280f7a64
+SERVICE_TABLE = 0x280F805C if LT else 0x280F7A64
 # Stock's service table: (handler, open, buffer, size, mask). The module's copy changes the buffers of 0 and 6.
-SERVICES = ((0x280b1b09, 0, 0x281d4e5c, 8, 0xed), (0x280eac15, 0, 0x281d4ea4, 0x400, 0xef),
+SERVICES = ((0x280b199d, 0, 0x281dc204, 8, 0xed), (0x280eb1bd, 0, 0x281dc24c, 0x400, 0xef),
+            (0x280ee851, 0, 0x281dc64c, 0x400, 0xef), (0x280e992d, 0x280e991d, 0x281dc1c4, 0x40, 0xef),
+            (0x280ebb3d, 0, 0x281dca4c, 0x40, 0xf0), (0x280e9715, 0x280e971d, 0x281dc20c, 0x40, 0xef),
+            (0x280ee851, 0, 0x281dbfc4, 0x200, 0xed)) if LT else (
+           (0x280b1b09, 0, 0x281d4e5c, 8, 0xed), (0x280eac15, 0, 0x281d4ea4, 0x400, 0xef),
             (0x280ee2a9, 0, 0x281d52a4, 0x400, 0xef), (0x280e9385, 0x280e9375, 0x281d4e1c, 0x40, 0xef),
             (0x280eb595, 0, 0x281d56a4, 0x40, 0xf0), (0x280e916d, 0x280e9175, 0x281d4e64, 0x40, 0xef),
             (0x280ee2a9, 0, 0x281d4c1c, 0x200, 0xed))
@@ -70,21 +110,34 @@ MASK = 0x12
 # The reply lock (helix-floor/docs/BRIDGE_PORT.md, "The reply lock"): stock builds every service-6 reply's head in one
 # static buffer (0x281c919c, counted at 0x281c9120), which two sessions replying at once mix. The sites it patches:
 REPLY_FUNCS = (  # (va, stock first instruction, the module's entry, what): becomes b.w entry
+    (0x280edcac, "2de9f047", "bp_r704", "the streamed reply (push.w {r4-r10, lr})"),
+    (0x280edf08, "2de9f04f", "bp_r960", "the reply (push.w {r4-r11, lr})"),
+    (0x280ee16c, "2de9f047", "bp_rbc4", "the plain ack (push.w {r4-r10, lr})"),
+    (0x280ee3ac, "2de9f04f", "bp_re04", "the multi-part reply (push.w {r4-r11, lr})")) if LT else (
     (0x280ed704, "2de9f047", "bp_r704", "the streamed reply (push.w {r4-r10, lr})"),
     (0x280ed960, "2de9f04f", "bp_r960", "the reply (push.w {r4-r11, lr})"),
     (0x280edbc4, "2de9f047", "bp_rbc4", "the plain ack (push.w {r4-r10, lr})"),
     (0x280ede04, "2de9f04f", "bp_re04", "the multi-part reply (push.w {r4-r11, lr})"))
-PREFIX_RESET = 0x280ed5dc               # cmp r0, #2; ldr r3, [pc, #0x30] (=0x281c9114): becomes b.w bp_reset
-VT_FLUSH = 0x2810be44                   # MsgStreamPort's vtable (0x2810be38) +0xc, 0x2810b059: becomes bp_flush
-UNLOCK_SITES = (0x280f3bd0, 0x280f4432, 0x280f4480, 0x280f44ba, 0x280f44d2, 0x280f44fe)   # bl 0x281569f8 -> bp_unlock_end
-PREFIX_USERS = (0x280f3b52, 0x280f439a)  # the two stock bl PREFIX_RESET, in 0x280f3a98 and 0x280f42f0
+PREFIX_RESET = 0x280EDB84 if LT else 0x280ED5DC
+VT_FLUSH = 0x28112A24 if LT else 0x2810BE44
+UNLOCK_SITES = (0x280f41c8, 0x280f4a2a, 0x280f4a78, 0x280f4ab2, 0x280f4aca, 0x280f4af6) if LT else (
+               0x280f3bd0, 0x280f4432, 0x280f4480, 0x280f44ba, 0x280f44d2, 0x280f44fe)
+PREFIX_USERS = (0x280f414a, 0x280f4992) if LT else (0x280f3b52, 0x280f439a)
 HOOKS = ("bp_r704", "bp_r960", "bp_rbc4", "bp_re04", "bp_reset", "bp_flush", "bp_unlock_end")
-# Code the reply lock's reasoning rests on, hashed whole: every stock user of the head buffers (0x280ed460..0x280ee19c:
-# the encoder, the accessors, the reply functions) and the two stock functions that use PREFIX_RESET
-STOCK_CODE = ((0x280ed460, 0x280ee19c, "32ab78917ce21a91", "the editor's reply code (every user of the head buffers)"),
+STOCK_CODE = ((0x280eda08, 0x280ee744, "d6b88c31db01fb8c", "the editor's reply code (every user of the head buffers)"),
+              (0x280f4090, 0x280f42b4, "43af815d2fe95546", "a stock reply through PREFIX_RESET (0x280f4090)"),
+              (0x280f48e8, 0x280f4b14, "88eb1be1fcaf724b", "a stock reply through PREFIX_RESET (0x280f48e8)")) if LT else (
+             (0x280ed460, 0x280ee19c, "32ab78917ce21a91", "the editor's reply code (every user of the head buffers)"),
               (0x280f3a98, 0x280f3cbc, "144a732dcab30d60", "a stock reply through PREFIX_RESET (0x280f3a98)"),
               (0x280f42f0, 0x280f451c, "0f6602a571b33a4a", "a stock reply through PREFIX_RESET (0x280f42f0)"))
 STOCK_LOCK = (
+    (0x2815d100, "5ff800f029910810", "the RTOS lock's veneer (ldr.w pc, [pc]; .word 0x10089129)"),
+    (0x2815d2b8, "5ff800f049910810", "the RTOS unlock's veneer (.word 0x10089149)"),
+    (0x2815d338, "5ff800f095960810", "the running task's veneer (.word 0x10089695)"),
+    (0x281124c8, "182a1128", "MsgStreamPort's constructor's vtable literal (0x28112a18)"),
+    (0x28112a18, "35161128091511286d171128391c1128", "MsgStreamPort's vtable: read, write, ?, flush 0x28111c39"),
+    (0x280edbb8, "bc041d28", "PREFIX_RESET's literal 0x281d04bc (the heads' counters)"),
+) if LT else (
     (0x281567e0, "5ff800f049910810", "the RTOS lock's veneer (ldr.w pc, [pc]; .word 0x10089149)"),
     (0x281569f8, "5ff800f069910810", "the RTOS unlock's veneer (.word 0x10089169)"),
     (0x281569a8, "5ff800f0b5960810", "the running task's veneer (.word 0x100896b5)"),
@@ -123,12 +176,17 @@ def bl_target(at, raw):
     return at + 4 + off
 
 
-def assemble(*, check=False, update_symbols=False):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, lt=None):
     """Assemble in temporary files (as unbound_info.assemble); --check compares with the committed binary and map."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
         source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(source, "wb") as g:
-            g.write(f.read())
+            g.write(pre.encode("ascii") + f.read())
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "local-cache"),
                    ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "global-cache"))
@@ -153,24 +211,25 @@ def assemble(*, check=False, update_symbols=False):
                     syms[name] = val
     syms = dict(sorted(syms.items()))
     assert syms.get("bp_init") == 0 and syms["bp_end"] == len(code) and len(code) <= 0x400, (syms, len(code))
-    expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
+    expected = json.load(open(psyms)) if os.path.isfile(psyms) else None
     if syms != expected and (check or (expected is not None and not update_symbols)):
         raise ValueError("Assembled bridge-port symbols differ from the committed map; review before --update-symbols.")
     if check:
-        with open(BIN, "rb") as f:
+        with open(pbin, "rb") as f:
             if f.read() != code:
                 raise ValueError("Assembled bridge-port bytes differ from the committed binary.")
     else:
-        with open(BIN, "wb") as f:
+        with open(pbin, "wb") as f:
             f.write(code)
         if syms != expected:
-            with open(SYMS, "w") as f:
+            with open(psyms, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(lt=None):
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def check_stock(im):
@@ -181,7 +240,7 @@ def check_stock(im):
             assert got == want, f"{va:#x} ({what}) is not stock: {got}"
     for at, target in INIT_CALLS:
         assert bl_target(at, im.rd(at, 4)) == target, f"the editor init's call at {at:#x} is not bl {target:#x}"
-    assert bl_target(SITE, im.rd(SITE, 4)) == 0x280e9080, "the boot's call of the editor init"
+    assert bl_target(SITE, im.rd(SITE, 4)) == EDIT_INIT_VA, "the boot's call of the editor init"
     got = [struct.unpack("<5I", im.rd(SERVICE_TABLE + 20 * i, 20)) for i in range(7)]
     assert got == [tuple(e) for e in SERVICES], "the service table is not stock 3.80"
     assert all(not (e[4] & MASK) == (e[4] == 0xed) for e in SERVICES), "MASK must let exactly the 0xed services through"
@@ -195,7 +254,7 @@ def check_stock(im):
     for va in PREFIX_USERS:
         assert bl_target(va, im.rd(va, 4)) == PREFIX_RESET, f"{va:#x} is not bl PREFIX_RESET"
     for va in UNLOCK_SITES:
-        assert bl_target(va, im.rd(va, 4)) == 0x281569f8, f"{va:#x} is not bl 0x281569f8 (the RTOS unlock's veneer)"
+        assert bl_target(va, im.rd(va, 4)) == UNLOCK_VENEER, f"{va:#x} is not bl {UNLOCK_VENEER:#x} (the RTOS unlock's veneer)"
 
 
 def region_md5(im):
@@ -228,9 +287,9 @@ def patches(syms):
 
 def site_stock():
     """{va: the stock bytes} of every site the module writes (the boot's call, the reply lock's 12)."""
-    out = {SITE: bl(SITE, 0x280e9080), PREFIX_RESET: bytes.fromhex("02280c4b"), VT_FLUSH: struct.pack("<I", 0x2810b059)}
+    out = {SITE: bl(SITE, EDIT_INIT_VA), PREFIX_RESET: bytes.fromhex("02280c4b"), VT_FLUSH: struct.pack("<I", FLUSH_FN)}
     out.update({va: bytes.fromhex(want) for va, want, _, _ in REPLY_FUNCS})
-    out.update({va: bl(va, 0x281569f8) for va in UNLOCK_SITES})
+    out.update({va: bl(va, UNLOCK_VENEER) for va in UNLOCK_SITES})
     return out
 
 
@@ -266,7 +325,10 @@ def verify(im):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv)
-        print(f"{len(code)} bytes; {syms}")
+        code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=False)
+        print(f"floor: {len(code)} bytes; {syms}")
+        if LT:
+            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, lt=True)
+            print(f"lt: {len(code)} bytes; {syms}")
     else:
         print(__doc__)

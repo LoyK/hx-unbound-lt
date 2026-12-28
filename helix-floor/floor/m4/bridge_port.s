@@ -58,27 +58,70 @@
 .equ PORT, 0xf1                     @ 0x0300 | PORT = 0x03F1 (stock binds 0xed, 0xef and 0xf0)
 .equ MASK, 0x12
 .equ MIN_FREE, 2                    @ ours and one spare
+.ifndef TASKS
 .equ TASKS, 0x10086280              @ the RTOS task table: 40 slots of 0x30 bytes, used when bit 0 of +0x14 is set
+.endif
 .equ TASK_SLOTS, 40
 
+.ifndef EDIT_INIT
 .equ EDIT_INIT, 0x280e9081          @ (manager) -> < 0 on error: the editor server's init, as the boot calls it
+.endif
+.ifndef SERVICES
 .equ SERVICES, 0x280f7a5d           @ () -> the service table
+.endif
+.ifndef SELECT
 .equ SELECT, 0x280e9015             @ the server's select-service callback (server +0x4f4)
+.endif
+.ifndef CLOSED
 .equ CLOSED, 0x280e8ff5             @ the after-close callback (server +0x4f8; bx lr)
+.endif
+.ifndef CTOR
 .equ CTOR, 0x2810b7f5               @ (port, manager, buffer, size, [sp] 0x100): MsgStreamPort's constructor
+.endif
+.ifndef HEARTBEAT
 .equ HEARTBEAT, 0x2810bd11          @ (port, timeout, interval)
+.endif
+.ifndef OPTION
 .equ OPTION, 0x2810bca1             @ (port, 1)
+.endif
+.ifndef BIND
 .equ BIND, 0x2810b8fd               @ (port, low byte, 0) -> < 0 on error
+.endif
+.ifndef LISTEN
 .equ LISTEN, 0x2810b945             @ (port) -> < 0 on error
+.endif
+.ifndef TASK_ENTRY
 .equ TASK_ENTRY, 0x280e9e11         @ the generic server task: accept, session, close, again
+.endif
 .equ PRIO, 0x19
+.ifndef TASK_NEW
 .equ TASK_NEW, 0x28156771           @ (entry, prio, stack, size, [sp] argument) -> handle, -1 on error
+.endif
+.ifndef TASK_START
 .equ TASK_START, 0x28156ac9         @ (handle)
+.endif
+.ifndef LOCK
 .equ LOCK, 0x281567e1               @ (mutex) -> < 0 on error: the RTOS's recursive lock, as stock calls it
+.endif
+.ifndef UNLOCK
 .equ UNLOCK, 0x281569f9             @ (mutex)
+.endif
+.ifndef CURRENT
 .equ CURRENT, 0x281569a9            @ () -> the running task (a mutex's owner word)
+.endif
+.ifndef FLUSH
 .equ FLUSH, 0x2810b059              @ (port, 0): MsgStreamPort's "message complete" (its vtable +0xc, 0x2810be44)
+.endif
+.ifndef HEADS
 .equ HEADS, 0x281c9114              @ the reply heads' counters (the reset's first literal)
+.endif
+.ifndef JD709
+.equ JD709, 0x280ed709
+.equ JD965, 0x280ed965
+.equ JDBC9, 0x280edbc9
+.equ JDE09, 0x280ede09
+.equ JD5E1, 0x280ed5e1
+.endif
 .equ SVC, 0x500                     @ port +0x500 (server +0x508): the service of the port's session
 
 .global bp_init
@@ -213,7 +256,7 @@ bp_o704:
     ldr.w pc, bp_jd709
     .p2align 2
 bp_jd709:
-    .word 0x280ed709
+    .word JD709
 
 .global bp_r960
 bp_r960:
@@ -227,7 +270,7 @@ bp_o960:
     ldr.w pc, bp_jd965
     .p2align 2
 bp_jd965:
-    .word 0x280ed965
+    .word JD965
 
 .global bp_rbc4
 bp_rbc4:
@@ -241,7 +284,7 @@ bp_obc4:
     ldr.w pc, bp_jdbc9
     .p2align 2
 bp_jdbc9:
-    .word 0x280edbc9
+    .word JDBC9
 
 .global bp_re04
 bp_re04:
@@ -255,7 +298,7 @@ bp_oe04:
     ldr.w pc, bp_jde09
     .p2align 2
 bp_jde09:
-    .word 0x280ede09
+    .word JDE09
 
 bp_wrap:                            @ r12 = the function (bp_o*, even); r0..r3 and two stack words are its arguments
     orr r12, r12, #1
@@ -310,7 +353,7 @@ bp_oreset:
     ldr.w pc, bp_jd5e1
     .p2align 2
 bp_jd5e1:
-    .word 0x280ed5e1
+    .word JD5E1
 
 @ MsgStreamPort's vtable +0xc (every stream port's "message complete"), and the port unlocks of the two stock functions
 @ that use PREFIX_RESET: the call, then the running task's windows end.

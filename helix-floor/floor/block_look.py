@@ -31,6 +31,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "block_look.s")
 BIN = os.path.join(HERE, "m4", "block_look.bin")
 SYMS = os.path.join(HERE, "m4", "block_look.json")
+BIN_LT = os.path.join(HERE, "m4", "block_look_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "block_look_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
+LT_PRELUDE = (".equ LT_STORED, 1\n"
+              ".equ PRESET_OBJ, 0x2811b525\n"
+              ".equ PARAM_FN, 0x28141451\n"
+              ".equ STORED_WORD, 0x281f73f8\n")
 ENABLED = focus_emmc.ENABLED and os.environ.get("NAM_BLOCK_LOOK") == "1"
 BLT = 0x29902400                    # the table's copy in SDRAM (m4/block_look.s)
 BL_SEC, BL_SECS = 0x45FFF8, 6       # on the card
@@ -47,13 +54,20 @@ FE_STORED_CALL = (0x6EA, bytes.fromhex("00f04af8"))    # fe_bg: bl fe_stored (af
 FE_PICK_SITE = (0x62C, bytes.fromhex("4ff6ff71"))      # fe_img, fe_nonam: movw r1, #0xffff (after `it ne; movne r9, r1`)
 
 
-def assemble(*, check=False):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, lt=None):
     """Assemble m4/block_look.s; check=True only compares with the committed .bin and .json."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
-        obj, binary = os.path.join(d, "m.o"), os.path.join(d, "m.bin")
+        source, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
+        with open(SRC, "rb") as f, open(source, "wb") as g:
+            g.write(pre.encode("ascii") + f.read())
         zig = [sys.executable, "-m", "ziglang"]
         env = dict(os.environ, ZIG_LOCAL_CACHE_DIR=os.path.join(d, "lc"), ZIG_GLOBAL_CACHE_DIR=os.path.join(d, "gc"))
-        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", SRC, "-o", obj],
+        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", source, "-o", obj],
                        check=True, timeout=60, env=env)
         subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=60, env=env)
         b = open(obj, "rb").read()
@@ -72,33 +86,34 @@ def assemble(*, check=False):
                     syms[name] = val & ~1
     syms = dict(sorted(syms.items()))
     if check:
-        if open(BIN, "rb").read() != code or json.load(open(SYMS)) != syms:
+        if open(pbin, "rb").read() != code or json.load(open(psyms)) != syms:
             raise ValueError("Assembled block_look bytes or symbols differ from the committed ones.")
     else:
-        open(BIN, "wb").write(code)
-        with open(SYMS, "w") as f:
+        open(pbin, "wb").write(code)
+        with open(psyms, "w") as f:
             json.dump(syms, f, indent=1)
     return code, syms
 
 
-def load():
+def load(lt=None):
     """(code, symbols) as committed."""
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
-def build(base, focus_va=focus_emmc.VA):
+def build(base, focus_va=focus_emmc.VA, lt=None):
     """The module for `base`, with fe_stored's and nam_slot's addresses (the Focus module at focus_va) in its first words."""
-    code, syms = load()
+    code, syms = load(lt=lt)
     out = bytearray(code)
     struct.pack_into("<I", out, syms["bl_stored"], (focus_va + FE_STORED) | 1)
     struct.pack_into("<I", out, syms["bl_namslot"], (focus_va + FE_NAM_SLOT[0]) | 1)
     return bytes(out)
 
 
-def patches(base, focus_va=focus_emmc.VA, focus_code=None):
+def patches(base, focus_va=focus_emmc.VA, focus_code=None, lt=None):
     """{offset in the Focus module: bytes}: its two instructions pointed at this module (at base). focus_code: checked to
     hold the stock instructions there."""
-    _, syms = load()
+    _, syms = load(lt=lt)
     if focus_code is not None:
         for off, want in (FE_STORED_CALL, FE_PICK_SITE, FE_NAM_SLOT):
             assert focus_code[off:off + 4] == want, f"focus_emmc {off:#x} is not {want.hex()}: {focus_code[off:off + 4].hex()}"
@@ -107,9 +122,9 @@ def patches(base, focus_va=focus_emmc.VA, focus_code=None):
             FE_PICK_SITE[0]: focus_emmc.encode_bl(focus_va + FE_PICK_SITE[0], base + syms["fe_pick"])}
 
 
-def patched_focus(focus_code, base, focus_va=focus_emmc.VA):
+def patched_focus(focus_code, base, focus_va=focus_emmc.VA, lt=None):
     out = bytearray(focus_code)
-    for off, b in patches(base, focus_va, focus_code).items():
+    for off, b in patches(base, focus_va, focus_code, lt=lt).items():
         out[off:off + len(b)] = b
     return bytes(out)
 
@@ -153,5 +168,8 @@ def parse(raw):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        code, syms = assemble(check="--check" in sys.argv)
-        print(len(code), "bytes", syms)
+        code, syms = assemble(check="--check" in sys.argv, lt=False)
+        print("floor:", len(code), "bytes", syms)
+        if LT:
+            code, syms = assemble(check="--check" in sys.argv, lt=True)
+            print("lt:", len(code), "bytes", syms)

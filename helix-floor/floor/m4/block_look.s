@@ -17,9 +17,18 @@
 .thumb
 .text
 .equ READ, 0x1000504d               @ (buffer, sector, count) -> < 0 on error
+.ifndef PRESET_OBJ
 .equ PRESET_OBJ, 0x28114a1d
+.endif
+.ifndef PARAM_FN
 .equ PARAM_FN, 0x2813aab9           @ (ctx, block id, query, out): the block title's parameter reader
+.endif
+.ifndef STORED_WORD
 .equ STORED_WORD, 0x281ee64c        @ setlist * 128 + preset (focus_emmc.s)
+.endif
+.ifndef LT_STORED
+.equ LT_STORED, 0
+.endif
 .equ HDR, 0x29900000                @ the picture store header's copy (focus_emmc.s)
 .equ FNAM_PID, 1784                 @ header: u16 the NAM marker, a NAM preset id + 1 (0: no capture table)
 .equ BLT, 0x29902400                @ the block table's copy: 3072 bytes, after STB (0x29902000, 1 KB)
@@ -127,7 +136,13 @@ fe_block:
     cmp r2, r3
     bhi fk_none
     ldr r3, =STORED_WORD
+.if LT_STORED
+    ldr r12, [r3]                   @ LT: [STORED_WORD] = setlist (0..7)
+    ldr r3, [r3, #4]                @ +4 = preset (0..127)
+    add.w r3, r3, r12, lsl #7       @ setlist * 128 + preset
+.else
     ldr r3, [r3]
+.endif
     cmp r3, #STORED_MAX
     bhs fk_none
     orr r0, r0, r3, lsl #16

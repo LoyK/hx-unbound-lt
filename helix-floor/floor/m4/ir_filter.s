@@ -52,17 +52,31 @@
 .equ LITE, 0
 .endif
 
+.ifndef KERNEL_SEND
 .equ KERNEL_SEND, 0x1000dfa1        @ the veneer's stock target
+.endif
+.ifndef STEP_FN
 .equ STEP_FN, 0x28122a49            @ the stock parameter step (its stack arguments stay in the caller's frame)
+.endif
+.ifndef STEP_RET
 .equ STEP_RET, 0x2814ae39           @ after the window
+.endif
 .equ NAM_W0, 0x3f000000             @ 0.5
 .equ NAM_W1, 0xbf000000             @ -0.5
 .equ NAM_W2, 0x40400000             @ 3.0
 .equ PEDAL_W4, 0x3f1cc000           @ 627 / 1024
+.ifndef ASSIGN_BODY
 .equ ASSIGN_BODY, 0x28148909        @ the model assignment's body (the stub at 0x28148a84 enters it with r3 = 0)
+.endif
+.ifndef CORE_ADJUST
 .equ CORE_ADJUST, 0x2814b135        @ the knob's parameter adjust (ctx, block, query, delta; [sp] accel)
+.endif
+.ifndef CORE_REST
 .equ CORE_REST, 0x28147dd1          @ 0x28147dc8 after its first 8 bytes
+.endif
+.ifndef CORE7_REST
 .equ CORE7_REST, 0x28147e9d         @ 0x28147e94 after its first 8 bytes
+.endif
 .equ SAVED, 20                      @ push {r0, r4-r7} in if_step: the caller's frame is at sp + SAVED
 .equ F_DELTA, 0x1c                  @ the caller's frame: the step (its r3 argument)
 .equ F_OLD, 0x34                    @ the current value
