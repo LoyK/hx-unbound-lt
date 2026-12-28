@@ -683,7 +683,7 @@
    "start": "0x1008e540",
    "end": "0x10091000",
    "owner": "look-a",
-   "what": "Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10620 B (0x297C, ends 0x10090EBC), CODE_LIMIT 0x2AC0, 324 B spare (268 B in the largest variant)",
+   "what": "Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10636 B (0x298C, ends 0x10090ECC), CODE_LIMIT 0x2AC0, 308 B spare (252 B in the largest variant)",
    "kind": "fixed",
    "when": "Look A",
    "persist": "image",
