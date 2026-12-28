@@ -199,9 +199,9 @@ FULL_ONLY_PLAIN_S4_MD5 = "e5f577f188481c62575e11aae2fa5883"   # the same with FU
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
 LITE_RELEASE_S4_MD5 = "1e8b17cfc8de1a5d0653a336433cb845"
-LITE_RELEASE_MD5 = "63409e99369d102c686e8ad893b4ba91"
+LITE_RELEASE_MD5 = "88d385f1909e42d202a24fb058008d3f"
 FULL_ONLY_RELEASE_S4_MD5 = "f9b3a2f54c07913a87b52dfa382b0382"
-FULL_ONLY_RELEASE_MD5 = "59ccf5bb70a3cd60de0815f4bd25eefc"
+FULL_ONLY_RELEASE_MD5 = "b3f604ae65dba38ed87c8c7a341a9e43"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
 LITE_NOFILTER_S4_MD5 = "87fa63316ff39fa5a78685d709f6cc51"
 FULL_ONLY_NOFILTER_S4_MD5 = "5de9f4bdd0b241ec106cdbc95786c769"
