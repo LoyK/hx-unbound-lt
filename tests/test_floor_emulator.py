@@ -152,9 +152,9 @@ def test_committed_binary_matches_source(module):
 
 # The storeless pedal + meter + Look A layout (NAM_TABLES_SDRAM=1 without the captures store, measured PMNL+tables and
 # PMNLV+tables) puts the editor info module last after segment 1, right below Look A's header module at 0x1008cd00:
-# 404 bytes leave 4 there, and with live look (V: "blk" in the reply's "feat", 4 bytes) 408 leave 0. The builder's
-# mixes carry the store, which puts the module in the tables' hole; their room is held by the build's own asserts,
-# test_floor_web_build.py's test_live_look_fits_with_the_store and the worker's REFERENCE.
+# 404 bytes leave 4 there, and with live look (V: "blk" in the reply's "feat", 4 bytes) 408 leave 0. The page's builds
+# put the module elsewhere (NAM Full: the tables' hole; without it, live look on: the reserve); their room is held by the
+# build's own asserts, test_floor_web_build.py's test_live_look_fits and the worker's REFERENCE.
 INFO_MODULE_MAX = 404
 INFO_MODULE_MAX_LIVE = 408
 LOOK_A_ENV = {"NAM_PAIR": "1", "NAM_SCREEN_MIRROR": "1", "NAM_CLK_STOP": "1", "NAM_PEDAL": "1", "NAM_LAYERS": "1",

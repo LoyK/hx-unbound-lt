@@ -6,7 +6,7 @@
 // Out: { type: "progress", step, of, text } | { type: "log", text }
 //      { type: "done", file, bytes: ArrayBuffer, md5, mix, reference, tested, live } | { type: "error", text }
 //      live: the developer file (<file>.live.json, as build_floor2.py writes it) for helix-floor/floor/auto's live tools, or null
-//      reference: "match" | "differs" | "none" (the mix is not on REFERENCE's short list: not checked against a PC
+//      reference: "match" | "differs" | "none" (a mix the page does not ask for: not checked against a PC
 //      build); tested: the mix has run on a Floor
 "use strict";
 
@@ -21,29 +21,19 @@ var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 // with P; it includes the store, so a NAM Full mix has no C), I the IR/NAM filter (helix-floor/floor/ir_filter.py), V live look, a preview (the bridge port 0x03F1 with its reply
 // lock, bridge_port.py, and per-block looks, block_look.py; needs M).
 // (P builds the extra NAM blocks together: the layer code is laid out for the pedal kernel.)
-// REFERENCE holds a short list of mixes (helix-floor/scripts/builder_references.py REFERENCE_MIXES says why these):
-// the page asks for two of them (index.html's optionsFor); a mix not on it reports reference "none" (not checked against a PC build).
+// REFERENCE holds the two the page asks for (index.html's optionsFor; helix-floor/scripts/builder_references.py REFERENCE_MIXES);
+// any other mix reports reference "none" (not checked against a PC build).
 var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> --mix <mix>): builder_references.py writes it
-  "": "153a7c6a64af17acf44a37a60375d7f6",
-  "M": "93f8514c6c81b7e5e99b1f57133693b8",
-  "SPMN": "ba6d3d1cce634e39062a5331bfb6c3f1",
-  "C": "796c9d1e03d4f0166ead7b3c7a0d18a2",
-  "SPMC": "889eeb25a848d471c164d819508b40bc",
-  "F": "17d9f687747f56b24904307afedbca19",
-  "SMNLF": "bc62410495addb0d94123e93336d3838",
-  "SPMLI": "90322c86f72535012d2bfb61b18e1eb7",
-  "MNLFI": "00bb394fa2832573e6e74584ff22433d",
-  "SPMNLV": "7d038810f65e550577e63f5ad64e4772",
-  "PMNLCIV": "633dcb8570b4f8771c298ee35bd2d317",
-  "SMNLFIV": "09c452581c3ba774a2ba7bf2a7abcd4a",
+  "SPMNLV": "e7cb0fbc7c565b9cb8eadf07e5f909aa",
+  "SMNLFIV": "5360b229005d2198113f747de78ff04d",
 };
-var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only; none of the current builds yet)
+var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (the page's two only; none of the current builds yet)
 };
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
-// <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "4ffd764bd43ef8c5631121cb811bb739e97fd3f3030ef3bb2383e48dbd80a16a";
+// <stock .hxf> (about 3 minutes).
+var INPUTS_SHA256 = "cd5a796b8038cebd3ebffdd470b07c4891725ca94957a869fe6a7d1dd16a8a62";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global

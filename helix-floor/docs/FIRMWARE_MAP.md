@@ -189,25 +189,17 @@ in the twin `DM(0xB73B6) = R2;`, the poll count of the last grow or swap); Entry
 EP0 word [emulator]. A build with `C_SELM` and without the EP0 word, or the other way round, stops
 (`build_floor2.release_decode_check`) [code].
 
-**The NAM store mix** (`build_floor2.STORE_MIX`: `--full` with the screen mirror, the DSP meter, Focus View and its
-pictures, the real-gear names, the clock-stop wrappers, the IR filter and the faster DSP code (`NAM_DSP_OPT`: Entry 2
-only, no place here), then Look A by `stage_look.py`) places its modules as in the first table below in the release; the
-debug twin has the same placement (`test_fn_release.py`'s `test_lite_release_look_a` checks this table against the
-build) [emulator]. The second table is the Full-only fallback's (`NAM_FN_FULL_ONLY=1`, `test_store_look_a`) [emulator].
-The DSP meter, the IR filter and Look A declare on-unit settings, so the settings module (`settings.py`, 3,336 bytes
-with their pages) is in the mix too. With NAM Full it goes in the tables' hole (`stage_full.settings_place`): the
-allocator reserves a room of the module's built size from the hole's top, right below the info module's room, at
-`0x1001e034` (`0x1001e074` in the NAM store fallback, whose longer filter texts make it 3,344 bytes) [emulator]. FN's modules are placed from the hole's start up,
-below it, and the allocator refuses a module that would reach it. Segment 1 ends with the screen mirror, and the 4 KB
-reserve above Look A's place stays free [emulator]. Without NAM Full, `stage_main.py`'s rule still holds: the cave, else
-behind segment 1 below Look A's header, else the reserve at `0x10091000`. Room left in the release: 26,580 bytes of the
-hole between FN's tail (it ends `0x10017860`) and the settings module, 108 bytes of headroom in the info module, 852
-bytes of the seg0 cave (after the tuner trails wrapper's 100), 324 bytes of segment 1 before Look A's header, and after Look A 308 bytes up to the reserve plus
-the reserve's 4,096; the FN6c 0x4f table, with its six blocks, is 211 of its 256 bytes (`unbound_info.MAX_TABLE_LITE`).
-The lite IR title names no preset id and is 12 bytes shorter, so the meter's pad after it is 344 bytes and the meter
-keeps its place. In the Full-only fallback: 32,656 bytes of the hole (FN's tail ends `0x100160e4`), 84 bytes of headroom
-in the info module, the same 852, 324, 308 and 4,096, and the 0x4f table is 180 of its 208 bytes
-(`unbound_info.MAX_TABLE`).
+**The page's NAM Full build** (`SMNLFIV`) places its modules as in the table below; `test_fn_release.py`'s
+`test_lite_release_look_a` checks the table against the build [emulator]. The DSP meter, the IR filter, Look A and the other
+features declare on-unit settings, so the settings module (`settings.py`) is in it too. With NAM Full it goes in the tables' hole
+(`stage_full.settings_place`): the allocator reserves a room for it and the Powercab volume module from the hole's top, right
+below the info module's room [emulator]. FN's modules and the metronome (on a 4 KB boundary, `fn_hole.ALIGN`) are placed from
+the hole's start up, below it, and the allocator refuses a module that would reach it. Segment 1 ends with the screen mirror
+before Look A goes on, and the 4 KB reserve above Look A's place stays free [emulator]. Without NAM Full, `stage_main.py`'s rule
+still holds: the cave, else behind segment 1 below Look A's header, else the reserve at `0x10091000`. The FN6c 0x4f table is
+at most 256 bytes (`unbound_info.MAX_TABLE_LITE`). The lite IR title names no preset id, so the meter's pad after it is 344
+bytes and the meter keeps its place. The Full-only fallback (`NAM_FN_FULL_ONLY=1`) is a build switch without a table or an
+image of its own: the page does not build it.
 
 <!-- LITE PLACEMENTS -->
 | Module | Range | Bytes |
@@ -220,18 +212,22 @@ in the info module, the same 852, 324, 308 and 4,096, and the 0x4f table is 180 
 | 0x13 command module | `0x10012944..0x1001490c` | 8,136 |
 | store core | `0x1001490c..0x10015858` | 3,916 |
 | AFB | `0x10015858..0x10017594` | 7,484 |
-| boot stub | `0x10017594..0x100175c0` | 44 |
-| FN6c 0x4f table | `0x100175c0..0x100176c0` | 256 |
-| store title module | `0x100176c0..0x10017860` | 416 |
-| free (tables' hole) | `0x10017860..0x1001e034` | 26,580 |
-| settings module | `0x1001e034..0x1001ed3c` | 3,336 |
+| free (before the metronome) | `0x10017594..0x10018000` | 2,668 |
+| metronome | `0x10018000..0x1001b1ac` | 12,716 |
+| boot stub | `0x1001b1ac..0x1001b1e4` | 56 |
+| FN6c 0x4f table | `0x1001b1e4..0x1001b2e4` | 256 |
+| store title module | `0x1001b2e4..0x1001b484` | 416 |
+| free (tables' hole) | `0x1001b484..0x1001d2b0` | 7,724 |
+| settings module | `0x1001d2b0..0x1001e578` | 4,808 |
+| Powercab volume | `0x1001e578..0x1001ed3c` | 1,988 |
 | editor info module | `0x1001ed3c..0x1001ef38` | 508 |
 | IR filter | `0x1001ef38..0x1001f2e4` | 940 |
 | IR title | `0x1001f2e4..0x1001f32c` | 72 |
 | zeros (meter pad) | `0x1001f32c..0x1001f484` | 344 |
 | DSP meter | `0x1001f484..0x1001fc48` | 1,988 |
-| tuner trails wrapper | `0x1001fc48..0x1001fcac` | 100 |
-| free (seg0 cave) | `0x1001fcac..0x10020000` | 852 |
+| block looks | `0x1001fc48..0x1001fd6c` | 292 |
+| tuner trails wrapper | `0x1001fd6c..0x1001fdd0` | 100 |
+| free (seg0 cave) | `0x1001fdd0..0x10020000` | 560 |
 | Focus View reader | `0x1008ba38..0x1008c4e8` | 2,736 |
 | clock-stop wrappers | `0x1008c4e8..0x1008c598` | 176 |
 | screen mirror | `0x1008c598..0x1008cbbc` | 1,572 |
@@ -242,46 +238,9 @@ in the info module, the same 852, 324, 308 and 4,096, and the 0x4f table is 180 
 | free (after Look A) | `0x10090ecc..0x10091000` | 308 |
 | free (reserve) | `0x10091000..0x10092000` | 4,096 |
 | model tables (Entry 2 copy) | `0x28001000..0x2800e940` | 55,616 |
+| bridge port | `0x28078000..0x28078278` | 632 |
 | FN SDRAM block | `0x29fc0000..0x29ff8000` | 229,376 |
 <!-- END LITE PLACEMENTS -->
-
-The Full-only fallback:
-
-<!-- STORE PLACEMENTS -->
-| Module | Range | Bytes |
-|---|---|---|
-| guard hook | `0x10011870..0x100119a4` | 308 |
-| FN guard | `0x100119a4..0x10011ae8` | 324 |
-| FN PRE | `0x10011ae8..0x10011df8` | 784 |
-| FN route block | `0x10011df8..0x10012208` | 1,040 |
-| engine lock | `0x10012208..0x10012898` | 1,680 |
-| 0x13 command module | `0x10012898..0x10014330` | 6,808 |
-| store core | `0x10014330..0x10015140` | 3,600 |
-| AFB | `0x10015140..0x10015ef8` | 3,512 |
-| boot stub | `0x10015ef8..0x10015f24` | 44 |
-| FN6c 0x4f table | `0x10015f24..0x10015ff4` | 208 |
-| store title module | `0x10015ff4..0x100160e4` | 240 |
-| free (tables' hole) | `0x100160e4..0x1001e074` | 32,656 |
-| settings module | `0x1001e074..0x1001ed84` | 3,344 |
-| editor info module | `0x1001ed84..0x1001ef68` | 484 |
-| IR filter | `0x1001ef68..0x1001f2e4` | 892 |
-| IR title | `0x1001f2e4..0x1001f338` | 84 |
-| zeros (meter pad) | `0x1001f338..0x1001f484` | 332 |
-| DSP meter | `0x1001f484..0x1001fc48` | 1,988 |
-| tuner trails wrapper | `0x1001fc48..0x1001fcac` | 100 |
-| free (seg0 cave) | `0x1001fcac..0x10020000` | 852 |
-| Focus View reader | `0x1008ba38..0x1008c4e8` | 2,736 |
-| clock-stop wrappers | `0x1008c4e8..0x1008c598` | 176 |
-| screen mirror | `0x1008c598..0x1008cbbc` | 1,572 |
-| free (before Look A) | `0x1008cbbc..0x1008cd00` | 324 |
-| Look A header | `0x1008cd00..0x1008e4e0` | 6,112 |
-| Look A reset copy | `0x1008e4e0..0x1008e540` | 96 |
-| Look A panel | `0x1008e540..0x10090ecc` | 10,636 |
-| free (after Look A) | `0x10090ecc..0x10091000` | 308 |
-| free (reserve) | `0x10091000..0x10092000` | 4,096 |
-| model tables (Entry 2 copy) | `0x28001000..0x2800e940` | 55,616 |
-| FN SDRAM block | `0x29fc0000..0x29ff8000` | 229,376 |
-<!-- END STORE PLACEMENTS -->
 
 ### How much room each mix leaves
 
@@ -2702,7 +2661,7 @@ builder has no option for `NAM_ART`, custom costs, a custom splash or names file
 images; every mix has `NAM_TABLES_SDRAM=1`; the store (C; NAM Full has it too, and so has the page's build unless its box is ticked) adds the captures store and the lite store's release (`NAM_STORE_LITE`, `NAM_STORE_TITLE`, `NAM_LITE_POOL`, `NAM_RELEASE`: `build_floor2.store_mix_env`, the worker's `store` toggle), so its NAM A2 Lite, NAM Pedal and NAM Lite 16 / 14 blocks play from the store; without it they play from User IR slots, and the store's debug twin is a PC `--mix` build only [code]. Its Look A stage uses prebuilt parts that exist for two layouts only: `dm_cfg` `0x1001fb34` (P and M) and
 `0x1001fedc` (M without P); any other layout needs `--prebuild` or `LOOK_COMPILE=1`, with zig and the Roboto font
 [code]. To reproduce a builder mix on a PC: `build_floor2.py <stock> --mix <letters>` (the builder's environment, its
-stages in its order); `--mix all` builds every mix and prints their MD5s (`REFERENCE` holds only the short list) [code]. A NAM Full mix in the
+stages in its order); `--mix all` builds every mix and prints their MD5s (`REFERENCE` holds only the page's two) [code]. A NAM Full mix in the
 builder runs that same command [code].
 
 ### The flags
@@ -2721,9 +2680,9 @@ Memory section's table of measured sizes. Groups:
 <!-- TABLE: flags -->
 | Flag | Group | Default | What | Needs | Read at | Offline | On a Floor |
 |---|---|---|---|---|---|---|---|
-| `LOOK_BEFORE_HXF` | tool | unset | The mix as built before a change: what test_interface.py holds Look A's screens to (unset: skipped) |  | helix-floor/floor/test_interface.py:70 |  |  |
-| `LOOK_FRESH` | tool | unset | 1: look_interface_emu.py puts this folder's Look A parts and boot code in the first image (zig) |  | helix-floor/floor/look_interface_emu.py:93 |  |  |
-| `LOOK_SHOTS` | tool | unset | Folder look_interface_emu.py writes screen PNGs into (unset: none) |  | helix-floor/floor/look_interface_emu.py:493 |  |  |
+| `LOOK_BEFORE_HXF` | tool | unset | The mix as built before a change: what test_interface.py holds Look A's screens to (unset: skipped) |  | helix-floor/floor/test_interface.py:102 |  |  |
+| `LOOK_FRESH` | tool | unset | 1: look_interface_emu.py puts this folder's Look A parts and boot code in the first image (zig) |  | helix-floor/floor/look_interface_emu.py:102 |  |  |
+| `LOOK_SHOTS` | tool | unset | Folder look_interface_emu.py writes screen PNGs into (unset: none) |  | helix-floor/floor/look_interface_emu.py:513 |  |  |
 | `LOOK_ASK_SHOTS` | tool | unset | Folder test_look_ask.py writes PNGs of the first-time question into (unset: none) |  | helix-floor/floor/test_look_ask.py:226 |  |  |
 | `NAM_KERNEL` | everyday | nam_floor (stages); build_floor2.py sets nam_floor5 or a test kernel | Kernel module assembled into Entry 2 |  | helix-floor/floor/stage_kernel.py:37 | test_nam_pedal.py, test_nam_layers.py | nam_floor5 in every build since 2026-11-03 (FINDINGS.md:586) |
 | `NAM_MAX_BLOCKS` | everyday | 13 (arm_guards); build_floor2.py sets 16 | ARM guard block cap |  | helix-floor/floor/arm_guards.py:39 | test_arm_guards.py | 16 in every 2-NAM build |
@@ -2801,12 +2760,12 @@ Memory section's table of measured sizes. Groups:
 | `HX_SNAP_DUMPS_G` | tool |  | Recording G's Floor dumps (G0..G6.bin: the controller table .. SNAP_NOW) that test_snapshot_store replays snapshot_store's compact-list model against |  | helix-floor/floor/test_snapshot_store.py:194 |  |  |
 | `HX_FLOOR_REFS` | tool |  | builder_references' output folder: test_version_knob_refs reads vk_sb (the Lite store's state block exactly when the build had NAM_STORE_LITE) and the frame present's … |  | helix-floor/floor/test_version_knob_refs.py:19 |  |  |
 | `HX_CB_IMAGE` | tool | the v6 version knob image under firmware-tests | The image a notifier-log RAM trial runs on (test_cb_log_live.py) |  | helix-floor/floor/test_cb_log_live.py:28 |  |  |
-| `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:105 |  |  |
-| `HX_STORE_OFF_IMAGE` | tool | unset | An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF) |  | helix-floor/floor/test_store_off.py:92 |  |  |
-| `HX_FN_IMAGE` | tool | unset (built from HX_FLOOR_HXF) | Release FN6c image the FN unit tests run on |  | helix-floor/floor/fn_release_image.py:211 |  |  |
-| `HX_FN_IMAGE_FULL_ONLY` | tool | unset (the FN unit tests' image must be the release's lite form) | Set to 1: HX_FN_IMAGE is a Full-only fallback image (NAM_FN_FULL_ONLY=1), which fn_release_image.lite() then takes, refusing a lite one; unset, a NAM store image fails … |  | helix-floor/floor/fn_release_image.py:285 | tests/test_fn_release_image.py |  |
+| `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:98 |  |  |
+| `HX_STORE_OFF_IMAGE` | tool | unset | An SPMNLV image (the page's build without the store) for the tests that read it (fn_release_image.py; else one is built from HX_FLOOR_HXF and kept) |  | helix-floor/floor/fn_release_image.py:286 |  |  |
+| `HX_FN_IMAGE` | tool | unset (built from HX_FLOOR_HXF) | An SMNLFIV image (the page's NAM Full build) for the tests that read it (fn_release_image.py; else one is built from HX_FLOOR_HXF and kept) |  | helix-floor/floor/fn_release_image.py:286 |  |  |
+| `HX_FN_IMAGE_FULL_ONLY` | tool | unset (the FN unit tests' image must be the release's lite form) | Set to 1: HX_FN_IMAGE is a Full-only fallback image (NAM_FN_FULL_ONLY=1), which fn_release_image.lite() then takes, refusing a lite one; unset, a NAM store image fails … |  | helix-floor/floor/fn_release_image.py:403 | tests/test_fn_release_image.py |  |
 | `HX_STORE_LITE` | tool | unset | The store unit tests (test_store_emmc.Floor) run every Floor on the NAM_STORE_LITE variant |  | helix-floor/floor/test_store_emmc.py:45 |  |  |
-| `HX_AUDIT_LOG` | tool | unset | File-open audit log of test_fn_release's builds |  | helix-floor/floor/test_fn_release.py:973 |  |  |
+| `HX_AUDIT_LOG` | tool | unset | File-open audit log of the page images' builds (fn_release_image.py) |  | helix-floor/floor/fn_release_image.py:60 |  |  |
 | `NAM_FLOOR_DIR` | tool | the parent of auto/ (helix-floor/floor) | Folder the auto/ live tools import the build modules from |  | helix-floor/floor/auto/floor_emmc_art.py:46 |  |  |
 | `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:220 |  |  |
 | `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:265 |  |  |
@@ -2929,9 +2888,9 @@ Experimental flags:
 These give 194 mixes (74 without the store, 80 with C, 40 with F; refused: P with F, C with F, L or V without M, and
 without the store L, P and I with N or V, `build_floor2.needs_store`: Look A does not fit, as the info module ends 4 to
 12 bytes past Look A's header; every V mix fits beside the store and every NAM type). The worker and `--mix` build all of them;
-the page asks for two, `SMNLFIV` and, with "Keep my captures in User IR slots" ticked, `SPMNLV`. Only a short list of 12 (`REFERENCE_MIXES` in `helix-floor/scripts/builder_references.py`, which says why each is there)
-has a reference MD5 of the same mix built on a PC by `build_floor2.py --mix` (`REFERENCE` in `floor-worker.js`, written
-by `builder_references.py`, about 5 minutes); both of the page's mixes are on it, and a build of a mix off it reports reference "none" [code]. `builder_references.py --all` builds all 194 for a one-off audit (about 31
+the page asks for two, `SMNLFIV` and, with "Keep my captures in User IR slots" ticked, `SPMNLV`. Only those two (`REFERENCE_MIXES` in `helix-floor/scripts/builder_references.py`)
+have a reference MD5 of the same mix built on a PC by `build_floor2.py --mix` (`REFERENCE` in `floor-worker.js`, written
+by `builder_references.py`, about 3 minutes); a build of any other mix reports reference "none" [code]. `builder_references.py --all` builds all 194 for a one-off audit (about 31
 minutes) and writes nothing. Live look adds nothing to a mix
 without V, and C adds nothing to a mix but the store. A mix's MD5 changes whenever one of its build inputs does, so
 the Floor builds table below names each build by its own name and MD5, not by the builder's letters. `TESTED` is empty, so no mix
@@ -2940,18 +2899,8 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| (none) | `153a7c6a64af17acf44a37a60375d7f6` | no |
-| M | `93f8514c6c81b7e5e99b1f57133693b8` | no |
-| SPMN | `ba6d3d1cce634e39062a5331bfb6c3f1` | no |
-| C | `796c9d1e03d4f0166ead7b3c7a0d18a2` | no |
-| SPMC | `889eeb25a848d471c164d819508b40bc` | no |
-| F | `17d9f687747f56b24904307afedbca19` | no |
-| SMNLF | `bc62410495addb0d94123e93336d3838` | no |
-| SPMLI | `90322c86f72535012d2bfb61b18e1eb7` | no |
-| MNLFI | `00bb394fa2832573e6e74584ff22433d` | no |
-| SPMNLV | `7d038810f65e550577e63f5ad64e4772` | no |
-| PMNLCIV | `633dcb8570b4f8771c298ee35bd2d317` | no |
-| SMNLFIV | `09c452581c3ba774a2ba7bf2a7abcd4a` | no |
+| SPMNLV | `e7cb0fbc7c565b9cb8eadf07e5f909aa` | no |
+| SMNLFIV | `5360b229005d2198113f747de78ff04d` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

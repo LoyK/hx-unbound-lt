@@ -3088,7 +3088,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:494-512",
    "evidence": "CODE",
-   "evidence_note": "tests/test_floor_emulator.py:153-159"
+   "evidence_note": "tests/test_floor_emulator.py:153-160"
   },
   {
    "id": "block-look-module",
@@ -3172,7 +3172,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:359-375",
    "evidence": "CODE",
-   "evidence_note": "layout S6 and tests/test_floor_tables_sdram.py:48-50; the flag itself ran on the unit 2026-12-03 (FLOOR, FINDINGS.md:72) but which mix that build was is not recorded",
+   "evidence_note": "layout S6 and tests/test_floor_tables_sdram.py:41-43; the flag itself ran on the unit 2026-12-03 (FLOOR, FINDINGS.md:72) but which mix that build was is not recorded",
    "code_check": {
     "file": "helix-floor/floor/stage_main.py",
     "regex": "^TABLES_HOME, E2_COPY, E2_COPY_MD5 = (0x[0-9A-Fa-f]+),",
@@ -3832,7 +3832,7 @@
    "when": "NAM_LITE_POOL=1 with NAM_STORE_LITE=1: every store build (NAM Full: with NAM_AFB, both FN6c profiles, not the Full-only fallback, NAM_FN_FULL_ONLY=1; without it: the feed host, stage_store)",
    "source": "helix-floor/floor/nam_floor.py:56-63; helix-floor/floor/nam_afb.py:71-77",
    "evidence": "FLOOR",
-   "evidence_note": "lite_pool_proof.py (kernel simulator), test_lite_feed.py (unicorn), test_store_tick.py (the built images); the pool and the Lite feed ran on a Floor on the lite release and the lite debug twin, 2026-12-12 (flags and data equal on both DSPs after the boot feed, caps 0x3BCA80 on both); the feed host has not run on a Floor",
+   "evidence_note": "lite_pool_proof.py (kernel simulator), test_lite_feed.py and test_store_tick.py (unicorn); the pool and the Lite feed ran on a Floor on the lite release and the lite debug twin, 2026-12-12 (flags and data equal on both DSPs after the boot feed, caps 0x3BCA80 on both); the feed host has not run on a Floor",
    "code_check": [
     {
      "file": "helix-floor/floor/nam_floor.py",
@@ -6634,7 +6634,7 @@
    "asserts_stock": true,
    "source": "helix-floor/floor/stage_full.py (BOOT_SITE, _boot_stub, fn6c_check_boot_site); helix-floor/floor/nam_afb.py (BOOT_SITE, boot_tramp, check_host_stock); helix-floor/floor/stage_store.py (patch_boot); helix-floor/floor/stage_metro.py (boot_stub)",
    "evidence": "EMU",
-   "evidence_note": "stage_full.fn6c_check_boot_site and stage_store.patch_boot assert the stock bytes and that no branch lands inside the 8 B; the Full stub runs in test_afb.py / test_store_cmd.py / test_fn_release.py, the feed host's in test_store_tick.py test_boot_hook / test_image_boot_hook (the built Lite-only and Pedal images' own bytes, r4 < 0 and >= 0); the Full stub on a Floor with the FN6c image 2026-12-09 (installed, the store and AFB came up) [Floor]; the feed host's has not run on a Floor",
+   "evidence_note": "stage_full.fn6c_check_boot_site and stage_store.patch_boot assert the stock bytes and that no branch lands inside the 8 B; the Full stub runs in test_afb.py / test_store_cmd.py / test_fn_release.py, the feed host's in test_store_tick.py test_boot_hook; the Full stub on a Floor with the FN6c image 2026-12-09 (installed, the store and AFB came up) [Floor]; the feed host's has not run on a Floor",
    "stock_sha": "435a1c9b140b78c7"
   },
   {
@@ -19165,7 +19165,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_interface.py:70",
+   "read_at": "helix-floor/floor/test_interface.py:102",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -19176,7 +19176,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/look_interface_emu.py:93",
+   "read_at": "helix-floor/floor/look_interface_emu.py:102",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -19187,7 +19187,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/look_interface_emu.py:493",
+   "read_at": "helix-floor/floor/look_interface_emu.py:513",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -20127,31 +20127,30 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "tests/test_floor_tables_sdram.py:105",
+   "read_at": "tests/test_floor_tables_sdram.py:98",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read only in tests/test_floor_tables_sdram.py:105 (outside the scanned folders)"
+   "set_by": "read only in tests/test_floor_tables_sdram.py:98 (outside the scanned folders)"
   },
   {
    "name": "HX_STORE_OFF_IMAGE",
    "default": "unset",
-   "what": "An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF)",
+   "what": "An SPMNLV image (the page's build without the store) for the tests that read it (fn_release_image.py; else one is built from HX_FLOOR_HXF and kept)",
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_store_off.py:92",
+   "read_at": "helix-floor/floor/fn_release_image.py:286",
    "offline_evidence": "",
-   "floor_evidence": "",
-   "set_by": "read only in helix-floor/floor/test_store_off.py:92"
+   "floor_evidence": ""
   },
   {
    "name": "HX_FN_IMAGE",
    "default": "unset (built from HX_FLOOR_HXF)",
-   "what": "Release FN6c image the FN unit tests run on",
+   "what": "An SMNLFIV image (the page's NAM Full build) for the tests that read it (fn_release_image.py; else one is built from HX_FLOOR_HXF and kept)",
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/fn_release_image.py:211",
+   "read_at": "helix-floor/floor/fn_release_image.py:286",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -20162,7 +20161,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/fn_release_image.py:285",
+   "read_at": "helix-floor/floor/fn_release_image.py:403",
    "offline_evidence": "tests/test_fn_release_image.py",
    "floor_evidence": ""
   },
@@ -20180,11 +20179,11 @@
   {
    "name": "HX_AUDIT_LOG",
    "default": "unset",
-   "what": "File-open audit log of test_fn_release's builds",
+   "what": "File-open audit log of the page images' builds (fn_release_image.py)",
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_fn_release.py:973",
+   "read_at": "helix-floor/floor/fn_release_image.py:60",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -21399,63 +21398,13 @@
  ],
  "builder_mixes": [
   {
-   "mix": "",
-   "reference_md5": "153a7c6a64af17acf44a37a60375d7f6",
-   "tested_mark": false
-  },
-  {
-   "mix": "M",
-   "reference_md5": "93f8514c6c81b7e5e99b1f57133693b8",
-   "tested_mark": false
-  },
-  {
-   "mix": "SPMN",
-   "reference_md5": "ba6d3d1cce634e39062a5331bfb6c3f1",
-   "tested_mark": false
-  },
-  {
-   "mix": "C",
-   "reference_md5": "796c9d1e03d4f0166ead7b3c7a0d18a2",
-   "tested_mark": false
-  },
-  {
-   "mix": "SPMC",
-   "reference_md5": "889eeb25a848d471c164d819508b40bc",
-   "tested_mark": false
-  },
-  {
-   "mix": "F",
-   "reference_md5": "17d9f687747f56b24904307afedbca19",
-   "tested_mark": false
-  },
-  {
-   "mix": "SMNLF",
-   "reference_md5": "bc62410495addb0d94123e93336d3838",
-   "tested_mark": false
-  },
-  {
-   "mix": "SPMLI",
-   "reference_md5": "90322c86f72535012d2bfb61b18e1eb7",
-   "tested_mark": false
-  },
-  {
-   "mix": "MNLFI",
-   "reference_md5": "00bb394fa2832573e6e74584ff22433d",
-   "tested_mark": false
-  },
-  {
    "mix": "SPMNLV",
-   "reference_md5": "7d038810f65e550577e63f5ad64e4772",
-   "tested_mark": false
-  },
-  {
-   "mix": "PMNLCIV",
-   "reference_md5": "633dcb8570b4f8771c298ee35bd2d317",
+   "reference_md5": "e7cb0fbc7c565b9cb8eadf07e5f909aa",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "09c452581c3ba774a2ba7bf2a7abcd4a",
+   "reference_md5": "5360b229005d2198113f747de78ff04d",
    "tested_mark": false
   }
  ],
