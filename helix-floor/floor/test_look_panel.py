@@ -899,6 +899,20 @@ def thumbnails(segs):
     run()
     assert not any(v for row in run() for v in row), "NAM title picture over another picture"
     mu.mem_write(title_row.HOME, struct.pack("<I", 0))
+    # an input's or an output's: the stock's own icon says which; never the store's one picture, and nothing of the block's before
+    mu.mem_write(icons, struct.pack("<I", 0x49505848))
+    for pid in (147, 148, 181):
+        mu.mem_write(icons + 144 + 2 * pid, struct.pack("<H", 1))
+        block["pid"] = 12
+        mu.mem_write(FB0, bytes(768000))
+        assert [v for row in run() for v in row] == art
+        for k in range(28):                                     # the stock's: 14 wide, three sample points of ours black in it
+            mu.mem_write(FB0 + 2 * ((303 + k) * 800 + 19), struct.pack("<14H", *[0x4210 if k == 5 else 0] * 14))
+        block["pid"], marked[:] = pid, []
+        got = [v for row in run() for v in row]
+        assert got.count(0x4210) == 14 and sum(v != 0 for v in got) == 14 and marked == [surf], ("an end's title icon", pid)
+        got = [v for row in run() for v in row]
+        assert got.count(0x4210) == 14 and sum(v != 0 for v in got) == 14 and marked == [surf], ("... at the next paint", pid)
     print("thumbnail: the block's picture beside its name, only on the home screen; a NAM block's its capture's")
 
 

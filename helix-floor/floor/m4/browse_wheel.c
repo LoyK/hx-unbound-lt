@@ -15,6 +15,8 @@
 #define PANEL 0x28185254u                               /* the knob panel (block inspector): +0 shown, +0x60 its mode, 0 knobs */
 #define PANEL_PAINT F(0x280adca8u, int (*)(u32, int))   /* all of it, the title too; asks for a frame */
 
+#define HOME_PAINT F(0x2808a060u, void (*)(int, int))   /* (1, 0): the home view (Focus View's scene) at the next frame */
+
 #define BW_STORE_AT F(0x280b234cu, u32 (*)(u32, u32))   /* a favorite's record */
 #define BW_FAV_NAME F(0x280b20fcu, void (*)(u32, u32, char *, u32))
 #define BW_PLACE F(0x28147dc8u, int (*)(u32, u32, u32)) /* a favorite's block, and a looper's */
@@ -269,7 +271,13 @@ static int bw_load(u32 item)
     return bw_loaded() == item;
 }
 
-static void bw_home(void) { if (bw_shown()) PANEL_PAINT(PANEL, 0); }
+/* An input or an output has its own picture in Focus View, which the home view paints: it is asked for too. */
+static void bw_home(void)
+{
+    if (!bw_shown()) return;
+    PANEL_PAINT(PANEL, 0);
+    if (bw_at.kind >= BW_INPUT) HOME_PAINT(1, 0);
+}
 
 static const struct br_source bw_source = { BR_BLOCKS, 1, bw_loaded, bw_context, bw_shown, bw_pause_ok, bw_load, bw_home };
 
@@ -369,6 +377,8 @@ static const char *bw_split_name(u32 type)
 #define TITLE_ROW_STATE 0x28030000u                     /* the title row's (title_row.py, every build): whose title it is */
 #define TITLE_ROW_WAITS 4u                              /* a NAM model that waits */
 #define TITLE_ROW_PEDAL 2u
+#define TITLE_ROW_INPUT 8u                              /* an input or an output that waits, its number in bits 8..12: */
+#define TITLE_ROW_OUTPUT 16u                            /* Focus View's picture is its (focus_emmc.s fe_io) */
 #define TITLE_ICON R32(0x281b899cu)                     /* the title's picture widget: its picture's id */
 
 static int bw_nam_pedal(const u8 *id) { return (id[0] | id[1] << 8) == 768; }
@@ -416,6 +426,7 @@ static void bw_title(const struct bw_thing *t)
         int in = t->kind == BW_INPUT;
         name = (const char *)((in ? INPUT_NAMES : OUTPUT_NAMES) + 0x40u * t->n);
         TITLE_PICTURE(R32((in ? INPUT_PICTURES : OUTPUT_PICTURES) + 4u * t->n));
+        *(volatile u32 *)TITLE_ROW_STATE = (TITLE_ICON & 0xffffu) << 16 | t->n << 8 | (in ? TITLE_ROW_INPUT : TITLE_ROW_OUTPUT);
     }
     TITLE_NAME(name);
     TITLE_PLACE();

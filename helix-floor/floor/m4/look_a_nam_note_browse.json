@@ -2,7 +2,7 @@
  "sources": {
   "look_layout.py": "df1835ac7a44cec23c8f46baa2deb642",
   "m4/look_header.c": "f8ea6c805ec3bdcfd44779fe9a3b2fe3",
-  "m4/look_panel.c": "e4c71d56aeb62024d6f611d2ae93b10f",
+  "m4/look_panel.c": "f129eb8951751b36e8e7588db08b35c5",
   "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
   "m4/look_boot.c": "2f357c317240e03be20a409c0a1c4f61",
   "m4/look_ask.h": "3667f1b445a586347d69e1fbf28a523f",
@@ -17,39 +17,39 @@
   "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
   "auto/look_panel_live.py": "7512f554015fcc73f9d607ec074dbfe6",
   "auto/io_meter_live.py": "1d6ed24a81ec0977ce4096498ad601de",
-  "m4/title_row.json": "6ea572579d0e76705766a256d89910a3"
+  "m4/title_row.json": "da15d0d5b9ad2d8c77efb17a26d91f0c"
  },
  "parts": {
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_nam_note_browse.bin",
-   "md5": "58ede3d7612ffb22b8c735227b016267"
+   "md5": "9af2cdcb624356f3fce0bfdd34f9390a"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_nam_note_browse.bin",
-   "md5": "d86e903fc7545b0ca8b6ff12b5bcbf8f"
+   "md5": "d71770668fd5c01742c559bca585f6c6"
   }
  },
  "places": {
   "lp_home": "0x29f93e74",
   "nam_closed": "0x29f90318",
   "nam_open": "0x29f90336",
-  "nam_win_e": "0x29f97f18",
-  "nam_keep": "0x29f97f10",
-  "nam_tab": "0x29f97f14",
+  "nam_win_e": "0x29f97f28",
+  "nam_keep": "0x29f97f20",
+  "nam_tab": "0x29f97f24",
   "card_picture": "0x29f910b4",
   "row_picture": "0x29f911c4",
   "pictured": "0x10090b98",
-  "nam_win_first": "0x29f97f34",
-  "nam_win_n": "0x29f97f38",
+  "nam_win_first": "0x29f97f44",
+  "nam_win_n": "0x29f97f48",
   "lp_turn": "0x29f916ee",
   "nam_rail": "0x29f91f5e",
-  "nam_top": "0x29f97f3c",
+  "nam_top": "0x29f97f4c",
   "note_box": "0x29f94034",
   "named": "0x10090e60",
   "picture_of_name": "0x29f9574a",
-  "noted": "0x29f97f28",
-  "note_locked": "0x29f97f24"
+  "noted": "0x29f97f38",
+  "note_locked": "0x29f97f34"
  }
 }

@@ -647,6 +647,64 @@ def test_home_loads_nothing(path, phase, mode, was_on, held, what):
     assert was_on is not None or focus(rig) == 0
 
 
+# ---- an input or an output that waits, for Focus View's picture (m4/focus_emmc.s fe_io) ----
+TITLE_STATE, HOME_PAINT = 0x28030000, 0x2808A060
+BACK = tp.B.BACK_MS[1]                                                 # Goes Back, ms
+
+
+def previewed(rig):
+    """(input 8 / output 16, its number) as the picture module takes it; None: the loaded one."""
+    state = rig.get(TITLE_STATE)
+    waits = state & 24 and state >> 16 == rig.get(PICTURE) & 0xFFFF and rig.byte(WHEEL_FADED)
+    return (state & 24, state >> 8 & 31) if waits else None
+
+
+def home_paints(rig):
+    """The paints of the home view (Focus View's scene) asked for, as a list that grows."""
+    seen = []
+    rig._at(HOME_PAINT, lambda u, *_: seen.append(1) if u.reg_read(UC_ARM_REG_R0) & 0xFF else None)
+    return seen
+
+
+@pytest.mark.parametrize("block, bit", [(0, 8), (20, 8), (9, 16), (29, 16)])
+@pytest.mark.parametrize("ends", ["home", "goes back", "press", "delay", "long message"])
+def test_the_picture_follows_what_waits_and_goes_back(rig, block, bit, ends):
+    """Each step tells the picture module which one waits and asks for the scene's paint; as it ends, the loaded one again."""
+    rig.set(500 if ends == "delay" else "click", BACK if ends == "goes back" else 0).ready(block)
+    paints, get = home_paints(rig), be.INPUT_GET if bit == 8 else be.OUTPUT_GET
+    was, names = rig.value(get, block), 0x28082E00 if bit == 8 else 0x28083240
+    assert previewed(rig) is None
+    for _ in range(2):
+        paints.clear()
+        rig.turn(1)
+        kind, n = previewed(rig)
+        name = rig.read(names + 0x40 * n, 0x40).split(b"\0")[0].decode("latin1")
+        assert kind == bit and n != was and name.startswith(rig.title()[1]) and paints, (n, name)
+        assert rig.value(get, block) == was
+    paints.clear()
+    if ends in ("press", "delay"):
+        rig.tap() if ends == "press" else rig.tick(60)
+        assert rig.value(get, block) == n
+    elif ends == "goes back":
+        rig.tick(BACK // 10 + 10)
+        assert rig.value(get, block) == was
+    else:
+        if ends == "long message":
+            rig.mu.mem_write(0x281B8913, b"\x01")
+        rig.key(HOME_KEY, 1)
+        rig.key(HOME_KEY, 2)
+        assert rig.value(get, block) == was
+    assert rig.waiting() is None and previewed(rig) is None and paints
+
+
+def test_a_waiting_model_asks_for_no_scene(rig):
+    rig.assign(1, *AMP)
+    rig.set("click", 0).ready()
+    paints = home_paints(rig)
+    rig.turn(1)
+    assert rig.waiting() is not None and previewed(rig) is None and not paints
+
+
 @pytest.mark.parametrize("path", METER_IMAGES)
 def test_home_while_the_joystick_is_held(path):
     """The joystick pressed on a waiting model, Home tapped before it is let go: nothing loads, nothing opens."""

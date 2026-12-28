@@ -2,7 +2,7 @@
  "sources": {
   "look_layout.py": "df1835ac7a44cec23c8f46baa2deb642",
   "m4/look_header.c": "f8ea6c805ec3bdcfd44779fe9a3b2fe3",
-  "m4/look_panel.c": "e4c71d56aeb62024d6f611d2ae93b10f",
+  "m4/look_panel.c": "f129eb8951751b36e8e7588db08b35c5",
   "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
   "m4/look_boot.c": "2f357c317240e03be20a409c0a1c4f61",
   "m4/look_ask.h": "3667f1b445a586347d69e1fbf28a523f",
@@ -17,24 +17,24 @@
   "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
   "auto/look_panel_live.py": "7512f554015fcc73f9d607ec074dbfe6",
   "auto/io_meter_live.py": "1d6ed24a81ec0977ce4096498ad601de",
-  "m4/title_row.json": "6ea572579d0e76705766a256d89910a3"
+  "m4/title_row.json": "da15d0d5b9ad2d8c77efb17a26d91f0c"
  },
  "parts": {
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_note_browse.bin",
-   "md5": "bd3e09d5ba42639463df750745263419"
+   "md5": "d3a5f1341ad7aed18ea1efd10b05d2c8"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_note_browse.bin",
-   "md5": "c9bcbcf9ff981f60c72e13eb68d29178"
+   "md5": "184409dd156e7e2b412de8b939969ce5"
   }
  },
  "places": {
   "lp_home": "0x29f931d0",
   "note_box": "0x29f9338c",
-  "noted": "0x29f96bf0",
-  "note_locked": "0x29f96bec"
+  "noted": "0x29f96c00",
+  "note_locked": "0x29f96bfc"
  }
 }

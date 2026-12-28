@@ -4054,7 +4054,10 @@ FAR static u32 picture_of_selected(int *side)
     u32 id = SEL_BLOCK(&spare);
     if (BLOCK_DESC(PRESET_OBJ(), id, d) < 0)
         return 0;
-    return stored_picture(d[0] >> 8 | (u32)((u8 *)d)[4] << 24, side);
+    u32 pid = d[0] >> 8 | (u32)((u8 *)d)[4] << 24;
+    if (pid - 147 < 2 || pid == 181)    /* an input or an output: the stock's icon says which, the store has one for all */
+        return 0;
+    return stored_picture(pid, side);
 }
 
 /* another screen or none: black what is still our picture (what the stock drew over it stays), and on the home view's
