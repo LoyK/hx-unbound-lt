@@ -104,7 +104,7 @@ def changes(f, before):
     """{address: (old, new)} for every byte changed since `before`, outside the module, its status block, the stack and
     the scratch."""
     skip = ((f.at, f.at + len(f.code)), (E.STATUS, E.STATUS + 0x1000), (E.SP - 0x8000, E.SP),
-            (E.SCRATCH, E.SCRATCH + 0x1000))
+            (E.SCRATCH, E.SCRATCH + 0x1000), (E.EV, E.EV + 0x1000))     # (EV: the browsing rigs move it off SCRATCH)
     out = {}
     for b, s in E.REGIONS:
         old, new = before[b], f.read(b, s)

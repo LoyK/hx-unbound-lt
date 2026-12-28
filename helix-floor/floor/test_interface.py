@@ -78,14 +78,17 @@ def test_a_setting_on_and_off_again(setting):
 
 @functools.lru_cache(None)
 def as_before(screen, grid):
-    """Look A with the model names the image before had in its tables: in a build with both sets (N) the real ones, written
-    into this image's memory as Model Names at Real has them (test_names_screens.py)."""
+    """Look A with the model names the image before has in its tables. A build with both sets (N) starts with Line 6's: against
+    an image from before N, the real ones are written into this image's memory as Model Names at Real has them
+    (test_names_screens.py)."""
     import model_names as M
     import metro_emu as me
     path = L.path_of("look")
     keep = me.base(path)
-    if keep[0x28000000][M.HOME - 0x28000000:][:4] != M.MAGIC.to_bytes(4, "little"):
+    both_sets = lambda memory: memory[0x28000000][M.HOME - 0x28000000:][:4] == M.MAGIC.to_bytes(4, "little")
+    if both_sets(keep) == both_sets(me.base(L.path_of("before"))):
         return frames("look", screen, grid)
+    assert both_sets(keep), "the image before has both sets of names, this one has not"
     import test_names_screens as N
     try:
         me._BASE[path] = N.written(keep, True)
