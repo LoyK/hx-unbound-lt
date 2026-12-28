@@ -285,6 +285,16 @@ static const struct br_source bw_source = { BR_BLOCKS, 1, bw_loaded, bw_context,
 
 #define BW_STEP F(0x28091f38u, void (*)(int))
 
+/* Is what the step came to the block's own kind? Past an input's last the step goes on to the split types, the favorites and the
+ * models, and below None to 255: calls the core refuses, or takes for the split. */
+static int bw_fits(void)
+{
+    u8 half;
+    u32 block = BP_SELECTED(&half), kind = bw_kind(block, half);
+    if (kind == BW_MODEL) return bw_to.kind - BW_NONE <= BW_FAVORITE - BW_NONE;
+    return kind != BW_NOTHING && bw_to.kind == kind && (kind == BW_SPLIT || bw_to.n <= (kind == BW_INPUT ? 16 : 12));
+}
+
 /* in place of the panel's call of the step, when the joystick's wheel is turned (it changes the selected block, so the chain's
  * highlight goes back there first) */
 void br_wheel(int turned)
@@ -300,7 +310,7 @@ void br_wheel(int turned)
     bw_takes = 1;
     BW_STEP(turned);
     bw_takes = bw_stands = 0;
-    if (bw_to.kind == BW_NOTHING) return;               /* past the last one: what waits goes on waiting */
+    if (!bw_fits()) return;                             /* past the last one: what waits goes on waiting */
     bw_copy(&bw_at, &bw_to, sizeof bw_at);
     if (bw_at.kind == BW_FAVORITE) bw_favorite_mark = bp_favorite_sum(bw_at.n);
     br_move(&bw_source, bw_item(&bw_at));
