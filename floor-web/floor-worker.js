@@ -37,7 +37,8 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "PMNLCIV": "e84fcf947aa9d17fae2ac28babde0189",
   "SMNLFIV": "e8ed8130444ec956248032ca015db355",
 };
-var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only; none of the current builds yet)
+var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
+  "SMNLFIV": "e8ed8130444ec956248032ca015db355",
 };
 // The fingerprint of what the builds read (SOURCES, FULL_SOURCES, NAMES_CSV, SPLASH, BASE_ENV, TOGGLE_ENV; build_floor2.py)
 // when REFERENCE was made.

@@ -2942,7 +2942,7 @@ carries a tested mark [code] (the Floor builds table below).
 | MNLFI | `551527c9f356c94b7327bc2d644f6fc6` | no |
 | SPMNLV | `332d31d7ed48074e3d971d602d00a44f` | no |
 | PMNLCIV | `e84fcf947aa9d17fae2ac28babde0189` | no |
-| SMNLFIV | `e8ed8130444ec956248032ca015db355` | no |
+| SMNLFIV | `e8ed8130444ec956248032ca015db355` | yes |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
