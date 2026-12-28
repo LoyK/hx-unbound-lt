@@ -1625,3 +1625,27 @@ A.page: increments there would exonerate dispatch; rows advancing without
 A.page moving proves the branch). Until then: PAGE buttons page in the
 panel state (Focus off, block move-selected), joystick up/down pages in
 picker/strips states, and inside GS categories after entering them.
+
+### Stale `settings_lt.bin` regression fix & tracked LT `.bin`s (`V5b`, 2026-12-28)
+
+Audit of built LT modules caught `NAM_LT=1 settings.py --check` failing:
+`m4/settings_lt.bin` on disk (timestamped before `3d2069d`) was untracked
+under `helix-floor/.gitignore` (`*.bin`) and still held the old `RECORDS + 0xc`
+literal `0x284ef98c` at `+0x4a8` instead of `0x284f0e40` (`0x284f0e34 + 0xc`).
+As a result, `ART_LOOKA_V5.hxf` (`f92f5800…`) accidentally embedded the stale
+settings binary (unlike V3/V4, which had `0x284f0e40`).
+
+- Reassembled `m4/settings_lt.bin` (`2,672 B`; `NAM_LT=1 settings.py --check`
+  PASS for both Floor and LT) and force-tracked the five previously untracked
+  LT ARM binaries (`settings_lt.bin`, `floor_dsp_meter_lt.bin`,
+  `focus_emmc_lt.bin`, `unbound_info_lt_set.bin`, `unbound_info_lt_fn6c_set.bin`)
+  so future rebases/checkouts cannot silently pick up stale on-disk binaries.
+- Rebuilt V5b from the same recipe:
+  - Base (`V5b_base`): `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_V5b_base.hxf`
+    — MD5 **`d285d94d16cb01939d580e14c19671b3`** (`47,847,677 B`, payload `32bd3cfc8a8d8fa831785c7fe044d226`).
+  - Look A (`ART_LOOKA_V5b`): `scratch/Helix_LT_v3.80.0_NAM2_INFO_MIRROR_STORE_METER_ART_LOOKA_V5b.hxf`
+    — MD5 **`b10256b84eb4da58b6ba6e080913c5b5`** (`47,919,817 B`, payload `668ef4a3f3d46768d1f6c6794304a1d1`).
+- Verified: `0x284f0e40` present (`0x284ef98c` absent), `SET_STEP = 0x28129591`
+  present, V5b boot blob byte-identical to committed `m4/look_boot_lt.bin`
+  (`13,288 B`), Unicorn M4 (`look_reset`, `lb_delay`, `check()`, `switch_on()`,
+  `settings.mark_shown(look_a)`) ALL PASS.

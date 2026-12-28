@@ -23,7 +23,7 @@ device-tested is said explicitly where it happened.)
   rebuild; the plain and plain+mirror MD5s must stay byte-identical unless the
   upstream change legitimately reaches the plain path (then the diff is explained).
 
-## State today (2026-12-21)
+## State today (2026-12-28)
 
 | Piece | State |
 |---|---|
@@ -32,9 +32,9 @@ device-tested is said explicitly where it happened.)
 | Screen mirror + poke/peek (`0x50` channel) | built, device-tested (probe ran through it) |
 | Read-only eMMC probe (`floor_emmc_lt.py`) | done, device-measured twice (card `0x720000`; store/manifest areas blank) |
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
-| NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up; migrated User IR slots cleared by the user 2026-12-22 (free for real cab IRs now). **Version store (#89/#105) adopted on LT in the d2aa6b1 rebase (static): region `0x3C8100..0x3F0200` inside the measured `0x720000` card, feed constants stock-proven; device scan of the range + V5 flash pending (see LT_PORT.md)** |
-| Settings page, DSP meter display | **DONE on device (2026-12-22)** — DSP meter works; Settings fixed: LT `RECORDS` pointed at `0x284ef980` (high IDs) instead of `0x284f0e34` (low IDs 0x00..0x88; pack words 57..132); setter wrote the right table while `fs_step` read the fake slot; also fixed LT `TABLES` pointers + Look A `PACK_AT` + manifest hashes. Image `ART_LOOKA_V3` `2b964ba5…`; user confirms Unbound settings + Preferences page 2 changeable; Unicorn `tests/test_lt_settings.py` proves it |
-| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22)** — Send to Floor completed after the LT bulk fix (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes), LT shows pictures; knob dials, QWERTY, NAM sound, DSP usage all work. Settings fix device-confirmed (V3 `2b964ba5…`). Spot-checks remaining: amp picture correctness (`picture_of_name` fixed list-scoped in V4 `5312c3be…`, device-confirmed correct assignment); Input meter works after `Re-amp Src (USB 7)` = Guitar (device-confirmed 2026-12-22). `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off. **Rebased onto `d2aa6b1` (2026-12-22): V5 `f92f5800…` built (upstream #100 page-number fix + version store; tuner trails #91 refused under `--lt`), device test pending** |
+| NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21/22)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up; migrated User IR slots cleared by the user 2026-12-22 (free for real cab IRs now). **Version store (#89/#105) device-validated on LT (2026-12-22):** region `0x3C8100..0x3F0200` scanned blank on device; V5 identify answers `versions=1`, `mf ok` |
+| Settings page, DSP meter display | **DONE on device (2026-12-22); V5b stale-bin fix (2026-12-28)** — DSP meter works; Settings fixed (`RECORDS = 0x284f0e34`, LT `TABLES`, Look A `PACK_AT`, `SET_STEP = 0x28129591`). On 2026-12-28 caught stale untracked `m4/settings_lt.bin` (`0x284ef98c`) in V5 (`f92f5800…`); reassembled & force-tracked all 5 missing LT `.bin`s, rebuilt `ART_LOOKA_V5b` (`b10256b8…`, Unicorn PASS) |
+| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22)** — Send to Floor completed (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes + 2nd Real Gear art pack), LT shows pictures; knob dials, QWERTY, amp picture assignment (`picture_of_name` list-scoped), NAM sound, DSP usage, Input meter (`Re-amp Src (USB 7)` = Guitar), and V5 (#100 page-number fix + version store) all device-confirmed. `NAM_TUNER_TRAILS` / `NAM_BLOCK_LOOK` / `NAM_ART` / NAM Full remain gated off. Current image: **`ART_LOOKA_V5b`** (`b10256b8…`, fixes V5's stale `settings_lt.bin`) |
 
 ## Phase 3 remainder: store and manifest (the next work)
 
