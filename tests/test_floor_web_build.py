@@ -139,6 +139,19 @@ def test_metronome_parts_listed():
     assert {p for p in have if p.startswith(sounds)} == {sounds + p.name for p in (ROOT / sounds).glob("*.wav")}
 
 
+def test_metronome_places_follow_the_modules_length():
+    """A build with neither Look A nor the DSP meter chains to the replay in the module's own tail (stage_metro.thunk_at),
+    a place that moves with the module's length: PLACES has it for each address."""
+    mp = metro_prebuilt()
+    at = sorted({a for a, _ in mp.PLACES})
+    code = "import sys, stage_metro as s; print(*[s.thunk_at(int(a)) | 1 for a in sys.argv[1:]])"
+    r = subprocess.run([sys.executable, "-c", code, *map(str, at)], cwd=ROOT / "helix-floor/floor",
+                       env=dict(os.environ, METRO_MIX="C"), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    missing = [mp.key(a, int(t)) for a, t in zip(at, r.stdout.split()) if (a, int(t)) not in mp.PLACES]
+    assert not missing, f"metro_prebuilt.PLACES has no {missing}"
+
+
 def test_metronome_parts_not_stale():
     """The metronome's parts were compiled from the sources, settings and addresses as they are now (no compiler needed:
     metro_prebuilt.inputs). Else: metro_prebuilt.py --prebuild."""

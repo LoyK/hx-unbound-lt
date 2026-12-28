@@ -250,6 +250,27 @@ def test_placed_module_checked():
         stage_metro.apply_e0(bytes(im.b), finfo, b"\0" * 16)
 
 
+def test_the_preset_hooks_are_in_the_image():
+    need(OFF)
+    import metronome
+    e0, finfo, new, _, _ = staged()
+    a, b, m = stage_main.Image(e0), stage_main.Image(new), finfo["metro"]
+    for at, want, _ in metronome.PRESET_SITES:
+        assert a.rd(at, 8).hex() == want and b.rd(at, 4) == bytes.fromhex("dff800f0")
+        assert b.u32(at + 4) & 1 and m["at"] <= b.u32(at + 4) - 1 < m["at"] + m["size"]
+
+
+@pytest.mark.parametrize("k", range(6))
+def test_a_preset_place_that_is_not_stocks_is_refused(k):
+    need(OFF)
+    import metronome
+    e0, finfo, _, _, _ = staged()
+    im = stage_main.Image(e0)
+    im.wr(metronome.PRESET_SITES[k][0] + 6, b"\x00\xbf")
+    with pytest.raises(AssertionError, match="is not as expected"):
+        stage_metro.apply_e0(bytes(im.b), finfo, b"\0" * 16)
+
+
 def test_flag_off_and_on_are_the_known_builds():
     need(OFF, ON)
     lite = re.search(r'^LITE_RELEASE_MD5 = "([0-9a-f]{32})"', open(os.path.join(HERE, "test_fn_release.py"),

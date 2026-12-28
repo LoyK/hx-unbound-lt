@@ -65,7 +65,8 @@ HAND_RUN_SCRIPTS = [
 # (METRO_STAGE_OUT) skip without them, naming what is missing.
 METRONOME_MODULES = [
     "test_click_sounds", "test_m0_click", "test_m0_click_ctl", "test_metro_bank", "test_metro_boot", "test_metro_core",
-    "test_metro_fs", "test_metro_m4", "test_metro_m4_ctl", "test_metro_mode", "test_stage_metro",
+    "test_metro_fs", "test_metro_m4", "test_metro_m4_ctl", "test_metro_mode", "test_metro_preset",
+    "test_stage_metro",
 ]
 
 

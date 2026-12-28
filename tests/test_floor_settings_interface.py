@@ -52,7 +52,8 @@ def test_the_page_is_only_with_look_a():
     for mix in ("MNLF", "ML", None):
         got, have, _ = pages(mix, **on)
         assert got == without[:-1] + whole(PAGE, LOOK_A, PICTURES), mix
-        assert have == keys[:-2] + [KEY, "interface.asked"] + keys[-2:], mix
+        mine = [KEY, "interface.asked"]
+        assert [k for k in have if k in mine] == mine and [k for k in have if k not in mine] == keys, mix
     assert pages(None) == [[], [], False], "no feature of its own: no module"
 
 

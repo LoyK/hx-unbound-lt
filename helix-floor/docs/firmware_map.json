@@ -1315,7 +1315,7 @@
    "kind": "fixed",
    "when": "METRONOME=1 (every --mix and web build); or auto/m0_click_ctl.py (until power cycle)",
    "persist": "runtime",
-   "source": "helix-floor/floor/metro_bank.py:17; helix-floor/floor/stage_metro.py:347-365; helix-floor/floor/auto/m0_click_ctl.py:52",
+   "source": "helix-floor/floor/metro_bank.py:17; helix-floor/floor/stage_metro.py:354-372; helix-floor/floor/auto/m0_click_ctl.py:52",
    "evidence": "CODE",
    "within": "sdram-top",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
@@ -3088,7 +3088,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:494-512",
    "evidence": "CODE",
-   "evidence_note": "tests/test_floor_emulator.py:150-156"
+   "evidence_note": "tests/test_floor_emulator.py:153-159"
   },
   {
    "id": "block-look-module",
@@ -4174,7 +4174,7 @@
    "within": "metro-sounds-sdram",
    "when": "METRONOME=1 (every --mix and web build)",
    "persist": "runtime",
-   "source": "helix-floor/floor/metronome.py:41-43",
+   "source": "helix-floor/floor/metronome.py:52-54",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
   },
@@ -4189,7 +4189,7 @@
    "within": "look-a-m0",
    "when": "METRONOME=1 (every --mix and web build)",
    "persist": "image",
-   "source": "helix-floor/floor/m0_click.py:23; helix-floor/floor/stage_metro.py:332-346",
+   "source": "helix-floor/floor/m0_click.py:23; helix-floor/floor/stage_metro.py:339-353",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "code_check": {
@@ -4224,10 +4224,10 @@
    "owner": "metronome",
    "kind": "floating",
    "within": "seg0-cave",
-   "what": "The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its data inside, budget metronome.LIMIT 12 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x10018000..0x1001a97c in MNLFI (12,800 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) after the store's modules (0x10015000 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
+   "what": "The metronome's M4 module (metro_m4.s, metro_mode.c, metro_preset.c, metro_core.c; 12,780 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its data inside, budget metronome.LIMIT 13 KB; without Look A +64 B (the reset copy), without the DSP meter (M) +32 B more (the post thunk)) in the tables' hole. With NAM Full: NAM Full's FN6c tail, after afb and before the boot stub: 0x10018000..0x1001a97c in MNLFI (12,800 B of the hole left); the boot stub calls its mc_init last. Without NAM Full: a room stage_main reserves in the hole ('metro_room' in the build's live.json): store builds (C) after the store's modules (0x10015000 in MLC, SPMNLCI, MC), other builds at the hole's start 0x100119a4, with the settings module (up to 3,556 B) behind its room when the cave has none; a boot stub follows the module (24 B, or 44 B with the store's two calls). mc_init registers the class-3 listener mc_tick and writes the two boot trampolines.",
    "when": "METRONOME=1 (every --mix and web build)",
    "persist": "image",
-   "source": "helix-floor/floor/stage_full.py:615-652; helix-floor/floor/metronome.py:40; helix-floor/floor/stage_main.py; helix-floor/floor/stage_metro.py",
+   "source": "helix-floor/floor/stage_full.py:615-652; helix-floor/floor/metronome.py:51; helix-floor/floor/stage_main.py; helix-floor/floor/stage_metro.py",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
   }
@@ -7403,7 +7403,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
+   "source": "helix-floor/floor/metronome.py:31-39; helix-floor/floor/m4/metro_core.c:180",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "5e4d879cc9fed025"
@@ -7419,7 +7419,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
+   "source": "helix-floor/floor/metronome.py:31-39; helix-floor/floor/m4/metro_core.c:180",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "6eadd760d7c0b2c1"
@@ -7435,7 +7435,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
+   "source": "helix-floor/floor/metronome.py:31-39; helix-floor/floor/m4/metro_core.c:180",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "stock_sha": "5361cc231c728e33"
@@ -7472,7 +7472,7 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
+   "source": "helix-floor/floor/metronome.py:31-39; helix-floor/floor/m4/metro_core.c:180",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)",
    "shares_site_with": [
@@ -7495,9 +7495,105 @@
    "when": "METRONOME=1 (every --mix and web build)",
    "installed": "runtime",
    "asserts_stock": true,
-   "source": "helix-floor/floor/m0_click.py:21-22; helix-floor/floor/metronome.py:30-38; helix-floor/floor/m4/metro_core.c:165",
+   "source": "helix-floor/floor/m0_click.py:21-22; helix-floor/floor/metronome.py:31-39; helix-floor/floor/m4/metro_core.c:180",
    "evidence": "CODE",
    "evidence_note": "EMU: test_metro_boot.py on the METRONOME=1 MNLFI image; MNLFI and the mix with no options ran on a Floor (2026-12-18)"
+  },
+  {
+   "id": "metro-preset-tail-a",
+   "space": "arm",
+   "addr": "0x280fdc60",
+   "len": 8,
+   "stock": "the end of the builder of a whole preset with both snapshots' parts: mov r1, r5; bl 0x280fba40 (its last sections); mov r0, sb",
+   "becomes": "ldr.w pc, [pc]; .word mp_tail_a: the same, then the preset's own metronome section behind the last one. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "a62a8e1ab62fa3c7"
+  },
+  {
+   "id": "metro-preset-tail-b",
+   "space": "arm",
+   "addr": "0x280fdd3c",
+   "len": 8,
+   "stock": "the end of the builder of a whole preset (the save's and the computer's): mov r1, r5; bl 0x280fba40; movs r0, #0",
+   "becomes": "ldr.w pc, [pc]; .word mp_tail_b: as mp_tail_a. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "7f49ee4bf1dc8068"
+  },
+  {
+   "id": "metro-preset-table",
+   "space": "arm",
+   "addr": "0x280fda64",
+   "len": 8,
+   "stock": "the writer of a preset's table, first 8 bytes (run before and after a builder)",
+   "becomes": "ldr.w pc, [pc]; .word mp_table: the same, then after a builder that put our section in the section count behind the table, one higher. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "2f2a2abcb1119ff6"
+  },
+  {
+   "id": "metro-preset-blob",
+   "space": "arm",
+   "addr": "0x28106a60",
+   "len": 8,
+   "stock": "mov r0, r6; bl 0x280fdeb4 (a whole preset from the computer into the edit buffer); subs r4, r0, #0",
+   "becomes": "ldr.w pc, [pc]; .word mp_blob: the same, then a valid section at its end is taken. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "888df407fae4f4e6"
+  },
+  {
+   "id": "metro-preset-load-a",
+   "space": "arm",
+   "addr": "0x28106db0",
+   "len": 8,
+   "stock": "ldr r0, =0x281ee64c; bl 0x280fe4e0 (a preset's load from its slot); subs r4, r0, #0",
+   "becomes": "ldr.w pc, [pc]; .word mp_load_a: the values gone, the same, then the file's last 26 bytes. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "1db58b1e67fb50d1"
+  },
+  {
+   "id": "metro-preset-load-b",
+   "space": "arm",
+   "addr": "0x28106e28",
+   "len": 8,
+   "stock": "ldr r0, =0x281ee64c; bl 0x280fe4e0 (the load's second try); mov r4, r0",
+   "becomes": "ldr.w pc, [pc]; .word mp_load_b: as mp_load_a. In the image, written by the build: stock loads the current preset at power-on before the boot stub",
+   "owner": "metronome",
+   "when": "METRONOME=1 (every --mix and web build)",
+   "installed": "build",
+   "asserts_stock": true,
+   "source": "helix-floor/floor/stage_metro.py:321; helix-floor/floor/metronome.py:43",
+   "evidence": "CODE",
+   "evidence_note": "EMU: test_metro_preset.py (every factory preset saved, sent, received and loaded by stock's own code); not run on a Floor",
+   "stock_sha": "d37875de2c1b11b9"
   },
   {
    "id": "browse-at-load",
@@ -15317,7 +15413,7 @@
     "source": "helix-floor/floor/settings.py",
     "status": "main",
     "stored": "main store, value u32 at 0x284e8a68",
-    "values": "as pack word 59. Fields (lsb, width): version_knob.version_lock 0, 1; interface.look 8, 2; interface.asked 10, 1; pictures.blocks 11, 1; pictures.focus_view 12, 1; names.models 13, 1; powercab_vol.cab1 14, 2; powercab_vol.cab2 16, 2; powercab_vol.max 18, 4; bits 1..7 stay free. Carried over an install as it is"
+    "values": "as pack word 59. Fields (lsb, width): version_knob.version_lock 0, 1; interface.look 8, 2; interface.asked 10, 1; pictures.blocks 11, 1; pictures.focus_view 12, 1; names.models 13, 1; powercab_vol.cab1 14, 2; powercab_vol.cab2 16, 2; powercab_vol.max 18, 4; metronome.start_open 22, 1; metronome.per_preset 23, 2; bits 1..7 stay free. Carried over an install as it is"
    },
    {
     "id": 62,
@@ -16647,7 +16743,7 @@
     "values": "Off, On, On, No Marker (On without the switch's MET / <MET> marker); default Off",
     "stored": "field of pack word 58: lsb 6, width 2; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 1",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:40",
+    "source": "helix-floor/floor/metro_settings.py:47",
     "evidence": "CODE"
    },
    {
@@ -16655,10 +16751,10 @@
     "name": "metronome.switch (vid 0xD2)",
     "owner": "metronome",
     "status": "main",
-    "values": "FS1..FS5, FS7..FS11 (value 0..9; metronome.SWITCH_KS gives the switch); default FS5",
+    "values": "FS1..FS4, Default (FS11), FS7..FS11, FS5 (value 0..10; metro_settings.SWITCH_KS gives the switch); default value 4 (FS11)",
     "stored": "field of pack word 58: lsb 8, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 2",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:41",
+    "source": "helix-floor/floor/metro_settings.py:48",
     "evidence": "CODE"
    },
    {
@@ -16669,7 +16765,7 @@
     "values": "0.4 s, 0.5 s, 0.6 s, 0.8 s, 1.0 s; default 0.6 s",
     "stored": "field of pack word 58: lsb 12, width 3; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 3",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:42",
+    "source": "helix-floor/floor/metro_settings.py:50",
     "evidence": "CODE"
    },
    {
@@ -16680,7 +16776,7 @@
     "values": "Click, Woodblock, Claves, Cowbell, Agogo, Stick, Count, Off; default Click",
     "stored": "field of pack word 58: lsb 15, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 4",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:43",
+    "source": "helix-floor/floor/metro_settings.py:51",
     "evidence": "CODE"
    },
    {
@@ -16691,7 +16787,7 @@
     "values": "-6 dB .. -36 dB in 6 dB steps; default -24 dB",
     "stored": "field of pack word 58: lsb 19, width 3; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 5",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:44",
+    "source": "helix-floor/floor/metro_settings.py:52",
     "evidence": "CODE"
    },
    {
@@ -16702,7 +16798,7 @@
     "values": "2..12 beats (value 0 = 2); default 4",
     "stored": "field of pack word 58: lsb 22, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 6",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:46",
+    "source": "helix-floor/floor/metro_settings.py:54",
     "evidence": "CODE"
    },
    {
@@ -16713,7 +16809,7 @@
     "values": "Off, On; default On",
     "stored": "field of pack word 58: lsb 26, width 1; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 1",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:47",
+    "source": "helix-floor/floor/metro_settings.py:55",
     "evidence": "CODE"
    },
    {
@@ -16724,7 +16820,7 @@
     "values": "Off, then a ring colour per choice; default the first colour",
     "stored": "field of pack word 59: lsb 0, width 4; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 2",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:48",
+    "source": "helix-floor/floor/metro_settings.py:56",
     "evidence": "CODE"
    },
    {
@@ -16735,7 +16831,7 @@
     "values": "Keep, Mute; default Keep",
     "stored": "field of pack word 59: lsb 4, width 1; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 3",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:49",
+    "source": "helix-floor/floor/metro_settings.py:57",
     "evidence": "CODE"
    },
    {
@@ -16746,7 +16842,7 @@
     "values": "Multi, 1/4\", XLR; default Multi",
     "stored": "field of pack word 59: lsb 5, width 2; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 4",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:50",
+    "source": "helix-floor/floor/metro_settings.py:58",
     "evidence": "CODE"
    },
    {
@@ -16757,7 +16853,7 @@
     "values": "0..15 (0 = none; the USB In 1/2 destination saved and written); default 0",
     "stored": "field of pack word 59: lsb 7, width 4; no store of its own; on no page (hidden)",
     "when": "METRONOME=1",
-    "source": "helix-floor/floor/metro_settings.py:51",
+    "source": "helix-floor/floor/metro_settings.py:59",
     "evidence": "CODE"
    },
    {
@@ -16835,6 +16931,39 @@
     "stored": "field of pack word 62: lsb 18, width 4; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 3",
     "when": "NAM_PC_VOLUME=1 (every --mix and web build)",
     "source": "helix-floor/floor/powercab_vol.py:100-103",
+    "evidence": "CODE"
+   },
+   {
+    "id": 236,
+    "name": "metronome.start_open (vid 0xEC)",
+    "owner": "metronome",
+    "status": "main",
+    "values": "Off, On; default Off",
+    "stored": "field of pack word 62: lsb 22, width 1; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 5",
+    "when": "METRONOME=1",
+    "source": "helix-floor/floor/metro_settings.py:60",
+    "evidence": "CODE"
+   },
+   {
+    "id": 237,
+    "name": "metronome.per_preset (vid 0xED)",
+    "owner": "metronome",
+    "status": "main",
+    "values": "Off, On; default Off",
+    "stored": "field of pack word 62: lsb 23, width 2; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 6",
+    "when": "METRONOME=1",
+    "source": "helix-floor/floor/metro_settings.py:61",
+    "evidence": "CODE"
+   },
+   {
+    "id": 238,
+    "name": "the current preset's own beats and accent (0xEE)",
+    "owner": "metronome",
+    "status": "main",
+    "values": "no setting: only 0x18 / 0x19 know it. Bits 0..7: 0 none, 1 + 2 * (beats - 2) + accent (1..22), 255 a newer version's; bits 8..15: the load count",
+    "stored": "the edit buffer's metronome section (metro_preset.c, mp_data); in the preset by its save",
+    "when": "METRONOME=1",
+    "source": "helix-floor/floor/settings.py:127",
     "evidence": "CODE"
    },
    {
@@ -17834,7 +17963,7 @@
     "status": "stock",
     "values": "type 3, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
     "default": "0.25",
-    "stored": "Floor store C, value at 0x284e7a14 (0x284e6bf8 + 0x28*(id-250) + 0xc)",
+    "stored": "Floor store C, value at 0x284e7a14 (0x284e6bf8 + 0x28*(id-250) + 0xc); in the preset. The metronome's Per Preset keeps the preset's beats and accent in 340 and 349, by the stock setter (SETTINGS.md)",
     "source": "project notes (disasm 0x28150854 / 0x28150876 / 0x2815089e; limits.py)",
     "evidence": "STOCK"
    },
@@ -17933,7 +18062,7 @@
     "status": "stock",
     "values": "type 3, 0..1 (stock limits function 0x2814ea2c, emulated (limits.py): type 1/2/3 (bool/int/float meaning GUESS))",
     "default": "0.25",
-    "stored": "Floor store C, value at 0x284e7b7c (0x284e6bf8 + 0x28*(id-250) + 0xc)",
+    "stored": "Floor store C, value at 0x284e7b7c (0x284e6bf8 + 0x28*(id-250) + 0xc); in the preset. The metronome's Per Preset keeps the preset's beats and accent in 340 and 349, by the stock setter (SETTINGS.md)",
     "source": "project notes (disasm 0x28150854 / 0x28150876 / 0x2815089e; limits.py)",
     "evidence": "STOCK"
    },
@@ -20646,7 +20775,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/stage_metro.py:229",
+   "read_at": "helix-floor/floor/stage_metro.py:230",
    "offline_evidence": "test_stage_metro.py",
    "floor_evidence": "none",
    "set_by": "the shell; read as os.environ.get(\"METRO_BANK\") in stage_metro.py"
@@ -21271,63 +21400,63 @@
  "builder_mixes": [
   {
    "mix": "",
-   "reference_md5": "492322061319d1ef7fdcae7d01274f33",
+   "reference_md5": "153a7c6a64af17acf44a37a60375d7f6",
    "tested_mark": false
   },
   {
    "mix": "M",
-   "reference_md5": "b0644b8d23e1db662e78784e013f35a8",
+   "reference_md5": "93f8514c6c81b7e5e99b1f57133693b8",
    "tested_mark": false
   },
   {
    "mix": "SPMN",
-   "reference_md5": "00703b7fd85650e0de16cf673769372c",
+   "reference_md5": "ba6d3d1cce634e39062a5331bfb6c3f1",
    "tested_mark": false
   },
   {
    "mix": "C",
-   "reference_md5": "a89b6c3a6dbe767a04c0adac5875e071",
+   "reference_md5": "796c9d1e03d4f0166ead7b3c7a0d18a2",
    "tested_mark": false
   },
   {
    "mix": "SPMC",
-   "reference_md5": "7e3f54af26d099f1e5406c5a28f040b3",
+   "reference_md5": "889eeb25a848d471c164d819508b40bc",
    "tested_mark": false
   },
   {
    "mix": "F",
-   "reference_md5": "0662da6a8dee547ee69fd0216fa50468",
+   "reference_md5": "17d9f687747f56b24904307afedbca19",
    "tested_mark": false
   },
   {
    "mix": "SMNLF",
-   "reference_md5": "d41ed2fce85bb73610614b55a0afa122",
+   "reference_md5": "bc62410495addb0d94123e93336d3838",
    "tested_mark": false
   },
   {
    "mix": "SPMLI",
-   "reference_md5": "8ce2fa87abe645b0145d59d51b488667",
+   "reference_md5": "90322c86f72535012d2bfb61b18e1eb7",
    "tested_mark": false
   },
   {
    "mix": "MNLFI",
-   "reference_md5": "504f6c6613963e87cbd96a5e53f5d1f9",
+   "reference_md5": "00bb394fa2832573e6e74584ff22433d",
    "tested_mark": false
   },
   {
    "mix": "SPMNLV",
-   "reference_md5": "774185656350434b0356e5560ab4ee98",
+   "reference_md5": "7d038810f65e550577e63f5ad64e4772",
    "tested_mark": false
   },
   {
    "mix": "PMNLCIV",
-   "reference_md5": "bad315e3927394bf43590baf1f71a6a9",
+   "reference_md5": "633dcb8570b4f8771c298ee35bd2d317",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "ea6790e15252798b5f196317eb8b1487",
-   "tested_mark": true
+   "reference_md5": "09c452581c3ba774a2ba7bf2a7abcd4a",
+   "tested_mark": false
   }
  ],
  "measured": {

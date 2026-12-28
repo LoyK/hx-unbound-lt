@@ -392,7 +392,7 @@ def test_filter_switch_with_full(tmp_path, monkeypatch):
                                                                ("Unbound: IR Filter", [0xCE]),
                                                                ("Unbound: NAM Knobs", [0xDC, 0xE1]),
                                                                ("Unbound: Metronome", [*range(0xD1, 0xD7)]),
-                                                               ("Unbound: Metronome", [*range(0xD7, 0xDB)]),
+                                                               ("Unbound: Metronome", [*range(0xD7, 0xDB), 0xEC, 0xED]),
                                                                ("Unbound: Browsing", [*range(0xDD, 0xE1)]),
                                                                ("Unbound: Interface (restart to apply)", [0xE4]),
                                                                ("Unbound: Look A", [0xCF, 0xD0]),

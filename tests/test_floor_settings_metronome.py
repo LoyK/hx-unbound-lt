@@ -9,7 +9,7 @@ the repo: point HX_FLOOR_HXF at it).
   the settings older builds shipped carried over;
 - a build without the metronome in between keeps its values; both builds have each setting in the same place;
 - the fullest build without the store, whose settings module is elsewhere, works the same;
-- the editor's table: ten settings on two pages, the hidden record not shown."""
+- the editor's table: eleven settings on two pages, the hidden record not shown."""
 import concurrent.futures as cf
 import os
 import struct
@@ -122,6 +122,7 @@ def test_unbound_pages_repaint(images):
     f.boot()
     assert f.repaint(6, 2, 58) == list(range(6)) and f.repaint(6, 2, 59) == []      # after the meter's and the filter's
     assert f.repaint(6, 3, 58) == [0] and f.repaint(6, 3, 59) == [1, 2, 3]
+    assert f.repaint(6, 3, 62) == [4, 5]
 
 
 def old_file():

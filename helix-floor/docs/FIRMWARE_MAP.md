@@ -808,7 +808,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `nam-browser-lists` | `0x1001cde4..0x1001f1b4` | 9,168 B | nam-core |  | Relocated browser lists (11,0) and (11,2) (95 items x 48 B = 4,560 B each) and the new NAM folder (12,2) (48 B), plain mix at 0x1001cde4 / 0x1001dfb4 / 0x1001f184 (range … | code |
 | · · `nam-ir-title` | `0x1001f1b4..0x1001f208` | 84 B | nam-core |  | IR-name title caves A and B (ir_title.build): plain mix 84 B (1 pid), caveA 0x1001f1b4, caveB 0x1001f1d6 (range given); 4-model mix 120 B at 0x1001f40c / 0x1001f440; … | code |
 | `amp-list-module` | (moves) |  | amp-list | NAM_AMP_LIST=1 (every builder mix with NAM Full and Look A, … | NAM amp list: 3,304 B (code, al_data: the list's and NAMES' addresses, the build's folder array and its anchors, the init it chains to, the assign stub's and the block … | emulator |
-| · · `metro-m4-module` | (moves) |  | metronome | METRONOME=1 (every --mix and web build) | The metronome's M4 module (metro_core.c, metro_m4.s, metro_mode.c; 10,620 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: fn_hole.ALIGN, its … | code |
+| · · `metro-m4-module` | (moves) |  | metronome | METRONOME=1 (every --mix and web build) | The metronome's M4 module (metro_m4.s, metro_mode.c, metro_preset.c, metro_core.c; 12,780 B with Look A, after the store or in NAM Full's tail on a 4 KB boundary: … | code |
 <!-- END TABLE -->
 
 ### Known overlaps between our own tools
@@ -1154,8 +1154,14 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x280f44d2` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
 | `0x280f44fe` | 4 | bridge-port | bl 0x281569f8 (the RTOS unlock's veneer) of the port mutex in 0x280f42f0, after its PREFIX_RESET (success or an error path that skips the flush) | bl bp_unlock_end (0x280781d0): the same unlock, then the running task's reply-lock windows end | build | emulator | hash |
 | `0x280fa758` | 8 | settings | Global Settings reset entry | ldr.w pc, [pc] trampoline to fs_keep | build | code | hash |
+| `0x280fda64` | 8 | metronome | the writer of a preset's table, first 8 bytes (run before and after a builder) | ldr.w pc, [pc]; .word mp_table: the same, then after a builder that put our section in the section count behind the table, one higher. | build | code | hash |
+| `0x280fdc60` | 8 | metronome | the end of the builder of a whole preset with both snapshots' parts: mov r1, r5; bl 0x280fba40 (its last sections); mov r0, sb | ldr.w pc, [pc]; .word mp_tail_a: the same, then the preset's own metronome section behind the last one. | build | code | hash |
+| `0x280fdd3c` | 8 | metronome | the end of the builder of a whole preset (the save's and the computer's): mov r1, r5; bl 0x280fba40; movs r0, #0 | ldr.w pc, [pc]; .word mp_tail_b: as mp_tail_a. In the image, written by the build: stock loads the current preset at power-on before the boot stub | build | code | hash |
 | `0x28104484` | 4 | browse | `push {r4, r5, r6, r7, lr}`; `sub sp, #0x1c` | b.w br_at_load: counts every preset load, whoever asks, then runs the function's own first instructions | build | emulator | hash |
 | `0x28104584` | 4 | browse | `push {r4, r5, r6, lr}`; `mov r5, r0` | b.w br_at_edit_load: counts the editor's write of the whole edit buffer as a load, then runs the function's own first instructions | build | emulator | hash |
+| `0x28106a60` | 8 | metronome | mov r0, r6; bl 0x280fdeb4 (a whole preset from the computer into the edit buffer); subs r4, r0, #0 | ldr.w pc, [pc]; .word mp_blob: the same, then a valid section at its end is taken. In the image, written by the build: stock loads the current preset at power-on before … | build | code | hash |
+| `0x28106db0` | 8 | metronome | ldr r0, =0x281ee64c; bl 0x280fe4e0 (a preset's load from its slot); subs r4, r0, #0 | ldr.w pc, [pc]; .word mp_load_a: the values gone, the same, then the file's last 26 bytes. | build | code | hash |
+| `0x28106e28` | 8 | metronome | ldr r0, =0x281ee64c; bl 0x280fe4e0 (the load's second try); mov r4, r0 | ldr.w pc, [pc]; .word mp_load_b: as mp_load_a. In the image, written by the build: stock loads the current preset at power-on before the boot stub | build | code | hash |
 | `0x2810be44` | 4 | bridge-port | MsgStreamPort's vtable (0x2810be38, set by its constructor 0x2810b7f4) +0xc: 0x2810b059, the port's "message complete" (every stream port's) | 0x280781cd (bp_flush): 0x2810b059, then the running task's reply-lock windows end (a load and a compare when it has none) | build | emulator | hash |
 | `0x28114368` | 8 | nam-store | the join after `bl app_init2` (0x28114362; `mov r4, r0` at 0x28114366) in the boot function 0x2811431c: mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc} (word aligned; … | ldr.w pc, [pc, #0]; .word target\|1. NAM Full: stage_full's boot stub (r4 < 0 -> the stock three instructions only; else the NAM folder's count word 0x28134418 := its … | build | emulator | hash |
 | `0x28114d8c` |  | dfu-probe | reset tail of 0x28114d88 (only internal branches reach it) | jump to the probe, which writes "BootIntoDfu!" to 0x1001ff00, then waits 2 s and resets as stock | build | Floor |  |
@@ -1990,7 +1996,7 @@ The settings themselves, fields of word 58 and, from 0xD8 on, of word 59 (whose 
 | 0xCF | `look_a.model_list_view` | Look A | 4, 1 | List, Grid (Grid) | Unbound: Look A | the word, without the mutex (`look_panel.c`) |
 | 0xD0 | `look_a.name_entry` | Look A | 5, 1 | Wheel, QWERTY (QWERTY) | Unbound: Look A | the word, without the mutex (`look_panel.c`) |
 | 0xD1 | `metronome.on` | Metronome (`METRONOME=1`) | 6, 2 | Off, On, On No Marker (Off) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
-| 0xD2 | `metronome.switch` | Metronome | 8, 4 | FS1..FS5, FS7..FS11 (FS5) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
+| 0xD2 | `metronome.switch` | Metronome | 8, 4 | FS1..FS4, Default (FS11), FS7..FS11, FS5 (Default) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
 | 0xD3 | `metronome.hold_time` | Metronome | 12, 3 | 0.4 s .. 1.0 s (0.6 s) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
 | 0xD4 | `metronome.sound` | Metronome | 15, 4 | 7 sounds, Off (Click) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
 | 0xD5 | `metronome.level` | Metronome | 19, 3 | -6 .. -36 dB (-24 dB) | Unbound: Metronome | the word, without the mutex (`metro_core.c`) |
@@ -2058,7 +2064,7 @@ pack words, the other eleven, and keeps 61, 74, 118, 119 and 122 unused: none is
 | 207 | look_a.model_list_view (vid 0xCF) | look-a | main | 0 = List, 1 = Grid (default 1) | field of pack word 58: lsb 4, width 1; no store of its own | code |
 | 208 | look_a.name_entry (vid 0xD0) | look-a | main | 0 = Wheel (stock), 1 = QWERTY (default 1) | field of pack word 58: lsb 5, width 1; no store of its own | code |
 | 209 | metronome.on (vid 0xD1) | metronome | main | Off, On, On, No Marker (On without the switch's MET / <MET> marker); default Off | field of pack word 58: lsb 6, width 2; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 1 | code |
-| 210 | metronome.switch (vid 0xD2) | metronome | main | FS1..FS5, FS7..FS11 (value 0..9; metronome.SWITCH_KS gives the switch); default FS5 | field of pack word 58: lsb 8, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 2 | code |
+| 210 | metronome.switch (vid 0xD2) | metronome | main | FS1..FS4, Default (FS11), FS7..FS11, FS5 (value 0..10; metro_settings.SWITCH_KS gives the switch); default value 4 (FS11) | field of pack word 58: lsb 8, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 2 | code |
 | 211 | metronome.hold_time (vid 0xD3) | metronome | main | 0.4 s, 0.5 s, 0.6 s, 0.8 s, 1.0 s; default 0.6 s | field of pack word 58: lsb 12, width 3; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 3 | code |
 | 212 | metronome.sound (vid 0xD4) | metronome | main | Click, Woodblock, Claves, Cowbell, Agogo, Stick, Count, Off; default Click | field of pack word 58: lsb 15, width 4; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 4 | code |
 | 213 | metronome.level (vid 0xD5) | metronome | main | -6 dB .. -36 dB in 6 dB steps; default -24 dB | field of pack word 58: lsb 19, width 3; no store of its own; Global Settings > Unbound > Metronome, page 1, slot 5 | code |
@@ -2075,6 +2081,9 @@ pack words, the other eleven, and keeps 61, 74, 118, 119 and 122 unused: none is
 | 233 | powercab_vol.cab1 (vid 0xE9) | powercab-volume | main | Off, EXP 1, EXP 2, EXP 3; default Off | field of pack word 62: lsb 14, width 2; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 1 | code |
 | 234 | powercab_vol.cab2 (vid 0xEA) | powercab-volume | main | Off, EXP 1, EXP 2, EXP 3; default Off | field of pack word 62: lsb 16, width 2; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 2 | code |
 | 235 | powercab_vol.max (vid 0xEB) | powercab-volume | main | 10 % .. 100 % in steps of 10 %; default 100 % | field of pack word 62: lsb 18, width 4; no store of its own; Global Settings > Unbound > Powercab, page 1, slot 3 | code |
+| 236 | metronome.start_open (vid 0xEC) | metronome | main | Off, On; default Off | field of pack word 62: lsb 22, width 1; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 5 | code |
+| 237 | metronome.per_preset (vid 0xED) | metronome | main | Off, On; default Off | field of pack word 62: lsb 23, width 2; no store of its own; Global Settings > Unbound > Metronome, page 2, slot 6 | code |
+| 238 | the current preset's own beats and accent (0xEE) | metronome | main | no setting: only 0x18 / 0x19 know it. Bits 0..7: 0 none, 1 + 2 * (beats - 2) + accent (1..22), 255 a newer version's; bits 8..15: the load count | the edit buffer's metronome section (metro_preset.c, mp_data); in the preset by its save | code |
 
 The other 278 rows (Line 6's own settings, IDs 0..136 and the label tables) are in `firmware_map.json` under `settings.ids`.
 
@@ -2844,7 +2853,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_STAGE_DIR` | tool | build/<NAME> | The stage directory of a build_floor2.py build (regression rebuilds with -o into scratch) |  | helix-floor/floor/build_floor2.py:1036 | test_fn_release.py |  |
 | `METRONOME` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | The global metronome in the image (stage_metro.py: the click engine in segment 3, the sound bank in the power-on reset copy, the M4 module in the tables' hole; in every … |  | helix-floor/floor/build_floor2.py:941 | test_stage_metro.py, test_metro_core.py, test_metro_boot.py | ran on one Helix Floor (2026-12-18, MNLFI and the mix with no options: the click, the mode, the buttons, again after a restart; on MNLFI also every sound, setting and … |
 | `METRO_COMPILE` | tool | off | Compile the metronome's code fresh (zig) instead of taking the prebuilt parts m4/metronome.json lists | METRONOME | helix-floor/floor/metro_prebuilt.py:45 | tests/test_floor_web_build.py | none |
-| `METRO_BANK` | experimental | full | small: the sound bank with CLICK's and OFF's samples only, every entry in its place (the others play CLICK's); a smaller segment 2, for the fallback image | METRONOME | helix-floor/floor/stage_metro.py:229 | test_stage_metro.py | none |
+| `METRO_BANK` | experimental | full | small: the sound bank with CLICK's and OFF's samples only, every entry in its place (the others play CLICK's); a smaller segment 2, for the fallback image | METRONOME | helix-floor/floor/stage_metro.py:230 | test_stage_metro.py | none |
 | `BROWSE` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds, which refuse it | Browsing settings in the image (stage_browse.py: the module in the unused DSP-program copy and its hooks; the Global Settings page Unbound: Browsing; with Look A its … |  | helix-floor/floor/build_floor2.py:914 | test_stage_browse.py, test_browse_boot.py, test_browse_core.py, test_browse_presets.py, test_browse_draw.py, tests/test_floor_settings_browse.py | none |
 | `NAM_PC_VOLUME` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); off in other PC builds | Powercab volume: linked Powercab cabs follow an EXP input over L6 Link, per cab set in Global Settings > Unbound > Powercab (Vol Source Off / EXP 1-3, Max Volume); … |  | helix-floor/floor/powercab_vol.py:63 | test_powercab_vol.py (the module in the emulator, with the link driver's callback, the EXP listeners and the cabs' reports), tests/test_floor_settings_powercab.py, … | an earlier build, with the module in the seg0 cave and its settings stored as plain values, ran on a Floor with two Powercab 112 Plus cabs (2026-12-02); the placement in … |
 | `BROWSE_COMPILE` | tool | off | Compile browsing settings' code fresh (zig) instead of taking the prebuilt parts m4/browse.json lists | BROWSE | helix-floor/floor/browse_prebuilt.py:34 | tests/test_floor_web_build.py | none |
@@ -2931,18 +2940,18 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| (none) | `492322061319d1ef7fdcae7d01274f33` | no |
-| M | `b0644b8d23e1db662e78784e013f35a8` | no |
-| SPMN | `00703b7fd85650e0de16cf673769372c` | no |
-| C | `a89b6c3a6dbe767a04c0adac5875e071` | no |
-| SPMC | `7e3f54af26d099f1e5406c5a28f040b3` | no |
-| F | `0662da6a8dee547ee69fd0216fa50468` | no |
-| SMNLF | `d41ed2fce85bb73610614b55a0afa122` | no |
-| SPMLI | `8ce2fa87abe645b0145d59d51b488667` | no |
-| MNLFI | `504f6c6613963e87cbd96a5e53f5d1f9` | no |
-| SPMNLV | `774185656350434b0356e5560ab4ee98` | no |
-| PMNLCIV | `bad315e3927394bf43590baf1f71a6a9` | no |
-| SMNLFIV | `ea6790e15252798b5f196317eb8b1487` | yes |
+| (none) | `153a7c6a64af17acf44a37a60375d7f6` | no |
+| M | `93f8514c6c81b7e5e99b1f57133693b8` | no |
+| SPMN | `ba6d3d1cce634e39062a5331bfb6c3f1` | no |
+| C | `796c9d1e03d4f0166ead7b3c7a0d18a2` | no |
+| SPMC | `889eeb25a848d471c164d819508b40bc` | no |
+| F | `17d9f687747f56b24904307afedbca19` | no |
+| SMNLF | `bc62410495addb0d94123e93336d3838` | no |
+| SPMLI | `90322c86f72535012d2bfb61b18e1eb7` | no |
+| MNLFI | `00bb394fa2832573e6e74584ff22433d` | no |
+| SPMNLV | `7d038810f65e550577e63f5ad64e4772` | no |
+| PMNLCIV | `633dcb8570b4f8771c298ee35bd2d317` | no |
+| SMNLFIV | `09c452581c3ba774a2ba7bf2a7abcd4a` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

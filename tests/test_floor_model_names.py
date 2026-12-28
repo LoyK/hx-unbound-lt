@@ -64,7 +64,7 @@ def test_one_place_in_every_mix_and_a_page_only_with_names():
         on = dict(METRONOME="1", BROWSE="1", **env, **({"NAM_DSP_METER": "1"} if "M" in mix else {}))
         without, have = pages(mix, **on)
         got, have2 = pages(mix, NAM_NAMES="names.csv", **on)
-        assert KEY not in [h[0] for h in have] and have2 == have + [[KEY, 62, 13, 1, 0xE8]], mix
+        assert [h for h in have2 if h[0] == KEY] == [[KEY, 62, 13, 1, 0xE8]] and [h for h in have2 if h[0] != KEY] == have, mix
         assert got == without + [["Unbound: Model Names", [0xE8] + [S.EMPTY] * 5]], mix
 
 
