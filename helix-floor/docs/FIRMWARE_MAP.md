@@ -238,8 +238,8 @@ in the info module, the same 852, 348, 324 and 4,096, and the 0x4f table is 180 
 | free (before Look A) | `0x1008cba4..0x1008cd00` | 348 |
 | Look A header | `0x1008cd00..0x1008e4e0` | 6,112 |
 | Look A reset copy | `0x1008e4e0..0x1008e540` | 96 |
-| Look A panel | `0x1008e540..0x10090ebc` | 10,620 |
-| free (after Look A) | `0x10090ebc..0x10091000` | 324 |
+| Look A panel | `0x1008e540..0x10090ecc` | 10,636 |
+| free (after Look A) | `0x10090ecc..0x10091000` | 308 |
 | free (reserve) | `0x10091000..0x10092000` | 4,096 |
 | model tables (Entry 2 copy) | `0x28001000..0x2800e940` | 55,616 |
 | FN SDRAM block | `0x29fc0000..0x29ff8000` | 229,376 |
@@ -276,8 +276,8 @@ The Full-only fallback:
 | free (before Look A) | `0x1008cba4..0x1008cd00` | 348 |
 | Look A header | `0x1008cd00..0x1008e4e0` | 6,112 |
 | Look A reset copy | `0x1008e4e0..0x1008e540` | 96 |
-| Look A panel | `0x1008e540..0x10090ebc` | 10,620 |
-| free (after Look A) | `0x10090ebc..0x10091000` | 324 |
+| Look A panel | `0x1008e540..0x10090ecc` | 10,636 |
+| free (after Look A) | `0x10090ecc..0x10091000` | 308 |
 | free (reserve) | `0x10091000..0x10092000` | 4,096 |
 | model tables (Entry 2 copy) | `0x28001000..0x2800e940` | 55,616 |
 | FN SDRAM block | `0x29fc0000..0x29ff8000` | 229,376 |
@@ -664,7 +664,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · `focus-emmc-fp-ret` | `0x1008c428..0x1008c42c` | 4 B | focus-view | NAM_EMMC_ART=1 | fp_ret word (fe_pre's return into the meter) (inside the focus_emmc module) | code |
 | · · `look-a-header` | `0x1008cd00..0x1008e4e0` | 6,112 B | look-a | Look A | Look A header module (title bar, block tiles, I/O tiles; code, LUT, state words, io_row[16]); today 6,104 B (0x17D8) of the 6,112 B up to the reset stub | code |
 | · · `look-a-reset` | `0x1008e4e0..0x1008e540` | 96 B | look-a | Look A | look_reset copy stub run from the reset code (copies the LAA1 blob parts, then jumps to the stock zeroing 0x10000145); today 64 B, room 96 B, 32 B spare | code |
-| · · `look-a-panel` | `0x1008e540..0x10091000` | 10 KB | look-a | Look A | Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10620 B (0x297C, ends 0x10090EBC), CODE_LIMIT … | code |
+| · · `look-a-panel` | `0x1008e540..0x10091000` | 10 KB | look-a | Look A | Look A screen module near part (non-FAR code, branch table, state words, .data: known[64], tints, seen[2][6][3]); today 10636 B (0x298C, ends 0x10090ECC), CODE_LIMIT … | code |
 | · · `seg1-tail-reserve` | `0x10091000..0x10092000` | 4,096 B | nobody | Look A | The top 4 KB of bank 2, which Look A's build keeps free on purpose (stage_look.py stops the screen module at 0x10091000).; the settings module sits here, after the … | code |
 | `ahb-sram` | `0x20000000..0x20010000` | 64 KB | hardware |  | AHB SRAM (64 KB), the home of the Cortex-M0 audio core's program and data. | code |
 | · `seg3-stock` | `0x20000000..0x200066c4` | 25 KB | stock |  | Segment 3 as Line 6 ships it: the audio core's program. | stock |
@@ -2938,12 +2938,12 @@ carries a tested mark [code] (the Floor builds table below).
 | C | `b4a6a09d3512268b4435407192f1e70a` | no |
 | SPMC | `01589697f4bcb68dd2cdd9d0bd8e4bd5` | no |
 | F | `ffac1dc863dce9407503617f9439cc95` | no |
-| SMNLF | `eba345b9a16aa80a23b67edf7087c959` | no |
-| SPMLI | `f8a9515beefdfc4839a6a8eca5e3c1fb` | no |
-| MNLFI | `e34d0e27c293984526b0e0a21b63e46f` | no |
-| SPMNLV | `160e93668eff0da1d2ad9509f7150fd0` | no |
-| PMNLCIV | `ec250a8a7f8b771edd7dc4e15ea7530f` | no |
-| SMNLFIV | `88b53f25f941a7e24ff4e453b55b43f3` | no |
+| SMNLF | `343bb7dbe672e835c473b7ff33e457c4` | no |
+| SPMLI | `dbe2c568cb6c98d306c6d3ccfda9b8e2` | no |
+| MNLFI | `64c4c4f4d842bbd0f9fec4a8236731c1` | no |
+| SPMNLV | `af8b83dd5213c8ce235b59414964c49d` | no |
+| PMNLCIV | `0126d81cbdaeea47b305ac89568e3c5e` | no |
+| SMNLFIV | `1d18bdc5e31041ce327de736024d6724` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

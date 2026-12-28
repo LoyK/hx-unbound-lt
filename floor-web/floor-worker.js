@@ -30,12 +30,12 @@ var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> 
   "C": "b4a6a09d3512268b4435407192f1e70a",
   "SPMC": "01589697f4bcb68dd2cdd9d0bd8e4bd5",
   "F": "ffac1dc863dce9407503617f9439cc95",
-  "SMNLF": "eba345b9a16aa80a23b67edf7087c959",
-  "SPMLI": "f8a9515beefdfc4839a6a8eca5e3c1fb",
-  "MNLFI": "e34d0e27c293984526b0e0a21b63e46f",
-  "SPMNLV": "160e93668eff0da1d2ad9509f7150fd0",
-  "PMNLCIV": "ec250a8a7f8b771edd7dc4e15ea7530f",
-  "SMNLFIV": "88b53f25f941a7e24ff4e453b55b43f3",
+  "SMNLF": "343bb7dbe672e835c473b7ff33e457c4",
+  "SPMLI": "dbe2c568cb6c98d306c6d3ccfda9b8e2",
+  "MNLFI": "64c4c4f4d842bbd0f9fec4a8236731c1",
+  "SPMNLV": "af8b83dd5213c8ce235b59414964c49d",
+  "PMNLCIV": "0126d81cbdaeea47b305ac89568e3c5e",
+  "SMNLFIV": "1d18bdc5e31041ce327de736024d6724",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (short-list mixes only)
 };
@@ -43,7 +43,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (the short list: about 5 minutes).
-var INPUTS_SHA256 = "9a4136faf91dcae2754370ff44f5f0fd4edc9ed4e75e100d6ad07528de8a683b";
+var INPUTS_SHA256 = "981b23f91493b74ad07d7e519149acc5e560fef55e53dca541e49a82353245c9";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global
