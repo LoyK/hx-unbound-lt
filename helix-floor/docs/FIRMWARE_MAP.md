@@ -213,11 +213,11 @@ image of its own: the page does not build it.
 | store core | `0x1001490c..0x10015858` | 3,916 |
 | AFB | `0x10015858..0x10017594` | 7,484 |
 | free (before the metronome) | `0x10017594..0x10018000` | 2,668 |
-| metronome | `0x10018000..0x1001b1ac` | 12,716 |
-| boot stub | `0x1001b1ac..0x1001b1e4` | 56 |
-| FN6c 0x4f table | `0x1001b1e4..0x1001b2e4` | 256 |
-| store title module | `0x1001b2e4..0x1001b484` | 416 |
-| free (tables' hole) | `0x1001b484..0x1001d2b0` | 7,724 |
+| metronome | `0x10018000..0x1001b1ec` | 12,780 |
+| boot stub | `0x1001b1ec..0x1001b224` | 56 |
+| FN6c 0x4f table | `0x1001b224..0x1001b324` | 256 |
+| store title module | `0x1001b324..0x1001b4c4` | 416 |
+| free (tables' hole) | `0x1001b4c4..0x1001d2b0` | 7,660 |
 | settings module | `0x1001d2b0..0x1001e578` | 4,808 |
 | Powercab volume | `0x1001e578..0x1001ed3c` | 1,988 |
 | editor info module | `0x1001ed3c..0x1001ef38` | 508 |
@@ -2680,7 +2680,7 @@ Memory section's table of measured sizes. Groups:
 <!-- TABLE: flags -->
 | Flag | Group | Default | What | Needs | Read at | Offline | On a Floor |
 |---|---|---|---|---|---|---|---|
-| `LOOK_BEFORE_HXF` | tool | unset | The mix as built before a change: what test_interface.py holds Look A's screens to (unset: skipped) |  | helix-floor/floor/test_interface.py:102 |  |  |
+| `LOOK_BEFORE_HXF` | tool | unset | The mix as built before a change: what test_interface.py holds Look A's screens to (unset: skipped) |  | helix-floor/floor/test_interface.py:105 |  |  |
 | `LOOK_FRESH` | tool | unset | 1: look_interface_emu.py puts this folder's Look A parts and boot code in the first image (zig) |  | helix-floor/floor/look_interface_emu.py:102 |  |  |
 | `LOOK_SHOTS` | tool | unset | Folder look_interface_emu.py writes screen PNGs into (unset: none) |  | helix-floor/floor/look_interface_emu.py:513 |  |  |
 | `LOOK_ASK_SHOTS` | tool | unset | Folder test_look_ask.py writes PNGs of the first-time question into (unset: none) |  | helix-floor/floor/test_look_ask.py:226 |  |  |
@@ -2899,8 +2899,8 @@ carries a tested mark [code] (the Floor builds table below).
 <!-- TABLE: builder-mixes -->
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
-| SPMNLV | `e7cb0fbc7c565b9cb8eadf07e5f909aa` | no |
-| SMNLFIV | `5360b229005d2198113f747de78ff04d` | no |
+| SPMNLV | `c81841b53f4a230d5ccd060485ed49a0` | no |
+| SMNLFIV | `fd944adc97081279d0f719da71e262dc` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

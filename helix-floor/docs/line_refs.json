@@ -1016,7 +1016,7 @@
   "helix-floor/floor/test_cb_log_live.py:28": ["a275850b3e", "IMAGE = os.environ.get(\"HX_CB_IMAGE\") or (V6 if os.path.isfi"],
   "helix-floor/floor/test_floor_look.py:27-31": ["753e5c510b", "# Look A's change to the module (look_panel_live.PICTURE_OLD"],
   "helix-floor/floor/test_full_note.py:26": ["338d044e33", "BUILD = os.environ.get(\"HX_FLOOR_NOTE\")"],
-  "helix-floor/floor/test_interface.py:102": ["76107b11eb", "if not os.environ.get(\"LOOK_BEFORE_HXF\"):"],
+  "helix-floor/floor/test_interface.py:105": ["76107b11eb", "if not os.environ.get(\"LOOK_BEFORE_HXF\"):"],
   "helix-floor/floor/test_look_ask.py:226": ["eb6f90fb8b", "if os.environ.get(\"LOOK_ASK_SHOTS\"):"],
   "helix-floor/floor/test_look_boot.py:151": ["e70617cde5", "w(upright + 4, struct.pack(\"<4i\", 333, 0, 1, 350))"],
   "helix-floor/floor/test_look_header.py:240": ["70f6799c4e", "allowed.append((0x29F8F000, 0x29F8F000 + 2 * 52 * 16))      "],
@@ -1052,7 +1052,7 @@
   "helix-floor/floor/unbound_info.py:70": ["3ed2dd0873", "REGALL = 0x280ee594"],
   "src/ramboot/ramboot.h:22-30": ["73fb4d3085", "#define RB_STUB_ADDR    0x10090000u"],
   "src/ramboot/usb_mon.h:5-9": ["d28195416e", "* control one, polled, full speed. The computer asks with ve"],
-  "tests/test_floor_emulator.py:153-160": ["8f280eb336", "# The storeless pedal + meter + Look A layout (NAM_TABLES_SD"],
+  "tests/test_floor_emulator.py:182-189": ["7a86a2e548", "# PMNLV+tables) puts the editor info module last after segme"],
   "tests/test_floor_manifest.py:213-221": ["859884b728", "def test_place_is_free():"],
   "tests/test_floor_tables_sdram.py:41-43": ["189dcb208d", "POINTERS = {**{p: HOME for p in sm.TAB1_BASE_PTRS}, sm.TAB1_"],
   "tests/test_floor_tables_sdram.py:98": ["910ebcf0af", "stock = os.environ.get(\"HX_FLOOR_HXF\")"]

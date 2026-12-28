@@ -3088,7 +3088,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:494-512",
    "evidence": "CODE",
-   "evidence_note": "tests/test_floor_emulator.py:153-160"
+   "evidence_note": "tests/test_floor_emulator.py:182-189"
   },
   {
    "id": "block-look-module",
@@ -19165,7 +19165,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_interface.py:102",
+   "read_at": "helix-floor/floor/test_interface.py:105",
    "offline_evidence": "",
    "floor_evidence": ""
   },
@@ -21399,12 +21399,12 @@
  "builder_mixes": [
   {
    "mix": "SPMNLV",
-   "reference_md5": "e7cb0fbc7c565b9cb8eadf07e5f909aa",
+   "reference_md5": "c81841b53f4a230d5ccd060485ed49a0",
    "tested_mark": false
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "5360b229005d2198113f747de78ff04d",
+   "reference_md5": "fd944adc97081279d0f719da71e262dc",
    "tested_mark": false
   }
  ],
