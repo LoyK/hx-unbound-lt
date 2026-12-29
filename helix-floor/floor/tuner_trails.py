@@ -33,11 +33,12 @@ import struct
 import sys
 
 ENABLED = os.environ.get("NAM_TUNER_TRAILS") == "1"
+LT = os.environ.get("NAM_LT") == "1"
 
-SITE = 0x281474E0                                    # the Trails-on input mute (ctx, dsp, 1)
+SITE = 0x2814DE78 if LT else 0x281474E0              # the Trails-on input mute (ctx, dsp, 1)
 STOCK = bytes.fromhex("f0b583b004460f46")            # push {r4-r7,lr}; sub sp,#12; mov r4,r0; mov r7,r1
-TUNER_RET = 0x280DFD43                               # lr after the tuner's bl 0x281474e0 at 0x280dfd3e
-DSPMGR = 0x284E5758                                  # *: the DSP manager; +0x505c the per-DSP state table
+TUNER_RET = 0x280E02EB if LT else 0x280DFD43         # lr after the tuner's bl SITE
+DSPMGR = 0x284EE4E0 if LT else 0x284E5758            # *: the DSP manager; +0x505c the per-DSP state table
 IN_A, IN_B, OUT_A, OUT_B, STRIDE = 0x2D, 0x17D, 0x2CD, 0x41D, 0xB424
 TO_PATH2 = (2, 3, 4)                                 # output destinations Path 2A, Path 2B, Path 2A+B
 
@@ -55,11 +56,11 @@ TRAILS_SP = 0x14                                     # the caller's [sp,#0xc] (T
 # pop_orig: pop {r4,r5}
 # orig: push {r4-r7,lr}; sub sp,#12; mov r4,r0; mov r7,r1; (align) ldr.w pc,[pc,#0]; .word SITE+8|1
 #     literals: TUNER_RET, DSPMGR
-CODE = bytes.fromhex(
+CODE = (bytes.fromhex(
     "012922d130b4154ca6451dd1059dddb1134c2468c4b104f5a044e46d94f8cd52"
     "023d022d04d994f81d54023d022d0bd84bf224452c4494f82d502db994f87d51"
-    "15b930bc0020704730bcf0b583b004460f4600bfdff800f0e974142843fd0d28"
-    "58574e28")
+    "15b930bc0020704730bcf0b583b004460f4600bfdff800f0")
+    + struct.pack("<3I", SITE + 8 | 1, TUNER_RET, DSPMGR))
 assert len(CODE) == 100
 assert CODE[0x0C:0x0E] == bytes.fromhex("059d")                    # ldr r5,[sp,#0x14]: TRAILS_SP
 assert CODE[0x4A:0x52] == STOCK                                   # the replayed 8 bytes
