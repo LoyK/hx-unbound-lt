@@ -16,12 +16,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-FSP_AT = 0x280B6238                                   # fsPerformView's full strip/ring redraw
-POST_AT, POST_LIT = 0x2808B668, 0x2808B66C
-SEND_AT, SEND_LIT = 0x28156A40, 0x28156A44            # the strip/ring send veneer (stock's own `ldr.w pc, [pc]`)
-SCAN = (0x2808B7E0, 0x2808B8C0)                       # the footswitch scan (m4/metro_mode.c SCAN_LO, SCAN_HI)
-SCAN_RET = {1: 0x2808B898, 2: 0x2808B86E, 3: 0x2808B884, 5: 0x2808B8A8}
-CLOCK = 0x28156D10                                    # stock's microsecond clock (the veneer tapTempo_onTap calls)
+LT = os.environ.get("NAM_LT") == "1"
+FSP_AT = 0x280B6238                                   # fsPerformView's full strip/ring redraw (Floor only)
+POST_AT, POST_LIT = (0x2808B4FC, 0x2808B500) if LT else (0x2808B668, 0x2808B66C)
+SEND_AT, SEND_LIT = 0x28156A40, 0x28156A44            # the strip/ring send veneer (Floor only)
+SCAN = (0x2808B670, 0x2808B750) if LT else (0x2808B7E0, 0x2808B8C0)
+SCAN_RET = {2: 0x2808B702, 3: 0x2808B718, 1: 0x2808B72C, 5: 0x2808B73C} if LT else {1: 0x2808B898, 2: 0x2808B86E, 3: 0x2808B884, 5: 0x2808B8A8}
+CLOCK = 0x2815D228 if LT else 0x28156D10              # stock's microsecond clock (the veneer tapTempo_onTap calls)
 DATA = ("magic", "enabled", "mode", "run", "edits", "next", "events", "acts", "need", "bpm_sets", "last_bpm", "beats",
         "accent_on", "k", "ctl", "send_next", "mark_off", "mark_off2", "mark_on", "mark_on2", "mark_geo", "mark_cw",
         "mk_fields", "mk_inv", "mk_seen", "shown_on", "pend", "booted", "marks", "tap_beat", "tap_accent", "tap_own",
@@ -39,7 +40,7 @@ def build(at, ctl, fsp=bytes(8)):
     code, syms = lb.compile_(os.path.join(lb.M4, "metro_mode.c"),
                              ["-mcpu=cortex_m4", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin",
                               "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-Wall",
-                              "-Werror", f"-DCTL={ctl:#x}u", f"-DFSP_BACK={(FSP_AT + 8) | 1:#x}",
+                              "-Werror", *(["-DLT_METRO=1", "-Wno-unused-function"] if LT else []), f"-DCTL={ctl:#x}u", f"-DFSP_BACK={(FSP_AT + 8) | 1:#x}",
                               *[f"-DFSP_H{i}={h:#x}" for i, h in enumerate(hw)], "-Wl,-e,mm_filter"],
                              at, SYMS)
     assert syms["mm_filter"] == at, syms

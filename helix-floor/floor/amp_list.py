@@ -509,12 +509,21 @@ def boot_stub(im):
         tr = im.rd(nam_afb.BOOT_SITE, 8)
         assert tr[:4] == TRAMP, "amp list: no LT store boot hook (needs stage_store)"
         host_boot = struct.unpack_from("<I", tr, 4)[0] & ~1
+        cnt = im.u32(FOLDER_CNT)
+        if im.rd(host_boot, 2) == b"\x00\x2c":  # may be stage_metro boot_stub or nam_afb.afb_boot
+            import stage_metro
+            for n in (3, 2, 1):
+                probe = stage_metro.boot_stub(host_boot, [(f"i{k}", 1) for k in range(n)])
+                pool = len(probe) - 4 * n
+                words = struct.unpack("<%dI" % n, im.rd(host_boot + pool, 4 * n))
+                inits = [(f"i{k}", words[k]) for k in range(n)]
+                if im.rd(host_boot, len(probe)) == stage_metro.boot_stub(host_boot, inits):
+                    return host_boot, inits, (FOLDER_CNT, cnt), host_boot + pool + 4 * (n - 1)
         _, hsyms = nam_afb.load(host=True, lt=True)
         host_va = host_boot - hsyms["afb_boot"]
         nc_word = host_va + hsyms["afb_ncinit"]
         nc_init = im.u32(nc_word)
         assert nc_init & 1 and 0x10000000 <= nc_init < 0x10020000, f"amp list: unexpected nc_init {nc_init:#x}"
-        cnt = im.u32(FOLDER_CNT)
         return host_boot, [("nc_init", nc_init)], (FOLDER_CNT, cnt), nc_word
     import stage_full
     tr = im.rd(stage_full.BOOT_SITE, 8)

@@ -13,7 +13,8 @@ import settings
 from metro_settings import ENABLED, HOLD_TIMES, ON_CHOICES, SOUND_CHOICES, SWITCH_KS, TAP_CHOICES, TAP_COLOUR_TYPES  # noqa: F401
 from metro_settings import SETTINGS as SETTINGS_ALL  # (not named SETTINGS: one module declares them, metro_settings.py)
 
-COLOUR_FN = 0x2808AD58                                      # ui_categoryImageForType(type, bright) -> 3 bytes R, G, B
+LT = os.environ.get("NAM_LT") == "1"
+COLOUR_FN = 0x2808ABEC if LT else 0x2808AD58                # ui_categoryImageForType(type, bright) -> 3 bytes R, G, B
 
 # ---- the M4 module ----
 #
@@ -29,10 +30,10 @@ COLOUR_FN = 0x2808AD58                                      # ui_categoryImageFo
 # scan task alone, so a run-time write could land while one of them is inside the 8 bytes) and are inert while
 # Metronome is Off (they run the replaced instructions and rejoin). The three one-word sites are written and put back at run time.
 SITES = (
-    (0x280DD7C8, 8, "tap", "boot", "tapTempo_onTap -> metro_tap (ldr.w pc, [pc]), PRIMASK set"),
+    (0x280DDDB4 if LT else 0x280DD7C8, 8, "tap", "boot", "tapTempo_onTap -> metro_tap (ldr.w pc, [pc]), PRIMASK set"),
     (0x280B6238, 8, "fsp", "boot", "fsPerformView's full redraw -> mm_fsp (ldr.w pc, [pc]), PRIMASK set"),
     (0x28156A44, 4, "send", "run", "the strip/ring send veneer's literal -> mm_send; back to the image's word"),
-    (0x2808B66C, 4, "post", "run", "the event post's literal -> mm_filter, in front of the word it held (the image's own, or "
+    (0x2808B500 if LT else 0x2808B66C, 4, "post", "run", "the event post's literal -> mm_filter, in front of the word it held (the image's own, or "
                                    "Look A's run-time target once Look A has started); back to that word"),
     (0x20009518, 4, "tx", "run", "the audio core's tx callback pointer -> click_tx; back to the start-up value "
                                  "(m0_click.STOCK_TX); re-armed while On if stock puts that back"),
@@ -41,6 +42,13 @@ SITE = {name: addr for addr, _, name, _, _ in SITES}
 # The code places of metro_preset.c's hooks, 8 bytes each: (address, stock's bytes, its symbol). The build writes them
 # (stage_metro, by preset_hooks): stock loads the current preset at power-on before the boot stub calls mc_init.
 PRESET_SITES = (
+    (0x28104840, "2946fdf7edfe4846", "mp_tail_a"),
+    (0x2810491C, "2946fdf77ffe0020", "mp_tail_b"),
+    (0x28104644, "30b583b00222da23", "mp_table"),
+    (0x2810D640, "3046f7f727fa041e", "mp_blob"),
+    (0x2810D990, "2448f7f795fb041e", "mp_load_a"),
+    (0x2810DA08, "0648f7f759fb0446", "mp_load_b"),
+) if LT else (
     (0x280FDC60, "2946fdf7edfe4846", "mp_tail_a"),          # the ends of the two builders of a whole preset
     (0x280FDD3C, "2946fdf77ffe0020", "mp_tail_b"),
     (0x280FDA64, "30b583b00222da23", "mp_table"),           # the writer of a preset's table
@@ -131,7 +139,7 @@ def _compile(at, target=None):
     assert len(code2) <= MODE_ROOM, f"metro_mode.c: {len(code2)} B, room {MODE_ROOM} (metronome.MODE_ROOM)"
     code2 += bytes(MODE_ROOM - len(code2))
     ap = a2 + len(code2)
-    codep, sp = lb.compile_(os.path.join(lb.M4, "metro_preset.c"), _flags() + [f"-DNUMBER={PRESET_NUMBER}u", "-Wl,-e,mp_commands"],
+    codep, sp = lb.compile_(os.path.join(lb.M4, "metro_preset.c"), _flags() + (["-DLT_METRO=1"] if LT else []) + [f"-DNUMBER={PRESET_NUMBER}u", "-Wl,-e,mp_commands"],
                             ap, ("mp_commands", "mp_set", "mp_get", "mp_put", "mp_load", "mp_data",
                                  *(n for _, _, n in PRESET_SITES)))
     assert len(codep) <= PRESET_ROOM, f"metro_preset.c: {len(codep)} B, room {PRESET_ROOM} (metronome.PRESET_ROOM)"
@@ -166,6 +174,8 @@ def _compile(at, target=None):
         defs += [f"-DLOOK_POST={(lp.VA + lp.POST_AT) | 1:#x}u", f"-DLOOK_OLD={lp.VA + lp.OLD_POST_AT:#x}u"]
     defs += [f"-DMD_{n.upper()}={o}u" for n, o in metro_m4.OFF.items()]
     defs += [f"-DMM_{n.upper()}={o}u" for n, o in metro_mode.OFF.items()]
+    if LT:
+        defs.append("-DLT_METRO=1")
     code3, s3 = lb.compile_(os.path.join(lb.M4, "metro_core.c"), _flags() + defs + _settings_defs() +
                             ["-Wl,-e,mc_init"], a3, ("mc_init", "mc_tick", "mc_data"))
     assert len(code3) <= CORE_ROOM, f"metro_core.c: {len(code3)} B, room {CORE_ROOM} (metronome.CORE_ROOM)"
@@ -194,7 +204,7 @@ def build(at, stock, target=None):
     import metro_prebuilt
     key = at if target is None else (at, target)
     if key not in _CACHE:
-        _CACHE[key] = (_compile if metro_prebuilt.compiling() else metro_prebuilt.module)(at, target)
+        _CACHE[key] = (_compile if (LT or metro_prebuilt.compiling()) else metro_prebuilt.module)(at, target)
     code, syms = _CACHE[key]
     if target is not None:
         assert len(code) == size(), "the module's length depends on the post target"
@@ -205,6 +215,8 @@ def build(at, stock, target=None):
     words = {"tap0": st["tap"][:4], "tap1": st["tap"][4:], "fsp0": st["fsp"][:4], "fsp1": st["fsp"][4:],
              "send": st["send"], "post": st["post"], "tx": st["tx"]}
     for name, sent in _SENT_WORDS.items():
+        if LT and name in ("fsp0", "fsp1", "send") and struct.pack("<I", sent) not in code:
+            continue
         _put(code, struct.pack("<I", sent), words[name])
     return bytes(code), dict(syms)
 
@@ -217,4 +229,4 @@ def preset_hooks(syms):
 def size():
     """The module's length (the same for every place and every image)."""
     import metro_prebuilt
-    return len(build(0x10016A88, {})[0]) if metro_prebuilt.compiling() else metro_prebuilt.size()
+    return len(build(0x10016A88, {})[0]) if (LT or metro_prebuilt.compiling()) else metro_prebuilt.size()

@@ -24,12 +24,18 @@
 .thumb
 .text
 
+#ifdef LT_METRO
+.equ CUR_PRESET, 0x2811b525         @ current_preset()
+.equ CORE_BPM, 0x28141895           @ (current_preset(), out5 {u8 tag 3; f32}) -> 0: the tempo the core runs at
+.equ TUNER_NODE, 0x28196b44         @ pointer to tuner layer node: *node bit 0 while the tuner is shown
+#else
 .equ CUR_PRESET, 0x28114a1d         @ current_preset()
 .equ CORE_BPM, 0x2813aefd           @ (current_preset(), out5 {u8 tag 3; f32}) -> 0: the tempo the core runs at
+.equ TUNER_NODE, 0x28175340         @ tuner layer node: bit 0 while the tuner is shown
+#endif
 .equ BPM_LO, 20 * 1024
 .equ BPM_HI, 300 * 1024
 .equ FRAMES_1024, 2880000 * 1024    @ fits 32 bits: 2,949,120,000
-.equ TUNER_NODE, 0x28175340         @ tuner layer node: bit 0 while the tuner is shown
 
 .equ D_CTL, 0
 .equ D_FOLLOW, 4
@@ -61,6 +67,10 @@ metro_tick:                         @ () -> 0
     cbz r1, k_mute
     ldr r1, =TUNER_NODE
     ldr r1, [r1]
+#ifdef LT_METRO
+    cbz r1, k_mute
+    ldr r1, [r1]
+#endif
     and r0, r1, #1
 k_mute:
     ldr r1, [r4, #D_MUTED]

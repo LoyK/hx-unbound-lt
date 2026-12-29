@@ -45,26 +45,28 @@ sys.path.insert(0, HERE)
 import m0_click  # noqa: E402
 import metro_bank  # noqa: E402
 
+LT = os.environ.get("NAM_LT") == "1"
 M4 = os.path.join(HERE, "m4")
 LOOK = json.load(open(os.path.join(HERE, "m4", "look_a.json")))   # Look A's prebuilt parts, and its places:
-BLOB_AT, MAGIC = int(LOOK["blob_at"], 16), int(LOOK["magic"], 16)              # (look_boot's, which needs zig's modules)
+BLOB_AT = 0x2815D630 if LT else int(LOOK["blob_at"], 16)
+MAGIC = int(LOOK["magic"], 16)
 M0_AT, M0_END = int(LOOK["m0"]["at"], 16), int(LOOK["m0"]["end"], 16)
 assert M0_END == m0_click.GAP[1], hex(M0_END)
 NEEDS = "METRONOME=1 is a builder mix's option: build with --mix (any page mix)"
 TX_FROM = 0x200009BC            # the audio core's start-up literal its I2S driver init stores in the tx pointer
 RUNTIME = {m0_click.TX_POINTER: TX_FROM}                 # a site set at run time -> where its stock word comes from
-ZEROED_END = 0x285A3210         # the end of what the reset code zeroes from BLOB_AT
+ZEROED_END = 0x285AC000 if LT else 0x285A3210            # the end of what the reset code zeroes from BLOB_AT
 SMALL = ("CLICK", "OFF")        # METRO_BANK=small
-POST = 0x2808B668               # the UI event post (as dsp_meter.POST, whose STOCK has its first 8 bytes: push {r3-r7, lr};
-POST_A, POST_B = 0x28175A08, 0x281759D0  # mov r5, r0; ldr r0, =POST_A; ldr r6, =POST_B): their two literals
+POST = 0x2808B4FC if LT else 0x2808B668                  # the UI event post
+POST_A, POST_B = (0x2817BB80, 0x2817BB48) if LT else (0x28175A08, 0x281759D0)
 POST_LIT = POST + 4             # the literal a trampoline there jumps by (metronome.SITE["post"])
-SEG2_END, SEG3_END = 0x28156D20, 0x200066C4                       # a build's segments 2 and 3 without Look A
+SEG2_END, SEG3_END = (0x2815D630 if LT else 0x28156D20), 0x200066C4
 STUB_INITS = 3                  # the boot stub's most calls (the store's nc_init and afb_init, mc_init)
 
 
 def mix():
-    """The build's mix letters (METRO_MIX; unset: an L+F build such as MNLFI)."""
-    return os.environ.get("METRO_MIX", "MNLFI")
+    """The build's mix letters (METRO_MIX; unset: an L+F build such as MNLFI, or MNL on LT)."""
+    return os.environ.get("METRO_MIX", "MNL" if LT else "MNLFI")
 
 
 def has(c):
@@ -72,8 +74,8 @@ def has(c):
 
 
 def check_mix(m):
-    """Exit unless the build is a --mix build."""
-    if m is None:
+    """Exit unless the build is a --mix build (or --lt)."""
+    if m is None and not LT:
         sys.exit(NEEDS)
 
 
@@ -300,7 +302,13 @@ def apply_e0(e0, finfo, bnk=None):
         mcode, msyms = m4(mat, st0)
         sat = mat + len(mcode)
         store = "afb_boot" in r
-        inits = ([("nc_init", r["nc_init"]), ("afb_init", r["afb_init"])] if store else []) + \
+        nc_init = r["nc_init"] if store else None
+        if store and LT:
+            _, hsyms = nam_afb.load(host=True, lt=True)
+            nc_va = (r["afb_boot"] & ~1) - hsyms["afb_boot"] + hsyms["afb_ncinit"]
+            d_nc, o_nc = where(nc_va, 4)
+            nc_init = _u32(bytes(d_nc[o_nc:o_nc + 4]))
+        inits = ([("nc_init", nc_init), ("afb_init", r["afb_init"])] if store else []) + \
             [("mc_init", msyms["mc_init"] | 1)]
         scode = boot_stub(sat, inits)
         whole = mcode + scode

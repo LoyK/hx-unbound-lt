@@ -62,6 +62,18 @@ typedef unsigned short u16;
 #define BANK_MAGIC 0x42444e53u
 #define BANK_ENTRY(i) (BANK + 16 + 128 * (i))
 
+#ifdef LT_METRO
+#define FSP 0u
+#define FSP_MODE 0u
+#define FSP_BLINK 0u
+#define FSP_TOUCH 0u
+#define CUR_OVERLAY 0u
+#define FSP_NODE 0u
+#define TUNER_NODE 0x28196b44u         /* pointer to tuner layer node: *node bit 0 while the tuner is shown */
+#define DROP 0x2817dc2cu               /* set: the post drops classes 1 and 2 */
+#define SCAN_LO 0x2808b670u            /* the footswitch scan (its posts return inside it) */
+#define SCAN_HI 0x2808b750u
+#else
 #define FSP 0x281854a0u                /* fsPerformView data */
 #define FSP_MODE (FSP + 0x40)          /* footswitch mode byte (0 stomp .. 3 looper) */
 #define FSP_BLINK (FSP + 0xbd)         /* the TAP ring blinks at tempo */
@@ -72,6 +84,7 @@ typedef unsigned short u16;
 #define DROP 0x28177adcu               /* set: the post drops classes 1 and 2 */
 #define SCAN_LO 0x2808b7e0u            /* the footswitch scan (its posts return inside it) */
 #define SCAN_HI 0x2808b8c0u
+#endif
 
 typedef void (*f_k)(u32);
 typedef void (*f_kk)(u32, u32);
@@ -83,6 +96,48 @@ typedef u32 (*f_v)(void);
 typedef s32 (*f_get)(u32, void *);
 typedef s32 (*f_set)(u32, u32, void *, u32);
 
+#ifdef LT_METRO
+#define RING_RGB F(0x2808a5b8, f_kk)
+#define RING_MODE F(0x2808a640, f_kk)
+#define CUR_PRESET F(0x2811b524, f_v)
+#define CORE_TEMPO F(0x28141894, f_get)  /* (preset, out): out[0] 3, f32 at out+1 */
+#define GET_VALUE F(0x28157188, f_get)   /* (id, out): u8 tag, u32 at +4 */
+#define BRACKET F(0x2814eb68, f_kk)
+#define GLOBALS F(0x2812cae0, f_v)
+#define SET_GLOBAL F(0x28157274, f_set)
+#define EXT_CLOCK F(0x28093564, f_v)
+#define TAP_PERIOD F(0x280ddc94, f_k)
+#define TAP_RING_ON F(0x280ddcc8, f_v)
+#define TAP_STOP F(0x280ddd28, f_v)
+#define TAP_RUNNING 0x281c0ee4u
+#define TAP_LAST 0x281c0ee0u
+#define TAP_COLOUR 0x280de0acu
+#define LOCK F(0x2815d298, f_k)
+#define UNLOCK F(0x2815d180, f_k)
+#define CLOCK F(0x2815d228, f_v)
+#define SIGNAL F(0x2815d2f8, f_k)
+#define UI_MUTEX 0x2817a318u
+#define UI_SEM 0x2817b474u
+#define RINGS 0x2817b338u                /* 12 x 0xc */
+#define RING_DIRTY 0x2817b32cu
+#define RING_ANY 0x2817b328u
+#define BEGIN(k) ((void)(k))
+#define TOGGLE40(k) ((void)(k))
+#define INVERSE(k, on) ((void)(k), (void)(on))
+#define L640(a, b, c, d) ((void)(a), (void)(b), (void)(c), (void)(d))
+#define L67C(a, b, c) ((void)(a), (void)(b), (void)(c))
+#define L608(a, b, c) ((void)(a), (void)(b), (void)(c))
+#define LINE(a, b, c) ((void)(a), (void)(b), (void)(c))
+#define L4C0(a, b, c) ((void)(a), (void)(b), (void)(c))
+#define L4F4(a, b) ((void)(a), (void)(b))
+#define L490(a, b) ((void)(a), (void)(b))
+#define TEXT(a, b) ((void)(a), (void)(b))
+#define SET_MODE(a, b) ((void)(a), (void)(b))
+#define REDRAW(a) ((void)(a))
+#define STRIPS 0x2817b338u
+#define STRIP_DIRTY 0x2817b32cu
+#define STRIP_ANY 0x2817b328u
+#else
 #define BEGIN F(0x2808a2cc, f_k)
 #define TOGGLE40 F(0x2808a264, f_k)
 #define INVERSE F(0x2808a3bc, f_kk)    /* (k, on): queues the strip's inverse style on (0x100) or off (0x200) */
@@ -123,6 +178,7 @@ typedef s32 (*f_set)(u32, u32, void *, u32);
 #define RINGS 0x281751c0u                /* 12 x 0xc */
 #define RING_DIRTY 0x28174a2cu
 #define RING_ANY 0x28174a19u
+#endif
 #define STRIP_SIZE 0x4a
 #define RING_SIZE 0xc
 
@@ -222,12 +278,21 @@ __attribute__((naked, used, section(".text.entry"))) void mm_send(void)
 
 static int view(void)                       /* the perf view's strips are on the switches */
 {
+#ifdef LT_METRO
+    u32 n = R32(TUNER_NODE);
+    return !n || (R32(n) & 1) == 0;
+#else
     return R32(CUR_OVERLAY) == R32(FSP_NODE) && (R32(TUNER_NODE) & 1) == 0;
+#endif
 }
 
 static int gate(void)
 {
+#ifdef LT_METRO
+    return R8(DROP) == 0 && view();
+#else
     return R8(DROP) == 0 && R32(CUR_OVERLAY) == R32(FSP_NODE) && (R32(TUNER_NODE) & 1) == 0;
+#endif
 }
 
 /* Looper's MODE strip (0x280b3fc8) with our switch, label and subtitle */
@@ -539,6 +604,10 @@ static void restore(void)
 
 static void enter(void)
 {
+#ifdef LT_METRO
+    D.run ^= 1;                             /* LT has no OLED scribble strips: holding the switch toggles the click */
+    return;
+#else
     snapshot();
     for (u32 k = 0; k <= 10; k++)           /* a finger resting on a switch: its touch is over for stock, as a press */
         R8(FSP_TOUCH + k) = 0;              /* makes it; else its long hold opens Bypass Assign */
@@ -546,6 +615,7 @@ static void enter(void)
     D.need = 0;
     if (D.start_open) D.run = 1;            /* (a click that runs is left alone) */
     draw_all();
+#endif
 }
 
 static void leave(void)                     /* as Looper's exit */
@@ -629,7 +699,11 @@ static void tap_give(void)
 {
     D.tap_own = 0;
     D.tap_lit = 0;
+#ifdef LT_METRO
+    if (!R32(TAP_LAST)) return;
+#else
     if (!R8(FSP_BLINK) || !R32(TAP_LAST)) return;
+#endif
     TAP_STOP();
     LOCK(UI_MUTEX);
     copy(RINGS + 11 * RING_SIZE, (u32)D.tap_rec, RING_SIZE);
@@ -643,7 +717,11 @@ static void tap_give(void)
 
 static void tap_tick(void)
 {
+#ifdef LT_METRO
+    u32 ok = D.enabled && D.tap_beat && D.run && R32(C_ON) && view();
+#else
     u32 ok = D.enabled && D.tap_beat && D.run && R32(C_ON) && view() && R8(FSP_BLINK);
+#endif
     if (D.tap_own) {
         if (tap_changed()) {
             if (!R8(TAP_RUNNING)) { D.tap_own = 0; D.tap_lit = 0; D.yields++; return; }   /* k11 is something else */
@@ -675,10 +753,14 @@ static void tap_tick(void)
  * one); then a re-send of MK's strip when the click's on/off no longer matches the marker shown. */
 static void mark_tick(void)
 {
+#ifdef LT_METRO
+    return;
+#else
     if (!view()) return;
     if (!D.booted) { D.booted = 1; REDRAW(FSP); return; }
     if (D.pend && ++D.pend > 50) D.pend = 0;  /* (the sender never took it: try again) */
     if (D.mk_seen && !D.pend && !(D.mk_fields & F_LINE1) && D.shown_on != (D.run ? 1u : 0u)) resend();
+#endif
 }
 
 /* metro_core's Off (or a Footswitch change), in the scan task: the mode closed as EXIT does, TAP given back, MK
@@ -689,7 +771,9 @@ __attribute__((used, section(".text.entry"))) void mm_off(void)
     D.enabled = 0;
     D.run = 0;
     if (D.tap_own) tap_give();
+#ifndef LT_METRO
     if (D.mk_seen && !(D.mk_fields & F_LINE1) && view()) resend();
+#endif
     D.booted = D.mk_seen = D.pend = 0;
     D.shown_on = 2;
 }
@@ -764,7 +848,9 @@ __attribute__((used)) int mm_event(const u8 *ev, u32 from)
                 D.p_ev[1] = ((const u32 *)ev)[1];
                 D.p_time = CLOCK();
                 D.p_seq++;
+#ifndef LT_METRO
                 R8(FSP_TOUCH + k) = 0;         /* its touch is over for stock, as at a press it sees */
+#endif
                 return 1;
             }
         }

@@ -41,6 +41,21 @@ typedef s32 (*f_cmd)(u32, u32);
 typedef s32 (*f_reply)(u32, u32, u32, const void *, u32);
 typedef s32 (*f_error)(u32, u32, s32);
 
+#ifdef LT_METRO
+#define SEEK F(0x28118ef4, f_seek)          /* (file, position, 0 from the start) */
+#define READ F(0x28118e40, f_read)          /* (file, out, n) -> how many, at most to the end of a block */
+#define EDITED F(0x2809243c, f_edited)      /* (1): the preset is marked edited; nothing while one loads */
+#define PAINT F(0x2808a49c, void (*)(u32, u32)) /* (1, 0): the view is painted; as stock asks after its mark, for the dot */
+#define REPLY F(0x280edf08, f_reply)        /* (stream, sequence, 0, result, its length) */
+#define REPLY_ERROR F(0x280ee068, f_error)
+#define LOADING 0x281916c9u                 /* byte: a preset is loading */
+#define FILE_OBJ 0x281f75dcu                /* the preset file being loaded: its file at +0x18, its table read at +0x6c */
+#define COMMANDS 0x281d0624u                /* the editor's commands, 20 bytes each: number, +4 check, +8 handler */
+#define STOCK_RECEIVE 0x28104a94u
+#define STOCK_LOAD 0x281050c0u
+#define STOCK_GET 0x280f4584u
+#define STOCK_PUT 0x280f2a0cu
+#else
 #define SEEK F(0x281123ec, f_seek)          /* (file, position, 0 from the start) */
 #define READ F(0x28112338, f_read)          /* (file, out, n) -> how many, at most to the end of a block */
 #define EDITED F(0x28091ec4, f_edited)      /* (1): the preset is marked edited; nothing while one loads */
@@ -50,6 +65,11 @@ typedef s32 (*f_error)(u32, u32, s32);
 #define LOADING 0x2818a325u                 /* byte: a preset is loading */
 #define FILE_OBJ 0x281ee64cu                /* the preset file being loaded: its file at +0x18, its table read at +0x6c */
 #define COMMANDS 0x281c927cu                /* the editor's commands, 20 bytes each: number, +4 check, +8 handler */
+#define STOCK_RECEIVE 0x280fdeb4u
+#define STOCK_LOAD 0x280fe4e0u
+#define STOCK_GET 0x280f3f8cu
+#define STOCK_PUT 0x280f2464u
+#endif
 #define LIMIT 20480u                        /* stock's buffers for a whole preset */
 #define LEN 26u
 #define SEC 24u
@@ -72,6 +92,30 @@ __attribute__((used, section(".data"))) struct data mp_data = { { 0 }, 0, 0, 0, 
 #define D mp_data
 
 /* The hooks' way in and out. Each runs the instructions its jump covers. */
+#ifdef LT_METRO
+__asm__(
+    ".syntax unified\n.thumb\n.balign 4\n"
+    ".thumb_func\nmp_tail_a:\n"             /* r0 = r4 the writer, r5 the table, r2 whether there is a section 12 */
+    "  mov r1, r5\n  ldr r3, =0x28102621\n  blx r3\n"
+    "  mov r0, r4\n  mov r1, r5\n  bl mp_append\n"
+    "  mov r0, r9\n  ldr pc, =0x28104849\n"
+    ".thumb_func\nmp_tail_b:\n"
+    "  mov r1, r5\n  ldr r3, =0x28102621\n  blx r3\n"
+    "  mov r0, r4\n  mov r1, r5\n  bl mp_append\n"
+    "  movs r0, #0\n  ldr pc, =0x28104925\n"
+    ".thumb_func\nmp_table:\n"              /* (writer, table) */
+    "  push {r4, r5, r6, lr}\n  mov r4, r0\n  mov r5, r1\n  bl 1f\n"
+    "  mov r0, r4\n  mov r1, r5\n  bl mp_count\n"
+    "  movs r0, #0\n  pop {r4, r5, r6, pc}\n"
+    "1: push {r4, r5, lr}\n  sub sp, #0xc\n  movs r2, #2\n  movs r3, #0xda\n  ldr pc, =0x2810464d\n"
+    ".thumb_func\nmp_blob:\n"               /* r6 the preset, r5 its length; the caller goes on by r4's sign */
+    "  mov r0, r6\n  bl mp_receive\n  mov r4, r0\n  cmp r4, #0\n  ldr pc, =0x2810d649\n"
+    ".thumb_func\nmp_load_a:\n"
+    "  bl mp_load\n  mov r4, r0\n  cmp r4, #0\n  ldr pc, =0x2810d999\n"
+    ".thumb_func\nmp_load_b:\n"
+    "  bl mp_load\n  mov r4, r0\n  ldr pc, =0x2810da11\n"
+    "  .ltorg\n");
+#else
 __asm__(
     ".syntax unified\n.thumb\n.balign 4\n"
     ".thumb_func\nmp_tail_a:\n"             /* r0 = r4 the writer, r5 the table, r2 whether there is a section 12 */
@@ -94,6 +138,7 @@ __asm__(
     ".thumb_func\nmp_load_b:\n"
     "  bl mp_load\n  mov r4, r0\n  ldr pc, =0x28106e31\n"
     "  .ltorg\n");
+#endif
 
 static u32 irq_off(void)
 {
@@ -224,7 +269,7 @@ USED s32 mp_receive(const u8 *p, u32 n, u32 table, u32 fn)
 {
     const u8 *s;
     arriving();
-    s32 r = F(0x280fdeb4, s32 (*)(const u8 *, u32, u32, u32))(p, n, table, fn);
+    s32 r = F(STOCK_RECEIVE, s32 (*)(const u8 *, u32, u32, u32))(p, n, table, fn);
     if (r >= 0 && n > LEN && n <= LIMIT && (s = section_of(p + n - LEN))) take(s);
     D.busy = 0;
     return r;
@@ -238,7 +283,7 @@ USED s32 mp_load(void)
     s32 r, k;
     arriving();
     take(0);
-    r = F(0x280fe4e0, s32 (*)(u32))(FILE_OBJ);
+    r = F(STOCK_LOAD, s32 (*)(u32))(FILE_OBJ);
     if (r >= 0 && R32(FILE_OBJ + 0x6c) && R8(file + 0x42) && (n = R32(file + 0x30)) > LEN && SEEK(file, n - LEN, 0) >= 0) {
         while (got < LEN && (k = READ(file, b + got, LEN - got)) > 0) got += k;
         if (got == LEN) take(section_of(b));
@@ -253,7 +298,7 @@ USED s32 mp_get(u32 stream, u32 q)
 {
     u8 *r = D.reply;
     u32 v, m;
-    if (R16(q + 0x10) != NUMBER) return F(0x280f3f8c, f_cmd)(stream, q);
+    if (R16(q + 0x10) != NUMBER) return F(STOCK_GET, f_cmd)(stream, q);
     m = irq_off();
     v = (D.loads & 0xff) << 8 | D.value;
     irq_restore(m);
@@ -266,7 +311,7 @@ USED s32 mp_get(u32 stream, u32 q)
 USED s32 mp_put(u32 stream, u32 q)
 {
     static const u8 nil = 0xc0;
-    if (R16(q + 0x10) != NUMBER) return F(0x280f2464, f_cmd)(stream, q);
+    if (R16(q + 0x10) != NUMBER) return F(STOCK_PUT, f_cmd)(stream, q);
     u32 v = R32(q + 0x18);
     if (R8(q + 0x14) != 2 || v >> 16 || mp_set(v & 0xff, v >> 8) != 1) return REPLY_ERROR(stream, R16(q + 0xc), -3);
     return REPLY(stream, R16(q + 0xc), 0, &nil, 1);
@@ -275,8 +320,8 @@ USED s32 mp_put(u32 stream, u32 q)
 /* Every tick with the app up: ours in the place of stock's handlers, also after they are registered (again) later. */
 USED __attribute__((section(".text.entry"))) void mp_commands(void)
 {
-    if (R32(COMMANDS + 20 * 0x18 + 8) == 0x280f3f8d) R32(COMMANDS + 20 * 0x18 + 8) = (u32)mp_get | 1;
-    if (R32(COMMANDS + 20 * 0x19 + 8) == 0x280f2465) R32(COMMANDS + 20 * 0x19 + 8) = (u32)mp_put | 1;
+    if (R32(COMMANDS + 20 * 0x18 + 8) == (STOCK_GET | 1u)) R32(COMMANDS + 20 * 0x18 + 8) = (u32)mp_get | 1;
+    if (R32(COMMANDS + 20 * 0x19 + 8) == (STOCK_PUT | 1u)) R32(COMMANDS + 20 * 0x19 + 8) = (u32)mp_put | 1;
 }
 
 /* ---- boot ---- */

@@ -63,12 +63,21 @@ typedef u32 (*f_put)(u32, u32);
 typedef const u8 *(*f_colour)(u32, u32);
 typedef s32 (*f_add)(void *, const char *);
 
+#ifdef LT_METRO
+#define UI_ADD F(0x2808c228, f_add)         /* ui_addListenerNamed(listener, name) */
+#define GET_VALUE F(0x28157188, f_get)      /* (id, out): u8 tag, u32 at +4 */
+#define GLOBALS F(0x2812cae0, f_v)
+#define SET_GLOBAL F(0x28157274, f_set)     /* (GLOBALS(), id, {u8 tag; u32 value}, who) */
+#define COLOUR F(0x2808abec, f_colour)      /* ui_categoryImageForType(type, bright) -> R, G, B */
+#define APP_STARTED 0x2818b471u             /* byte: set after the boot preset load */
+#else
 #define UI_ADD F(0x2808c1e4, f_add)         /* ui_addListenerNamed(listener, name) */
 #define GET_VALUE F(0x28150828, f_get)      /* (id, out): u8 tag, u32 at +4 */
 #define GLOBALS F(0x28125f98, f_v)
 #define SET_GLOBAL F(0x28150914, f_set)     /* (GLOBALS(), id, {u8 tag; u32 value}, who) */
 #define COLOUR F(0x2808ad58, f_colour)      /* ui_categoryImageForType(type, bright) -> R, G, B */
 #define APP_STARTED 0x28185321u             /* byte: set after the boot preset load */
+#endif
 #define DEST_ID 159u                        /* USB In 1/2 Destination: 1 Multi, 2 1/4", 3 XLR, ... */
 #define LDR_PC 0xf000f8dfu                  /* ldr.w pc, [pc] (at a word-aligned site: the literal follows) */
 
@@ -87,7 +96,11 @@ typedef s32 (*f_add)(void *, const char *);
 #define PRE_BUSY R32(MP_DATA + MP_BUSY)
 #define PRE_LOADS R32(MP_DATA + MP_LOADS)
 #define PRE_CODES 22u                       /* beats 2..12, accent off / on */
+#ifdef LT_METRO
+#define LOADING 0x281916c9u                 /* byte: a preset is loading */
+#else
 #define LOADING 0x2818a325u                 /* byte: a preset is loading */
+#endif
 
 #define MD(o) R32(METRO_DATA + (o))
 #define MM(o) R32(MM_DATA + (o))
@@ -189,7 +202,11 @@ __attribute__((used, section(".text.entry"))) void mc_init(void)
         MD(MD_TAP_CALL) = call;
         if (tramp(TAP_AT, C.st[ST_TAP_0], C.st[ST_TAP_1], METRO_TAP)) C.boot |= BOOT_TAP;
     }
+#ifdef LT_METRO
+    C.boot |= BOOT_FSP;
+#else
     if (tramp(FSP_AT, C.st[ST_FSP_0], C.st[ST_FSP_1], MM_FSP)) C.boot |= BOOT_FSP;
+#endif
 }
 
 /* ---- settings ---- */
@@ -482,12 +499,16 @@ static void install_step(void)
         if (!(C.boot & BOOT_TAP) || R32(TAP_AT) != LDR_PC || R32(TAP_AT + 4) != METRO_TAP) { refuse(); return; }
         break;
     case S_FSP:
+#ifndef LT_METRO
         if (!(C.boot & BOOT_FSP) || R32(FSP_AT) != LDR_PC || R32(FSP_AT + 4) != MM_FSP) { refuse(); return; }
+#endif
         break;
     case S_SEND:
+#ifndef LT_METRO
         v = R32(SEND_LIT);
         if (v == C.st[ST_SEND_W]) { MM(MM_SEND_NEXT) = v; R32(SEND_LIT) = MM_SEND; }
         else if (v != MM_SEND) { refuse(); return; }
+#endif
         break;
     case S_POST:
         v = R32(POST_LIT);
@@ -521,7 +542,9 @@ static void uninstall(void)
         if (R32(POST_LIT) == MM_FILTER) { R32(POST_LIT) = MM(MM_NEXT); C.linked = 0; }
         else C.chained++;                       /* someone chained behind us: we stay in, passing everything */
     }
+#ifndef LT_METRO
     if (R32(SEND_LIT) == MM_SEND) R32(SEND_LIT) = C.st[ST_SEND_W];
+#endif
     if (R32(TX_PTR) == CLICK_TX) R32(TX_PTR) = C.st[ST_TX_W];
     MD(MD_FOLLOW) = 0;
     MD(MD_MUTE) = 0;

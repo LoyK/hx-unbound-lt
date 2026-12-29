@@ -904,7 +904,7 @@ def _main():
         assert not set(argv) & {FULL_FLAG, "--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
                                 "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
         bad = [k for k in ("NAM_CLK_STOP",
-                           "NAM_FULL", "NAM_ART", "METRONOME", "BROWSE",
+                           "NAM_FULL", "NAM_ART", "BROWSE",
                            "NAM_FULL_NOTE") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
         os.environ["NAM_LT"] = "1"

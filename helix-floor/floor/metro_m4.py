@@ -13,7 +13,8 @@ sys.path.insert(0, HERE)
 
 # The click engine's control block (m0_click: u32 on, period, accent, level, restart).
 CTL_OFFS = {"on": 0, "period": 4, "accent": 8, "level": 12, "restart": 16}
-HOOK_AT = 0x280DD7C8                                 # tapTempo_onTap
+LT = os.environ.get("NAM_LT") == "1"
+HOOK_AT = 0x280DDDB4 if LT else 0x280DD7C8           # tapTempo_onTap
 DATA = ("ctl", "follow", "mute", "last", "writes", "taps", "muted", "saved", "bpm", "ticks", "bad", "tap_call")
 OFF = {n: 4 * i for i, n in enumerate(DATA)}
 
@@ -27,6 +28,8 @@ def build(at, ctl, tap=bytes(8)):
     import look_boot as lb
     h0, h1 = struct.unpack_from("<HH", tap, 0)
     defs = [f"-DCTL={ctl:#x}", f"-DTAP_H0={h0:#x}", f"-DTAP_H1={h1:#x}", f"-DTAP_BACK={(HOOK_AT + 8) | 1:#x}"]
+    if LT:
+        defs.append("-DLT_METRO=1")
     defs += [f"-DC_{k.upper()}={v}" for k, v in CTL_OFFS.items()]
     code, syms = lb.compile_(os.path.join(lb.M4, "metro_m4.s"),
                              ["-mcpu=cortex_m4", "-x", "assembler-with-cpp", *defs, "-Wl,-e,metro_tick"],
