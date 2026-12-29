@@ -1650,7 +1650,7 @@ settings binary (unlike V3/V4, which had `0x284f0e40`).
   (`13,288 B`), Unicorn M4 (`look_reset`, `lb_delay`, `check()`, `switch_on()`,
   `settings.mark_shown(look_a)`) ALL PASS.
 
-### Four static Quick Wins retargeted & combined (`V6`, 2026-12-28, device test pending)
+### Four static Quick Wins retargeted & combined (`V6`, 2026-12-28; device-validated 2026-12-29)
 
 Enabled under `build_floor2.py --lt` (`NAM_LT=1`), all Floor binaries byte-identical (`--check` PASS):
 
@@ -1672,3 +1672,6 @@ Enabled under `build_floor2.py --lt` (`NAM_LT=1`), all Floor binaries byte-ident
 - Base (`V6_base`): `scratch/Helix_LT_v3.80.0_NAM2_V6_base.hxf` — MD5 **`f18213417c8a58993c472855a9a2aa29`** (`47,842,363 B`, payload `faa3d58174acaa8872579ff1b64510c9`).
 - Look A (`V6_LOOKA`): `scratch/Helix_LT_v3.80.0_NAM2_V6_LOOKA.hxf` — MD5 **`29f3b067390b50344e86cb65a3616460`** (`47,917,052 B`, payload `3d7be97db8f1d804231bee353f861026`).
 - Verified: `KernelCheck` (34,877), `l6ia_verify`, `test_arm_guards`, `test_ir_title`, `bridge_port.verify`, `0x284f0e40` + `0x28129591` present, V6 boot blob byte-identical to `m4/look_boot_lt.bin`, Unicorn M4 (`look_reset`, `lb_delay`, `check()`, `switch_on()`, `settings.mark_shown(look_a)`) ALL PASS.
+- **Device result (2026-12-29, `V6_LOOKA` `29f3b067…`): PASS.**
+  - Read-only USB probe (`pid=0x424a`): `0x4f` answers `feat=['mirror', 'meter', 'focus', 'art', 'irfilter', 'real', 'blk', 'store', 'store_emmc']`, `store.versions=1`, `mf=ok`, `set=316 B`; Bridge Port `BP_STATE (0x28078498)`: `state=1` (port `0x03F1` UP), `err=0`, `free_tasks_at_boot=21`, `lock_takes=466`; Settings low-ID records: `rec[57]=0x5e700000`, `rec[58]=0x50000000`, `rec[60]=0x2f400007`; NAM Store `SB_MAGIC=FN6C`, `SB_TREADY=1`; Look A boot header `00f0c3bc…` & `DELAY_SLOT=0x29f6098b` confirmed.
+  - User confirmed on hardware: boot OK, NAM sound plays, real-gear names, IR/NAM filter, Settings, Look A, Focus View all look good. (Note: HX Edit cannot open USB directly while HX Edit Unbound holds USB exclusively — `0x03F1` is the firmware half for the PC link bridge.)
