@@ -193,18 +193,18 @@ OVERLAY_ENV = "NAM_FN_OVERLAY"
 # The release carries the Lite captures in the store (fn_profile.RELEASE: NAM_STORE_LITE, NAM_LITE_POOL);
 # NAM_FN_FULL_ONLY (fn_profile.FULL_ONLY_ENV, FULL_ONLY_EXTRA as a build's extra) builds it without them: the Full-only's bytes, the fallback image.
 FULL_ONLY_EXTRA = ("NAM_FN_FULL_ONLY=1",)
-RELEASE_S4_MD5 = "13d77a0def32f599fc9a7c2ae8397905"     # the release --full s4 (the blank Full table, tables in SDRAM)
-FULL_ONLY_PLAIN_S4_MD5 = "b972aad274d3d97c874cc9458d9226e9"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
+RELEASE_S4_MD5 = "b5277b27d45ffc9f8901abac2986092c"     # the release --full s4 (the blank Full table, tables in SDRAM)
+FULL_ONLY_PLAIN_S4_MD5 = "e5f577f188481c62575e11aae2fa5883"   # the same with FULL_ONLY_EXTRA (the Full-only's release --full s4)
 # The release of the Full-only mix (build_floor2.STORE_MIX, NAM_FN_OVERLAY unset): its s4, and the .hxf after stage_look.py (Look A),
 # the lite release (LITE_*) and the Full-only fallback (FULL_ONLY_*: FULL_ONLY_EXTRA, the Full-only's pins). The debug twin (the overlay, the blank
 # table) is the overlay's own pin: the overlay is not in the repository.
-LITE_RELEASE_S4_MD5 = "dcc976fc07c9d2ba7f321a21f3aafc70"
-LITE_RELEASE_MD5 = "bcb8c042bd2b61d03408be2dd60c2a00"
-FULL_ONLY_RELEASE_S4_MD5 = "81154ff3eeaa30eb85d5e1ba6a5a3f4d"
-FULL_ONLY_RELEASE_MD5 = "9487b7938e660b610d741f9c9bb18d8a"
+LITE_RELEASE_S4_MD5 = "31955ab5da9bcdd8c7f5c0880fdd6f6f"
+LITE_RELEASE_MD5 = "9307ee1b8999e8ebe457d2fbb45a4ce9"
+FULL_ONLY_RELEASE_S4_MD5 = "eabbc15bccb7a0d9f7551cfbd04b7e9a"
+FULL_ONLY_RELEASE_MD5 = "d42590f4c57ea70fa9019e7f59da5c71"
 # The same mix without NAM_IR_FILTER (the page's MNLF, filter option off): the release s4 (lite; FULL_ONLY_EXTRA)
-LITE_NOFILTER_S4_MD5 = "ffd827fa7af23f11f3de42bc3b90726f"
-FULL_ONLY_NOFILTER_S4_MD5 = "bdf8be5b2807a06a2edd0aa6b53fb9cc"
+LITE_NOFILTER_S4_MD5 = "60d2c7f99bc944ec7be78642211dafef"
+FULL_ONLY_NOFILTER_S4_MD5 = "e6e8e33905c6399024780032ce65caef"
 RUNS = {"reader": (0xE4CD8, 107), "pk_tgt": (0xE44C9, 9), "poke": (0xE4464, 82)}    # release_debug_inventory 2.1
 _CACHE = {}
 # Prebuild (FN_RELEASE_JOBS, see prebuild() at the end): the results it computed wait in _CACHE like any build's, the lines
@@ -1277,7 +1277,7 @@ def test_fn_run_stage():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-MAIN_LITE_MD5 = "c4c9d939aff54b6b121f4c9a87a54442"   # the web builder's store mix with no other option, without the metronome and
+MAIN_LITE_MD5 = "35e34229eb5448a69e33c5b30e10aebe"   # the web builder's store mix with no other option, without the metronome and
                                                      # browsing settings (METRONOME=0 BROWSE=0 --mix C: BASE_ENV + the store + NAM_DSP_OPT=1, in the tables' hole)
 # A fresh process that builds as the web builder does (floor-worker.js's DRIVER: setenv, run = runpy of one script),
 # with every way to start a process refused. argv: <floor> <repository> <stock .hxf> <folder> <plan json>; prints
@@ -2968,7 +2968,7 @@ LOOK_A_MIX = store_mix()
 # Pinned: FN's changes never grow segment 1, and the editor info module is in the tables' hole, so segment 1 ends with
 # the screen mirror (the release: stock + the mirror; Look A's mix: + the Focus View reader and the clock-stop wrappers
 # before it); the info module's size does not move it
-SEG1_END = {"release": 0x1008C05C, "Look A": 0x1008CBA4}
+SEG1_END = {"release": 0x1008C05C, "Look A": 0x1008CBBC}
 
 
 def test_seg1_below_look_a():
