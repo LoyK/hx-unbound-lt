@@ -905,8 +905,7 @@ def _main():
                                 "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
         bad = [k for k in ("NAM_CLK_STOP", "NAM_TUNER_TRAILS",
                            "NAM_FULL", "NAM_ART", "METRONOME", "BROWSE",
-                           "NAM_AMP_LIST", "NAM_FULL_NOTE", "NAM_VIOLET", "NAM_VERSION_KNOB",
-                           "NAM_VERSION_KNOB_KEEP") if os.environ.get(k) not in (None, "", "0")]
+                           "NAM_FULL_NOTE") if os.environ.get(k) not in (None, "", "0")]
         assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
         os.environ["NAM_LT"] = "1"
         print("build_floor2: --lt (Helix LT target: NAM_LT=1; NAM A2 Lite + editor command 0x4f with manifest)")
@@ -954,7 +953,7 @@ def _main():
             print("build_floor2: NAM_PC_VOLUME=0: this mix without the Powercab volume")
         print(f"build_floor2: --mix {mix or 'none'} (the web builder's environment)" +
               (f"; removed from the shell's: {', '.join(shell)}" if shell else ""))
-    elif any(os.environ.get(k) == "1" for k in NAM_FEATURES):
+    elif not lt and any(os.environ.get(k) == "1" for k in NAM_FEATURES):
         sys.exit(NAM_FEATURES_NEED.format(asked=", ".join(k + "=1" for k in NAM_FEATURES if os.environ.get(k) == "1"),
                                           where="this build has no --mix", them="them"))
     if os.environ.get("METRONOME") == "1":   # the metronome (stage_metro.py) needs --mix: a build without it is refused
@@ -1195,13 +1194,18 @@ def _main():
         bf.run(os.path.join(HERE, "stage_splash.py"), s4, s4 + ".splash", splash)
         os.replace(s4 + ".splash", s4)
     if os.environ.get("NAM_VIOLET") == "1":     # NAM in violet: Look A's nam_note_violet parts (stage_look.variant_tag)
-        assert "L" in (mix or "") and os.environ.get("NAM_AMP_LIST") == "1" and os.environ.get("NAM_FULL_NOTE") == "1", \
-            "NAM_VIOLET=1 needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
-    if "L" in (mix or ""):                   # Look A, as the web builder adds it: before packing, in its environment
+        if lt:
+            assert os.environ.get("NAM_LOOK") == "1" and os.environ.get("NAM_AMP_LIST") == "1", \
+                "NAM_VIOLET=1 on --lt needs NAM_LOOK=1 and NAM_AMP_LIST=1"
+        else:
+            assert "L" in (mix or "") and os.environ.get("NAM_AMP_LIST") == "1" and os.environ.get("NAM_FULL_NOTE") == "1", \
+                "NAM_VIOLET=1 needs Look A (L), NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
+    if "L" in (mix or "") or (lt and os.environ.get("NAM_LOOK") == "1"):
         env_now = dict(os.environ)
-        os.environ.update(mix_env(mix), BROWSE=env_now["BROWSE"],        # (BROWSE=0: without its looks too;
-                          NAM_PC_VOLUME=env_now["NAM_PC_VOLUME"],
-                          **{k: env_now[k] for k in NAM_FEATURES if k in env_now})   # NAM_VIOLET=0: its parts)
+        if not lt:
+            os.environ.update(mix_env(mix), BROWSE=env_now["BROWSE"],
+                              NAM_PC_VOLUME=env_now["NAM_PC_VOLUME"],
+                              **{k: env_now[k] for k in NAM_FEATURES if k in env_now})
         bf.run(os.path.join(HERE, "stage_look.py"), "--l6ia", s4, s4 + ".look", "--live", s4 + ".live.json")
         os.environ.clear()
         os.environ.update(env_now)

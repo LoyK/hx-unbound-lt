@@ -71,21 +71,55 @@
 .equ TITLE, 0x29FF6000              @ the name cache: 64 B per number 1..128 (nam_store.TITLE)
 .equ T_TAG, 0x4E
 .equ T_MASK, 63                     @ an entry's places mask byte: bit k, version place k OK (nam_store.TITLE_MASK)
+.ifndef HOME_VIEW
 .equ HOME_VIEW, 0x2818C21C          @ 1 while the home view is shown
+.endif
+.ifndef MODELS_NODE
 .equ MODELS_NODE, 0x28175358        @ the model list's layer node: bit 0 shown
+.endif
+.ifndef LT_NODES
+.equ LT_NODES, 0
+.endif
+.ifndef LT_STORED
+.equ LT_STORED, 0
+.endif
+.ifndef FOLDER_PTR
 .equ FOLDER_PTR, 0x281342E8         @ list (12, 2)'s pointer word (0x28134220 + 4 x 50)
+.endif
 .equ CNT_OFF, 0x130                 @ its count word, 0x28134418
+.ifndef APP_STARTED
 .equ APP_STARTED, 0x28185321        @ byte: set after the boot preset load
+.endif
+.ifndef UI_ADD
 .equ UI_ADD, 0x2808C1E5             @ ui_addListenerNamed(listener, name)
+.endif
+.ifndef BODY
 .equ BODY, 0x28148909               @ the assignment body (ctx, block, key, r3)
+.endif
+.ifndef GET_PARAM
 .equ GET_PARAM, 0x2813AAB9          @ (ctx, block, query, out): out byte 0 the type, bytes 1..4 the value
+.endif
+.ifndef BLOCK_DESC
 .equ BLOCK_DESC, 0x28148CCD         @ (ctx, block, out 52 B) -> < 0 none: out bytes 1..4 the model's preset id
+.endif
+.ifndef BLOCK_NAME
 .equ BLOCK_NAME, 0x28148DD1         @ (ctx, block, 1, out; [sp] room 0x11): the name of the block's model
+.endif
+.ifndef CORE_ADJUST
 .equ CORE_ADJUST, 0x2814B135        @ (ctx, block, query, delta; [sp] accel): a knob turn
+.endif
+.ifndef AL_RET1
 .equ AL_RET1, 0x280CA499            @ the browser's three calls of the stub (their return addresses)
+.endif
+.ifndef AL_RET2
 .equ AL_RET2, 0x280CAAB3
+.endif
+.ifndef AL_RET3
 .equ AL_RET3, 0x280CAB8F
+.endif
+.ifndef PICTURES_AT
 .equ PICTURES_AT, 0x284E8A68         @ pictures_settings.py AT: pack word 62's value, Block Pictures its bit 11
+.endif
 .equ PICTURES_OFF, 21               @ OFF_IS: the word's magic and the bit at Off
 .equ ICONS, 0x29A00000              @ the block picture store ("HXPI")
 .equ HXPI, 0x49505848
@@ -97,8 +131,12 @@
 .equ KBOUND, 500                    @ ticks the card may be busy before the list goes without the kinds
 .equ KIND_AT, 0x27                  @ an entry's group (1..4) with the kind table, 0 without
 .equ EMMC_READ, 0x1000504D          @ (buffer, sector, count) -> < 0 on error
+.ifndef TRYLOCK
 .equ TRYLOCK, 0x28156C91            @ (mutex) -> 0 taken, -1 busy (as nam_afb.s)
+.endif
+.ifndef MUNLOCK
 .equ MUNLOCK, 0x281569F9
+.endif
 .equ CARD_MUTEX, 0x10080000         @ the card driver's mutex
 .equ MAXN, 128                      @ store numbers
 .equ MAXE, 133                      @ entries in the folder, at most: every number's capture, and the five block types
@@ -110,10 +148,18 @@
 .equ CUTMIN, 12                     @ a long name is cut at its last space at or after this
 .equ SROOM, 16                      @ the item's name (+0xe): the most the stock's rows copy with their NUL
 .equ SCUTMIN, 8
+.ifndef KEYS_VIEW
 .equ KEYS_VIEW, 0x28188EB8          @ the model list's view: +0x43 column, +0x49 first shown, +0x4f/+0x51 cat/type a DSP
+.endif
+.ifndef MODELS
 .equ MODELS, 0x28189FF4             @ its eight model rows' text widgets, 0x30 apart: +0 the string
+.endif
+.ifndef MODEL_TABLE
 .equ MODEL_TABLE, 0x28134220        @ the lists' pointers (19 x 4), their counts 0x130 on
+.endif
+.ifndef SEL_BLOCK
 .equ SEL_BLOCK, 0x281043E9          @ (&which): the selected block, its DSP in the low byte (as Look A and the stock)
+.endif
 .equ D_ITEMS, 0                     @ al_data's words
 .equ D_ANCHOR, 4
 .equ D_NTYPES, 8
@@ -137,8 +183,12 @@
 .equ TAGS, TAG0 | TAG1 << 8
 .equ BR_LO, 0x28050000              @ Browsing's module (stage_browse BASE .. END): al_desc's callers to answer
 .equ BR_HI, 0x28060000
+.ifndef OPEN_RET
 .equ OPEN_RET, 0x280c9239           @ the model list's own call as it opens: answered while the stock's screens are up (Look A
+.endif
+.ifndef PAINT_HOOK
 .equ PAINT_HOOK, 0x2808e570         @ places its list itself): the stock picture paint's hook is the title row's (0x28030000..)
+.endif
 .equ TITLE_ROW, 0x28                @ until Look A has started, whose code is in local SRAM
 .equ D_WDESC, 240                   @ the build's: the block's description as the wheel reads it (Browsing's, or the stock's)
 .equ D_OLDJ, 244                    @ the build's: the old target of the stub 0x28148a8c
@@ -148,12 +198,24 @@
 .equ D_PPID, 260
 .equ D_PMODEL, 264
 .equ D_PSTORED, 268
+.ifndef STORED_WORD
 .equ STORED_WORD, 0x281EE64C        @ setlist * 128 + preset (focus_emmc.s)
+.endif
+.ifndef NEXT
 .equ NEXT, 0x28149581               @ (ctx, block, out 52 B, half) -> < 0 none: the next model's description
+.endif
+.ifndef PREV
 .equ PREV, 0x28149E31
+.endif
+.ifndef SEARCH
 .equ SEARCH, 0x281272C1             @ (element, first, type out, category out; [sp] sub out, [sp+4] index out)
+.endif
+.ifndef WHEEL_RET
 .equ WHEEL_RET, 0x28092269          @ the wheel's call of the stub 0x28148a8c (its return address)
+.endif
+.ifndef DESC_CONT
 .equ DESC_CONT, 0x28148CD5          @ the description after its first four instructions
+.endif
 
     .text
     .align 2
@@ -218,6 +280,11 @@ al_fill:
     bne f_not
     ldr r0, =MODELS_NODE
     ldr r0, [r0]
+.if LT_NODES
+    cmp r0, #0
+    beq f_not
+    ldr r0, [r0]
+.endif
     tst r0, #1
     bne f_not
     ldr r0, =FOLDER_PTR
@@ -633,7 +700,12 @@ a_go:
     ldr r0, [sp, #32]
     str r0, [r12, #D_PPID]
     ldr r0, =STORED_WORD
+.if LT_STORED
+    ldm r0, {r0, r1}
+    add.w r0, r1, r0, lsl #7
+.else
     ldr r0, [r0]
+.endif
     str r0, [r12, #D_PSTORED]
     b a_ret
 a_num:
@@ -1063,11 +1135,21 @@ al_desc:                            @ (ctx, block, out), lr the caller's: the bl
     bne 1f
     ldr r0, [r12, #D_PSTORED]
     ldr r3, =STORED_WORD
+.if LT_STORED
+    ldr r1, [r3, #4]
     ldr r3, [r3]
+    add.w r3, r1, r3, lsl #7
+.else
+    ldr r3, [r3]
+.endif
     cmp r0, r3
     bne 1f
     ldr r0, =MODELS_NODE
     ldr r0, [r0]
+.if LT_NODES
+    cbz r0, 1f
+    ldr r0, [r0]
+.endif
     tst r0, #1
     bne 1f
     subs r2, #1

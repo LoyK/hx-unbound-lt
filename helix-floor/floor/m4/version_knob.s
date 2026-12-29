@@ -34,41 +34,117 @@
 @ Position independent: the build writes vk_on / vk_fld (the setting), vk_anc (the folder's items) and vk_old.
 .syntax unified
 .thumb
+.ifndef LT_STORED
+.equ LT_STORED, 0
+.endif
+.ifndef LT_NODES
+.equ LT_NODES, 0
+.endif
+.macro LD_PIDX reg
+    ldr \reg, =PRESET_IDX
+.if LT_STORED
+    ldr.w r12, [\reg, #4]
+    ldr \reg, [\reg]
+    add.w \reg, r12, \reg, lsl #7
+.else
+    ldr \reg, [\reg]
+.endif
+.endm
 
+.ifndef KEY_STOCK
 .equ KEY_STOCK, 0x280b01a3          @ the release table's stock target for codes 12..17
+.endif
+.ifndef KEY_DONE
 .equ KEY_DONE, 0x280b0021           @ the listener's epilogue (add sp, #0x19c; pop)
+.endif
+.ifndef TURN_REST
 .equ TURN_REST, 0x280ab069          @ 0x280ab060 after its first 8 bytes
+.endif
+.ifndef SEL_REST
 .equ SEL_REST, 0x2810569f           @ 0x28105694 after its first 10 bytes (its bl replayed here)
+.endif
+.ifndef TEXT_RET
 .equ TEXT_RET, 0x280ad371           @ after the value text's bl (it sets the slider from [sp, #0xb0] next)
+.endif
+.ifndef PRESET_OBJ
 .equ PRESET_OBJ, 0x28114a1d         @ the current preset object (ctx)
+.endif
+.ifndef PRESET_IDX
 .equ PRESET_IDX, 0x281ee64c         @ v9.1: the loaded preset's index (setlist x 128 + preset), stored by every preset
+.endif
                                     @ load before it loads (fullnam_route.PRESET_IDX): a keep's preset identity
+.ifndef SEL_BLOCK
 .equ SEL_BLOCK, 0x281043e9          @ the selected block (r0 -> its path byte)
+.endif
+.ifndef RESELECT
 .equ RESELECT, 0x281043ed           @ (block, path): the joystick's selection after its type change
+.endif
+.ifndef BLOCK_DESC
 .equ BLOCK_DESC, 0x28148ccd         @ (ctx, block, out 52 B) -> < 0 none; preset id at +1
+.endif
+.ifndef REDRAW
 .equ REDRAW, 0x280adca9             @ the knob panel's redraw (panel, 1)
+.endif
+.ifndef REDRAW_REST
 .equ REDRAW_REST, 0x280adcad        @ it after its first instruction (vk_redraw)
+.endif
+.ifndef VALUE_TEXT
 .equ VALUE_TEXT, 0x280cde31         @ a knob's value text (knob, text)
+.endif
+.ifndef GET_PARAM
 .equ GET_PARAM, 0x2813aab9          @ (ctx, block, query, out): out byte 0 the type, bytes 1..4 the value
+.endif
 .equ DSP_FULL, 306                  @ ASSIGN1's result when the path's DSP has no room, negated (0x2813ed1a, dsp-edge 12-20)
+.ifndef ASSIGN1
 .equ ASSIGN1, 0x28148a8d            @ the joystick's model assignment (ctx, block, key)
+.endif
+.ifndef ITEM_MODEL
 .equ ITEM_MODEL, 0x28134ed1         @ (an item's word +4, &u16) -> the model a key carries
+.endif
+.ifndef ENGINE
 .equ ENGINE, 0x2813c555             @ (ctx) -> the engine
+.endif
+.ifndef READY
 .equ READY, 0x28137af1              @ () -> 0 when the engine takes no change
+.endif
+.ifndef CTX_OK
 .equ CTX_OK, 0x2813c455             @ (ctx) -> 0 when not
+.endif
+.ifndef RESOLVE
 .equ RESOLVE, 0x2813e18d            @ (engine, block, query word 0, out 8 B) -> < 0 when the block has no such model
+.endif
+.ifndef CTX_LOCK
 .equ CTX_LOCK, 0x2813e63d           @ (ctx): the stock's lock around a parameter change
+.endif
+.ifndef CTX_UNLOCK
 .equ CTX_UNLOCK, 0x2813e655
+.endif
+.ifndef SET_VALUE
 .equ SET_VALUE, 0x2813ba7d          @ (engine, block, query, value record {type, value}): the knob turn's set
+.endif
+.ifndef CORE_ADJUST
 .equ CORE_ADJUST, 0x2814b135        @ (ctx, block, query, step; [sp] accel): a knob turn's own path (ir_filter's settle)
+.endif
+.ifndef ID_OF
 .equ ID_OF, 0x2813d05d              @ (engine, resolved, out 0x50 B, &id): a parameter's id in the store (0x2814ad70's)
+.endif
+.ifndef STORE_SET
 .equ STORE_SET, 0x28120ea5          @ (engine + 0x505c, id, 0, index; flag, &record, 1): the store's set (0x2814ad70's)
+.endif
+.ifndef REC_IN
 .equ REC_IN, 0x281439b5             @ (outer {type, value at +1}, out): the store's form {u8 type, pad, u32 at +4}
+.endif
 .equ MODEL_MIN, 1                   @ the Model numbers vk_set stores: Entry 4's Index range for the three Lite types is
 .equ MODEL_MAX, 128                 @ 1..128 (version_knob.check_params), the store's numbers
+.ifndef SEL_WORD
 .equ SEL_WORD, 0x281f2030           @ the selection the store writes: the block (word), its path (byte at +4)
+.endif
+.ifndef PANEL
 .equ PANEL, 0x28185254              @ the knob panel's state (the listener's r5, the draw's panel)
+.endif
+.ifndef FOLDER_PTR
 .equ FOLDER_PTR, 0x281342e8         @ the NAM folder's list pointer (amp_list.s), its count at +0x130
+.endif
 .equ CNT_OFF, 0x130
 .equ SB_MAGIC_V, 0x43364E46         @ the store's state block word 0 once its boot init ran (nam_store.FN6C_MAGIC)
 .equ SB_DIRTY, 0x60                 @ 128 bits, bit n - 1: number n changed, its entry not read again yet (nam_store.SB_OFF)
@@ -79,9 +155,15 @@
 .equ T_TAG, 0x4E
 .equ T_MASK, 63                     @ an entry's places mask byte: bit k, version place k OK (nam_store.TITLE_MASK)
 .equ NCAP, 128
+.ifndef AL_RET1
 .equ AL_RET1, 0x280ca499            @ the browser's three calls of the assign stub (their return addresses)
+.endif
+.ifndef AL_RET2
 .equ AL_RET2, 0x280caab3
+.endif
+.ifndef AL_RET3
 .equ AL_RET3, 0x280cab8f
+.endif
 .equ AL_LR, 116                     @ al_assign's caller's lr in its frame: sub sp, #96 + 5 saved registers
 .equ P_SHOWN, 0x00
 .equ P_KIND, 0x60                   @ 0: a block's parameters
@@ -574,8 +656,7 @@ vk_keep:
 0:  adr r0, vk_lockb                @ no late restore while in here
     movs r1, #1
     strb r1, [r0]
-    ldr r0, =PRESET_IDX             @ v9.1: the preset the keep belongs to (vk_late and vk_erun write nothing past a
-    ldr r0, [r0]                    @ load of another one)
+    LD_PIDX r0
     adr r1, vk_kid
     str r0, [r1]
     movs r0, #1                     @ T 01: entered (block, target preset id, the selection word)
@@ -911,8 +992,7 @@ vk_late:
     movs r1, #1
     strb r1, [r0]
     ldr r7, [r6, #4]                @ the keep's block
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     adr r1, vk_kid
     ldr r1, [r1]
     cmp r0, r1
@@ -1012,11 +1092,21 @@ vk_late:
 @ value, the row); T 38 i a footswitch's type restored (controller, type, the byte read back); T 35 done (entries,
 @ rows found).
 
+.ifndef UI_MODEL
 .equ UI_MODEL, 0x280928ad           @ () -> the UI model (0x28180750 on 3.80)
+.endif
+.ifndef ASSIGN_CTL
 .equ ASSIGN_CTL, 0x280a8d69         @ the Controller knob's assignment
+.endif
+.ifndef ROW_SEND
 .equ ROW_SEND, 0x280a8c11           @ (model, row): a row's entry sent
+.endif
+.ifndef FS_OBJ
 .equ FS_OBJ, 0x281855bc             @ the footswitch object (0x280928d4() on 3.80): switch i's type at + 0x28 + 0x20 i
+.endif
+.ifndef FS_TYPE
 .equ FS_TYPE, 0x280be1c9            @ (fs, switch, type): the Type knob's own call (lock, store, refresh, 0xc10e post)
+.endif
 .equ T_ROWS, 0x14c
 .equ T_STRIDE, 0x48
 .equ T_N, 64
@@ -1392,8 +1482,7 @@ vk_erun:
 
 vk_same:                            @ r5 the keep's block -> r0 0 when the preset is the keep's (PRESET_IDX) and the
     push {lr}                       @ block of the target type (vk_pend + 8), else 1 (r0-r3)
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     adr r1, vk_kid
     ldr r1, [r1]
     cmp r0, r1
@@ -1913,8 +2002,12 @@ vk_sdone:   .space ENT_N                @ v9.2: entry i's records done (bit k), 
 .equ REC_ENT, 0xd4e8                @ 0xd49a + 0x4e: record 0's entry 0 from the UI model
 .equ REC_SIZE, 0x2d4
 .equ SNAP_NOW, 0xeb63               @ 0xd49a + 8 REC_SIZE + 0x29: the snapshot playing (0-based)
+.ifndef STORE_GET
 .equ STORE_GET, 0x280928c5          @ v9.3: () -> the snapshot store (the re-create's r0 for 0x280d9c34)
+.endif
+.ifndef SNAP_PUT
 .equ SNAP_PUT, 0x280d9c35           @ v9.3: (store, row, type | value << 8, value >> 24): the stock's find-or-append
+.endif
 .equ SNAP_CNT, 0xeb61               @ 0xd49a + 8 REC_SIZE + 0x27: the entries in each record's list (store + 0x16d5)
 .equ NSNAP, 8
 
@@ -2418,7 +2511,9 @@ vk_needs:
 @ Global setting 73, Snapshot Edits: 0 Recall, else Discard. The stock's GET_VALUE 0x28150828 reads id n <= 0x88 at
 @ 0x284e80ac + 40 n + 0xc (0x2815088c); its record writer 0x280d9c34 asks for 0x49 and leaves the playing snapshot's
 @ record alone unless the value is 0 (0x280d9c8c). One aligned word: read without its mutex.
+.ifndef SNAP_EDITS
 .equ SNAP_EDITS, 0x284e8c20
+.endif
 .equ V_INT, 2                       @ a row's min / max of an int parameter (the Model's: {2, 1} and {2, 128})
 vk_svers:
     push {r4-r11, lr}
@@ -2631,13 +2726,25 @@ vk_after:
 @ them all, for the unit to compare).
 .equ PG_HOLD, 50000                 @ 0.5 s (TIMER, 10 us)
 .equ PG_MAX, 300000                 @ 3 s
+.ifndef RST_CASE
 .equ RST_CASE, 0x280af4b9           @ the stock case (its own block check first)
+.endif
+.ifndef RST_DONE
 .equ RST_DONE, 0x280aeddd           @ the handler's return (r4 its result)
+.endif
+.ifndef RST_F1
 .equ RST_F1, 0x2808ee39             @ the case's calls, as it makes them
+.endif
+.ifndef RST_F2
 .equ RST_F2, 0x280cda91
+.endif
+.ifndef RST_F3
 .equ RST_F3, 0x2808ee45
+.endif
 .equ P_NOSLOT_N, 0x14
+.ifndef TIMER
 .equ TIMER, 0x28156c79              @ () -> the 10 us timer (a stock veneer; Look A's header reads it too)
+.endif
 .equ PG_WAS, 1                      @ vk_pg's bytes
 .equ PG_DRAWN, 2
 .equ PG_BLOCK, 4
@@ -2667,8 +2774,7 @@ vk_pgmark:                          @ r0 the block (its first model: vk_selkind'
     adds r3, #1
     strb r3, [r4]
     str r5, [r4, #PG_BLOCK]
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     str r0, [r4, #PG_PRESET]
     ldrb r0, [r4, #PG_OWED]
     adds r0, #1
@@ -2693,8 +2799,7 @@ vk_pglive:                          @ r4 vk_pg, r5 a block -> r0 1: a mark of th
     ldr r0, [r4, #PG_BLOCK]
     cmp r0, r5
     bne 0f
-    ldr r1, =PRESET_IDX
-    ldr r1, [r1]
+    LD_PIDX r1
     ldr r0, [r4, #PG_PRESET]
     cmp r0, r1
     bne 0f
@@ -2892,13 +2997,21 @@ vk_svals:   .space ENT_N * NSNAP * 4    @ v9: entry i's 8 values (the records' w
 @ frame buffer gets each padlock when vk_padwant says so, else a padlock still in it is wiped. vk_padnow does the same
 @ to both buffers at a press. Two marks: 0 the Model's (knob 1, first page, PAD1, vk_sig, vk_padon) and 1 the Version
 @ knob's (step 2: knob 3, second page, PAD2, vk_sig2, vk_vb + 3); vk_padblit / vk_padhide take the place as an offset.
+.ifndef SCREEN0
 .equ SCREEN0, 0x281737d8            @ the screens list's first node: bit 0 = the home screen is the active one
+.endif
+.ifndef STATE60
 .equ STATE60, 0x281852b4            @ the home screen's byte +0x60: 1 in the Action menu / move mode
+.endif
+.ifndef FB0
 .equ FB0, 0x285a3f50                @ the two frame buffers (800 x 480, 2 B a pixel)
+.endif
 .equ FB_SIZE, 0xbb800
 .equ ROW, 1600                      @ bytes a frame row
 .equ PAD_COLOUR, 0x7fff
+.ifndef PRESENT
 .equ PRESENT, 0x28156871            @ the frame present's trampoline (ldr.w pc, [pc]), Thumb
+.endif
 .equ PAD1, ((446 * 800 + 103) * 2)  @ the Model's padlock: x 103, y 446 (9 x 10 cells of 2 x 2 pixels, x 103..120,
                                     @ y 446..465): its bottom on the "Model" label's baseline (the label x 33..96, y 444..465),
                                     @ 6 px clear of its last letter (two knobs, step 2; it was x 101, y 448: 2 px low, 4 px)
@@ -2961,6 +3074,10 @@ vk_padwant:
     cbz r1, 0f
     ldr r1, =SCREEN0
     ldr r1, [r1]
+.if LT_NODES
+    cbz r1, 0f
+    ldr r1, [r1]
+.endif
     lsls r1, r1, #31
     bpl 0f
     ldr r1, =STATE60
@@ -3083,16 +3200,36 @@ vk_sig:     .word (447 * 800 + 33) * 2, (463 * 800 + 34) * 2, (447 * 800 + 48) *
 @ vk_turn sends knob 3 to vk_vturn, the release table's word for code 14 is vk_key3. Its lock (vk_vb: bound, state,
 @ path, padon, the selection word, as vk_bound) starts at every selection from Global Settings > Unbound "Version Knob
 @ / Lock" (vk_on2, vk_fld2; default On: locked).
+.ifndef VISIBLE
 .equ VISIBLE, 0x280cde7d            @ (knob, on): a knob's widgets shown / hidden
+.endif
+.ifndef NAME_TEXT
 .equ NAME_TEXT, 0x280cd805          @ (knob, text): a knob's label
+.endif
+.ifndef SLIDER_SET
 .equ SLIDER_SET, 0x280cd8c5         @ (knob, float 0..1): its slider
+.endif
+.ifndef SLIDER_KIND
 .equ SLIDER_KIND, 0x280cd90d        @ (knob, 0): the stock draw's call for a parameter without a controller
+.endif
+.ifndef TEXT_COLOUR
 .equ TEXT_COLOUR, 0x280cde4d        @ (knob, colour): its value text's colour
+.endif
+.ifndef STYLE_A
 .equ STYLE_A, 0x280cd955            @ the page draw's four calls before each knob it draws: (knob, [sp + 0x60]),
+.endif
+.ifndef STYLE_B
 .equ STYLE_B, 0x280cd96d            @ (knob, fp), (knob, 0x00ffffff), (knob, [sp + 0x5c])
+.endif
+.ifndef STYLE_C
 .equ STYLE_C, 0x280cd88d
+.endif
+.ifndef STYLE_D
 .equ STYLE_D, 0x280cd93d
+.endif
+.ifndef CAT_COLOURS
 .equ CAT_COLOURS, 0x280f827d        @ (category, out 44 B): the category's colours, the value text's at +0x1c
+.endif
 .equ P_NOSLOT, 0x9c                 @ the panel's word that makes the page draw hide every slot
 
 vk_vcode:
@@ -3382,10 +3519,18 @@ vk_sig2:    .word (445 * 800 + 292) * 2, (464 * 800 + 299) * 2, (457 * 800 + 314
 @ block, preset or type (vk_ndraw). While it is up the stock's title setters skip show and hide, and its end shows the
 @ badges as they were when it came, so vk_redraw ends it before a redraw for something else sets the title. Only a message that is still ours is ended (vk_nmine: its text). T 43: who lacks
 @ it (vk_nlk's bits; L_UNREAD; L_DSP), the version.
+.ifndef MSG_SHOW
 .equ MSG_SHOW, 0x280cd195           @ (text, ms): the title row's message; saves two icons' state, so none may be up
+.endif
+.ifndef MSG_END
 .equ MSG_END, 0x280cd241            @ (): ends the one that is up, if any
+.endif
+.ifndef MSG_TICKS
 .equ MSG_TICKS, 0x281b97dc          @ what is left of it, in 10 ms; 0 none (its ticker 0x280cc74c ends it at 1)
+.endif
+.ifndef MSG_TEXT
 .equ MSG_TEXT, 0x281b8b2c           @ its text widget (+0 the text)
+.endif
 .equ NOTICE_MS, 10000
 
 vk_ncode:
@@ -3489,8 +3634,7 @@ vk_notice:                          @ r0 the version, r5 the block: who lacks it
     strb r0, [r7]
     adr r4, vk_nst                  @ what it is for: the block (the caller's r5), its type, the preset
     str r5, [r4, #4]
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     str r0, [r4, #8]
     mov r0, r5
     bl vk_blockkind
@@ -3545,8 +3689,7 @@ vk_nsel:                            @ r5 the block a selection store is for: ano
     cmp r1, r5
     bne vk_ncut
     ldr r1, [r0, #8]
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     cmp r0, r1
     beq 9f
 vk_ncut:
@@ -3565,8 +3708,7 @@ vk_redraw:                          @ the panel's redraw (panel, full), its firs
     ldr r1, [r4, #4]
     cmp r0, r1
     bne 0f
-    ldr r1, =PRESET_IDX
-    ldr r1, [r1]
+    LD_PIDX r1
     ldr r2, [r4, #8]
     cmp r1, r2
     bne 0f
@@ -3614,8 +3756,7 @@ vk_ndraw:                           @ r5 knob 1's descriptor, from its draw: ano
     ldr r1, [r4, #4]
     cmp r0, r1
     bne vk_ncut
-    ldr r0, =PRESET_IDX
-    ldr r0, [r0]
+    LD_PIDX r0
     ldr r1, [r4, #8]
     cmp r0, r1
     bne vk_ncut

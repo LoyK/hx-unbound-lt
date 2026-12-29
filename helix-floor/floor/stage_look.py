@@ -54,8 +54,8 @@ NAM_MANIFEST = os.path.join(M4, "look_a_nam.json")
 def variant_tag():
     """Which of Look A's variants this build takes (look_panel.py's VARIANTS), or None for the plain parts."""
     nam, note = os.environ.get("NAM_AMP_LIST") == "1", os.environ.get("NAM_FULL_NOTE") == "1"
-    if os.environ.get("NAM_VIOLET") == "1":     # NAM in violet: only with both
-        assert nam and note, "NAM_VIOLET=1 needs NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
+    if os.environ.get("NAM_VIOLET") == "1":     # NAM in violet: on Floor with both; on LT with NAM_AMP_LIST (note_locked=0)
+        assert nam and (note or LT), "NAM_VIOLET=1 needs NAM_AMP_LIST=1 and NAM_FULL_NOTE=1"
         return "nam_note_violet"
     return "nam_note" if nam and note else "nam" if nam else "note" if note else None
 # Segments 0 and 1 are the builds' own (NAM Pedal / Lite and the options change their sizes); Look A starts above
@@ -167,7 +167,7 @@ def prebuilt(dm_cfg, layout):
 
 def nam_parts(p, tag="nam"):
     """p (prebuilt()'s) with look_a_<tag>.json's panel and far parts, for NAM_AMP_LIST=1 / NAM_FULL_NOTE=1 builds."""
-    path = os.path.join(M4, f"look_a_{tag}.json")
+    path = os.path.join(M4, f"look_a_{tag}{'_lt' if LT else ''}.json")
     with open(path) as fh:
         man = json.load(fh)
     built = dict(p["built"])

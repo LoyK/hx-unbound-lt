@@ -1703,3 +1703,26 @@ Merged `upstream/main` (`7dbaa30`) into `lt-port` (backup branch `backup/lt-port
 - Verified: ALL 13 Floor `--check` + ALL 13 LT `--check` PASS; `test_settings_lt.py` PASS; `test_lt_page_keys.py` PASS; `test_screen_mirror.py` PASS; `test_unbound_info.py` PASS; Floor `test_bridge_port.py` & `test_block_look.py` PASS; Unicorn M4 (`UC_MODE_THUMB | UC_MODE_MCLASS`) full boot on `V7b_LOOKA.hxf` — **both `asked=1` (`lb_status=2`, `node.paint=0x1008e5d1`, `DELAY_SLOT=0x29f70009`) and `asked=0` First-Time Picker (`lb_status=6` → `ASK_PAD 0x2808bd74` → `ask_paint` → `PATHS_PAINT 0x2808a49c` → `lb_status=2`) 100% PASS**.
 - **Device result (2026-12-29, `V7b_LOOKA` `5bfc62e1…`): PASS.**
   - Read-only USB probe (`pid=0x424a`): `0x4f` answers `feat=['mirror', 'meter', 'focus', 'art', 'irfilter', 'real', 'blk', 'store', 'store_emmc']`, `store={fmt:2, n:128, versions:1, kinds:[1,2,3], put_max:960}`, `mf=4096 B ("HXMF")`, `set=664 B`; Look A active (`lb_status=2`, `lb_ticks=3000`, `lb_bg=1`, `DELAY_SLOT=0x29f70009`, `node.paint=0x1008e5d1`, `pic_hook=0x1008e579`); `title_row` (`tr_colour=0x7b63ff`, `SITE=b.w tr_entry; nop; nop`), `io_art`, `model_names` (`NAM1`), and `bridge_port` (`state=1, err=0, free_tasks=21`) all live-confirmed; persisted settings `rec[58]=0x50000001` (`asked=1`), `rec[60]=0x2f4001c7`, `rec[62]=0x50002400`.
+
+### Phase 4 (`NAM_PEDAL` / `NAM_LAYERS` / `NAM_PAIR` / `NAM_NOSENT`) + NAM UI (`NAM_AMP_LIST` / `NAM_VIOLET` / `NAM_VERSION_KNOB`) (`V8`, 2026-12-29)
+
+Retargeted the NAM UI modules and enabled the full Phase 4 DSP model set (`NAM A2 Lite` 380, `NAM Pedal` 768, `NAM Lite 16` 516, `NAM Lite 14` 572, `PAIR` + `NOSENT`) alongside Capture Store + Version Store + Lite Pool + Look A under `build_floor2.py --lt` (`NAM_LT=1`). All 13 Floor binaries remain 100% byte-identical (`--check` PASS).
+
+1. **`amp_list.py` / `m4/amp_list.s` → `m4/amp_list_lt.bin` (`3,428 B`, Floor `3,404 B` unchanged):**
+   - Guarded `.equ` constants + `LT_NODES` (`MODELS_NODE = 0x28190434`, `cmp r0, #0; beq f_not; ldr r0, [r0]`) + `LT_STORED` (`STORED_WORD = 0x281f73f8`, `[+0]*128 + [+4]`).
+   - LT `SYMBOL_PID = {0x1093: 380, 0x1096: 768, 0x1098: 516, 0x109A: 572}` (shifted `-1` vs Floor), `BLOCK_MD5 = daa9acbcdd9045087f11950f243ff8c5`.
+   - Placed at `BLOCK_FREE = 0x28048000` (with `ITEMS_AT = 0x28040000`, `NAMES_AT = 0x280418f0`, `CALLS_AT = 0x28042f80`); boot hook patches `nam_afb` host's `afb_ncinit` word (`0x100152f0`) directly to `al_init` (`0x28048001`); appends 5th reset-copy part `AL_VENEER` at `0x29fa1800` (`['0x28048591', '0x28048595', '0x28048723', '0x280487fb']`).
+2. **`version_knob.py` / `m4/version_knob.s` → `m4/version_knob_lt.bin` (`9,060 B`, Floor `8,984 B` unchanged):**
+   - Guarded all 65 `.equ`s, added `.macro LD_PIDX reg` (Floor: `PRESET_IDX`; LT: `[+0]*128 + [+4]` via `r12` at all 9 sites) and `LT_NODES` dereference at `SCREEN0` (`0x28194f7c`).
+   - Placed at `HOME = 0x28043000..0x28048000` (`HOME_MD5 = 5593dac60e958bf7a849292011f4974b`), all 32 LT `STOCK` byte checks verified, `PRESENT_CALL` (`0x2808a392`) → `bl 0x28044b7c` (`vk_frame`), `check_windows` (`seg2_len = 0x15D630`) & `check_params` & `verify_e0` PASS.
+3. **`look_panel.py` + `stage_look.py` + `build_floor2.py`:**
+   - Compiled LT Look A NAM+violet variant (`m4/look_panel_nam_note_violet_lt.bin` `10,584 B`, `m4/look_panel_far_nam_note_violet_lt.bin`, `m4/look_a_nam_note_violet_lt.json`).
+   - Enabled `NAM_AMP_LIST`, `NAM_VIOLET`, `NAM_VERSION_KNOB` (and `NAM_LOOK=1` directly inside `build_floor2.py --lt` before `amp_list`/`version_knob`).
+
+**Combined V8 images (built & Unicorn-M4-verified; ready for hardware test):**
+- Phase 4 smoke (`V8a_base` / `V8a_LOOKA`, without NAM UI):
+  - `scratch/Helix_LT_v3.80.0_NAM2_V8a_base.hxf` — MD5 **`20c8c44cd31e3f7cbf7c22a22eb3d977`**
+  - `scratch/Helix_LT_v3.80.0_NAM2_V8a_LOOKA.hxf` — MD5 **`2ba311cb0d4571f89c194ea1dd5b0f05`**
+- Full V8 (`V8_LOOKA`, Phase 4 + Capture/Version Store + Look A + `NAM_AMP_LIST` + `NAM_VIOLET` + `NAM_VERSION_KNOB` + all V7b features):
+  - `scratch/Helix_LT_v3.80.0_NAM2_V8_LOOKA.hxf` — MD5 **`c1dd79444f5b1072ac1e05ce8bec2bb7`** (`47,916,954 B`, payload `f26c3ba225ef54a73c32a50985833d67`, Entry 2 `4,736 B` spare, `KernelCheck` PASS steady mean `33,220` insns, Lite pool `0x12a2d40..0x12a35bf`).
+- Verified: ALL 13 Floor `--check` PASS (byte-identical); LT `amp_list.py --check` & `version_knob.py --check` PASS; `test_settings_lt.py` & `test_lt_page_keys.py` PASS; Unicorn M4 (`UC_MODE_THUMB | UC_MODE_MCLASS`) on `V8_LOOKA.hxf`: `look_reset` unpacked all 5 SDRAM parts (incl. `AL_VENEER` at `0x29fa1800`), `PRESENT_CALL` → `vk_frame`, `nam_afb.afb_ncinit` → `al_init`, `lb_delay` ×3000 → `check()` (19/19) → `switch_on()` (`DELAY_SLOT=0x29f70009`, `home_node.paint=0x1008e5d1`, `pic_hook=0x1008e579`) PASS (and `asked=0` First-Time Picker `ask_paint=0x29f60005` PASS).

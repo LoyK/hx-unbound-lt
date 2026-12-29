@@ -45,10 +45,12 @@ BROWSE_SUFFIX = "_browse"
 BROWSE_VARIANTS = tuple(t + BROWSE_SUFFIX for t in VARIANTS)
 
 
-def variant_paths(tag):
+def variant_paths(tag, lt=None):
+    lt = LT if lt is None else bool(lt)
     m4 = os.path.join(HERE, "m4")
-    return (os.path.join(m4, f"look_panel_{tag}.bin"), os.path.join(m4, f"look_panel_far_{tag}.bin"),
-            os.path.join(m4, f"look_a_{tag}.json"))
+    suf = "_lt" if lt else ""
+    return (os.path.join(m4, f"look_panel_{tag}{suf}.bin"), os.path.join(m4, f"look_panel_far_{tag}{suf}.bin"),
+            os.path.join(m4, f"look_a_{tag}{suf}.json"))
 DIAL = 72
 NAME_PX, NAME_SQUEEZE = 23, 0.76    # the model list's cards' names: small enough that none reaches its picture
 ASPECT = 1.07                   # a screen pixel's width over its height (the dials looked stretched sideways on the unit)
@@ -623,20 +625,20 @@ def build(nam=False, tag=None, lt=None):
     code, far = compiled([f"-D{x}=1" for x in defines] + extra + (browsing_defs() if browsing_too else []),
                          tables=tables, symbols=symbols, debug=bool(tag))
     assert len(code) <= CODE_LIMIT, f"the screen module ({tag}): {len(code)} bytes, room {CODE_LIMIT}"
-    near_bin, far_bin = variant_paths(tag)[:2] if tag else ((BIN_LT, FAR_BIN_LT) if lt else (BIN, FAR_BIN))
+    near_bin, far_bin = variant_paths(tag, lt=lt)[:2] if tag else ((BIN_LT, FAR_BIN_LT) if lt else (BIN, FAR_BIN))
     open(near_bin, "wb").write(code)
     open(far_bin, "wb").write(far)
     return code
 
 
-def write_nam_manifest(tag="nam"):
+def write_nam_manifest(tag="nam", lt=None):
     """m4/look_a_nam.json: the NAM_AMP_LIST builds' panel and far parts (just built), their MD5s, the sources they were
     made from (stage_look's list) and the places amp_list.py and test_nam_rail.py use."""
     import hashlib
     import json
     import stage_look
     parts = {}
-    near_bin, far_bin, manifest = variant_paths(tag)
+    near_bin, far_bin, manifest = variant_paths(tag, lt=lt)
     for name, at, path in (("panel", VA, near_bin), ("far", FAR_VA, far_bin)):
         data = open(path, "rb").read()
         parts[name] = {"at": hex(at), "file": os.path.basename(path), "md5": hashlib.md5(data).hexdigest()}

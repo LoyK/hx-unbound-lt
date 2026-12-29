@@ -55,6 +55,41 @@ sys.path.insert(0, HERE)
 SRC = os.path.join(HERE, "m4", "amp_list.s")
 BIN = os.path.join(HERE, "m4", "amp_list.bin")
 SYMS = os.path.join(HERE, "m4", "amp_list.json")
+BIN_LT = os.path.join(HERE, "m4", "amp_list_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "amp_list_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
+LT_PRELUDE = (
+    ".equ HOME_VIEW, 0x281935C0\n"
+    ".equ MODELS_NODE, 0x28190434\n"
+    ".equ LT_NODES, 1\n"
+    ".equ LT_STORED, 1\n"
+    ".equ FOLDER_PTR, 0x2813AC80\n"
+    ".equ APP_STARTED, 0x2818B471\n"
+    ".equ UI_ADD, 0x2808C229\n"
+    ".equ BODY, 0x2814F2A1\n"
+    ".equ GET_PARAM, 0x28141451\n"
+    ".equ BLOCK_DESC, 0x2814F665\n"
+    ".equ BLOCK_NAME, 0x2814F769\n"
+    ".equ CORE_ADJUST, 0x28151ACD\n"
+    ".equ AL_RET1, 0x280CAA07\n"
+    ".equ AL_RET2, 0x280CB03F\n"
+    ".equ AL_RET3, 0x280CB11B\n"
+    ".equ PICTURES_AT, 0x284F17F0\n"
+    ".equ TRYLOCK, 0x2815D481\n"
+    ".equ MUNLOCK, 0x2815D181\n"
+    ".equ KEYS_VIEW, 0x2818F008\n"
+    ".equ MODELS, 0x28190144\n"
+    ".equ MODEL_TABLE, 0x2813ABB8\n"
+    ".equ SEL_BLOCK, 0x2810AFC9\n"
+    ".equ OPEN_RET, 0x280C978D\n"
+    ".equ PAINT_HOOK, 0x2808E654\n"
+    ".equ STORED_WORD, 0x281F73F8\n"
+    ".equ NEXT, 0x2814FF19\n"
+    ".equ PREV, 0x281507C9\n"
+    ".equ SEARCH, 0x2812DE09\n"
+    ".equ WHEEL_RET, 0x28092833\n"
+    ".equ DESC_CONT, 0x2814F66D\n"
+)
 SYMBOLS = ("al_init", "al_tick", "al_fill", "al_kinds", "al_assign", "al_stock_assign", "al_pic_r4", "al_pic_r3", "al_pic",
            "al_cutlen", "al_putname", "al_rowitem", "al_row", "al_pname",
            "al_fillnow", "al_desc", "al_model", "al_find", "al_plain", "al_favname",
@@ -77,7 +112,7 @@ SROOM, SCUTMIN = 16, 8                  # the item's own name (+0xe): what the s
 # ITEMS and NAMES (zeroed by the build, filled by al_fill), the version knob module (version_knob.HOME..HOME_END), and
 # from BLOCK_FREE on nothing yet. Look A takes a list in 0x28000000..0x29000000 (look_panel.c's list checks).
 BLOCK, BLOCK_END = 0x28040000, 0x28050000
-BLOCK_MD5 = "ee30963209b65e4104e6b0e44bd87815"          # 3.80.0's bytes at BLOCK..BLOCK_END
+BLOCK_MD5 = "daa9acbcdd9045087f11950f243ff8c5" if LT else "ee30963209b65e4104e6b0e44bd87815"          # 3.80.0's bytes at BLOCK..BLOCK_END
 ITEMS_AT = BLOCK                                        # MAXE x ISIZE = 6,384 B
 NAMES_AT = ITEMS_AT + MAXE * ISIZE                      # MAXE x (ROOM + 1) = 3,458 B, to 0x28042672
 CALLS_AT = 0x28042F80                                   # 8-byte jumps to the module, for the stock's calls of it (the
@@ -85,29 +120,36 @@ LISTS_END = 0x28043000                                  # module is out of their
 BLOCK_FREE = 0x28048000
 
 FOLDER = (12, 2)
-FOLDER_PTR = 0x28134220 + 4 * (4 * FOLDER[0] + FOLDER[1])      # 0x281342e8
-FOLDER_CNT = 0x28134350 + 4 * (4 * FOLDER[0] + FOLDER[1])      # 0x28134418
-ASSIGN_STUB, ASSIGN_WORD = 0x28148A84, 0x28148A88
+FOLDER_PTR = (0x2813ABB8 if LT else 0x28134220) + 4 * (4 * FOLDER[0] + FOLDER[1])
+FOLDER_CNT = (0x2813ACE8 if LT else 0x28134350) + 4 * (4 * FOLDER[0] + FOLDER[1])
+ASSIGN_STUB, ASSIGN_WORD = (0x2814F41C, 0x2814F420) if LT else (0x28148A84, 0x28148A88)
 # The block description (ctx, block, out): with Browsing's picker in the build, al_desc answers Browsing's module's calls
 # of it and the stock's list's as it opens (its NAM entry the capture at the block's Model, as Look A's list opens on it), every other call as it came. Its
 # entry is fullnam_lock's 8-byte jump already (G3) or the stock's first four instructions (al_desc_rest replays them).
-DESC_SITE, DESC_WORD, DESC_STOCK = 0x28148CCC, 0x28148CD0, bytes.fromhex("f0b5064697b00846")
-ASSIGN_STOCK = bytes.fromhex("0023fff73fbf00bf")              # movs r3, #0; b.w 0x28148908 (the body); nop
+DESC_SITE, DESC_WORD, DESC_STOCK = ((0x2814F664, 0x2814F668, bytes.fromhex("f0b5064697b00846")) if LT else
+                                    (0x28148CCC, 0x28148CD0, bytes.fromhex("f0b5064697b00846")))
+ASSIGN_STOCK = bytes.fromhex("0023fff73fbf00bf")              # movs r3, #0; b.w BODY; nop
 # The favorites' Add New and Replace ask for the block's name here, which they give the favorite: al_favname
 # (and the footswitches' labels in Pedal Edit mode, a block a switch, LABEL_SITE)
-BLOCK_NAME, LABEL_SITE, FAVNAME_SITES = 0x28148DD0, 0x280BC13C, (0x280B0EAE, 0x280B0F1A)
-# The joystick wheel's step (0x28091f38): its calls of the next and the previous model, and the search for the block's
+BLOCK_NAME, LABEL_SITE, FAVNAME_SITES = ((0x2814F768, 0x280BC588, (0x280B0D52, 0x280B0DBE)) if LT else
+                                         (0x28148DD0, 0x280BC13C, (0x280B0EAE, 0x280B0F1A)))
+# The joystick wheel's step: its calls of the next and the previous model, and the search for the block's
 # place in both, by a preset id that the captures of one type share: al_next, al_prev, al_search
-CALL_SITES = tuple((at, BLOCK_NAME, "al_favname") for at in FAVNAME_SITES) + (      # (the call, its stock target, ours)
+CALL_SITES = tuple((at, BLOCK_NAME, "al_favname") for at in FAVNAME_SITES) + ((
+    (0x2809281C, 0x2814FF18, "al_next"), (0x28092796, 0x281507C8, "al_prev"),
+    (0x2814FB4E, 0x2812DE08, "al_search"), (0x2815054A, 0x2812DE08, "al_search"),
+    (LABEL_SITE, BLOCK_NAME, "al_favname")) if LT else (
     (0x28092252, 0x28149580, "al_next"), (0x280921DC, 0x28149E30, "al_prev"),
     (0x281491B6, 0x281272C0, "al_search"), (0x28149BB2, 0x281272C0, "al_search"),
-    (LABEL_SITE, BLOCK_NAME, "al_favname"))
+    (LABEL_SITE, BLOCK_NAME, "al_favname")))
 # the assign stub the wheel (and the editor's set-model command) calls: al_jassign
-JASSIGN_STUB, JASSIGN_STOCK = 0x28148A8C, bytes.fromhex("0123fff73bbf00bf")     # movs r3, #1; b.w 0x28148908; nop
+JASSIGN_STUB, JASSIGN_STOCK = (0x2814F424 if LT else 0x28148A8C), bytes.fromhex("0123fff73bbf00bf")     # movs r3, #1; b.w BODY; nop
 TRAMP = bytes.fromhex("dff800f0")                              # ldr.w pc, [pc]
-RETS = (0x280CA499, 0x280CAAB3, 0x280CAB8F)                    # the browser's three calls of the stub return here
+RETS = (0x280CAA07, 0x280CB03F, 0x280CB11B) if LT else (0x280CA499, 0x280CAAB3, 0x280CAB8F)
+RETS_CALLS = (0x280CAA02, 0x280CB03A, 0x280CB116) if LT else (0x280CA494, 0x280CAAAE, 0x280CAB8A)
 # model symbol -> preset id, the NAM blocks (Table 1 is asserted to agree); the engine (517) is never an entry
-SYMBOL_PID = {0x1094: 380, 0x1097: 383, 0x109B: 768, 0x109D: 516, 0x109F: 572, 0x1099: 517}
+SYMBOL_PID = ({0x1093: 380, 0x1096: 768, 0x1098: 516, 0x109A: 572} if LT else
+              {0x1094: 380, 0x1097: 383, 0x109B: 768, 0x109D: 516, 0x109F: 572, 0x1099: 517})
 ANCHOR_PIDS = (380, 516, 572, 768)      # D_ANC: Lite class 0, 1 (16), 2 (14), Pedal
 VISIBLE = (380, 383, 768, 516, 572)     # the folder's block types as built (the engine hidden behind them)
 
@@ -132,7 +174,14 @@ VENEER_SIZE = 8 * len(VENEER_TARGETS)
 LOOK_MAGIC = 0x3141414C
 
 # The stock bytes the patches and the module rely on (firmware 3.80.0)
-STOCK = {
+STOCK = ({
+    0x280CA9EE: bytes.fromhex("0aab83f090fd051ec0f28d8050f093fd0aaa394684f00bfd"),
+    0x280CB014: bytes.fromhex("83f07efa0028c0f20e819df820300e2b9df80b3000f0af80002b40f0b58050f077fa3246394684f0eff9"),
+    0x280CB0F4: bytes.fromhex("2246334683f00cfa002878db9df820300e2b7bd09df80b30bbb950f009fa3246394684f081f9"),
+    0x2814E514: bytes.fromhex("2de9f04182b006460f4690461c46eff7b1ff002800f0b780002c00f0b78001ab424639463046dff73df9"
+                              "051e28db019b0df102015868edf78df9051e3adbbdf80230c4f810804ff0ff324ff0000863706271a271"
+                              "e27122720b2e4fea13224fea"),
+} if LT else {
     0x280CA480: bytes.fromhex("0aab7df07bfb051ec0f297804af0c6fa0aaa39467ef0f6fa"),   # key; bl key builder; ..; bl stub
     0x280CAA84: bytes.fromhex("224633467df078f80028c0f20e819df820300e2b9df80b3000f0af80002b40f0b58049f0b9ff"
                               "324639467df0e9ff"),
@@ -142,8 +191,18 @@ STOCK = {
     0x28147B7C: bytes.fromhex("2de9f04182b006460f4690461c46eff7b1ff002800f0b780002c00f0b78001ab424639463046dff765f8"
                               "051e28db019b0df102015868edf78df9051e3adbbdf80230c4f810804ff0ff324ff0000863706271a271"
                               "e27122720b2e4fea13224fea136326736773"),
-}
-HEADS = {                               # the first bytes of the functions the module calls
+})
+HEADS = ({
+    0x2814F2A0: "2de9f043e1b01546",     # the assignment body
+    0x28141450: "2de9f041054682b0",     # get_param
+    0x28151ACC: "2de9f04788b005469df840a0",     # CORE_ADJUST
+    0x2808C228: "10b582b004460846",     # ui_addListenerNamed
+    0x2812D90C: "024b01eb800053f8",     # the count getter
+    0x2812D7B8: "10b401eb80010b4c",     # the item getter
+    0x1000504C: "2de9f04f4d4c87b0",     # the eMMC sector read
+    0x2815D480: "5ff800f039920810",     # the mutex try
+    0x2815D180: "5ff800f07d920810",     # the mutex unlock
+} if LT else {                          # the first bytes of the functions the module calls
     0x28148908: "2de9f043e1b01546",     # the assignment body
     0x2813AAB8: "2de9f041054682b0",     # get_param
     0x2814B134: "2de9f04788b005469df840a0",     # CORE_ADJUST: ldrb sl, [sp, #0x40] the accel
@@ -153,15 +212,20 @@ HEADS = {                               # the first bytes of the functions the m
     0x1000504C: "2de9f04f4d4c87b0",     # the eMMC sector read
     0x28156C90: "5ff800f059920810",     # the mutex try (veneer of 0x10089258)
     0x281569F8: "5ff800f069910810",     # the mutex unlock (veneer of 0x10089168)
-}
+})
 
 
-def assemble(*, check=False, update_symbols=False, source=None):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, source=None, lt=None):
     """Assemble in temporary files (as knob_lock.assemble). source: .s text instead of the file -> (code, syms)."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
         src, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(src, "wb") as g:
-            g.write(f.read() if source is None else source.encode("ascii"))
+            g.write((pre.encode("ascii") if source is None else b"") + (f.read() if source is None else source.encode("ascii")))
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))
@@ -185,21 +249,22 @@ def assemble(*, check=False, update_symbols=False, source=None):
     syms = dict(sorted(syms.items()))
     if source is not None:
         return code, syms
-    expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
+    expected = json.load(open(psyms)) if os.path.isfile(psyms) else None
     if syms != expected and (check or (expected is not None and not update_symbols)):
         raise ValueError("Assembled amp_list symbols differ from the committed map; review before --update-symbols.")
     if check:
-        if open(BIN, "rb").read() != code:
+        if open(pbin, "rb").read() != code:
             raise ValueError("Assembled amp_list bytes differ from the committed binary.")
     else:
-        open(BIN, "wb").write(code)
+        open(pbin, "wb").write(code)
         if syms != expected:
-            json.dump(syms, open(SYMS, "w"), indent=1)
+            json.dump(syms, open(psyms, "w"), indent=1)
     return code, syms
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(lt=None):
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def cut_name(name, room=ROOM, cutmin=12):
@@ -248,10 +313,11 @@ def check_layout(code, syms):
 
 
 def nam_looks():
-    """The NAM_AMP_LIST builds' far parts: {MD5: places}, from m4/look_a_nam.json (and look_a_nam_note.json, with
-    NAM_FULL_NOTE too)."""
+    """The NAM_AMP_LIST builds' far parts: {MD5: places}, from m4/look_a_nam*.json."""
     out = {}
-    for tag in ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse"):
+    tags = ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse",
+            "nam_note_violet_lt", "nam_lt")
+    for tag in tags:
         path = os.path.join(HERE, "m4", f"look_a_{tag}.json")
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
@@ -404,7 +470,7 @@ def check_stock(im):
         assert im.rd(va, len(want)) == want, f"amp list: {va:#x} is not stock: {im.rd(va, len(want)).hex()}"
     for va, h in HEADS.items():
         assert im.rd(va, len(h) // 2).hex() == h, f"amp list: the function at {va:#x} is not stock"
-    for at, ret in zip((0x280CA494, 0x280CAAAE, 0x280CAB8A), RETS):
+    for at, ret in zip(RETS_CALLS, RETS):
         assert im.rd(at, 4) == bl(at, ASSIGN_STUB) and ret == at + 5
 
 
@@ -436,8 +502,20 @@ def folder(im):
 
 
 def boot_stub(im):
-    """The boot stub stage_full wrote: (its address, [(name, word)], hide (word, count), the pool address of the last
-    init word), checked by making it again."""
+    """The boot stub stage_full (or stage_store on LT) wrote: (stub address, [(name, word)], hide (word, count),
+    the pool address of the last init word)."""
+    if LT:
+        import nam_afb
+        tr = im.rd(nam_afb.BOOT_SITE, 8)
+        assert tr[:4] == TRAMP, "amp list: no LT store boot hook (needs stage_store)"
+        host_boot = struct.unpack_from("<I", tr, 4)[0] & ~1
+        _, hsyms = nam_afb.load(host=True, lt=True)
+        host_va = host_boot - hsyms["afb_boot"]
+        nc_word = host_va + hsyms["afb_ncinit"]
+        nc_init = im.u32(nc_word)
+        assert nc_init & 1 and 0x10000000 <= nc_init < 0x10020000, f"amp list: unexpected nc_init {nc_init:#x}"
+        cnt = im.u32(FOLDER_CNT)
+        return host_boot, [("nc_init", nc_init)], (FOLDER_CNT, cnt), nc_word
     import stage_full
     tr = im.rd(stage_full.BOOT_SITE, 8)
     assert tr[:4] == TRAMP, "amp list: no boot stub (the list needs the store: C or F)"
@@ -458,10 +536,16 @@ def boot_stub(im):
 
 
 def place(im, size):
-    """(module address, ITEMS address, top, NAMES address): the module in the tables' hole right below the lowest
-    module at its top, all zeros, and 256 zero bytes below it; ITEMS and NAMES in the NAM block (BLOCK), which must
-    still hold the stock bytes."""
+    """(module address, ITEMS address, top, NAMES address): on Floor in the tables' hole; on LT in BLOCK_FREE
+    (0x28048000..0x28050000, inside the checked stock NAM block)."""
     import hashlib
+    assert NAMES_AT + MAXE * (ROOM + 1) <= CALLS_AT and CALLS_AT + 8 * len(CALL_SITES) <= LISTS_END <= BLOCK_FREE <= BLOCK_END
+    if hashlib.md5(im.rd(BLOCK, BLOCK_END - BLOCK)).hexdigest() != BLOCK_MD5:
+        raise SystemExit(f"amp list: {BLOCK:#x}..{BLOCK_END:#x}, the NAM block, no longer holds the stock bytes: "
+                         "something else in this build is there")
+    if LT:
+        assert BLOCK_FREE + size <= BLOCK_END, f"amp list: {size} B past BLOCK_END"
+        return BLOCK_FREE, ITEMS_AT, BLOCK_END, NAMES_AT
     import fullnam_route as FR
     import settings
     import unbound_info
@@ -532,8 +616,12 @@ def apply_e0(e0, code=None, syms=None):
     arr, n, items_in = folder(im)
     pids = [p for _, _, p in items_in]
     stub, inits, hide, pool_word = boot_stub(im)
-    assert hide[0] == FOLDER_CNT and pids[:hide[1]] == list(VISIBLE) and pids[hide[1]:] == [517], \
-        f"amp list: the NAM folder is not the build's ({pids}, shown {hide[1]})"
+    if LT:
+        assert hide[0] == FOLDER_CNT and set(ANCHOR_PIDS) <= set(pids[:hide[1]]), \
+            f"amp list: LT NAM folder missing anchors ({pids}, shown {hide[1]})"
+    else:
+        assert hide[0] == FOLDER_CNT and pids[:hide[1]] == list(VISIBLE) and pids[hide[1]:] == [517], \
+            f"amp list: the NAM folder is not the build's ({pids}, shown {hide[1]})"
     anc = [next(a for a, _, p in items_in if p == want) for want in ANCHOR_PIDS]
     base, items, top, names = place(im, len(code))
     w = im.rd(ASSIGN_STUB, 8)
@@ -615,7 +703,7 @@ def apply_e0(e0, code=None, syms=None):
         nparts, = struct.unpack_from("<I", segdata[2], ho + 4)
         struct.pack_into("<I", segdata[2], ho + 4, nparts + 1)
         segdata[2] += struct.pack("<2I", AL_VENEER, VENEER_SIZE // 4) + veneers(base, syms)
-        assert d2 + len(segdata[2]) < 0x285A3210
+        assert d2 + len(segdata[2]) < (0x285AC000 if LT else 0x285A3210)
         log.append(f"NAM amp list: Look A's names and pictures by entry: veneers at {AL_VENEER:#x} (a 5th reset-copy "
                    f"part, {VENEER_SIZE} B), " + (f"Look A at {', '.join(hex(s) for s in sites)} -> them" if sites else
                                                    "Look A's NAM far part calls them (NAM in the rail)"))

@@ -83,6 +83,44 @@ import version_knob_settings  # noqa: E402
 SRC = os.path.join(HERE, "m4", "version_knob.s")
 BIN = os.path.join(HERE, "m4", "version_knob.bin")
 SYMS = os.path.join(HERE, "m4", "version_knob.json")
+BIN_LT = os.path.join(HERE, "m4", "version_knob_lt.bin")
+SYMS_LT = os.path.join(HERE, "m4", "version_knob_lt.json")
+LT = os.environ.get("NAM_LT") == "1"
+LT_PRELUDE = (
+    ".equ LT_STORED, 1\n.equ LT_NODES, 1\n"
+    ".equ KEY_STOCK, 0x280b0093\n.equ KEY_DONE, 0x280aff11\n"
+    ".equ TURN_REST, 0x280aae51\n.equ SEL_REST, 0x2810c27f\n"
+    ".equ TEXT_RET, 0x280ad225\n.equ PRESET_OBJ, 0x2811b525\n"
+    ".equ PRESET_IDX, 0x281f73f8\n.equ SEL_BLOCK, 0x2810afc9\n"
+    ".equ RESELECT, 0x2810afcd\n.equ BLOCK_DESC, 0x2814f665\n"
+    ".equ REDRAW, 0x280adb5d\n.equ REDRAW_REST, 0x280adb61\n"
+    ".equ VALUE_TEXT, 0x280ce4a1\n.equ GET_PARAM, 0x28141451\n"
+    ".equ ASSIGN1, 0x2814f425\n.equ ITEM_MODEL, 0x2813b869\n"
+    ".equ ENGINE, 0x28142eed\n.equ READY, 0x2813e489\n"
+    ".equ CTX_OK, 0x28142ded\n.equ RESOLVE, 0x28144b25\n"
+    ".equ CTX_LOCK, 0x28144fd5\n.equ CTX_UNLOCK, 0x28144fed\n"
+    ".equ SET_VALUE, 0x28142415\n.equ CORE_ADJUST, 0x28151acd\n"
+    ".equ ID_OF, 0x281439f5\n.equ STORE_SET, 0x281279e9\n"
+    ".equ REC_IN, 0x2814a34d\n.equ SEL_WORD, 0x281fafc0\n"
+    ".equ PANEL, 0x2818b3a4\n.equ FOLDER_PTR, 0x2813ac80\n"
+    ".equ AL_RET1, 0x280caa07\n.equ AL_RET2, 0x280cb03f\n.equ AL_RET3, 0x280cb11b\n"
+    ".equ UI_MODEL, 0x28092db1\n.equ ASSIGN_CTL, 0x280a8be5\n"
+    ".equ ROW_SEND, 0x280a8a91\n.equ FS_OBJ, 0x2818b70c\n"
+    ".equ FS_TYPE, 0x280be605\n.equ STORE_GET, 0x28092dc9\n"
+    ".equ SNAP_PUT, 0x280da2d5\n.equ SNAP_EDITS, 0x284f19a8\n"
+    ".equ RST_CASE, 0x280af3a9\n.equ RST_DONE, 0x280aeccd\n"
+    ".equ RST_F1, 0x2808ef1d\n.equ RST_F2, 0x280ce101\n.equ RST_F3, 0x2808ef29\n"
+    ".equ TIMER, 0x2815d2c9\n.equ SCREEN0, 0x28194f7c\n"
+    ".equ STATE60, 0x2818b404\n.equ FB0, 0x285accd8\n"
+    ".equ PRESENT, 0x2815d3e1\n.equ VISIBLE, 0x280ce4ed\n"
+    ".equ NAME_TEXT, 0x280cde75\n.equ SLIDER_SET, 0x280cdf35\n"
+    ".equ SLIDER_KIND, 0x280cdf7d\n.equ TEXT_COLOUR, 0x280ce4bd\n"
+    ".equ STYLE_A, 0x280cdfc5\n.equ STYLE_B, 0x280cdfdd\n"
+    ".equ STYLE_C, 0x280cdefd\n.equ STYLE_D, 0x280cdfad\n"
+    ".equ CAT_COLOURS, 0x280fef39\n.equ MSG_SHOW, 0x280cd805\n"
+    ".equ MSG_END, 0x280cd8b1\n.equ MSG_TICKS, 0x281c0b80\n"
+    ".equ MSG_TEXT, 0x281bfed0\n"
+)
 ENABLED = version_knob_settings.ENABLED
 LOCK = version_knob_settings.SETTINGS[0]     # Global Settings > Unbound "Model Knob / Lock" (declared apart)
 VLOCK = version_knob_settings.SETTINGS[1]    # Global Settings > Unbound "Version Knob / Lock" (step 2)
@@ -104,7 +142,7 @@ SYMBOLS = ("vk_key", "vk_turn", "vk_sel", "vk_text8", "vk_text7", "vk_assign", "
 # the image's bytes in 0x28011000..0x28050000, so nothing writes there at run time. 20 KB are kept for the module (4.2 KB
 # today); the build checks they still hold the stock copy (HOME_MD5) before writing, as stage_browse does for its own.
 HOME, HOME_END = 0x28043000, 0x28048000
-HOME_MD5 = "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME..HOME_END (the DSP-program copy)
+HOME_MD5 = "5593dac60e958bf7a849292011f4974b" if LT else "89a0340eff6e240332c90165e5182811"           # 3.80.0's bytes at HOME..HOME_END (the DSP-program copy)
 PIDS = (380, 516, 572, 383, 768)        # A2 Lite, Lite 16, Lite 14 (the versions, in order), A2 Full, Pedal
 VERSIONS = PIDS[:3]
 PAD = (0x07C, 0x0C6, 0x082, 0x082, 0x1FF, 0x1FF, 0x1EF, 0x1EF, 0x1FF, 0x1FF)   # the padlock, 9 bits a row (savedadodo's)
@@ -112,7 +150,7 @@ PAD_X, PAD_Y = 103, 446                 # its place: 9 x 10 cells of 2 x 2 pixel
 PAD2_X = 380                            # the Version knob's (knob 3): right of its "Version" label (x 292..373), y 446
 # the padlock's hook (savedadodo, PR 106): the paint task's one call of the frame present's trampoline becomes a bl to
 # vk_frame; the trampoline's literal is Look A's (its boot code takes it), and a RAM trial's
-PRESENT_CALL, PRESENT = 0x28089F56, 0x28156870
+PRESENT_CALL, PRESENT = (0x2808A392, 0x2815D3E0) if LT else (0x28089F56, 0x28156870)
 PRESENT_LITERAL = PRESENT + 4
 # the "Model" label's pixels ((x, y): 8 bright, then 4 dark), savedadodo's ml_sig
 SIG = ((33, 447), (34, 463), (48, 447), (49, 463), (77, 446), (78, 455), (95, 446), (96, 462),
@@ -123,23 +161,20 @@ SIG2 = tuple((x + 268, y) for x, y in ((24, 445), (31, 464), (46, 457), (47, 464
                                        (104, 458), (46, 454), (86, 457), (31, 447), (60, 468)))
 NPARAM = 8
 
-KEY_TABLE, KEY_CODE = 0x280B0148, 12
-KEY_WORD = KEY_TABLE + 4 * (KEY_CODE - 2)               # 0x280b0170
-KEY_WORD3 = KEY_TABLE + 4 * (14 - 2)                    # 0x280b0178: code 14, knob 3 (step 2's Version knob)
-KEY_STOCK, KEY_DONE = 0x280B01A3, 0x280B0021
-REDRAW, REDRAW_STOCK = 0x280ADCA8, bytes.fromhex("2de9f04f")    # the panel's redraw: its push.w {r4-r11, lr}
-SLOT_BL, VISIBLE = 0x280AE0F4, 0x280CDE7C               # the page draw's bl VISIBLE(slot, 0) of an empty slot
-TURN, SEL_STORE = 0x280AB060, 0x28105694
-TEXT8, TEXT7, TEXT_RET = 0x280AD368, 0x280AD4C4, 0x280AD370
-NAME, NAME_RET = 0x280AD3B4, 0x280AD37C
-SEL_WORD = 0x281F2030
-PANEL = 0x28185254
-# the panel's message handler (0x280aeda0): class 5's table (codes 0x0a.., ldr.w pc, [r2, r3, lsl #2] at 0x280aefba);
-# codes 0x0a and 0x0f (the type change's messages for a block) go to the case at 0x280af4b8 (P_PAGE 0, P_NOSLOT 20, the
-# rebuild): both words -> vk_rst (the unit, 2026-12-21: a Version step from page 2 came back on page 1)
-RST_TABLE = 0x280AEFC0
+KEY_TABLE, KEY_CODE = (0x280B0038 if LT else 0x280B0148), 12
+KEY_WORD = KEY_TABLE + 4 * (KEY_CODE - 2)
+KEY_WORD3 = KEY_TABLE + 4 * (14 - 2)
+KEY_STOCK, KEY_DONE = (0x280B0093, 0x280AFF11) if LT else (0x280B01A3, 0x280B0021)
+REDRAW, REDRAW_STOCK = (0x280ADB5C if LT else 0x280ADCA8), bytes.fromhex("2de9f04f")
+SLOT_BL, VISIBLE = (0x280ADFA8, 0x280CE4EC) if LT else (0x280AE0F4, 0x280CDE7C)
+TURN, SEL_STORE = (0x280AAE48, 0x2810C274) if LT else (0x280AB060, 0x28105694)
+TEXT8, TEXT7, TEXT_RET = (0x280AD21C, 0x280AD378, 0x280AD224) if LT else (0x280AD368, 0x280AD4C4, 0x280AD370)
+NAME, NAME_RET = (0x280AD268, 0x280AD230) if LT else (0x280AD3B4, 0x280AD37C)
+SEL_WORD = 0x281FAFC0 if LT else 0x281F2030
+PANEL = 0x2818B3A4 if LT else 0x28185254
+RST_TABLE = 0x280AEEB0 if LT else 0x280AEFC0
 RST_WORDS = (RST_TABLE + 4 * (0x0A - 0x0A), RST_TABLE + 4 * (0x0F - 0x0A))
-RST_CASE = 0x280AF4B8
+RST_CASE = 0x280AF3A8 if LT else 0x280AF4B8
 
 # The trace ring (version_knob.s vk_tr): sdram-top between trace_send's log (ends 0x29f03610) and floor_sharc's
 # control block (0x29f05000), which every v1 dump shows untouched (power-on noise, the same in each). Read it with the
@@ -189,7 +224,43 @@ def decode_trace(b):
         out.append((k, w0 & 0xFF, (w0 >> 8) & 0xFF, a, b_, c))
     return out
 
-STOCK = {
+STOCK = ({
+    KEY_WORD: struct.pack("<6I", *([KEY_STOCK] * 6)),
+    0x280B0026: bytes.fromhex("6278931e0f2b3ff670af01a151f823f0"),
+    0x280B0092: bytes.fromhex("a2f10c0b05eb0b0292f88010"),
+    0x280AFF10: bytes.fromhex("67b0bde8f08f"),
+    TURN: bytes.fromhex("2de9f04304469db0"),
+    SEL_STORE: bytes.fromhex("38b50c4605460ff053f941f0f7fd"),
+    0x2810C282: bytes.fromhex("054bc3f8d85083f8dc40"),
+    0x2810C298: struct.pack("<I", SEL_WORD - 0xD8),
+    TEXT8: bytes.fromhex("4146204621f03ef9"),
+    0x280AD224: bytes.fromhex("2c992046"),
+    TEXT7: bytes.fromhex("3946204621f090f8"),
+    0x280AD380: bytes.fromhex("50e7"),
+    0x280AD266: bytes.fromhex("5146204620f003fedfe7"),
+    0x280AD030: bytes.fromhex("2de9f04fb5b01d468246"),
+    0x280ADFA4: bytes.fromhex("d0d0504620f0a0fae7e7"),
+    0x280ADF08: bytes.fromhex("94f8629009eb4909"),
+    0x280CE4EC: bytes.fromhex("052800d97047"),
+    PRESENT_CALL: bytes.fromhex("d3f025f8"),
+    PRESENT: bytes.fromhex("5ff800f0"),
+    0x280CE4A0: bytes.fromhex("052800d97047"),
+    0x280ADB5C: bytes.fromhex("2de9f04f0446a9b00029"),
+    0x2814F424: bytes.fromhex("0123"),
+    0x280AEE96: bytes.fromhex("3b78002b3ff416af6b790a3b1d2b3ff611af01a252f823f000bf"),
+    RST_WORDS[0]: struct.pack("<I", RST_CASE | 1),
+    RST_WORDS[1]: struct.pack("<I", RST_CASE | 1),
+    RST_CASE: bytes.fromhex("ab68b3427ff48dac0024142387f86240c7f89c30dff7aefd214620461ef09cfedff7aefd21463846fef7c4fb7ae4"),
+    0x280AEC90: bytes.fromhex("2de9f04f2ded028ba5b007460df11e00"),
+    0x280AECCC: bytes.fromhex("204625b0bdec028bbde8f08f"),
+    0x2808EF1C: bytes.fromhex("0148cef0efb800bf"),
+    0x280CE100: bytes.fromhex("062800d97047"),
+    0x280CD804: bytes.fromhex("2de9f843234f244a244bdff89c80244e00250c4697f841101170814697f865201a7038462946c8f8"),
+    0x280CD8B0: bytes.fromhex("024b1b6803b97047fff738ba800b1c28"),
+    0x280CCDBC: bytes.fromhex("044a13681bb1013b02d0136070477047fff7aebf800b1c28"),
+    0x2815D2C8: bytes.fromhex("5ff800f0c18d0810"),
+    0x2808EF28: bytes.fromhex("0148cef0c5b900bf"),
+} if LT else {
     KEY_WORD: struct.pack("<6I", *([KEY_STOCK] * 6)),
     0x280B0136: bytes.fromhex("6278931e0f2b3ff670af01a151f823f0"),
     0x280B01A2: bytes.fromhex("a2f10c0b05eb0b0292f88010"),
@@ -238,17 +309,22 @@ STOCK = {
     0x28156C78: bytes.fromhex("5ff800f0e18d0810"),
     0x2813EE38: struct.pack("<i", -306),
     0x2808EE44: bytes.fromhex("0148c7f0d7bd00bf"),                               # the joystick's stub: movs r3, #1 (or the filter's jump)
-}
-STOCK_OR_JUMP = {0x28148A8C}            # a stub another module may have turned into its jump (ldr.w pc, [pc])
+})
+STOCK_OR_JUMP = {0x2814F424 if LT else 0x28148A8C}            # a stub another module may have turned into its jump (ldr.w pc, [pc])
 
 
-def assemble(*, check=False, update_symbols=False, source=None):
+def _variant(lt=None):
+    return (BIN_LT, SYMS_LT, LT_PRELUDE) if (LT if lt is None else lt) else (BIN, SYMS, "")
+
+
+def assemble(*, check=False, update_symbols=False, source=None, lt=None):
     """Assemble in temporary files; validate the symbol map before publishing (as knob_lock / ir_filter). source: the .s
     text to assemble instead of the file (the tests' mutants): (code, syms), nothing written or compared."""
+    pbin, psyms, pre = _variant(lt)
     with tempfile.TemporaryDirectory() as d:
         src, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
         with open(SRC, "rb") as f, open(src, "wb") as g:
-            g.write(f.read() if source is None else source.encode("ascii"))
+            g.write((pre.encode("ascii") if source is None else b"") + (f.read() if source is None else source.encode("ascii")))
         zig = [sys.executable, "-m", "ziglang"]
         import zig_env
         env = zig_env.zig_env(os.path.join(d, "local-cache"))
@@ -274,16 +350,16 @@ def assemble(*, check=False, update_symbols=False, source=None):
     check_adr(code, labels, open(SRC, "rb").read().decode("ascii") if source is None else source)
     if source is not None:
         return code, syms
-    expected = json.load(open(SYMS)) if os.path.isfile(SYMS) else None
+    expected = json.load(open(psyms)) if os.path.isfile(psyms) else None
     if syms != expected and (check or (expected is not None and not update_symbols)):
         raise ValueError("Assembled version_knob symbols differ from the committed map; review before --update-symbols.")
     if check:
-        if open(BIN, "rb").read() != code:
+        if open(pbin, "rb").read() != code:
             raise ValueError("Assembled version_knob bytes differ from the committed binary.")
     else:
-        open(BIN, "wb").write(code)
+        open(pbin, "wb").write(code)
         if syms != expected:
-            with open(SYMS, "w") as f:
+            with open(psyms, "w") as f:
                 json.dump(syms, f, indent=1)
     return code, syms
 
@@ -330,8 +406,9 @@ def check_adr(code, labels, text):
     assert not bad, f"adr out of reach (got, meant): {bad}"
 
 
-def load():
-    return open(BIN, "rb").read(), json.load(open(SYMS))
+def load(lt=None):
+    pbin, psyms, _ = _variant(lt)
+    return open(pbin, "rb").read(), json.load(open(psyms))
 
 
 def check_layout(code, syms):
@@ -484,8 +561,10 @@ def frame_patch(base, syms):
 WINDOWS = ((TURN, 8), (SEL_STORE, 10), (TEXT8, 8), (TEXT7, 8), (SLOT_BL, 4), (REDRAW, 4), (PRESENT_CALL, 4))
 
 
-def branch_targets(rd, lo=0x28000000, hi=0x28156D20):
+def branch_targets(rd, lo=0x28000000, hi=None):
     """Every Thumb branch / bl / cbz target in Entry 0's segment 2 (rd(va, n) reads it)."""
+    if hi is None:
+        hi = 0x2815D630 if LT else 0x28156D20
     import capstone
     md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
     md.skipdata = True
@@ -498,8 +577,9 @@ def branch_targets(rd, lo=0x28000000, hi=0x28156D20):
 
 def check_windows(rd):
     """Assert no branch lands inside a window (its first byte excepted) and no Thumb word names one. Needs capstone."""
+    seg2_len = 0x15D630 if LT else 0x156D20
     targets = branch_targets(rd)
-    words = set(struct.unpack("<%dI" % (0x156D20 // 4), rd(0x28000000, 0x156D20)))
+    words = set(struct.unpack("<%dI" % (seg2_len // 4), rd(0x28000000, seg2_len)))
     for va, n in WINDOWS:
         inside = {t for t in targets if va < t < va + n} | {w & ~1 for w in words if va < (w & ~1) < va + n and w & 1}
         assert not inside, f"version knob: a branch or table goes into the window {va:#x}: {sorted(map(hex, inside))}"
