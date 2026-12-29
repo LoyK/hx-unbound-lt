@@ -136,7 +136,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
     - **How to answer:** Refuse `stage` when `0x29a00000` holds "HXPI", or move the image, or document that the tools
       never run together.
     - **Needs:** Offline reading and a code change; a person (the owner) to choose.
-    - **Source:** FINDINGS.md:1023; m4/focus_emmc.s:53-57; floor_sharc.py:29.
+    - **Source:** FINDINGS.md:1023; m4/focus_emmc.s:55-59; floor_sharc.py:29.
 
 16. **`clk_fix.py` and `floor_sharc.py` (and the uncommitted-loader `probe_param.s`) share RAM at `0x29f03000`. Move one?**
     - **Why it matters / what it unlocks:** Using one after the other runs the wrong code: a crash at the next MIDI
@@ -201,7 +201,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       would show whether a cheaper guard exists.
     - **How to answer:** Disassemble `0x280941c0` and its table `0x280941ec` for a spare ID in the stock image.
     - **Needs:** Offline reading.
-    - **Source:** look_panel.c:4568.
+    - **Source:** look_panel.c:4572.
 
 24. **What does the unit do with presets over the block caps (more than 2 big-slot blocks per DSP), and which SHARC slot
     does a new block bind to when none fits?**
@@ -246,7 +246,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
     - **How to answer:** Decide the rule, add checks in `m4/focus_emmc.s` and cases in `test_focus_emmc.py` and
       `test_block_icons.py`.
     - **Needs:** A person (the owner) to decide; then emulator.
-    - **Source:** m4/focus_emmc.s:119,712-713,807-808.
+    - **Source:** m4/focus_emmc.s:121,714-715,816-817.
 
 ## Blocks planned work
 
@@ -280,9 +280,11 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
     - **Source:** helix-floor/floor/stage_look.py:22.
 
 38. **Which build ran on each Floor, and which current builder reference images have run on one?**
-    - **Why it matters / what it unlocks:** The per-mix Floor record. The page's "tested" list is
-      empty: the fix of the stock block changes every mix, and no build with it has run on a Floor (without it did
-      SMNLFIV 72052b31 and SPMNLV b31601f5, both the owner's Floor, 2026-12-27; the builds
+    - **Why it matters / what it unlocks:** The per-mix Floor record. The page's "tested" list is empty:
+      the fix of the stock 3-Band Comp changes every mix, and no build with it has run on a Floor (without it did
+      SMNLFIV ea6790e1, headnoodle's Floor, 2026-12-28; the build before
+      row B's own input and output had their pictures did: SMNLFIV e8ed8130, headnoodle's Floor, 2026-12-28; those before the input and output
+      pictures: SMNLFIV 72052b31 and SPMNLV b31601f5, both the owner's Floor, 2026-12-27; and those
       before the Model knob's lock and the page numbers did: SMNLFIV afc927ab, headnoodle's Floor with two Powercab 112 Plus,
       and SPMNLV 885f9f5f, headnoodle's Floor, both 2026-12-27). Open points: the image on the test Floor 2026-11-27 15:35 to 11-28 21:17 (d7d321b2, 807b4dbb or
       aee26983), whether SPMNL 21a39fdc (Look A) has been on the owner's Floor since 2026-12-02 and its checklist result,
@@ -304,7 +306,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       reuse needs address-based placement; the default-on step needs a run on a second Floor.
     - **How to answer:** Decide whether to add an address-placed allocator; follow-up PR; regenerate references.
     - **Needs:** A person (the owner; savedadodo's or the owner's Floor for the run).
-    - **Source:** floor/stage_main.py:422.
+    - **Source:** floor/stage_main.py:423.
 
 41. **What declared DSP cost do main builds use: 3600 or 3250?**
     - **Why it matters / what it unlocks:** HX Edit budgets NAM at 48% and refuses swaps (issue #23). README says 3600
@@ -403,7 +405,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       mode but FINDINGS.md:1051 says it was "Not installed"; whether the built-in border is verified is open.
     - **How to answer:** Install and observe on a unit.
     - **Needs:** A Floor.
-    - **Source:** m4/focus_emmc.s:38; FINDINGS.md:1051.
+    - **Source:** m4/focus_emmc.s:40; FINDINGS.md:1051.
 
 54. **Why does a picture send now run at about 36 KB/s when November's writes ran at about 96-98 KB/s, and how fast
     would a firmware "write sectors" command be?**
@@ -480,7 +482,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
 | What is stock `0x2808ee50` (stubbed in tests; guess: widget registration)? | Offline reading | helix-floor/floor/test_look_panel.py:6-7, 36 |
 | Global EQ store `0x284e6998` (44-byte records) versus main store `0x284e80ac` (40-byte): two stores or two layouts? | Offline reading | an earlier investigation (not in the repository) |
 | What owns the present chain's original target (stock literal `0x100032f9`) in a full build? | Offline reading | an earlier investigation (not in the repository) |
-| Does the icon load offset agree: `focus_emmc.s` says TBL + `0x1000`, Look A reads ICONS + 5120? | Offline reading | m4/focus_emmc.s:52; look_panel.c:1537 |
+| Does the icon load offset agree: `focus_emmc.s` says TBL + `0x1000`, Look A reads ICONS + 5120? | Offline reading | m4/focus_emmc.s:54; look_panel.c:1537 |
 | Stock block-record counter "n records + 3": what are the extra three? | Offline reading | FINDINGS.md:390, :389 |
 | What does the third IR test at `0x280ac546` do (left stock)? | Offline reading | FINDINGS.md:56, :449 |
 | Does HX Edit apply its own block rules, or only the unit's? | A Floor | FINDINGS.md:327 |
