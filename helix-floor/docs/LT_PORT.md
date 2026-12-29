@@ -1675,3 +1675,28 @@ Enabled under `build_floor2.py --lt` (`NAM_LT=1`), all Floor binaries byte-ident
 - **Device result (2026-12-29, `V6_LOOKA` `29f3b067…`): PASS.**
   - Read-only USB probe (`pid=0x424a`): `0x4f` answers `feat=['mirror', 'meter', 'focus', 'art', 'irfilter', 'real', 'blk', 'store', 'store_emmc']`, `store.versions=1`, `mf=ok`, `set=316 B`; Bridge Port `BP_STATE (0x28078498)`: `state=1` (port `0x03F1` UP), `err=0`, `free_tasks_at_boot=21`, `lock_takes=466`; Settings low-ID records: `rec[57]=0x5e700000`, `rec[58]=0x50000000`, `rec[60]=0x2f400007`; NAM Store `SB_MAGIC=FN6C`, `SB_TREADY=1`; Look A boot header `00f0c3bc…` & `DELAY_SLOT=0x29f6098b` confirmed.
   - User confirmed on hardware: boot OK, NAM sound plays, real-gear names, IR/NAM filter, Settings, Look A, Focus View all look good. (Note: HX Edit cannot open USB directly while HX Edit Unbound holds USB exclusively — `0x03F1` is the firmware half for the PC link bridge.)
+
+### Merge of `upstream/main` (`7dbaa30`, 274 commits / PRs #111–#130) & `V7` build (2026-12-29)
+
+Merged `upstream/main` (`7dbaa30`) into `lt-port` (backup branch `backup/lt-port-pre-7dbaa30` at `c82880b`). Every Floor binary remains 100% byte-identical (`--check` PASS across all 13 Floor modules). All new unconditional/automatic upstream modules and Look A hooks were retargeted to verified stock LT Entry 0 twins:
+
+1. **`title_row.py` / `m4/title_row_lt.bin` (`3,404 B`, PR #112, unconditional at `0x28030000..0x28031000`):**
+   - `HOME_MD5 = f68fc12a03cba671dc49948c0193fffb`; all 38 LT twins verified in stock LT Entry 0.
+   - **Halfword-aligned `SITE = 0x280abff2` (`2 mod 4`):** `site_patch()` emits `b.w tr_entry` + `nop; nop` (`00bf00bf`) on LT instead of Floor's word-aligned `ldr.w pc, [pc, #0]; .word target` (verified via Capstone disassembly against `V7_LOOKA.hxf`: `b.w #0x28030018; nop; nop`).
+2. **`io_art.py` / `m4/io_art_lt.bin` (`39,985 B`, PR #128, automatic with `NAM_EMMC_ART=1` at `0x28035000..0x28040000`):**
+   - `#ifdef LT_IO_ART` guards for all 6 C addresses (`HOME_MD5 = 0f2918296522473351350e5ea3100c81`).
+3. **`model_names.py` / `m4/names_lt.bin` (`768 B`, PR #117+, automatic with `NAM_NAMES` at `0x28020000..0x28029000`):**
+   - `#ifdef LT_NAMES` guards (`HOME_MD5 = b451832e944bb54d32a89edf876bebcc`, `SITE = 0x2809379a`, `SETTINGS_INIT = 0x28157c80`, `MODELS_NODE = R32(0x28190434u)`, `LAYER = 0x2818b390u`, `PANEL = 0x2818b3a4u`); enables live Default/Real model names toggle (`0xe8 names.models`).
+4. **Updated `dsp_meter` / `focus_emmc` / `ir_filter` / `nam_store` / `nam_afb` / `screen_mirror` LT binaries:**
+   - `m4/floor_dsp_meter.s` (`1,988 B`): added `KNOB_LAYER = 0x28194f7c` (`LT_KNOB_LAYER = 1`), `REQUEST = 0x2808a49d`, `PANEL_MODE = 0x2818b404`, LT `NOTICE = (0x280d6a24, 0x280d6a52, ab2fd38fe2e0f048489f251782c8e6c1)`. Fixed `plain_home` `LT_KNOB_LAYER` null-pointer check (`cmp r2, #1; blo ph_out` instead of `cbz`, which left `Z=1`/`eq` when `r2==0`).
+   - `m4/focus_emmc.s` (`2,736 B`): added `REQUEST`, `SET_PICTURE = 0x2808e6e9`, `PICTURES_AT = 0x284f17f0`; used Thumb-16 `adr r2, fe_scene` under `.if LT_STORED` so `.org 0x880` fits without altering Floor bytes.
+   - `m4/ir_filter.s` (`892 B` / `940 B` lite): added `BLOCK_DESC = 0x2814f665`.
+   - Reassembled `nam_store_cmd_lite_lt.bin` (`8,136 B`), `nam_store_emmc_lite_lt.bin` (`3,916 B`), `nam_afb_host_lt.bin` (`4,196 B`), `floor_mirror_lt.bin` (`1,572 B`).
+5. **Look A (`m4/look_boot.c`, `m4/look_ask.h`, `m4/look_panel.c`) zero-leak audit & LT twins:**
+   - `look_boot.c` + `look_ask.h` (first-time Default/Look A screen picker): `LAYER = 0x2818b390u`, `SURE = 0x281867c4u`, `ASK_PAD = 0x2808bd74u`, `PATHS_PAINT = 0x2808a49du`, `SET_GLOBAL = 0x28157275u`, `GLOBALS = 0x2812cae1u`.
+   - `look_panel.c` (all PR #112–#130 additions guarded with `#ifdef LT_LOOK`): `TURN_SLOT = 0x2818f010u`, `TURN_STOCK = 0x280cbcd1u`, `PL_VIEW = 0x28192128u`, `CAT_INFO = 0x280ff490u`, `FN_FAV_HAS = 0x280b1fa9u`, `FN_W_IMG_SET/TXT_SET/TXT_COL/TXT_BOLD/IMG_ID` (`0x2808e991/e475/e4a9/e4d9/e6e9`), `NAM_VIEW = 0x2818f008u`, `FN_ML_SELECT = 0x280c9771u`, `FN_ML_REFRESH = 0x280ca021u`, `FN_CAT_GET = 0x280fef39u`, `PAINT_FRAME = 0x28179f64u`, `DIRTY/WLOCK/WUNLOCK` (`0x2808ef0d/ef1d/ef29`), and all 5 `VIOLET_HOOK` setters (`0x2808e160/dd70/dcb0/dce0/eb68`).
+
+**Combined V7 images (built & Unicorn-M4-verified; device test pending):**
+- Base (`V7_base`): `scratch/Helix_LT_v3.80.0_NAM2_V7_base.hxf` — MD5 **`c617627edc35126416ece6a8330d1489`** (`47,844,828 B`, payload `f9a706ff196b8d3d80d5890bab9a03f9`).
+- Look A (`V7_LOOKA`): `scratch/Helix_LT_v3.80.0_NAM2_V7_LOOKA.hxf` — MD5 **`fa1f25d84769d12c26c396eee75c3b25`** (`Entry 0 0x18cf34 -> 0x1ac4a0; SDRAM parts 128,220 B; boot code at 0x29f60000`).
+- Verified: ALL 13 Floor `--check` + ALL 13 LT `--check` PASS; `test_settings_lt.py` PASS; `test_lt_page_keys.py` PASS; `test_screen_mirror.py` PASS; `test_unbound_info.py` PASS; Floor `test_bridge_port.py` & `test_block_look.py` PASS; Unicorn M4 (`UC_MODE_THUMB | UC_MODE_MCLASS`) full boot on `V7_LOOKA.hxf` (`look_reset.s` unpack → `lb_delay` 3,000 ticks → `check()` 19/19 PASS → `switch_on()` → `lb_status=2`, `node.paint=0x1008e5d1`, `DELAY_SLOT=0x29f70009`, `picture_hook=0x1008e579`) **100% PASS**.

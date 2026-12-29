@@ -65,13 +65,12 @@ table with your stock Floor 3.80.0 file and commit what it changes (`floor-web/f
 table in `helix-floor/docs/firmware_map.json` and `FIRMWARE_MAP.md`):
 
 ```bash
-python helix-floor/scripts/builder_references.py path/to/Helix_Floor_v3.80.0_0x7d01f5efb.hxf -n 4
+python helix-floor/scripts/builder_references.py path/to/Helix_Floor_v3.80.0_0x7d01f5efb.hxf -n 2
 ```
 
-It builds the short list of 12 mixes (about 5 minutes with `-n 4`; the list and why each is there:
-`REFERENCE_MIXES` in that script), not all 194 the page offers. `--all` builds every mix for a one-off audit (about
-31 minutes) and writes nothing. Mixes off the short list still build on the page; it tells the user such a build was
-not checked against a reference build.
+It builds the two mixes the page offers, `SMNLFIV` and `SPMNLV` (`REFERENCE_MIXES` in that script; about 3 minutes with
+`-n 2`). The tests check these two images. The worker can build 194 mixes; `--all` builds every one for a one-off audit
+(about 31 minutes) and writes nothing.
 
 ## Credit
 

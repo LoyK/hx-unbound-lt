@@ -1,42 +1,45 @@
 {
- "font_md5": "afa7a91dadd77b23634a0fdf18c148f3",
+ "font_md5": "2dd437af13b14eb2f3b5de2e79523e65",
  "sources": {
-  "look_layout.py": "241f762cca52d98e620e11b225783955",
-  "m4/look_header.c": "7550376287568d738643454b352ca6b2",
-  "m4/look_panel.c": "d38af0d3bc5c7d526567d8befdaa9edc",
-  "m4/io_meter.c": "c7b528f2ba4493bd868935949a13d0de",
-  "m4/look_boot.c": "c181334faa9a5e0049dd83b1289f8d4e",
+  "look_layout.py": "df1835ac7a44cec23c8f46baa2deb642",
+  "m4/look_header.c": "f8ea6c805ec3bdcfd44779fe9a3b2fe3",
+  "m4/look_panel.c": "042adae69dec0dd9d53b931dd30e4ce6",
+  "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
+  "m4/look_boot.c": "2f357c317240e03be20a409c0a1c4f61",
+  "m4/look_ask.h": "3667f1b445a586347d69e1fbf28a523f",
   "m4/look_reset.s": "bdb69b304be2906fbb5ccee281ae16dc",
   "m4/m0_idle.s": "c3fd455c54869079199673598b449b87",
-  "look_header.py": "4ed507b06adf8a0cbd4f1d61e2ff18f4",
-  "look_panel.py": "b4926e91d757c15c514be34d8f689c56",
-  "look_settings.py": "a40d39e1d79cd9ab82d476a63ad6c2f1",
-  "io_meter.py": "fc034eb751f477c65f61298d4e1a3b9e",
-  "look_boot.py": "16db323dfb22f602159d7374efb47c98",
-  "auto/look_header_live.py": "aa4bb73963d647e597640c88fc38cdc9",
-  "auto/look_panel_live.py": "934e60ffdb22d43316aec4a7355c432c",
-  "auto/io_meter_live.py": "b34a15e9a21feb03352b53db56da870d"
+  "look_header.py": "04c86f677697e14d3e4ed0f6faad8420",
+  "look_panel.py": "71cdf5a236e28771fe14c97c76de0337",
+  "look_settings.py": "6471a6a9cbca247cd9bdd48054372d95",
+  "interface_settings.py": "88f7e0e718ce68f9e7e181a77c574b95",
+  "io_meter.py": "2ece3fd76fcb866ba627148ef73a3cac",
+  "look_boot.py": "9e85b064761705e92e68344291aa3448",
+  "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
+  "auto/look_panel_live.py": "7512f554015fcc73f9d607ec074dbfe6",
+  "auto/io_meter_live.py": "1d6ed24a81ec0977ce4096498ad601de",
+  "m4/title_row.json": "da15d0d5b9ad2d8c77efb17a26d91f0c"
  },
  "parts": {
   "header": {
    "at": "0x1008cd00",
    "file": "look_header.bin",
-   "md5": "15adbb372b2b0e386d5f76bb8ad17716"
+   "md5": "2fb9dcd87cd33b373c8fd41e967c7731"
   },
   "font": {
    "at": "0x29f80000",
    "file": "look_font.bin",
-   "md5": "b40055ab1751c0e3890846e9538b8b70"
+   "md5": "2e451b9d67cc0995fc3ccae16c57e688"
   },
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel.bin",
-   "md5": "c445318e09a7c17a0c29dff64190da77"
+   "md5": "111ca3b8f6955d390aabf65fd7845ec3"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far.bin",
-   "md5": "d5a0b79fea2e058f97738417c618cf0e"
+   "md5": "831ce834c10de80fced0229995fc00d7"
   },
   "meter": {
    "at": "0x29f70000",
@@ -67,18 +70,21 @@
  "boot": {
   "0x1001fb34": {
    "file": "look_boot_1001fb34.bin",
-   "md5": "87c92cf35b063339be2c3b295c51c1aa",
+   "md5": "db01f69bbb84516d6555a79017c187a1",
    "symbols": {
-    "lb_background": "0x29f60f60",
-    "lb_status": "0x29f60f58",
-    "lb_ticks": "0x29f60f5c",
-    "lb_delay": "0x29f6090e"
+    "ask_paint": "0x29f60004",
+    "ask_post": "0x29f6033c",
+    "lb_drawn": "0x29f61974",
+    "lb_up": "0x29f61978",
+    "lb_status": "0x29f61968",
+    "lb_background": "0x29f61970",
+    "lb_ticks": "0x29f6196c",
+    "lb_delay": "0x29f60fc2"
    },
    "layout": {
     "HOME_PAINT": "0x1001f485",
     "FILL_AT": "0x1001f8ac",
     "FE_CFG": "0x1008c2b8",
-    "PROBE_AT": "0x1008c484",
     "WIPE_AT": "0x1008c460",
     "PICTURE_AT": "0x1008c0bc",
     "WIPE_WORD": "0x1008c42c"
@@ -86,42 +92,24 @@
   },
   "0x1001fedc": {
    "file": "look_boot_1001fedc.bin",
-   "md5": "970e5b3108e81392a4182eba301a6272",
+   "md5": "ceb4c1d59b80db57a1372d3d6c294bd9",
    "symbols": {
-    "lb_background": "0x29f60f60",
-    "lb_status": "0x29f60f58",
-    "lb_ticks": "0x29f60f5c",
-    "lb_delay": "0x29f6090e"
+    "ask_paint": "0x29f60004",
+    "ask_post": "0x29f6033c",
+    "lb_drawn": "0x29f61974",
+    "lb_up": "0x29f61978",
+    "lb_status": "0x29f61968",
+    "lb_background": "0x29f61970",
+    "lb_ticks": "0x29f6196c",
+    "lb_delay": "0x29f60fc2"
    },
    "layout": {
     "HOME_PAINT": "0x1001f82d",
     "FILL_AT": "0x1001fc54",
     "FE_CFG": "0x1008c2b8",
-    "PROBE_AT": "0x1008c484",
     "WIPE_AT": "0x1008c460",
     "PICTURE_AT": "0x1008c0bc",
     "WIPE_WORD": "0x1008c42c"
-   }
-  }
- },
- "boot_lt": {
-  "0x1001fedc": {
-   "file": "look_boot_lt.bin",
-   "md5": "84544740c92dbec2381add0db7a200cb",
-   "symbols": {
-    "lb_background": "0x29f60fd8",
-    "lb_status": "0x29f60fd0",
-    "lb_ticks": "0x29f60fd4",
-    "lb_delay": "0x29f6098a"
-   },
-   "layout": {
-    "HOME_PAINT": "0x1001f82d",
-    "FILL_AT": "0x1001fc54",
-    "FE_CFG": "0x1008c298",
-    "PROBE_AT": "0x1008c464",
-    "WIPE_AT": "0x1008c440",
-    "PICTURE_AT": "0x1008c09c",
-    "WIPE_WORD": "0x1008c40c"
    }
   }
  }

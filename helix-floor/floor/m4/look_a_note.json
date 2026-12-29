@@ -1,37 +1,40 @@
 {
  "sources": {
-  "look_layout.py": "241f762cca52d98e620e11b225783955",
-  "m4/look_header.c": "7550376287568d738643454b352ca6b2",
-  "m4/look_panel.c": "d38af0d3bc5c7d526567d8befdaa9edc",
-  "m4/io_meter.c": "c7b528f2ba4493bd868935949a13d0de",
-  "m4/look_boot.c": "c181334faa9a5e0049dd83b1289f8d4e",
+  "look_layout.py": "df1835ac7a44cec23c8f46baa2deb642",
+  "m4/look_header.c": "f8ea6c805ec3bdcfd44779fe9a3b2fe3",
+  "m4/look_panel.c": "042adae69dec0dd9d53b931dd30e4ce6",
+  "m4/io_meter.c": "2b734427c8686e2e6612f2e82f2bb828",
+  "m4/look_boot.c": "2f357c317240e03be20a409c0a1c4f61",
+  "m4/look_ask.h": "3667f1b445a586347d69e1fbf28a523f",
   "m4/look_reset.s": "bdb69b304be2906fbb5ccee281ae16dc",
   "m4/m0_idle.s": "c3fd455c54869079199673598b449b87",
-  "look_header.py": "4ed507b06adf8a0cbd4f1d61e2ff18f4",
-  "look_panel.py": "b4926e91d757c15c514be34d8f689c56",
-  "look_settings.py": "a40d39e1d79cd9ab82d476a63ad6c2f1",
-  "io_meter.py": "fc034eb751f477c65f61298d4e1a3b9e",
-  "look_boot.py": "16db323dfb22f602159d7374efb47c98",
-  "auto/look_header_live.py": "aa4bb73963d647e597640c88fc38cdc9",
-  "auto/look_panel_live.py": "934e60ffdb22d43316aec4a7355c432c",
-  "auto/io_meter_live.py": "b34a15e9a21feb03352b53db56da870d"
+  "look_header.py": "04c86f677697e14d3e4ed0f6faad8420",
+  "look_panel.py": "71cdf5a236e28771fe14c97c76de0337",
+  "look_settings.py": "6471a6a9cbca247cd9bdd48054372d95",
+  "interface_settings.py": "88f7e0e718ce68f9e7e181a77c574b95",
+  "io_meter.py": "2ece3fd76fcb866ba627148ef73a3cac",
+  "look_boot.py": "9e85b064761705e92e68344291aa3448",
+  "auto/look_header_live.py": "d1f3e8f8c07aac1e4d368457e98820d1",
+  "auto/look_panel_live.py": "7512f554015fcc73f9d607ec074dbfe6",
+  "auto/io_meter_live.py": "1d6ed24a81ec0977ce4096498ad601de",
+  "m4/title_row.json": "da15d0d5b9ad2d8c77efb17a26d91f0c"
  },
  "parts": {
   "panel": {
    "at": "0x1008e540",
    "file": "look_panel_note.bin",
-   "md5": "d1ad2d8838443a32037eae966f99d989"
+   "md5": "2c96acc05d92a10a57ce978375087fb5"
   },
   "far": {
    "at": "0x29f90000",
    "file": "look_panel_far_note.bin",
-   "md5": "bbabbac65a0a5152a9d725d3f3c3a77d"
+   "md5": "328c37ee050cfacb1041f28f37b1c8cb"
   }
  },
  "places": {
-  "lp_home": "0x29f92ae8",
-  "note_box": "0x29f92c64",
-  "noted": "0x29f95c10",
-  "note_locked": "0x29f95c0c"
+  "lp_home": "0x29f9313c",
+  "note_box": "0x29f932f8",
+  "noted": "0x29f965fc",
+  "note_locked": "0x29f965f8"
  }
 }

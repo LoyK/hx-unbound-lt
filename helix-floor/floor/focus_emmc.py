@@ -23,6 +23,8 @@ LT_PRELUDE = (".equ LT_STORED, 1\n"
               ".equ SEL_BLOCK, 0x2810afc9\n.equ MEMSET, 0x2815c895\n"
               ".equ PRESET_OBJ, 0x2811b525\n.equ BLOCK_DESC, 0x2814f665\n"
               ".equ STORED_WORD, 0x281f73f8\n.equ PARAM_FN, 0x28141451\n"
+              ".equ REQUEST, 0x2808a49d\n.equ SET_PICTURE, 0x2808e6e9\n"
+              ".equ PICTURES_AT, 0x284f17f0\n"
               ".equ FP_STOCK_PAINT, 0x280d72e5\n")
 SEG1 = (0x10088A10, 0x3008) if LT else (0x10088A30, 0x3008)                 # segment 1: destination, stock length
 VA = SEG1[0] + SEG1[1]

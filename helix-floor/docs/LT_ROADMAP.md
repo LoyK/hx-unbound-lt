@@ -23,7 +23,7 @@ device-tested is said explicitly where it happened.)
   rebuild; the plain and plain+mirror MD5s must stay byte-identical unless the
   upstream change legitimately reaches the plain path (then the diff is explained).
 
-## State today (2026-12-28)
+## State today (2026-12-29)
 
 | Piece | State |
 |---|---|
@@ -34,7 +34,7 @@ device-tested is said explicitly where it happened.)
 | Pedal / Layers / PAIR LT builds | built + static checks pass; **not device-tested yet** |
 | NAM store (0x13), manifest (`mf`), Lite pool | **DONE on device (2026-12-21/22)** — `mf` validated, write path proven (3a), `BUSY` fixed (`0x2818b470`), `CACHE_BASE = 0xEE62C0` patched (`9799a81e…`); **existing and new profiles play**; diag scaffolding cleaned up; migrated User IR slots cleared by the user 2026-12-22 (free for real cab IRs now). **Version store (#89/#105) device-validated on LT (2026-12-22):** region `0x3C8100..0x3F0200` scanned blank on device; V5 identify answers `versions=1`, `mf ok` |
 | Settings page, DSP meter display | **DONE on device (2026-12-22); V5b stale-bin fix (2026-12-28)** — DSP meter works; Settings fixed (`RECORDS = 0x284f0e34`, LT `TABLES`, Look A `PACK_AT`, `SET_STEP = 0x28129591`). On 2026-12-28 caught stale untracked `m4/settings_lt.bin` (`0x284ef98c`) in V5 (`f92f5800…`); reassembled & force-tracked all 5 missing LT `.bin`s, rebuilt `ART_LOOKA_V5b` (`b10256b8…`, Unicorn PASS) |
-| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22/29)** — Send to Floor completed (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes + 2nd Real Gear art pack), LT shows pictures; knob dials, QWERTY, amp picture assignment (`picture_of_name` list-scoped), NAM sound, DSP usage, Input meter (`Re-amp Src (USB 7)` = Guitar), and V5 (#100 page-number fix + version store) all device-confirmed. `NAM_TUNER_TRAILS` / `NAM_ART` / NAM Full remain gated off. **V6 (`29f3b067…`, device-validated 2026-12-29)** adds `NAM_NAMES` (533 models), `NAM_BLOCK_LOOK` (`block_look_lt`), `NAM_BRIDGE_PORT` (`bridge_port_lt`, `BP_STATE=1`, 466 lock takes), and `NAM_IR_FILTER` (`ir_filter[_lite]_lt`) |
+| Focus View, eMMC art, Boot Splash, Look A | **DONE on device (2026-12-22/29)** — Send to Floor completed (`live_bulk_lt`, PID-resolved tools): HXPC/HXPI/HXSB stores written (519 pictures + 25 scenes + 2nd Real Gear art pack), LT shows pictures; knob dials, QWERTY, amp picture assignment (`picture_of_name` list-scoped), NAM sound, DSP usage, Input meter (`Re-amp Src (USB 7)` = Guitar), and V5 (#100 page-number fix + version store) all device-confirmed. `NAM_TUNER_TRAILS` / `NAM_ART` / NAM Full remain gated off. **V6 (`29f3b067…`, device-validated 2026-12-29)** adds `NAM_NAMES` (533 models), `NAM_BLOCK_LOOK` (`block_look_lt`), `NAM_BRIDGE_PORT` (`bridge_port_lt`, `BP_STATE=1`, 466 lock takes), and `NAM_IR_FILTER` (`ir_filter[_lite]_lt`). **V7 (`fa1f25d8…`, merged onto `upstream/main` `7dbaa30`, Unicorn-M4-verified 2026-12-29; device test pending)** adds `title_row` (`title_row_lt`, halfword `b.w` patch), `io_art` (`io_art_lt`), live `model_names` toggle (`names_lt`), Look A first-time picker (`look_ask.h` LT twins), and updated `settings`/`focus_emmc`/`dsp_meter` (`plain_home` Focus-View Home fix) |
 
 ## Phase 3 remainder: store and manifest (the next work)
 

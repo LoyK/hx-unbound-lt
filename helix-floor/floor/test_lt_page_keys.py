@@ -302,7 +302,7 @@ def main(argv):
     print("stock home handler (d588c): press/release 6/7 ignored (tables), press 4 sets +0x5d: OK")
 
     # --- Focus View's dm_event (in the post chain after lp_post's moved): only Home (2) flips it ---
-    stub(0x2808B504, lambda m: ret0(m, 0))          # the stock post body it jumps to (LT POST_BODY)
+    stub(0x2808B504, lambda m: (ret0(m, 0), m.emu_stop()))  # the stock post body it tail-jumps to (LT POST_BODY)
     posted = []
 
     def post_entry(m):                              # POST_ENTRY: the synthetic repaint sequence of a Home release;
@@ -320,6 +320,8 @@ def main(argv):
         assert ev() == (code, val) and r8(dm_cfg + 2) == 0, (code, val)
     print("dm_event (Focus): physical 6/7 pass to the stock post unchanged, Focus byte untouched: OK")
     mu.mem_write(0x281935C0, struct.pack("<I", 1))  # the LT home view word dm_event tests
+    mu.mem_write(0x28194F7C, struct.pack("<I", NODEPTR))  # KNOB_LAYER -> node with bit 0 set
+    mu.mem_write(NODEPTR, struct.pack("<I", 1))
     event(2, 1)
     call(dm_event, EVENT, 0)
     assert r8(dm_cfg + 2) == 1, "dm_event Home press did not turn Focus View on"

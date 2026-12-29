@@ -19,13 +19,15 @@ build of mix SPMNLV (no C, so no store): `build_floor2.py --mix SPMNLV`, Look A 
     with a different capture (a decoy) in the Lite pool at the same slot: the kernel reads the IR slots and never the
     pool. (The rig's kernel is built with the rig's instance bounds; the layout is the same.)
 
-The image: HX_STORE_OFF_IMAGE (an SPMNLV .hxf), else `build_floor2.py --mix SPMNLV` builds one from HX_FLOOR_HXF into
-TEMP (several minutes; the stage folder is removed after). usage: python test_store_off.py [-k name]   (run directly)"""
+The image: fn_release_image.page("SPMNLV") (HX_STORE_OFF_IMAGE, else the kept one, built from HX_FLOOR_HXF when this tree has
+none yet). usage: python test_store_off.py [-k name]   (run directly)"""
+import atexit
 import hashlib
 import json
 import os
 import re
 import struct
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -61,18 +63,11 @@ def clean_env(**extra):
     return env
 
 
-def build_image():
-    stock = os.environ.get("HX_FLOOR_HXF")
-    if not stock or not os.path.exists(stock):
-        raise Skip("set HX_STORE_OFF_IMAGE (an SPMNLV build) or HX_FLOOR_HXF (to build one)")
-    out_dir = tempfile.mkdtemp(prefix="store_off_")
-    out, stage = os.path.join(out_dir, f"{MIX}.hxf"), os.path.join(out_dir, "stage")
-    r = subprocess.run([PY, os.path.join(HERE, "build_floor2.py"), stock, "--mix", MIX, "-o", out], cwd=HERE,
-                       capture_output=True, text=True, env=clean_env(NAM_STAGE_DIR=stage), timeout=1800)
-    assert r.returncode == 0 and os.path.isfile(out), f"--mix {MIX}: {r.stdout[-2000:]}{r.stderr[-2000:]}"
-    import shutil
-    shutil.rmtree(stage, ignore_errors=True)             # (the unpacked stock stages)
-    return out
+def temp_dir(prefix):
+    """A temporary folder, deleted when the process ends (the tests share the built image until then)."""
+    d = tempfile.mkdtemp(prefix=prefix)
+    atexit.register(shutil.rmtree, d, ignore_errors=True)
+    return d
 
 
 _IMAGE = []
@@ -81,7 +76,11 @@ _IMAGE = []
 def image():
     """The image's L6IA entries (payload bytes), its path first."""
     if not _IMAGE:
-        path = os.environ.get("HX_STORE_OFF_IMAGE") or build_image()
+        import fn_release_image as RI
+        try:
+            path = RI.page(MIX)
+        except RI.Missing as e:
+            raise Skip(str(e))
         raw = open(path, "rb").read()
         data = zlib.decompress([b for c, _, _, b in hxf._chunks(raw) if c == b"data"][0])
         _IMAGE.append((path, [data[e["payload_off"]: e["payload_off"] + e["payload_len"]] for e in l6ia.parse(data)]))
@@ -195,7 +194,7 @@ print("OUT " + json.dumps({s.addr + i: w for s in secs if s.kind == "pm" for i, 
 
 def test_kernel_is_the_images():
     path, ents = image()
-    e5 = os.path.join(tempfile.mkdtemp(prefix="store_off_e5_"), "e5.bin")
+    e5 = os.path.join(temp_dir("store_off_e5_"), "e5.bin")
     open(e5, "wb").write(l6ia.swap32(ents[5]))
     r = subprocess.run([PY, "-c", _KERNEL, HERE, e5], cwd=HERE, capture_output=True, text=True,
                        env=clean_env(**KERNEL_FLAGS), timeout=1800)
@@ -214,7 +213,7 @@ def test_kernel_is_the_images():
 
 
 def test_ir_slot_capture_plays():
-    out = os.path.join(tempfile.mkdtemp(prefix="store_off_play_"), "layers_ir.json")
+    out = os.path.join(temp_dir("store_off_play_"), "layers_ir.json")
     r = subprocess.run([PY, os.path.join(HERE, "lite_pool_proof.py"), "--case", "layers", "--mode", "ir", "--out", out],
                        cwd=HERE, capture_output=True, text=True, env=clean_env(**KERNEL_FLAGS), timeout=3600)
     assert r.returncode == 0, f"{r.stdout[-3000:]}{r.stderr[-3000:]}"

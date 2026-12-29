@@ -46,7 +46,7 @@ def check_lt_constants():
     assert S.LT and S.RECORDS == STOCK_LOW, hex(S.RECORDS)
     assert ".equ RECORDS, 0x284f0e34" in S.LT_PRELUDE
     assert S.TABLES == LT_TABLES, S.TABLES
-    assert S.COUNTS == 0x280C42AC and S.RESERVED_SLOTS == (0x280C42D8, 0x280C42DA)
+    assert S.COUNTS == 0x280C42AC
     src = open(os.path.join(HERE, "m4", "look_panel.c"), encoding="utf-8").read()
     lt = src.split("#ifdef LT_LOOK", 1)[1].split("#else", 1)[0]
     pack_at = next(line for line in lt.splitlines() if line.startswith("#define PACK_AT"))

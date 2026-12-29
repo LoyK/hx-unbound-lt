@@ -8,13 +8,15 @@ The costs are the firmware's own declared ones (the ones it checks a preset agai
 
 The code goes in the local-SRAM cave (stage_main). The home view's paint function pointer, a literal the boot passes
 to the view registrar (0x28093592), is pointed at dm_paint, which wipes the labels that changed, runs the stock paint
-and then draws the labels.
+and then draws the labels. The home view's handler asks for a paint when the settings' word is written (title_row.py's tr_notice), so a
+change made from the PC shows at once.
 
 m4/floor_dsp_meter.s is assembled with zig's clang (pip install ziglang): `python dsp_meter.py --assemble` writes
 m4/floor_dsp_meter.bin after checking m4/floor_dsp_meter.json (symbol offsets). Both are committed so a build needs no
 assembler. `--check` verifies a fresh assembly against both files without changing them; `--assemble --update-symbols`
 explicitly accepts a reviewed source change that moves the symbol offsets (as screen_mirror.py).
 """
+import hashlib
 import json
 import os
 import struct
@@ -23,6 +25,7 @@ import sys
 import tempfile
 
 import settings
+import title_row
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "m4", "floor_dsp_meter.s")
@@ -33,12 +36,13 @@ SYMS_LT = os.path.join(HERE, "m4", "floor_dsp_meter_lt.json")
 LT = os.environ.get("NAM_LT") == "1"
 LT_PRELUDE = (".equ POST_A, 0x2817bb80\n.equ POST_B, 0x2817bb48\n"
               ".equ POST_ENTRY, 0x2808b4fd\n.equ POST_BODY, 0x2808b505\n"
-              ".equ HOME_VIEW, 0x281935c0\n"
+              ".equ HOME_VIEW, 0x281935c0\n.equ KNOB_LAYER, 0x28194f7c\n.equ LT_KNOB_LAYER, 1\n"
+              ".equ REQUEST, 0x2808a49d\n.equ PANEL_MODE, 0x2818b404\n"
               ".equ IMG_WIDGET_PAINT, 0x2808e651\n.equ IMG_LOOKUP, 0x2808ada9\n"
               ".equ IMG_DRAW, 0x2808cc0d\n.equ SEL_BLOCK, 0x2810afc9\n"
               ".equ MEMSET, 0x2815c895\n.equ PRESET_OBJ, 0x2811b525\n"
               ".equ BLOCK_DESC, 0x2814f665\n.equ STOCK_PAINT, 0x280d72e5\n"
-              ".equ GET_VALUE, 0x28157189\n.equ TEXT_REST, 0x2809478d\n"
+              ".equ GET_VALUE, 0x28157189\n"
               ".equ DSP_MODEL, 0x284ee4e0\n.equ DSP_LOCK, 0x28144fd5\n"
               ".equ DSP_UNLOCK, 0x28144fed\n.equ WLOCK, 0x2808ef1d\n"
               ".equ WUNLOCK, 0x2808ef29\n.equ FB0, 0x285accd8\n")
@@ -54,7 +58,11 @@ PAINT_LIT, PAINT = (0x28093c48, 0x280d72e5) if LT else (0x2809372c, 0x280d6be9) 
 SETTINGS = (settings.Setting("dsp_meter.blocks", ("DSP Meter", "Blocks"), ("On", "Off"), default=1),
             settings.Setting("dsp_meter.paths", ("DSP Meter", "Paths"), ("Off", "Meters", "Numbers"), default=1))
 SETTINGS_TITLE = "DSP Meter"
-TEXT_FN = 0x28094784 if LT else 0x280941c0    # the value-text function: dm_text (in the module) is no longer used
+# A setting written from the PC posts a setting notice (kind 0x19, the word's ID), and the home view's handler answers three
+# stock IDs only. Its branch for the others (title_row.NOTICE_SITE) goes to the title row module's tr_notice instead: the
+# meter's word also asks for a paint of the view. NOTICE: the handler's lines around it, checked by their hash.
+NOTICE = ((0x280d6a24, 0x280d6a52, "ab2fd38fe2e0f048489f251782c8e6c1") if LT else
+          (0x280d6340, 0x280d636e, "0234bda89fc1fa2f5546a9ac92d14146"))
 
 # Every firmware address floor_dsp_meter.s uses, with its stock first bytes (from HXtra's Stomp addresses by masked
 # byte matching and the call graph; see docs/FINDINGS.md "DSP meter")
@@ -168,6 +176,9 @@ def check_stock(im):
     for va, want, what in STOCK:
         got = im.rd(va, len(want) // 2).hex()
         assert got == want, f"{va:#x} ({what}) is not stock: {got}"
+    lo, hi, md5 = NOTICE
+    assert hashlib.md5(im.rd(lo, hi - lo)).hexdigest() == md5, f"{lo:#x}..{hi:#x} (the setting notice) is not stock"
+    assert {settings.registry(s.key).word for s in SETTINGS} == {settings.registry("dsp_meter.blocks").word}
     assert im.u32(PAINT_LIT) == PAINT, f"the home view's paint literal {PAINT_LIT:#x} is not stock: {im.u32(PAINT_LIT):#x}"
     lit, ptr = (0x28144fe8, 0x284ee4e0) if LT else (0x2813e650, 0x284e5758)
     assert im.u32(lit) == ptr, f"the DSP model lock's literal is not the model pointer {ptr:#x}"
@@ -181,7 +192,7 @@ def tramp(target):
 def patches(code_va, syms, focus=None):
     """{address: bytes} of every change outside the cave (the event post only with Focus View); the settings' labels,
     page and value text are settings.py's."""
-    out = {PAINT_LIT: struct.pack("<I", (code_va + syms["dm_paint"]) | 1)}
+    out = {PAINT_LIT: struct.pack("<I", (code_va + syms["dm_paint"]) | 1), **title_row.notice_patch()}
     if FOCUS if focus is None else focus:
         out[POST] = tramp(code_va + syms["dm_event"])
     return out
