@@ -2792,12 +2792,12 @@ Memory section's table of measured sizes. Groups:
 | `HX_SNAP_DUMPS_G` | tool |  | Recording G's Floor dumps (G0..G6.bin: the controller table .. SNAP_NOW) that test_snapshot_store replays snapshot_store's compact-list model against |  | helix-floor/floor/test_snapshot_store.py:194 |  |  |
 | `HX_FLOOR_REFS` | tool |  | builder_references' output folder: test_version_knob_refs reads vk_sb (the Lite store's state block exactly when the build had NAM_STORE_LITE) and the frame present's … |  | helix-floor/floor/test_version_knob_refs.py:19 |  |  |
 | `HX_CB_IMAGE` | tool | the v6 version knob image under firmware-tests | The image a notifier-log RAM trial runs on (test_cb_log_live.py) |  | helix-floor/floor/test_cb_log_live.py:28 |  |  |
-| `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:109 |  |  |
+| `HX_FLOOR_HXF` | tool | unset | Stock file for firmware tests |  | tests/test_floor_tables_sdram.py:105 |  |  |
 | `HX_STORE_OFF_IMAGE` | tool | unset | An SPMNL build (the builder's mix without the store) for test_store_off.py (else build_floor2.py --mix SPMNL builds one from HX_FLOOR_HXF) |  | helix-floor/floor/test_store_off.py:92 |  |  |
 | `HX_FN_IMAGE` | tool | unset (built from HX_FLOOR_HXF) | Release FN6c image the FN unit tests run on |  | helix-floor/floor/fn_release_image.py:211 |  |  |
 | `HX_FN_IMAGE_FULL_ONLY` | tool | unset (the FN unit tests' image must be the release's lite form) | Set to 1: HX_FN_IMAGE is a Full-only fallback image (NAM_FN_FULL_ONLY=1), which fn_release_image.lite() then takes, refusing a lite one; unset, a NAM store image fails … |  | helix-floor/floor/fn_release_image.py:285 | tests/test_fn_release_image.py |  |
 | `HX_STORE_LITE` | tool | unset | The store unit tests (test_store_emmc.Floor) run every Floor on the NAM_STORE_LITE variant |  | helix-floor/floor/test_store_emmc.py:45 |  |  |
-| `HX_AUDIT_LOG` | tool | unset | File-open audit log of test_fn_release's builds |  | helix-floor/floor/test_fn_release.py:980 |  |  |
+| `HX_AUDIT_LOG` | tool | unset | File-open audit log of test_fn_release's builds |  | helix-floor/floor/test_fn_release.py:973 |  |  |
 | `NAM_FLOOR_DIR` | tool | the parent of auto/ (helix-floor/floor) | Folder the auto/ live tools import the build modules from |  | helix-floor/floor/auto/floor_emmc_art.py:46 |  |  |
 | `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:220 |  |  |
 | `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:265 |  |  |

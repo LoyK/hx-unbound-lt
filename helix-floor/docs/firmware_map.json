@@ -3172,7 +3172,7 @@
    "persist": "image",
    "source": "helix-floor/floor/stage_main.py:359-375",
    "evidence": "CODE",
-   "evidence_note": "layout S6 and tests/test_floor_tables_sdram.py:52-54; the flag itself ran on the unit 2026-12-03 (FLOOR, FINDINGS.md:72) but which mix that build was is not recorded",
+   "evidence_note": "layout S6 and tests/test_floor_tables_sdram.py:48-50; the flag itself ran on the unit 2026-12-03 (FLOOR, FINDINGS.md:72) but which mix that build was is not recorded",
    "code_check": {
     "file": "helix-floor/floor/stage_main.py",
     "regex": "^TABLES_HOME, E2_COPY, E2_COPY_MD5 = (0x[0-9A-Fa-f]+),",
@@ -19998,10 +19998,10 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "tests/test_floor_tables_sdram.py:109",
+   "read_at": "tests/test_floor_tables_sdram.py:105",
    "offline_evidence": "",
    "floor_evidence": "",
-   "set_by": "read only in tests/test_floor_tables_sdram.py:109 (outside the scanned folders)"
+   "set_by": "read only in tests/test_floor_tables_sdram.py:105 (outside the scanned folders)"
   },
   {
    "name": "HX_STORE_OFF_IMAGE",
@@ -20055,7 +20055,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/test_fn_release.py:980",
+   "read_at": "helix-floor/floor/test_fn_release.py:973",
    "offline_evidence": "",
    "floor_evidence": ""
   },
