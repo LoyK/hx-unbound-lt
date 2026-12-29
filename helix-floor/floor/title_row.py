@@ -78,7 +78,7 @@ SITE_STOCK = bytes.fromhex("21f0e3fc21f007fd") if LT else bytes.fromhex("21f0c8f
 BACK_STOCK = bytes.fromhex("9df81030")            # ldrb.w r3, [sp, #0x10] (the title colour's test)
 PLACE1, PLACE_HALF = (0x280CD9BC, 0x280CDA08) if LT else (0x280CD34C, 0x280CD398)       # title 2 after title 1 / after the half's picture
 SET1, SET2 = (0x280CD8E4, 0x280CD97C) if LT else (0x280CD274, 0x280CD30C)               # title 1 / title 2 text
-POS, SIZE, MOVE = (0x2808E2BC, 0x2808E2CC, 0x2808E0EC) if LT else (0x2808E1D8, 0x2808E1E8, 0x2808E008)   # (out, widget) x, y / (out, widget) width, height / (w, x, y)
+POS, SIZE, MOVE = (0x2808E2B8, 0x2808E2C8, 0x2808E0E8) if LT else (0x2808E1D8, 0x2808E1E8, 0x2808E008)   # (out, widget) x, y / (out, widget) width, height / (w, x, y)
 TITLE1, TITLE2 = (0x281BFE70, 0x281BFEA0) if LT else (0x281B8ACC, 0x281B8AFC)
 MSG_FLAG, MSG_WORD = (0x281BFCB7, 0x281C0B80) if LT else (0x281B8913, 0x281B97DC)       # a long message holds the title: the setters do nothing
 
