@@ -25,12 +25,14 @@ import uuid
 
 import msgpack
 
+import floor_cpu
+
 LO = 0x28000000
 BRIDGE_PORT = 0x03F1
 BRIDGE_HOSTS = range(0x10F0, 0x10F4)
 F_SYN, F_FIN, F_DATA, F_WIN, F_HB = 0x01, 0x02, 0x04, 0x08, 0x10
 MTU = 512
-CMD_CURRENT, CMD_IDENTIFY, CMD_PEEK, CMD_FRAME = 0x17, 0x4F, 0x50, 0x52
+CMD_CURRENT, CMD_IDENTIFY, CMD_PEEK, CMD_FRAME, CMD_CHECK = 0x17, 0x4F, 0x50, 0x52, 0x1D
 BULK_AT, BULK_SET = 0x29F00800, 68          # floor_poke.BULK_AT, BULK_SET
 READ, WRITE = 0x1000504D, 0x10005195        # floor_emmc.READ, WRITE
 PENDING = 0x7FFFFFFF                        # floor_emmc.PENDING
@@ -312,6 +314,8 @@ class SimFloor:
             rows = bytes(self.state.mem[off:off + FRAME_ROWS * FRAME_W * 2])
             result = struct.pack("<4H2I", 0xF100, FRAME_W, FRAME_ROWS, FRAME_ROWS, self.peek, 0x82C) \
                 + struct.pack("<30H", *[0xFFFF] * 30) + rows + bytes(12)
+        elif cmd == CMD_CHECK:                  # (floor_check.py's, run as uploaded: floor_cpu)
+            status, result = self.check(rid, msgpack.packb(params, use_bin_type=False))
         else:
             result, status = {0x6F: 1}, 255
         if kind == "write" and self.write_delay:
@@ -344,8 +348,12 @@ class SimFloor:
             self.store(self.ptr, bytes([seq & 0xFF]))
             self.ptr += 1
         else:
+            self.arg = seq & 0xFF
             self.call(self.ptr)
         return "write"
+
+    def check(self, rid, params):
+        return floor_cpu.of(self.state).command(rid, params)
 
     def store(self, addr, data):
         assert LO <= addr and addr + len(data) <= LO + 0x2000000, hex(addr)
@@ -357,6 +365,9 @@ class SimFloor:
             self.bulk = True
             return
         mem = self.state.mem
+        if floor_cpu.AT <= addr < floor_cpu.MODULE_END:
+            floor_cpu.of(self.state).run(addr, self.arg)
+            return
         if run_paint(self.state, addr):
             return
         if bytes(mem[addr - LO:addr - LO + len(CHAIN)]) == CHAIN:
@@ -367,6 +378,10 @@ class SimFloor:
             mem[buf - LO:buf - LO + count * 512] = self.state.sectors(sector, count)
         else:
             assert fn == WRITE and sector >= 0x400000
+            error = getattr(self.state, "fail", {}).get(sector)
+            if error is not None:
+                struct.pack_into("<i", mem, result - LO, error)
+                return
             self.state.put(sector, mem[buf - LO:buf - LO + count * 512])
             self.state.writes.append((sector, count))
         struct.pack_into("<i", mem, result - LO, done(count))

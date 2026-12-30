@@ -710,9 +710,10 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `live-bulk` | `0x29f00800..0x29f00868` | 104 B | live-tools | auto/floor_poke.py enable_bulk (every write tool) | live_bulk.bin (104 B), command 0x50's params check until power cycle once any tool calls enable_bulk. | Floor |
 | · · `dev-emmc-art` | `0x29f01000..0x29f010ec` | 236 B | live-tools | dev mode: uploaded / used through the mirror's 0x50 poke | emmc_art module (pre-built-in Focus View picture from eMMC); alternative to dev-ram-art at the same address | Floor |
 | · · `dev-ram-art` | `0x29f01000..0x29f010ac` | 172 B | live-tools | dev mode: uploaded / used through the mirror's 0x50 poke | ram_art module (Focus View picture from SDRAM table); alternative to dev-emmc-art at the same address | Floor |
-| · · `ram-floor-emmc-stub` | `0x29f02000..0x29f02080` | 128 B | live-tools | auto/floor_emmc.py at run time | floor_emmc.py's stub calling the stock sector read/write (code + literals 44 B) and its result words at STUB + 0x40 (up to 16, read_many); STUB + 0x100 <= BUF is … | emulator |
+| · · `ram-floor-emmc-stub` | `0x29f02000..0x29f020c4` | 196 B | live-tools | auto/floor_emmc.py at run time | floor_emmc.py's stub calling the stock sector read/write (code + literals 44 B) and its result words at STUB + 0x40 (up to 16, read_many); STUB + 0x100 <= BUF is … | emulator |
 | · · · `emmc-stub` | `0x29f02000..0x29f0202c` | 44 B | live-tools | auto/floor_emmc.py (and every tool using it) | floor_emmc.py sector read/write stub (44 B), during a call. | code |
 | · · · `emmc-result` | `0x29f02040..0x29f02080` | 64 B | live-tools | auto/floor_emmc.py | floor_emmc.py result words (up to 16), during a call. | code |
+| · · · `emmc-stub-2` | `0x29f02080..0x29f020c4` | 68 B | live-tools | auto/floor_emmc.py | floor_emmc.py Writer: the second write stub and its result word (68 B; the first has the stub and result words above), during a write of several pieces. | code |
 | · · `patch-atomic-stub` | `0x29f02100..0x29f0212c` | 44 B | live-tools | auto/floor_poke.py patch_atomic (most tools) | patch_atomic's interrupt-masked store stub (44 B for 4 words), during a call. | code |
 | · · `look-header-live-stub` | `0x29f02200..0x29f02220` | 32 B | live-tools | auto/look_header_live.py | look_header_live.py local-SRAM copy stub, during a call. | code |
 | · · `look-panel-live-relay` | `0x29f02300..0x29f02320` | 32 B | live-tools | auto/look_panel_live.py | look_panel_live.py widget-setter relay stub, during a call. | code |
@@ -732,6 +733,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `homefix-rt` | `0x29f07400..0x29f0745c` | 92 B | live-tools | auto/floor_homefix.py delay\\|knob\\|inval\\|refresh on | One of rt_delay/rt_knob/rt_inval/rt_refresh (max 92 B), hooked until off. | code |
 | · · `homefix-swallow` | `0x29f07c00..0x29f07ccc` | 204 B | live-tools | auto/floor_homefix.py swallow on | dm_event2.bin, hooked until off. | code |
 | · · `homefix-pre` | `0x29f08000..0x29f08058` | 88 B | live-tools | auto/floor_homefix.py pre on | fe_pre.bin, hooked until off. | code |
+| · · `floor-check` | `0x29f0a000..0x29f0a920` | 2,336 B | live-tools | auto/floor_check.py start (floor_look.py send) | floor_check.bin (604 B of code, CRC table 0x400..0x800, then its data: the verdict and the table entry as found, the request's copy at 0x820, the reply at 0x842), editor … | Floor |
 | · · `sharc-task-stack` | `0x29f10000..0x29f12000` | 8,192 B | live-tools | auto/floor_sharc.py spawn | Stack of the task floor_sharc.py spawn creates; the task never ends. | code |
 | · · `focus-live-va` | `0x29f1c000..0x29f1cab0` | 2,736 B | live-tools | NAM_EMMC_ART=1 + auto/floor_emmc_art.py bg-live | Dev-mode copy of the focus module (2736 B), veneered from the installed one until power cycle. | code |
 | · · `emmc-tool-buffer` | `0x29f20000..0x29f60000` | 256 KB | live-tools | auto/floor_emmc.py at run time (developer tools, Send to … | The eMMC tools' transfer buffer (512 sectors = 256 KB): auto/floor_emmc.py copies sectors through it. It must end below Look A's boot module. | Floor |
@@ -1189,6 +1191,7 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x2818d93c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
 | `0x2818d96c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
 | `0x2819737c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
+| `0x281c94c0` | 16 | live-tools | command 0x1d's place in the editor's command table (zeros: free, the dispatcher answers -45) | {0x1d, NO_PARAMS 0x280f77fd, floor_check at 0x29f0a001, 0} | runtime | Floor | — |
 | `0x281c98c4` | 4 | live-tools | command 0x50's params check pointer (NO_PARAMS 0x280f77fd) | pointer to live_bulk at 0x29f00800 | runtime | Floor | — |
 | `0x2990080c` | 4 | look-a | HXBG background header word +12 in RAM: y0 52 \| rows 288<<16 (focus_emmc's copy, not stock) | 52 \| 248<<16 (every 100 ms while on, only when it still reads 52 \| 288<<16); sets lb_background = 1 | runtime | emulator | — |
 | *0x2818DBD8 + 4 | 4 | look-a | home layer node +4 (node = *0x2818DBD8): home view paint, stock 0x280D6BE9; in builds already the DSP meter's dm_paint (HOME_PAINT); check 3 refuses unless it equals … | first the header entry 0x1008CD01, then lp_home 0x1008E5D1 (chain lp_home -> header -> dm_paint -> stock paint) | runtime | emulator | — |
@@ -2086,8 +2089,9 @@ direction, a receive window, heartbeats); a gap in the counter drops the stream 
 
 On the editor service a request is a MessagePack map (a compact binary form of JSON): `{0x66: seq, 0x64: command,
 0x65: params}`. The answer is `{0x66: seq, 0x67: status, 0x68: result}`, status 0 for success and 255 for an error. A
-request is at most 512 bytes; a longer one is cut without an error [Floor, 2026-11-14]. Our tools therefore send at
-most 496 bytes of data a request.
+request is at most 512 bytes; a longer one is cut without an error [Floor, 2026-11-14], so it holds at most 496 bytes of
+data. Our tools send 479: with the 17 bytes around them that is one frame, and it fits the stream's 512 byte receive
+window; a longer message takes two frames, and at 496 bytes of data the second waits for a window update [code].
 
 Inside the firmware, the editor's command table sits at `0x281c927c`, 20 bytes a command (`{cmd, handler, params
 check, 0}`), filled by the registrar `0x280ee19c` (commands 0..`0x7b`) from one registrations routine `0x280ee594`
@@ -2105,11 +2109,16 @@ commands; free in stock are `0x13`, `0x1d`, `0x1f`, `0x20`, `0x26`, `0x2c`, `0x3
 | `0x51` remote input | the **seq** carries the event: bit 15 set, class bits 14..12, code 11..6, signed value 5..0 | `{0x67: 0, 0x68: 0}` after posting the event through `0x2808b668` | `NAM_SCREEN_MIRROR=1` | `auto/floor_input.py` (tap / hold / turn) | [Floor] 2026-11-13; [emulator] |
 | `0x50` peek / poke | seq bit 15 clear: peek window `(seq & 0x7fff) << 17`, 0 = screen. Bit 15 set: bit 14 builds a 32-bit pointer 14 bits at a time; neither 14 nor 13: write byte bits 7..0 at the pointer, pointer + 1; bit 13: **call Thumb code at the pointer** with r0 = bits 7..0 | as `0x51`; following `0x52` frames read 768,000 B from the window | `NAM_SCREEN_MIRROR=1` | `auto/floor_poke.py`, `floor_peek.py`, `floor_emmc.py`, `floor_look.py`, `floor_art.py`, `look_panel_live.py` and others | [Floor] FOCUS15_LIVE 2026-11-14 ("called with 41 -> stored 42", ~31 ms a request) |
 | `0x50` bulk write | bin8/16 or str8/16 param, up to 496 B, copied to the poke pointer | as `0x50` | run time only: `m4/live_bulk.s` is uploaded to `0x29f00800` and swapped into `0x50`'s check slot `0x281c98c4`; gone at restart | `floor_poke.py bulk`, eMMC and picture tools | [Floor] ~157 KB/s, read back exact, 2026-11-14 |
+| `0x1d` CRC-32 | a 32-byte str or bin: `"HXFC"`, nonce, address, length (0..`0x8000`), CRC-32 so far, the module's CRC-32, 0, CRC-32 of those | bin8, 216 bytes: `"HXFC"`, nonce, CRC-32, the module's CRC-32, the 196 bytes at `0x29f02000`, CRC-32 of those | run time only: `m4/floor_check.s` is uploaded to `0x29f0a000` and enters itself in the command table; gone at restart | `floor_look.py send` (`auto/floor_check.py`) | [emulator] |
+
+The dispatcher `0x280ee2a8` calls an entry's word at +4 with (stream, `{buffer, length, offset of the params, u16 seq}`), then
+the word at +8 with the same; a zero at +4 is the error reply -45, a negative result an error reply with that number. The
+start-up code clears the table with the rest of `0x28156d20..0x285a3210` (its loop is at `0x10000144`) [stock].
 
 Requests 0x51 and 0x50 pass through the stock "no parameters" check, so their data rides in the request's sequence
 number: the tools set the sequence to the wanted value minus one, send, then restore it
 (`auto/floor_input.py:46-53`) [code]. eMMC reads and writes use no new command: the tools upload a stub, call the
-firmware's read `0x1000504d` or write `0x10005195` through the poke, and fetch the data by peek; the host only writes
+firmware's read `0x1000504d` or write `0x10005195` through the poke, and fetch the data by peek (or its CRC-32 by 0x1d); the host only writes
 sectors `0x400000`..`0x760000`, and the buffer `0x29f20000`..`0x29f60000` ends below Look A, whose code an older,
 larger buffer overwrote and froze a Floor [Floor, 2026-12-02].
 
@@ -2136,6 +2145,7 @@ first version used 0x53, but a stock handler wins that slot at boot and it never
 | `0x51` | editor link, service 6 'editor' (MessagePack) | remote input | screen-mirror | main | no params; seq carries the event: bit 15 set, class bits 14..12, code 11..6, value 5..0 (signed). | {0x66: seq, 0x67: 0, 0x68: 0} after posting {class, code, 0, 0, value} through the UI event post 0x2808b668 | Floor |
 | `0x50` | editor link, service 6 'editor' (MessagePack) | peek window | screen-mirror | main | no params; seq bit 15 clear: (seq & 0x7fff) << 17 = window address (128 KB steps), 0 = back to the screen | as 0x51; following 0x52 frames are 480 rows of 1600 B (768,000 B) read from that address | emulator |
 | `0x50` | editor link, service 6 'editor' (MessagePack) | bulk write (0x50 with bin/str params) | live-tools | runtime | after live_bulk is uploaded (0x29f00800, BULK_AT) and swapped into 0x50's params-check slot 0x281c98c4 (0x281c927c + 20*0x50 + 8): param msgpack bin8/16 or str8/16 … | as 0x51 (runs on as a normal 0x50; seq set to 0xffff so the peek window returns to the screen) | Floor |
+| `0x1d` | editor link, service 6 'editor' (MessagePack) | CRC-32 of a range of SDRAM | live-tools | runtime | after floor_check is uploaded (0x29f0a000) and in the command table: a 32-byte str or bin param, LE words: 'HXFC', nonce, address, length (0..0x8000), CRC-32 so far, the … | bin8, 216 B: 'HXFC', nonce, the CRC-32 (zlib's, chained), the module's CRC-32 as it is now, the 196 B at 0x29f02000 (floor_emmc.py's stubs and result words), CRC-32 of … | Floor |
 | `HXMF` | eMMC store, 8 sectors at 0x45fff0; carried in 0x4f 'mf', read/written by poke | Art packs manifest | picture-store | main | 'HXMF', u16 format 1, u16 n, n B UTF-8 JSON, u32 CRC-32 (zlib) of bytes 0..8+n, zeros; JSON <= 4084 B; keys v, written, by, pictures_sha, store{...}, packs{gear, … | - | emulator |
 | `capture-set` | no new command; eMMC picture store + HXMF manifest (via poke / bulk) | Capture set (PR #48, merged) | picture-store | main | no firmware change. Store-input nam.set {ident: png}; nam.slots entries may be {'ident'}; look rewrites the capture slot tables at picture header offset 1792 (u16[128]) … | - | emulator |
 | `0x57` | editor link, service 6 'editor' (MessagePack) | restart / update mode (stock) | stock | stock | {0x3f: v} (u16), parser 0x280f75dc, handler 0x280f3480 -> reset 0x28114d88(v); v stored as boot flag, boot state = v << 8; bits 8..14, 16, 18, 19 factory-restore parts, … | accepted, completes later | Floor |
@@ -2169,7 +2179,7 @@ first version used 0x53, but a stock handler wins that slot at boot and it never
 | `0x50/pointer` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | set poke pointer | screen-mirror |  | bit15+bit14: pointer = pointer << 14 \| bits 13..0 (three requests set an address) | as 0x50 | Floor |
 | `0x50/poke-byte` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | write one byte | screen-mirror |  | bit15 only: byte bits 7..0 written at pointer, pointer++ (firmware does not restrict the address; host refuses non-RAM) | as 0x50 | Floor |
 | `0x50/call` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | call code at pointer | screen-mirror |  | bit15+bit13: call Thumb code at pointer with r0 = bits 7..0, in the editor task | as 0x50 | Floor |
-| `0x50/bulk` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | bulk write (after live_bulk is installed) | live-tools |  | 0x50 with a bin8/16/str8/16 param: copied to fm_ptr (live_bulk replaces 0x50's check pointer at 0x281c98c4); 496-B chunks (editor request max 512 B) | as 0x50 | Floor |
+| `0x50/bulk` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | bulk write (after live_bulk is installed) | live-tools |  | 0x50 with a bin8/16/str8/16 param: copied to fm_ptr (live_bulk replaces 0x50's check pointer at 0x281c98c4); up to 496 B a chunk (editor request max 512 B; the tools … | as 0x50 | Floor |
 | `0xf0` | ARM->SHARC DSP message (sniffed by if_send, not a USB command) | User IR load | ir-filter |  | {u8 tag 6 (blob), -, -, -, u32 buffer}; buffer {n*ch+3, slot (0-based), n, ch, samples from +16}; capture header words 0.5, -0.5, 3.0; word 4 = 627/1024 = NAM Pedal model | - | emulator |
 | `0xf1` | ARM->SHARC DSP message (sniffed by if_send, not a USB command) | User IR clear | ir-filter |  | {u8 tag 2 (int), u32 slot} | - | emulator |
 <!-- END TABLE -->
@@ -2316,7 +2326,8 @@ readable names [stock].
 | · · `emmc-pictures` | `0x40000c..0x440000` | 262,132 sectors | picture-store |  | Focus View pictures, S x S RGB555 (bit 15 see-through), each on whole sectors (225 sectors at 240 px, 256 at 256 px); room for 262,132 sectors. | Floor |
 | · · `emmc-icon-header` | `0x440000..0x44000a` | 10 sectors | picture-store |  | Icon store header "HXPI" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: … | Floor |
 | · · `emmc-icons` | `0x44000a..0x442800` | 10,230 sectors | picture-store |  | Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). | Floor |
-| · · `emmc-unused-after-icons` | `0x442800..0x45fff0` | 120,816 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the manifest. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
+| · · `emmc-unused-after-icons` | `0x442800..0x45ff70` | 120,688 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the picture index. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
+| · · `emmc-picture-index` | `0x45ff70..0x45fff0` | 128 sectors | picture-store |  | Picture index "HXPH", 2 slots of 64 sectors: a 12 byte hash of every picture, background and icon on the Floor. The slot whose digest the manifest names counts. | emulator |
 | · · `emmc-manifest` | `0x45fff0..0x45fff8` | 8 sectors | picture-store |  | Art packs manifest "HXMF": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. | Floor |
 | · · `emmc-block-table` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Block table "HXBL": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 \| who (the model's preset id, or 0x8000 \| Model number 1..128 for any NAM … | emulator |
 | · · `emmc-scene-table` | `0x45fffe..0x460000` | 2 sectors | picture-store |  | Per-preset scene table "HXSB": u16 N (<= 1016), u8 scene[setlist x 128 + preset]; 2 sectors. | emulator |
@@ -2380,7 +2391,8 @@ manifest, with test vectors in `test_picture_store_doc.py` [emulator].
 | `0x40000c..0x43ffff` | 262,132 sectors: 1,165 pictures of 240 px | Focus View pictures | same | `fe_img`, one picture per selection change |
 | `0x440000..0x440009` | 10 sectors | icon header `HXPI` | same | `fh_icons`, once, at the first home-view paint |
 | `0x44000a..0x4427ff` | at most 10,230 sectors: 1,705 icons of 36 px | block icons | same | same, with the header, in reads of up to 1,024 sectors |
-| `0x442800..0x45ffef` | about 121,840 sectors | unused | - | - |
+| `0x442800..0x45ff6f` | 120,688 sectors | unused | - | - |
+| `0x45ff70..0x45ffef` | 2 x 64 sectors | picture index `HXPH` | `floor_look.py send` | not read by the firmware |
 | `0x45fff0..0x45fff7` | 8 sectors | Art packs manifest `HXMF` | `floor_look.py`; cleared by the others | `unbound_info` (command `0x4f`), on request |
 | `0x45fff8..0x45fffd` | 6 sectors: 383 entries | block table `HXBL` (per-block looks) | `floor_look.py` (contract 7, on a firmware with it) | `block_look` (`bl_load`), once |
 | `0x45fffe..0x45ffff` | 2 sectors | per-preset scene table `HXSB` | `floor_emmc_art.py stored`, `floor_look.py` | `fe_stored`, once |
@@ -2598,7 +2610,7 @@ All rows [stock] for sizes, [code] for the stage mapping. Entries 3, 6, 7 and 10
 | 9 | Image store pixels (splash image 372 in it) |  | 0xa30d3c | stage_art / stage_splash only (not core); FOCUS11 (2026-11-14) overran it (FLOOR, partition_guard.py:5-7) |
 | 10 | not found |  | 0x84 | nothing |
 | 11 | not found |  | 0x25a518 | nothing |
-| 12 | Stock factory presets (helix-floor/floor/auto/hx/hx_ctl.py:218) |  | 0x6d54 | nothing |
+| 12 | Stock factory presets (helix-floor/floor/auto/hx/hx_ctl.py:219) |  | 0x6d54 | nothing |
 | 13 | not found |  | 0x5b4 | nothing |
 | 14 | not found |  | 0x57da60 | nothing |
 | 15 | cabpkg, stock cabs |  | 0x33c0200 | nothing |
@@ -2747,6 +2759,7 @@ Memory section's table of measured sizes. Groups:
 | `--keep-preopt` | tool | off | build_floor2 --full with NAM_DSP_OPT=1: keep the s4 the DSP rewrites went on beside the output as <s4>.preopt (the tests read it; without it no second copy of s4 is … | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1160 | test_fn_release.py (test_store_dsp_opt) |  |
 | `LOOK_COMPILE` | tool | off | Compile Look A parts fresh (zig, LOOK_FONT) | LOOK_FONT | helix-floor/floor/stage_look.py:197 |  |  |
 | `LOOK_FONT` | tool | %LOCALAPPDATA% Roboto-Bold.ttf (look_header) | Font for Look A prebuild |  | helix-floor/floor/stage_look.py:110 | test_floor_web_build.py::test_look_a_parts_not_stale |  |
+| `HX_FLOOR_CHECK` | tool | 1 | 0: a picture send checks its pieces with peek windows, not with command 0x1d (auto/floor_check.py) |  | helix-floor/floor/auto/floor_check.py:168 | tests/test_floor_check.py |  |
 | `HX_LIVE_JSON` | tool | <base>.live.json | The build's live.json for stage_look and the live tools |  | helix-floor/floor/stage_look.py:310 | test_look_boot.py |  |
 | `HX_EDIT_RES` | tool | C:\Program Files (x86)\Line6\HX Edit\res | HX Edit pictures for NAM_ART=map |  | helix-floor/floor/art_map.py:18 |  |  |
 | `HX_ART_DIR` | tool | unset | Replacement picture set for art_map |  | helix-floor/floor/art_map.py:28 |  |  |
@@ -2775,12 +2788,12 @@ Memory section's table of measured sizes. Groups:
 | `NAM_COUNT` | diagnostic | 1 | namtest / namtest555: how many NAM blocks to place in a row on path 0 |  | helix-floor/floor/auto/namtest.py:37 |  |  |
 | `NAM_MODEL_SLOT` | diagnostic | 50 | namtest555: model slot value of the 555 test block | NAM_555 | helix-floor/floor/auto/namtest555.py:10 |  |  |
 | `NAM_KIND` | diagnostic | 1 | namtest555: block kind of the 555 test block (17 = the amp variant) | NAM_555 | helix-floor/floor/auto/namtest555.py:11 |  |  |
-| `HX_STOMP_HXF` | tool | the Stomp 3.80.0 .hxf in the repo root | Stomp stock file hx_ctl reads factory presets from |  | helix-floor/floor/auto/hx/hx_ctl.py:221 |  |  |
-| `HX_NO_NOTIFY` | tool | off | hx_ctl: do not open the notify channel |  | helix-floor/floor/auto/hx/hx_ctl.py:710 |  |  |
-| `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:738 |  |  |
+| `HX_STOMP_HXF` | tool | the Stomp 3.80.0 .hxf in the repo root | Stomp stock file hx_ctl reads factory presets from |  | helix-floor/floor/auto/hx/hx_ctl.py:222 |  |  |
+| `HX_NO_NOTIFY` | tool | off | hx_ctl: do not open the notify channel |  | helix-floor/floor/auto/hx/hx_ctl.py:712 |  |  |
+| `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:740 |  |  |
 | `NAM_BLOCK_LOOK` | experimental | off unless '1' (with NAM_EMMC_ART) | Per-block looks on Focus View: the block table (block_look.py); identify reply "blk" in feat. Part of live look (V), with NAM_BRIDGE_PORT | NAM_EMMC_ART | helix-floor/floor/block_look.py:34 | test_block_look.py | block-look-20261212-SPMNL.hxf (027b603, before fe_pick's range check) on the owner's Floor 2026-12-12 |
 | `NAM_BRIDGE_PORT` | experimental | off | Second editor port 0x03F1 for HX Edit Unbound's link bridge (docs/BRIDGE_PORT.md). Live look (preview; V: both of the web builder's builds), with NAM_BLOCK_LOOK |  | helix-floor/floor/bridge_port.py:27 | helix-floor/floor/test_bridge_port.py; tests/test_bridge_port_firmware.py | passed live 2026-12-07 on the owner's Floor (SPMNL + the flag): state words 1 0 0x15, step 1 PASS plain and pipelined |
-| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:468 | test_floor_link.py |  |
+| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:469 | test_floor_link.py |  |
 | `NAM_FULL` | experimental | off; build_floor2.py --full sets it | NAM Full's part of stage_main (loads stage_full.py): the Full block on both paths; its seg0 block (the record-reset guard, PRE, the route block) at the start of the … | NAM_TABLES_SDRAM | helix-floor/floor/stage_main.py:85 | test_fn6c_main.py, test_fn_release.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_FULL_COST` | experimental | off; --full sets it | The budget pre-hook PRE in the cave (fullnam_cost.py): the Full block's real cost of 100; on the browser and the editor insert (never on preset load, move or paste … | NAM_FULL | helix-floor/floor/stage_full.py:67 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_FN6A` | experimental | off; --full sets it | NAM Full's models on one host composite and the island dispatcher: the NAM A2 Lite, the Full and the engine, and with every NAM block (FN_ALL_BLOCKS, the release) also … | NAM_FULL, NAM_FULL_COST | helix-floor/floor/stage_full.py:68 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |

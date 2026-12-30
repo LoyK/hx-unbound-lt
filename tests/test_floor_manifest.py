@@ -20,11 +20,13 @@ FLOOR = ROOT / "helix-floor/floor"
 sys.path[:0] = [str(AUTO), str(AUTO / "hx"), str(FLOOR)]
 msgpack = pytest.importorskip("msgpack")
 
+import floor_cpu  # noqa: E402
 import floor_link_sim  # noqa: E402
 import floor_manifest as fm  # noqa: E402
 import floor_look as fl  # noqa: E402
 import floor_emmc  # noqa: E402
 import floor_peek  # noqa: E402
+import hx_link  # noqa: E402
 import unbound_info  # noqa: E402
 
 hx_ctl = fl.fea.floor_poke.hx_ctl
@@ -75,8 +77,13 @@ class Ed:
         self.floor = floor
 
     def request(self, cmd, params=None, timeout=None):
-        assert cmd == 0x4f
         self.floor.requests += 1
+        if cmd == floor_link_sim.CMD_CHECK:     # (floor_check.py's, with HX_FLOOR_CHECK=1)
+            status, got = floor_cpu.of(self.floor).command(7, msgpack.packb(params, use_bin_type=False))
+            if status:
+                raise hx_ctl.HxError(f"cmd {cmd:#x} refused: status {status}, error {got[0x6F]}")
+            return got
+        assert cmd == 0x4f
         return self.floor.reply()
 
 
@@ -88,6 +95,7 @@ class Ctl:
 class Poke:
     def __init__(self, floor):
         self.f, self.ctl, self.bulk, self.closed = floor, Ctl(floor), False, False
+        self.pacer = hx_link.Pacer(1.0)
 
     def close(self):
         self.closed = True
@@ -110,6 +118,9 @@ class Poke:
     def call(self, addr, arg=0):
         self.f.requests += 4
         if not self.f.poke:
+            return
+        if floor_cpu.AT <= addr < floor_cpu.MODULE_END:
+            floor_cpu.of(self.f).run(addr, arg)
             return
         if floor_link_sim.run_paint(self.f, addr):            # (floor_look.py's paint request)
             return
@@ -481,8 +492,8 @@ def test_send_writes_the_manifest_last(floor, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(fl, "JSON_OUT", True)
     fl.send(inp, path, False)
     done = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert floor.writes[1] == (fm.SECTOR, fm.SECTORS), "cleared with the headers"
-    assert floor.writes[-2][0] == fl.fea.STORE and floor.writes[-1] == (fm.SECTOR, fm.SECTORS), "the manifest last"
+    assert floor.writes[2] == (fm.SECTOR, fm.SECTORS), "cleared with the headers (after the index it names)"
+    assert floor.writes[-3][0] == fl.fea.STORE and floor.writes[-1] == (fm.SECTOR, fm.SECTORS), "the manifest last"
     state, man, _ = fm.parse(floor.sectors(fm.SECTOR, fm.SECTORS))
     assert state == "ok" and done["event"] == "done" and done["manifest"] == man
     assert man["pictures_sha"] == fm.pictures_sha(hdr) and man["packs"]["gear"] == gear and man["names"] == "helix"
@@ -507,7 +518,7 @@ def test_tools_that_rewrite_pictures_clear_the_manifest(floor):
     fm.invalidate(p, floor_emmc)
     assert fm.parse(floor.sectors(fm.SECTOR, fm.SECTORS))[0] == "none"
     art = (AUTO / "floor_emmc_art.py").read_text(encoding="utf-8")
-    for fn in ("def write(", "def bg_test(", "def bg_off(", "def erase("):
+    for fn in ("def write(", "def bg_test(", "def bg_off(", "def erase(", "def icons_write("):
         body = art.split(fn)[1].split("\ndef ")[0]
         assert "floor_manifest.invalidate(p, floor_emmc)" in body, fn
 

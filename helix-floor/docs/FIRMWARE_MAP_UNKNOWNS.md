@@ -126,7 +126,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
       the firmware's own bounds check.
     - **How to answer:** Read the card struct's `+0x250` on another Floor, or have the tools read it live.
     - **Needs:** A Floor (savedadodo's, per the source).
-    - **Source:** FINDINGS.md:937; helix-floor/floor/auto/floor_emmc.py:50, 59.
+    - **Source:** FINDINGS.md:937; helix-floor/floor/auto/floor_emmc.py:89, 103.
 
 15. **Where should `floor_sharc.py`'s dev image area (`0x29a00000`, up to 1.06 MiB) go, given it lies on the icon store's
     RAM copy (`0x29a00000`..`0x29f00000`) that the picture module reads at every paint?**
@@ -407,13 +407,14 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
     - **Needs:** A Floor.
     - **Source:** m4/focus_emmc.s:40; FINDINGS.md:1051.
 
-54. **Why does a picture send now run at about 36 KB/s when November's writes ran at about 96-98 KB/s, and how fast
-    would a firmware "write sectors" command be?**
-    - **Why it matters / what it unlocks:** A full send takes about 34 minutes. The plan for a firmware write command
-      exists only in an artifact, not in the repo.
-    - **How to answer:** Time `floor_emmc` pieces with and without the pre-write peek checks; write the plan down.
-    - **Needs:** A Floor.
-    - **Source:** FINDINGS.md:959, 962.
+54. **Can a picture send carry more than 148 KB/s?**
+    - **Why it matters / what it unlocks:** A piece of 250 KB takes about 2.0 s, 1.6 s of it the transfer in 479 byte
+      requests. The check on the Floor (command `0x1d`) takes 0.27 s for 256 KB and the card writes 512 sectors in about
+      0.02 s, so a full send (73 MB, about 12 minutes) is nearly all transfer. Compressed pieces or a larger receive
+      buffer on the stream port would shorten it.
+    - **How to answer:** Measure how well the pieces compress; read how the port's buffer size (`0x200`) is used.
+    - **Needs:** The tools, then a Floor.
+    - **Source:** auto/floor_emmc.py; m4/floor_check.s; m4/bridge_port.s.
 
 55. **Should icons of 39..44 px be allowed? The firmware and tools accept them; Look A ignores sizes over 38.**
     - **Why it matters / what it unlocks:** A player choosing 40 px icons would silently lose Look A's tiles.

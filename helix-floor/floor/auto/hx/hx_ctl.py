@@ -114,8 +114,9 @@ PENDING = object()      # request accepted (status 1); completion is reported on
 
 # The editor commands sent through the link bridge (BRIDGE_PORT.md, "What could go wrong": the PC's allowlist): the reads
 # 0x16 (edit buffer) and 0x17 (current preset), the HX Unbound firmware's identify 0x4f, poke and peek 0x50 and screen
-# mirror 0x52. Nothing that changes what HX Edit shows, and nothing that might remember the port it came from.
-BRIDGE_COMMANDS = frozenset({0x16, 0x17, 0x4F, 0x50, 0x52})
+# mirror 0x52, and 0x1d, floor_check.py's (it reads RAM, and answers through the stock reply 0x280ed960, which the reply
+# lock covers). Nothing that changes what HX Edit shows, and nothing that might remember the port it came from.
+BRIDGE_COMMANDS = frozenset({0x16, 0x17, 0x1D, 0x4F, 0x50, 0x52})
 
 
 # --------------------------------------------------------------------------- preset codec
@@ -700,6 +701,7 @@ class HxCtl:
             return
         with _Quiet(verbose):
             self.link = hxu.UsbLink(pid, int(timeout * 1000), verbose)
+            self.link.quiet = not verbose
             self.link.purge(0.5)
         self.ed = Channel(self.link, verbose=verbose, timeout=timeout, **EDITOR)
         self._lib = None

@@ -381,6 +381,7 @@ def icons_write(size=ICON_SIZE):
         probe = floor_emmc.read(p, ICON_STORE, 8) + floor_emmc.read(p, ICON_STORE + total + ICON_HDR, 8)
         if any(probe) and probe[:4] != b"HXPI":
             raise SystemExit("the icon store's sectors are not blank: refusing to write over them")
+        floor_manifest.invalidate(p, floor_emmc)
         step = floor_emmc.MAX // spp * spp * 512
         for off in range(0, len(data), step):
             floor_emmc.write(p, ICON_STORE + ICON_HDR + off // 512, data[off:off + step])

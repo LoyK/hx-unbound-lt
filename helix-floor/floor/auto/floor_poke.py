@@ -9,7 +9,7 @@ HX Edit Unbound's link bridge (hx/hx_link.py: HX_LINK).
   floor_poke.py hword ADDR V [V ...]      write 16-bit values at ADDR
 
 One request carries one byte (a few ms each), the pointer takes three. `bulk` first uploads m4/live_bulk.bin and makes
-it command 0x50's params check: then a request carries 496 bytes (~157 KB/s measured; gone at the next restart).
+it command 0x50's params check: then a request carries BULK_CHUNK bytes (gone at the next restart).
   floor_poke.py bulk ADDR FILE            fast write of a file at ADDR Free RAM for uploaded code: SDRAM
 0x29900000..0x2a000000 still holds the boot's memory test pattern (0xaaaaaaaa / 0x55555555) after start-up.
 live.json beside this tool holds the addresses of the build on the unit ({"meter": the DSP meter module's base, ...}).
@@ -33,7 +33,11 @@ BULK_BIN = bytes.fromhex(
 BULK_SET, BULK_UNSET, BULK_PTR = 68, 82, 92
 BULK_AT = 0x29f00800
 RAM = ((0x10000000, 0x10020000), (0x10080000, 0x10092000), (0x20000000, 0x20010000), (0x28000000, 0x2A000000))
-BULK_CHUNK = 496                # an editor request is 512 bytes at most (longer ones are cut): 9 bytes of map + str16 header
+BULK_MAX = 496                  # an editor request is 512 bytes at most (longer ones are cut): 9 bytes of map + str16 header
+BULK_CHUNK = 479                # the tools' chunk: the most that goes in one frame. A frame takes 496 bytes and the message is
+                                # 17 more than the chunk (8 of header, 9 as above); the Floor's stream holds 512 before it must
+                                # say there is room again, so at 496 every request is two frames with a wait between them.
+                                # Any length will do for the copy (m4/live_bulk.s goes byte by byte)
 LIVE = os.environ.get("HX_LIVE_JSON") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "live.json")
 
 
@@ -149,7 +153,7 @@ class Poke:
 
     def write_bulk(self, addr, data, chunk=BULK_CHUNK):
         """Write data at addr, chunk bytes a request (enable_bulk first)."""
-        assert 32 <= chunk <= BULK_CHUNK, chunk     # under 32 msgpack makes a fixstr (not copied); a request is 512 B at most
+        assert 32 <= chunk <= BULK_MAX, chunk     # under 32 msgpack makes a fixstr (not copied); a request is 512 B at most
         self.check(addr, len(data))
         self.at(addr)
         ed = self.ctl.ed
