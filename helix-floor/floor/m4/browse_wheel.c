@@ -67,7 +67,7 @@
 #define TITLE_PLACE F(0x280cd9bcu, void (*)(void))
 #define TITLE_PLACE_HALF F(0x280cda08u, void (*)(void))
 #define CATEGORY_NAME F(0x2814e260u, int (*)(u32, char *, u32))
-#define CATEGORY_INFO F(0x280ff490u, int (*)(u32, void *))
+#define CATEGORY_INFO F(0x280fef38u, int (*)(u32, void *))
 #define INPUT_NAMES 0x28082efcu
 #define OUTPUT_NAMES 0x2808333cu
 #define INPUT_PICTURES 0x2808367cu

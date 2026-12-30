@@ -6,8 +6,8 @@
  * A change of the marks shows with the next paint: who changes them asks for one (0x2808a060). */
 #ifdef LT_BROWSE
 #define WIDGETS_LOCK F(0x2808ef1c, void (*)(void))      /* recursive */
-#define LABEL_STYLE F(0x2808e4d8, void (*)(u32, u32))
-#define LABEL_COLOUR F(0x2808e4a8, void (*)(u32, u32))
+#define LABEL_STYLE F(0x2808e190, void (*)(u32, u32))
+#define LABEL_COLOUR F(0x2808e160, void (*)(u32, u32))
 #define PRESET_LIST 0x28192128u                         /* the preset list's view: +0x5c the first preset shown */
 static inline u32 br_paint_of(u32 ptr) { u32 n = R32(ptr); return n ? R32(n + 4u) : 0; }
 #define PRESET_PAINT_IS_STOCK() (br_paint_of(0x281934a4u) == 0x280d1935u)

@@ -17,7 +17,7 @@
  *     stop, where nothing else is drawn: the selected one's small box */
 #ifdef LT_BROWSE
 #define CH_FRAME_NOW R32(0x28179f64)
-#define CH_FRAME(n) ((volatile u16 *)(0x285acdb0 + 0xbb800 * (n)))
+#define CH_FRAME(n) ((volatile u16 *)(0x285accd8 + 0xbb800 * (n)))
 #define CH_WIDE 800
 #define CH_HIGH 480
 #define CH_GIVE F(0x2815d180, u32 (*)(u32))
