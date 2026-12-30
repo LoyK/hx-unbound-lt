@@ -90,6 +90,7 @@ Exit codes: 0 done, 1 error, 2 cancelled, 3 a scene is not on the Floor, 4 the F
 --json: one JSON object a line on stdout ({"event": "progress" | "done" | "look" | "status" | "cancelled" | "error", ...}),
 each with "link": "bridge" or "usb" (the link this run uses) once the command is known.
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -104,6 +105,7 @@ FLOOR = os.environ.get("NAM_FLOOR_DIR", os.path.dirname(HERE))
 sys.path.insert(0, FLOOR)
 import floor_emmc_art as fea  # noqa: E402
 import floor_check  # noqa: E402
+import floor_unpack  # noqa: E402
 import floor_info  # noqa: E402
 import floor_index  # noqa: E402
 import floor_manifest as fm  # noqa: E402
@@ -371,23 +373,19 @@ def enable_bulk(p):
     except (Exception, SystemExit) as e:        # noqa: BLE001
         p.close()
         raise Stop(1, f"The Floor did not take the fast transfer ({e}). Is HX Unbound firmware with the screen mirror on it, "
-                      f"and is the developer file (HX_LIVE_JSON) the one for that build?", why="no-developer-file") from None
-
-
-def have_developer_file():
-    return os.path.isfile(fea.floor_poke.LIVE)
+                      f"and is it a version these tools know?", why="no-developer-file") from None
 
 
 class Card:
     """What a send looks at first, in one peek window: the headers and tables, the manifest and the picture index."""
 
-    def __init__(self, p):
+    def __init__(self, p, seen=None):
         import bg_store
         spans = {"header": (fea.STORE, fea.HDR_SECTORS), "icon header": (fea.ICON_STORE, fea.ICON_HDR),
                  "block table": (block_look.BL_SEC, block_look.BL_SECS), "scene table": (bg_store.STORED_SEC, 2),
                  "manifest": (fm.SECTOR, fm.SECTORS), "background": (bg_store.BG_STORE, 1),
                  0: (floor_index.SLOTS[0], floor_index.SLOT_SECTORS), 1: (floor_index.SLOTS[1], floor_index.SLOT_SECTORS)}
-        self.at = dict(zip(spans, fea.floor_emmc.read_many(p, list(spans.values()))))
+        self.at = dict(zip(spans, fea.floor_emmc.read_many(p, list(spans.values()), seen=seen)))
 
     def refuse(self, blocks, begun=False):
         """Refuse to write over anything that is not one of our stores (or blank). blocks: the block table's sectors too
@@ -609,7 +607,6 @@ class Todo:
 def send(inp, record_path, look_a, full=False):
     t0 = time.time()
     say("progress", "Getting the pictures ready ...", phase="prepare", done=0, total=0)
-    store = build_store(inp, look_a)
     try:
         os.remove(cancel_path(record_path))
     except OSError:
@@ -617,10 +614,17 @@ def send(inp, record_path, look_a, full=False):
     p = connect()
     pacer = getattr(p, "pacer", None)
     try:
-        card = Card(p)
+        seen = {**floor_check.ahead(p), **({fea.LOOK_A_AT: fea.LOOK_A_BYTES} if look_a is None else {})}
+        card = Card(p, seen)
         part = load_partial(record_path)
         card.refuse(inp["assign"].get("blocks") is not None, begun=bool(part.get("plan")))
-        floor_check.start(p)
+        if look_a is None:
+            look_a = fea.look_a_in(seen[fea.LOOK_A_AT])
+        with concurrent.futures.ThreadPoolExecutor(1) as beside:        # (the Floor's side needs none of it)
+            coming = beside.submit(build_store, inp, look_a)
+            floor_check.start(p, seen)
+            floor_unpack.start(p)
+            store = coming.result()
         todo = Todo(p, inp, store, card, part, full)
         del store
         jobs, record, pieces, wrote, there = todo.jobs, todo.record, todo.pieces, todo.wrote, todo.there()
@@ -661,6 +665,7 @@ def send(inp, record_path, look_a, full=False):
             backgrounds=len(record["scenes"]), size=record["size"], look_a=record["look_a"], pace=duty(), **there)
         t_send = time.time()
         w = fea.floor_emmc.Writer(p, written)
+        w.ahead([(sector, blob) for _, _, sector, blob, _ in pieces])
         if pieces:
             keep()
         for n, (k, what, sector, blob, _) in enumerate(pieces):
@@ -1343,7 +1348,7 @@ def read_state(p, gap=None, seen=None):
         icon_ram = w if w[:4] == b"HXPI" else None
         icons_ram = _ram_kind(icon_ram, icons, [(0, ICON_SLOTS)], clear_icon_nam_map)
     bulk = bool(getattr(p, "bulk", False))
-    if not bulk and have_developer_file():
+    if not bulk:
         try:
             p.enable_bulk()
             bulk = True
@@ -1538,7 +1543,7 @@ def live_save(p, st, record_path, rec, between=None, commit=None, gap=None):
     if plan is None:
         return None
     if not st.bulk:
-        raise Stop(1, "Saving the look on the Floor needs the developer file (HX_LIVE_JSON) for this build.",
+        raise Stop(1, "Saving the look on the Floor needs the fast transfer, which this firmware did not take.",
                    why="no-developer-file", unsaved=True)
     spans, what = [(sector, blob) for _, sector, blob in plan["emmc"]], [w for w, _, _ in plan["emmc"]]
     manifest = None
@@ -2314,7 +2319,7 @@ def _backfill(p, out, rec, hdr, ihdr):
     except hx_link.BridgeError:
         raise
     except (Exception, SystemExit) as e:        # noqa: BLE001
-        raise Stop(1, f"A back-fill writes to the Floor and needs the developer file (HX_LIVE_JSON) for this build ({e}).",
+        raise Stop(1, f"A back-fill writes to the Floor and needs the fast transfer ({e}).",
                    why="no-developer-file") from None
     man = fm.write(p, fea.floor_emmc, fm.from_store(hdr, ihdr, rec))
     out.update(manifest=man, manifest_state="ok", manifest_why="", backfilled=man["backfill"])
@@ -2403,7 +2408,7 @@ def _main(argv):
                 pieces=len(jobs), bytes=sum(len(b) for _, _, b in jobs), pictures=rec["pictures"], size=rec["size"],
                 backgrounds=len(rec["scenes"]), icons=rec["icons"])
         elif a[0] == "send":
-            look_a = True if "--look-a" in a else False if "--no-look-a" in a else fea.look_a_running()
+            look_a = True if "--look-a" in a else False if "--no-look-a" in a else None        # (None: as the Floor is)
             send(inp, record, look_a, full="--full" in a)
         elif a[0] == "live":
             return live(flag("--input"), record, None if "--once" in a else _stdin_commands(), once="--once" in a,

@@ -241,6 +241,20 @@ stub is called only when both are known to be there intact; its result counts on
 - Without it, and from the first answer on that is not as it should be, a peek window a piece shows the same (768,000 bytes,
   1.84 s). A CRC-32 that differs is always decided by a window. `HX_FLOOR_CHECK=0` leaves the command out.
 
+**How a piece gets there.** With the Floor's own check on, a piece goes packed (`auto/floor_unpack.py`, `m4/floor_unpack.s`):
+blocks of up to 64 KB as raw deflate data, which the Floor unpacks in its RAM. What a piece has in common with an earlier one
+is not sent again: the Floor copies it, inside the buffer or from the card.
+- Three blocks have a place at a time. The next ones arrive while the Floor unpacks, checks and writes, which it is asked to
+  over the editor's second port. `HX_FLOOR_DOORS=1`: everything over the first port, in turn.
+- The unpacker runs from on-chip RAM where a build leaves it free (`PLACES`: SMNLFIV), else from SDRAM. It is compared with the
+  bytes sent before every run. `HX_FLOOR_FAST=0`: always from SDRAM.
+- The request that writes a piece first takes the sum of the unpacked bytes on the Floor, and the CRC-32 of the code. Nothing is
+  written when one of them is not as sent. A piece that is not right is sent again as it is, and so is all after it.
+- The unpacker writes only inside the transfer buffer and its own tables, whatever a block holds. `HX_FLOOR_PACK=0`: pieces go
+  as they are.
+
+A whole store (519 pictures, 72.9 MB) takes 1 min 48 s on SMNLFIV. The Floor's processor sets that time, not the cable.
+
 The sectors read back in steps 3 and 5 are compared on the Floor in the same way. The `done` line says `"check"`: `"floor"` or
 `"windows"`.
 

@@ -1,6 +1,7 @@
 """The stand-in Floor's processor, for floor_check's module: it runs the very bytes that are in the stand-in's RAM (unicorn), when
 a call or the command table leads into them. What the module calls of the firmware is played here: the reply 0x280ed960,
-the sector read 0x1000504c. Anything else that is run fails the test, the sector write above all.
+the sector read 0x1000504c, and for the request that asks for it (`command`) the sector write 0x10005194. Anything else that
+is run fails the test.
 
 The stock code the module looks at (its list of {address, bytes, CRC-32}) is no part of the repo: where it would be lie
 zeros and four bytes that give the same CRC-32."""
@@ -12,8 +13,10 @@ LO, SIZE = 0x28000000, 0x2000000
 TABLE, CMD = 0x281C927C, 0x1D
 ENTRY = TABLE + 20 * CMD
 AT, MODULE_END = 0x29F0A000, 0x29F0A800
-STOCK, STOCK_N = 0x22c, 4
-REPLY, READ, NO_PARAMS = 0x280ED960, 0x1000504C, 0x280F77FC
+UNPACK, UNPACK_END = 0x29F0B000, 0x29F0B920              # (floor_unpack's code, the way into it, and its look at the fast place)
+CHIP, CHIP_END = 0x10011870, 0x10020000                  # (the on-chip RAM our builds use; the fast place is in it)
+STOCK, STOCK_N = 0x388, 4
+REPLY, READ, WRITE, NO_PARAMS = 0x280ED960, 0x1000504C, 0x10005194, 0x280F77FC
 STACK, RET, REQUEST, CONTEXT = 0x20008000, 0x20000100, 0x20001001, 0x20000200       # (the request lies unaligned)
 BUF, LOOK_A = 0x29F20000, 0x29F60000
 
@@ -49,9 +52,11 @@ class Cpu:
         mu.mem_map_ptr(LO, SIZE, UC_PROT_ALL, ctypes.addressof(self.ram))
         mu.mem_map(0x10000000, 0x100000)
         mu.mem_map(0x20000000, 0x10000)
-        mu.hook_add(UC_HOOK_CODE, self.outside, begin=0, end=AT - 1)
-        mu.hook_add(UC_HOOK_CODE, self.outside, begin=MODULE_END, end=0xFFFFFFFF)
-        self.stock, self.reads = False, []
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=0, end=CHIP - 1)
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=CHIP_END, end=AT - 1)
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=MODULE_END, end=UNPACK - 1)
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=UNPACK_END, end=0xFFFFFFFF)
+        self.stock, self.reads, self.asked = False, [], b""
 
     def _stock(self):
         """The stock code the uploaded module names, as far as its CRC-32 goes (state.firmware False: another firmware's)."""
@@ -81,6 +86,12 @@ class Cpu:
             ret = getattr(self.state, "fail", {}).get(r1, 512 * r2)
             if ret >= 0:
                 mu.mem_write(r0, self.state.sectors(r1, r2))
+        elif pc == WRITE and self.asked == b"HXFW":
+            assert BUF <= r0 and r2 and r0 + 512 * r2 <= LOOK_A and 0x400000 <= r1 and r1 + r2 <= 0x760000, "a write beside its place"
+            ret = getattr(self.state, "fail", {}).get(r1, 512 * r2)
+            if ret >= 0:
+                self.state.put(r1, bytes(mu.mem_read(r0, 512 * r2)))
+                self.state.writes.append((r1, r2))
         else:
             self.wrong = f"code run at {pc:#x}"
             mu.emu_stop()
@@ -100,7 +111,9 @@ class Cpu:
         for reg, v in ((a.UC_ARM_REG_R0, r0), (a.UC_ARM_REG_R1, r1), (a.UC_ARM_REG_SP, STACK), (a.UC_ARM_REG_LR, RET | 1)):
             mu.reg_write(reg, v)
         self.wrong = None
-        mu.ctl_remove_cache(AT, MODULE_END)                             # (the module may have been uploaded again)
+        mu.ctl_remove_cache(AT, MODULE_END)                             # (the modules may have been uploaded again)
+        mu.ctl_remove_cache(UNPACK, UNPACK_END)
+        mu.ctl_remove_cache(CHIP, CHIP_END)
         mu.emu_start(addr | 1, RET, count=20_000_000)
         assert self.wrong is None, self.wrong
         assert mu.reg_read(a.UC_ARM_REG_PC) == RET and mu.reg_read(a.UC_ARM_REG_SP) == STACK
@@ -118,8 +131,9 @@ class Cpu:
         body = b"\x83\x66" + msgpack.packb(rid) + b"\x64\x1d\x65" + params
         self.mu.mem_write(REQUEST, body)
         self.mu.mem_write(CONTEXT, struct.pack("<3I2H", REQUEST, len(body), len(body) - len(params), rid, CMD))
-        self.reply = None
+        self.reply, self.asked = None, bytes(params[-32:-28])
         r = self.run(w8, 0x20000040, CONTEXT)
+        self.asked = b""
         if r < 0:
             assert self.reply is None
             return 255, {0x6F: r}

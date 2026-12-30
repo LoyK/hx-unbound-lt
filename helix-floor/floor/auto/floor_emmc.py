@@ -77,7 +77,9 @@ class Writer:
     With floor_check.start(p) there is no window a piece: the Floor's own CRC-32 of the data, and the bytes of the stubs
     and result words as they are, come back in its answers, and the same comparisons are made with them. The one
     difference: the data is compared by CRC-32, not byte by byte. A result is then known right after its call. When the
-    command fails, or its CRC-32 differs, the window decides, for that piece and for all after it."""
+    command fails, or its CRC-32 differs, the window decides, for that piece and for all after it.
+    With floor_unpack's fast code there is no stub either: the request that ends a piece carries its CRC-32 and place, and
+    the Floor writes it if what it has is that. What goes wrong there goes the way above, from the start of the piece."""
 
     def __init__(self, p, done=None):
         self.p, self.done = p, done
@@ -90,10 +92,33 @@ class Writer:
         for off in range(0, len(data), MAX * 512):
             self._piece(sector + off // 512, data[off:off + MAX * 512], [note] if off + MAX * 512 >= len(data) else [])
 
+    def ahead(self, pieces):
+        """The (sector, data) of the write() calls to come, so that they can be packed meanwhile."""
+        unpacker = getattr(self.p, "unpacker", None)
+        if unpacker is not None:
+            unpacker.ahead(pieces)
+
+    def _landed(self, notes):
+        for note in notes:
+            if self.done:
+                self.done(note)
+
+    def _again(self, left):
+        """Pieces the fast way did not write: in their order, the way without it."""
+        for sector, data, landed in left:
+            assert not self.p.unpacker or not self.p.unpacker.fast
+            self._piece(sector, data, [])
+            self.finish()
+            landed()
+
     def finish(self):
         """The last piece's result (no window when there is none to wait for)."""
         if self.last:
             self._settle(self._asked() or self._window()[SLOTS_AT - 0x29F00000:][:SLOTS_LEN])
+        unpacker = getattr(self.p, "unpacker", None)
+        if unpacker is not None:
+            self._again(unpacker.finish())
+            self.p.screen()
 
     def _piece(self, sector, data, notes):
         assert len(data) % 512 == 0 and 0 < len(data) // 512 <= MAX and BUF + len(data) <= LOOK_A
@@ -101,15 +126,27 @@ class Writer:
         assert not reserved(sector, count), f"{sector:#x} x {count} touches the reserved store range " \
             f"{STORE_RESERVED[0]:#x}..{STORE_RESERVED[1]:#x}: refused, nothing written"
         assert WRITE_LO <= sector and sector + count <= 0x760000, hex(sector)
+        unpacker = getattr(self.p, "unpacker", None)
+        if unpacker is not None and unpacker.fast:
+            if self.last:                       # (a piece from before, without it)
+                self._settle(self._asked() or self._window()[SLOTS_AT - 0x29F00000:][:SLOTS_LEN])
+            self._again(unpacker.put(sector, data, lambda: self._landed(notes)))     # (floor_unpack.py)
+            return
         slot = SLOTS[self.turn]
         code = bytearray(SLOT)
         code[:44] = stub(sector, count)
         struct.pack_into("<2I", code, 24 + 12, WRITE, slot + RESULT - STUB)
         struct.pack_into("<I", code, RESULT - STUB, PENDING)
         code, name = bytes(code), f"write {sector:#x} x {count}"
-        self.p.write_bulk(BUF, data)
+        unpacker = getattr(self.p, "unpacker", None)     # (put() may have put it out of use)
+        packed = unpacker is not None and unpacker.load(BUF, data)      # (floor_unpack.py)
+        if not packed:
+            self.p.write_bulk(BUF, data)
         self.p.write_bulk(slot, code)
-        slots = self._asked(BUF, data)          # (not None: the data is there)
+        slots = unpacker.holds(BUF, data) if packed else None
+        if packed and not slots:                # (not what was sent: again, as it is)
+            self.p.write_bulk(BUF, data)
+        slots = slots or self._asked(BUF, data)                         # (not None: the data is there)
         w = None if slots else self._window()
         slots = slots or w[SLOTS_AT - 0x29F00000:][:SLOTS_LEN]
         self._settle(slots)

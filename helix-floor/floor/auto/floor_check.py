@@ -22,6 +22,7 @@ What is run and believed:
     then. Every answer carries the request's number, the module's CRC-32 and one of itself. So a module that changed after
     its window is not believed. It is noticed by its own code: one whose first instructions were written over could
     hang the Floor, as the bulk write's could. No other tool uses its place, and one program at a time uses the poke.
+  - Only a WRITE request has the module write to the card: the piece whose CRC-32 is in the request, or nothing.
   - A CRC that differs does not decide: a window does. An answer that never comes stops the tool, as for any request.
 """
 import os
@@ -44,28 +45,35 @@ MODULE, TABLE_AT = 0x800, 0x400         # the bytes its own CRC-32 is of; the CR
 VERDICT = AT + MODULE                   # then the table's entry as fc_arm found it (4 words)
 PENDING = 0x7FFFFFFF
 VERDICTS = {-1: "a firmware it does not know", -2: "its command is another's", PENDING: "it did not run"}
-ARM, READ_GROUP, STOCK = 0x178, 0x1de, 0x22c              # in the module
+ARM, READ_GROUP, STOCK = 0x2a4, 0x30a, 0x388              # in the module
 STOCK_CRC = (0x0C084266, 0x3FBDB1CD, 0xDE8E3439, 0x729DE7E3)    # of the stock ranges listed at STOCK, 3.80
 CHUNK = 0x8000                          # the longest range a request may name: the editor's task is held that long
-MAGIC = b"HXFC"
+MAGIC, UNPACK, COPY, WRITE = b"HXFC", b"HXFU", b"HXFR", b"HXFW"
+DONE, DIFFERS, NO_UNPACKER = 1, 2, 3                       # what the last three give (below 0: the firmware's error)
 TIMEOUT = 5                             # s
 SLOTS_AT, SLOTS_LEN = floor_emmc.SLOTS_AT, floor_emmc.SLOTS_LEN
 ANSWER = 16 + SLOTS_LEN + 4
 GROUP, ENTRIES = 32, 1024               # fc_read: sectors spans a call; the most a list holds here
 # m4/floor_check.s assembled (tests/test_floor_check.py compares)
 CODE = bytes.fromhex(
-    "2de9f04182b006460f46aff20c0808684a688b6893426dd2d21a184410f8013bda2b18bfc52b06d1232a63d310f8013b002b5fd105e0"
-    "d92b18bfc42b5ad1222a58d310f8013b202b54d108f502640022835ca3540132202afad320461c21002200f053f8e169884244d12068"
-    "6a49884240d1404640f60001002200f046f8616988423ad10546d4e90201b0f1205f37d3b0f1285f34d8b1f5004f31d800eb0102b2f1"
-    "285f2cd8226900f02ff8024608f644035948616827c35849312251f8040b43f8040b013af9d11c4608f64400d42100f01bf8206008f6"
-    "42034df6c4001880da2000900022b9893046dff834c1e047002007e06ff0c80004e06ff0c90001e06ff0ca0002b0bde8f08110b50ff2"
-    "f024d24329b310f0030f02d000f023f8f8e7043917d350f8043b5a40d3b254f8233083ea1222d3b254f8233083ea1222d3b254f82330"
-    "83ea1222d3b254f8233083ea1222e5e7043103d000f004f80439f9e7d04310bd10f8013b5340dbb254f8233083ea122201397047f0b5"
-    "81b0aff2801707f50b740425f4e8020154f8046b0022fff7bbffb04219d1013df4d1224c94e80f0007f6040585e80f001e4d47f00106"
-    "7bb951ea020303d0a9420ad1b24208d11d202070a6606560012004e06ff0000001e06ff00100c7f8000801b0f0bd70b50a4e31680029"
-    "10db00eb4000084c04ebc014202507cc2ab1064b9847002803db013df7d130680130306070bd4020f0290000f2294d50001048584643"
-    "0020f02961d90e28fd770f28c0941c2864d90e285c01000000000000a8e20e28e402000000000000fc770f2804000000000000004c50"
-    "00103000000000000000")
+    "2de9f04182b006460f460191aff2100808684a688b6893427dd2d21a184410f8013bda2b18bfc52b06d1232a73d310f8013b002b6fd1"
+    "05e0d92b18bfc42b6ad1222a68d310f8013b202b64d108f502640022835ca3540132202afad320461c21002200f0e8f8e169884254d1"
+    "2068b549884218bfb449884207d00025b349884254d0b34988426cd045e0404640f60001002200f0d0f8616988423fd105462068a849"
+    "884240f09680d4e90201b0f1205f37d3b0f1285f34d8b1f5004f31d800eb0102b2f1285f2cd8226900f0b4f8024608f6440320686168"
+    "27c3a749312251f8040b43f8040b013af9d11c4608f64400d42100f0a0f8206008f642034df6c4001880da2000900022b9893046dff8"
+    "6cc2e047002007e06ff0c80004e06ff0c90001e06ff0ca0002b0bde8f081a06889a1032251f8043b984202d0013af9d1f0e787484021"
+    "002200f076f8e16803228842bed1a068834b98470222012808bf0122b6e7d4e902122069531eb3f5007fd8d2b0f5007fd5d200eb0203"
+    "b3f5007fd0d87a4bb1f5007f13d3b1f5800fc9d3b1f5ec0fc6d201eb020cbcf5ec0fc1d803eb4020674b984701220028b8bf02468fe7"
+    "01eb020c8445b4d803eb402003eb41215201b1e8a810a0e8a810013af9d10025019fe8e7644840f2f841002200f02bf802465f484021"
+    "00f026f8a169032288427ff46eafd4e90212b1f5800f91d3b1f5ec0f8ed2531eb3f5007f8ad201eb0203b3f5ec0f85d85549e2685202"
+    "544b98472169022288427ff453af5048d4e90212504b9847b7e710b50ff2c414d24329b310f0030f02d000f023f8f8e7043917d350f8"
+    "043b5a40d3b254f8233083ea1222d3b254f8233083ea1222d3b254f8233083ea1222d3b254f8233083ea1222e5e7043103d000f004f8"
+    "0439f9e7d04310bd10f8013b5340dbb254f8233083ea122201397047f0b581b0aff2ac2707f562740425f4e8020154f8046b0022fff7"
+    "bbffb04219d1013df4d12e4c94e80f0007f6040585e80f002a4d47f001067bb951ea020303d0a9420ad1b24208d11d202070a6606560"
+    "012004e06ff0000001e06ff00100c7f8000801b0f0bd70b50a4e3168002910db00eb4000084c04ebc014202507cc2ab1064b98470028"
+    "03db013df7d130680130306070bd4020f0290000f2294d500010485846434858465748584655485846520020f1290080fa290020fb29"
+    "00b8f02901b8f02900b0f0290000f22905b8f029955100100020f02961d90e28fd770f28c0941c2864d90e285c01000000000000a8e2"
+    "0e28e402000000000000fc770f2804000000000000004c5000103000000000000000")
 
 
 def crc_table():
@@ -96,6 +104,7 @@ class Check:
         self.p = p
         self.crc = zlib.crc32(module()[:MODULE])
         self.number = random.getrandbits(32)
+        self.busy = False               # (a request is under way at the other door, floor_unpack.Door: its answer has one place)
 
     def _window(self):
         pk = floor_peek.Peek(self.p.ctl)
@@ -104,17 +113,19 @@ class Check:
         finally:
             pk.close()
 
-    def put(self):
-        """Upload and verify. Odd: it did not arrive."""
+    def put(self, seen=None):
+        """Upload and verify. Odd: it did not arrive. seen: what a window showed at AT after ahead()."""
         code = module()
-        self.p.write_bulk(AT, code)
-        if self._window()[AT - WINDOW:][:len(code)] != code:
+        if seen is None:
+            self.p.write_bulk(AT, code)
+            seen = self._window()[AT - WINDOW:][:len(code)]
+        if seen != code:
             raise Odd("it did not arrive intact")
         return code
 
-    def arm(self):
+    def arm(self, seen=None):
         """Upload, verify, switch on, and compare its first answers with a window. Odd: not to be used."""
-        code = self.put()
+        code = self.put(seen)
         self.p.call(AT + ARM)
         w = self._window()
         verdict = struct.unpack_from("<i", w, VERDICT - WINDOW)[0]
@@ -127,17 +138,29 @@ class Check:
 
     def ask(self, addr, n, crc=0):
         """(the CRC-32 of n bytes at addr, going on from crc; the bytes at SLOTS_AT) as the Floor has them now."""
+        return self.request(MAGIC, addr, n, crc, 0)
+
+    def packet(self, kind, *words):
+        """A request's 32 bytes: the kind, three words, and the last (for WRITE the unpacker's CRC-32)."""
         self.number = self.number + 1 & 0xFFFFFFFF
-        req = MAGIC + struct.pack("<6I", self.number, addr, n, crc, self.crc, 0)
-        req += struct.pack("<I", zlib.crc32(req))
+        req = kind + struct.pack("<6I", self.number, *words[:3], self.crc, words[3])
+        return req + struct.pack("<I", zlib.crc32(req))
+
+    def request(self, kind, *words):
+        assert not self.busy
+        req = self.packet(kind, *words)
         try:
             got = self.p.pacer.request(self.p.ctl.ed.request, CMD, req, timeout=TIMEOUT)
         except hx_ctl.HxError as error:         # (refused; a lost answer or link is no HxError: it stops the tool, as ever)
             raise Odd(str(error)) from error
+        return self.answer(kind, got)
+
+    def answer(self, kind, got):
+        """(the result, the bytes at SLOTS_AT) of the answer to the last packet()."""
         if not isinstance(got, bytes) or len(got) != ANSWER:
             raise Odd("an answer of another kind")
         magic, number, result, own = struct.unpack_from("<4s3I", got)
-        if (magic, number, own) != (MAGIC, self.number, self.crc) or \
+        if (magic, number, own) != (kind, self.number, 0 if kind in (UNPACK, COPY) else self.crc) or \
                 struct.unpack_from("<I", got, ANSWER - 4)[0] != zlib.crc32(got[:-4]):
             raise Odd("an answer that is not to this request")
         return result, got[16:16 + SLOTS_LEN]
@@ -162,14 +185,24 @@ def drop(p, why):
     sys.stderr.write(f"the Floor's own check is not used: {why}\n")
 
 
-def start(p):
-    """Put the command on the Floor and use it for the rest of p's session, if it can be. -> whether it is."""
+def ahead(p):
+    """Upload the module, for a start() with what a window the caller needs anyway shows of it. -> {address: length} of that."""
+    if os.environ.get("HX_FLOOR_CHECK") == "0":
+        return {}
+    code = module()
+    p.write_bulk(AT, code)
+    return {AT: len(code)}
+
+
+def start(p, seen=None):
+    """Put the command on the Floor and use it for the rest of p's session, if it can be. -> whether it is. seen: ahead()'s,
+    filled in from the window."""
     p.checker, p.check_note = None, "HX_FLOOR_CHECK=0"
     if os.environ.get("HX_FLOOR_CHECK") == "0":
         return False
     check = Check(p)
     try:
-        check.arm()
+        check.arm((seen or {}).get(AT))
     except Odd as error:
         drop(p, str(error))
         return False

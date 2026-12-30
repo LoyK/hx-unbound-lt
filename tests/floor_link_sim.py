@@ -33,7 +33,7 @@ BRIDGE_HOSTS = range(0x10F0, 0x10F4)
 F_SYN, F_FIN, F_DATA, F_WIN, F_HB = 0x01, 0x02, 0x04, 0x08, 0x10
 MTU = 512
 CMD_CURRENT, CMD_IDENTIFY, CMD_PEEK, CMD_FRAME, CMD_CHECK = 0x17, 0x4F, 0x50, 0x52, 0x1D
-BULK_AT, BULK_SET = 0x29F00800, 68          # floor_poke.BULK_AT, BULK_SET
+BULK_AT, BULK_SET = 0x29F00D00, 132         # floor_poke.BULK_AT, BULK_SET
 READ, WRITE = 0x1000504D, 0x10005195        # floor_emmc.READ, WRITE
 PENDING = 0x7FFFFFFF                        # floor_emmc.PENDING
 # floor_emmc.CHAIN (a link of write_many's chain: literals buffer, sector, count, fn, result, gate, PENDING from byte
@@ -161,6 +161,7 @@ class SimFloor:
         from multiprocessing.connection import Listener
         self.state = state or State()
         self.bridge_port, self.noise, self.write_delay = bridge_port, noise, write_delay
+        self.die_pieces = None                  # (the same after this many writes to the card)
         self.die_after = die_after              # close the pipe after this many poke writes (HX Edit closed mid-run)
         # the first reply to this command goes out without its last byte, which follows only when the client sends a
         # window update (session A's step 5, 2026-12-07: 16 of 17 bytes, and the 17th never came)
@@ -332,13 +333,22 @@ class SimFloor:
             self.write_count += 1
             if self.die_after is not None and self.write_count >= self.die_after:
                 return "die"
+        if self.die_pieces is not None and len(self.state.writes) >= self.die_pieces:
+            return "die"
 
     def poke(self, seq, params):
         """m4/floor_mirror.s fm_peekset, with m4/live_bulk.s as 0x50's params check once set_check ran."""
         copied = self.bulk and isinstance(params, bytes)
+        call = 0
         if copied:
+            if seq == 1:                                # (a head: the address, and what to call then)
+                (self.ptr, call), params = struct.unpack_from("<2I", params), params[8:]
             self.store(self.ptr, params)
             self.ptr += len(params)
+        if call:
+            assert call & 1
+            self.arg = 0
+            self.call(call & ~1)
         if not seq & 0x8000:
             self.peek = (seq & 0x7FFF) << 17            # (seq 0, as a bulk chunk has it: the window back to the screen)
             return "write" if copied else "peek"
@@ -356,6 +366,9 @@ class SimFloor:
         return floor_cpu.of(self.state).command(rid, params)
 
     def store(self, addr, data):
+        if floor_cpu.CHIP <= addr and addr + len(data) <= floor_cpu.CHIP_END:
+            floor_cpu.of(self.state).mu.mem_write(addr, bytes(data))
+            return
         assert LO <= addr and addr + len(data) <= LO + 0x2000000, hex(addr)
         assert addr + len(data) <= LOOK_A[0] or addr >= LOOK_A[1], "a write over Look A at %#x" % addr
         self.state.mem[addr - LO:addr - LO + len(data)] = data
@@ -365,7 +378,8 @@ class SimFloor:
             self.bulk = True
             return
         mem = self.state.mem
-        if floor_cpu.AT <= addr < floor_cpu.MODULE_END:
+        if floor_cpu.AT <= addr < floor_cpu.MODULE_END or floor_cpu.UNPACK <= addr < floor_cpu.UNPACK_END \
+                or floor_cpu.CHIP <= addr < floor_cpu.CHIP_END:
             floor_cpu.of(self.state).run(addr, self.arg)
             return
         if run_paint(self.state, addr):

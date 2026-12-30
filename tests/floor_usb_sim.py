@@ -22,16 +22,17 @@ ROOM = 512
 
 class UsbFloor(sim.SimFloor):
     mtu = 512
+    no_bridge = False
 
     def __init__(self, state=None):             # (no pipe, no thread: read() and write() are called by the tools)
         self.state = state or sim.State()
-        self.hold_cmd = self.mix_cmd = self.die_after = self.held = None
+        self.hold_cmd = self.mix_cmd = self.die_after = self.die_pieces = self.held = None
         self.mixed, self.write_delay = False, 0
         self.commands, self.pokes, self.out, self.called = [], [], [], []
         self.streams, self.ptr, self.peek, self.bulk, self.write_count = {}, 0, 0, False, 0
         self.counts, self.bulk_frames = collections.Counter(), collections.Counter()
         self.damage = self.die = self.on_call = self.answer = None
-        self.asked = 0
+        self.asked, self.later, self.waiting, self.most = 0, 0, [], 0
         self.calls_lost = self.gone = self.lost = False
 
     # ---- UsbLink's side
@@ -43,6 +44,8 @@ class UsbFloor(sim.SimFloor):
 
     def read(self, timeout_ms=100):
         self._alive()
+        if not self.out:
+            self._second(0)                     # (the tool waits: time passes)
         if not self.out:
             return b""
         self.counts["frames_in"] += 1
@@ -71,6 +74,8 @@ class UsbFloor(sim.SimFloor):
 
     def _frame(self, m):
         if m["flags"] & sim.F_SYN:
+            if self.no_bridge and m["dst"] == sim.BRIDGE_PORT & 0x3FF:
+                return
             st = self.streams[m["src"]] = dict(host=m["src"], port=m["dst"], seq=0, rx=b"", got=0, frames=0, selected=False)
             self.send(st, sim.F_SYN, syn=True)
             return
@@ -92,8 +97,22 @@ class UsbFloor(sim.SimFloor):
             return
         self.request_frames = frames
         self.counts["requests"] += 1
+        if st["port"] == sim.BRIDGE_PORT & 0x3FF and self.later:       # (the second door's work goes on beside the first's)
+            assert not self.waiting, "two requests at the second door"
+            self.waiting = [(self.later, st, svc, body)]
+            return
+        self._second(1)
         self.command(st, svc, body)
         self.counts["windows"] += self.commands[-1] == sim.CMD_FRAME
+
+    def _second(self, more):
+        """A request at the second door is done `later` requests of the first after it came, or when the tool waits."""
+        if self.waiting:
+            left, *request = self.waiting.pop()
+            if more and left > 1:
+                self.waiting = [(left - 1, *request)]
+            else:
+                self.command(*request)
 
     def poke(self, seq, params):
         if self.bulk and isinstance(params, bytes):
