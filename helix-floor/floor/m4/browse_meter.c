@@ -4,8 +4,13 @@
  * Home of its own (19 and 2, each pressed and let go). They reach whatever screen is up by then: the home screen, or a list
  * or the block picker that was opened while Home was held. They are nobody's press on what waits there. No other module and
  * nothing in the firmware posts a joystick or knob press that isn't the player's. */
+#ifdef LT_BROWSE
+#define METER_PAINT R32(0x28093c48u)                    /* the home view's paint as app init registers it: the stock's or the meter's */
+#define METER_STOCK_PAINT 0x280d72e5u
+#else
 #define METER_PAINT R32(0x2809372cu)                    /* the home view's paint as app init registers it: the stock's or the meter's */
 #define METER_STOCK_PAINT 0x280d6be9u
+#endif
 #define METER_CFG 1712u                                 /* the settings bytes, from its paint */
 
 /* The address of the settings bytes: +2 Focus View's switch; +3 bit 0: Home is pressed, bit 1: the module posts its own keys.

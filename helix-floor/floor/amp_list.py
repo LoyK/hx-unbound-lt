@@ -316,7 +316,7 @@ def nam_looks():
     """The NAM_AMP_LIST builds' far parts: {MD5: places}, from m4/look_a_nam*.json."""
     out = {}
     tags = ("nam", "nam_note", "nam_note_violet", "nam_browse", "nam_note_browse", "nam_note_violet_browse",
-            "nam_note_violet_lt", "nam_lt")
+            "nam_note_violet_lt", "nam_note_violet_browse_lt", "nam_lt")
     for tag in tags:
         path = os.path.join(HERE, "m4", f"look_a_{tag}.json")
         if os.path.exists(path):

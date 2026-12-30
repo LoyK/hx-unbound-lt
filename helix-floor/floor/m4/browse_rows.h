@@ -5,7 +5,13 @@
 #ifndef BR_ROWS
 #define BR_ROWS
 #endif
+#if defined(LT_BROWSE) || defined(LT_LOOK)
+#define PICKER_VIEW 0x2818f008u         /* +0x43 the column the joystick is in, +0x47 and +0x49 the first row shown */
+#define BR_ROWS_SEL 0x2810afc8u
+#else
 #define PICKER_VIEW 0x28188eb8u         /* +0x43 the column the joystick is in, +0x47 and +0x49 the first row shown */
+#define BR_ROWS_SEL 0x281043e8u
+#endif
 enum { COL_MODELS = 2, COL_SPLIT, COL_INPUT, COL_OUTPUT, COL_FAVORITES };       /* 0 categories, 1 types */
 #define PICKER_LIST(column) (PICKER_VIEW + ((column) == COL_INPUT || (column) == COL_OUTPUT ? 0xbd4u : 0x13fcu))
 
@@ -15,7 +21,7 @@ BR_ROWS static int br_shown_row(int column, int at)
     int first = column == COL_SPLIT ? 0 : R8(PICKER_VIEW + (column == COL_INPUT || column == COL_OUTPUT ? 0x47 : 0x49));
     int row = at - first;
     /* path 2's outputs: the stock leaves out 2..4, the ones to path 2 */
-    if (column == COL_OUTPUT && (F(0x281043e8, u32 (*)(u32))(0) & 0xff) >= 20) {
+    if (column == COL_OUTPUT && (F(BR_ROWS_SEL, u32 (*)(u32))(0) & 0xff) >= 20) {
         if (at >= 2 && at <= 4)
             return -1;
         for (int i = first < 2 ? 2 : first; i <= 4 && i < at; i++)

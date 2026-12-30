@@ -24,12 +24,13 @@ sys.path.insert(0, HERE)
 import browse  # noqa: E402
 
 NEEDS = "BROWSE=1 is a builder mix's option: build with --mix (any page mix)"
-PLACE_MD5 = "e27aade367c911143afeb5e8495c7328"     # the stock image's bytes at browse.BASE..browse.END
+LT = os.environ.get("NAM_LT") == "1"
+PLACE_MD5 = "f373f3bad4d141407ff0f0462373b771" if LT else "e27aade367c911143afeb5e8495c7328"
 
 
 def check_mix(m):
-    """Exit unless the build is a --mix build."""
-    if m is None:
+    """Exit unless the build is a --mix build (or --lt)."""
+    if m is None and not LT:
         sys.exit(NEEDS)
 
 

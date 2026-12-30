@@ -13,11 +13,20 @@ struct br_field { u8 word, lsb, mask, max, dflt; };
 static const struct br_field br_fields[4] = { F_PRESETS, F_BLOCKS, F_CHAIN, F_BACK };
 static const u16 br_delay_ms[] = { DELAY_MS };          /* by the setting's value; 0 Default, 1 Click */
 static const u16 br_back_ms[] = { BACK_MS };            /* 0 Never */
+#ifdef LT_BROWSE
+#define NOW F(0x10009becu, u32 (*)(void))()             /* the firmware's microsecond counter (timer 1) */
+#define PANEL_LOCKED R8(0x2817dc2cu)                    /* the event post drops keys and knobs, not ticks */
+#define LISTS R32(0x2808c288u)                          /* the listener lists: {first, last}, 8 bytes a class */
+#define UI_ADD F(0x2808c228u, void (*)(void *, const char *))   /* ui_addListenerNamed(listener, name) */
+#define BR_TICKED_LOAD "0x2810b065"
+#else
 #define NOW F(0x10009bccu, u32 (*)(void))()             /* the firmware's microsecond counter (timer 1) */
 #define PANEL_LOCKED R8(0x28177adcu)                    /* the event post drops keys and knobs, not ticks: the editor
                                                          * transfers data, an update begins, or the Floor starts */
 #define LISTS R32(0x2808c244u)                          /* the listener lists: {first, last}, 8 bytes a class */
 #define UI_ADD F(0x2808c1e4u, void (*)(void *, const char *))   /* ui_addListenerNamed(listener, name) */
+#define BR_TICKED_LOAD "0x28104485"
+#endif
 
 static struct {
     u32 next, prev;
@@ -196,7 +205,7 @@ __attribute__((used)) static u32 br_tick(void)
 __attribute__((naked)) static void br_ticked(void)
 {
     __asm__("push {r3, lr}\n bl br_tick\n pop.w {r3, lr}\n adds r1, r0, #1\n it eq\n bxeq lr\n"
-            " uxtb r1, r0\n lsrs r0, r0, #8\n ldr.w pc, 1f\n .p2align 2\n1: .word 0x28104485\n");
+            " uxtb r1, r0\n lsrs r0, r0, #8\n ldr.w pc, 1f\n .p2align 2\n1: .word " BR_TICKED_LOAD "\n");
 }
 
 static void br_listen(void)

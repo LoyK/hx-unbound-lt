@@ -10,6 +10,82 @@
  * categories, inputs and outputs, +0x46 / +0x49 of the models, +0x4b / +0x4d the category and type the block's model is from,
  * +0x4f / +0x51 those of the cursor (a byte for each half of a dual block), +0x54 the cursor (a word for each half). */
 
+#ifdef LT_BROWSE
+#define BP 0x2818f008u
+#define BP_COLUMN R8(BP + 0x43u)
+#define BP_INSPECTOR_MODE 0x60u
+#define BP_GRID 0x281934a8u
+enum { BP_CATEGORIES, BP_TYPES, BP_MODELS, BP_SPLIT, BP_INPUT, BP_OUTPUT, BP_FAVORITES };
+enum { BP_DUAL = 11, BP_CAB = 14, BP_LOOPER = 18 };
+
+#define BP_PRESET F(0x2811b524u, u32 (*)(void))
+#define BP_SELECTED F(0x2810afc8u, u32 (*)(u8 *))
+#define BP_DESC F(0x2814f664u, int (*)(u32, u32, void *))
+#define BP_REFRESH F(0x28152454u, int (*)(u32, u32))
+#define BP_COUNT F(0x2814e1b4u, u32 (*)(u32, u32))
+#define BP_AVAILABLE F(0x2814e4ccu, int (*)(u32, u32, u32, u32, u8 *))
+#define BP_ITEM_DESC F(0x2814e514u, int (*)(u32, u32, u32, void *))
+#define BP_ITEM_NAME F(0x2814e204u, int (*)(const void *, char *, u32))
+#define BP_ASSIGN F(0x2814f41cu, int (*)(u32, u32, void *))
+#define BP_MODEL_A F(0x2813f018u, int (*)(u32, u32, void *))
+#define BP_MODEL_B F(0x2813f10cu, int (*)(u32, u32, void *))
+#define BP_SET_MODELS F(0x2813f260u, int (*)(u32, u32, void *))
+#define BP_SETTING F(0x28157188u, int (*)(u32, void *))
+#define BP_STORE F(0x280b2c70u, u32 (*)(void))
+#define BP_FAV_COUNT F(0x280b1f84u, u32 (*)(u32))
+#define BP_FAV_DESC F(0x280b2064u, void (*)(u32, u32, void *))
+#define BP_FAV_OF F(0x2813f200u, int (*)(u32, u32, u32 *))
+#define BP_FAV_LOAD F(0x280c96e4u, void (*)(void *, u32, u32))
+#define BP_LOOPER_AT F(0x2810dfa0u, int (*)(u32 *))
+#define BP_SPLIT_OF F(0x281408c0u, int (*)(u32, u32, u32 *))
+#define BP_SET_SPLIT F(0x2814092cu, int (*)(u32, u32, u32))
+#define BP_INPUT_OF F(0x281403bcu, int (*)(u32, u32, u8 *))
+#define BP_SET_INPUT F(0x28140458u, int (*)(u32, u32, u32))
+#define BP_INPUT_OK F(0x2814f96cu, int (*)(u32, u32, u8 *, u32))
+#define BP_OUTPUT_OF F(0x28140548u, int (*)(u32, u32, u8 *))
+#define BP_SET_OUTPUT F(0x281405e4u, int (*)(u32, u32, u32))
+#define BP_OUTPUT_OK F(0x2814e4f0u, int (*)(u32, u32, u8 *))
+#define BP_SPILLOVER F(0x28092424u, int (*)(void))
+#define BP_GRID_OWN_INPUT F(0x280d2140u, int (*)(u32, u32))
+
+#define BP_SYNC F(0x280c9770u, void (*)(u32))
+#define BP_LAYOUT F(0x280ca020u, void (*)(u32))
+#define BP_FAV_ROW F(0x280cbda4u, void (*)(u32, u32))
+#define BP_DRAW_SPLIT F(0x280c9340u, void (*)(u32))
+#define BP_DRAW_INPUT F(0x280c9430u, void (*)(u32))
+#define BP_DRAW_OUTPUT F(0x280c9524u, void (*)(u32))
+#define BP_DRAW_MODELS F(0x280c9cecu, void (*)(u32))
+#define BP_DRAW_FAVORITES F(0x280c9e80u, void (*)(u32))
+#define BP_WIDGETS_LOCK F(0x2808ef1cu, void (*)(void))
+#define BP_WIDGETS_UNLOCK F(0x2808ef28u, void (*)(void))
+#define BP_LOCK F(0x2808c2acu, void (*)(void))
+#define BP_UNLOCK F(0x2808c2b8u, void (*)(void))
+#define BP_RENDER F(0x2808a49cu, void (*)(int, int))
+#define BP_RESHOW_VIEW F(0x28092e9cu, void (*)(void))
+#define BP_RESHOW_LAYER F(0x28092efcu, void (*)(void))
+
+#define BP_VIEW_BYTE R8(0x2818b391u)
+#define BP_PANEL_BASE 0x2818b3a4u
+#define BP_S_ENTER      "0x280ca584"
+#define BP_S_MODEL      "0x280caf90"
+#define BP_S_FAVORITE   "0x280cb278"
+#define BP_S_INPUT      "0x280cb4c8"
+#define BP_S_OUTPUT     "0x280cb5e4"
+#define BP_S_NOTICE     "0x280ca2d0"
+#define BP_S_PANEL_KEY  "0x280afef0"
+#define BP_S_PANEL_KNOB "0x280ae5c8"
+#define BP_S_SHOW       "0x280cbf98"
+#define BP_H_ASSIGN     "0x2814f41c"
+#define BP_H_MODELS     "0x2813f260"
+#define BP_H_FAVORITE   "0x280c96e4"
+#define BP_H_INPUT      "0x28140458"
+#define BP_H_OUTPUT     "0x281405e4"
+#define BP_H_SPLIT      "0x2814092c"
+#define BP_OWN_BACK     "0x280cb927"
+#define BP_PRESS_CLOSE  "0x280cbc03"
+#define BP_PRESS_TYPES  "0x280cb949"
+#define BP_PRESS_END    "0x280cb7d7"
+#else
 #define BP 0x28188eb8u
 #define BP_COLUMN R8(BP + 0x43u)
 #define BP_INSPECTOR_MODE 0x60u                         /* in the block inspector's data: 5 = it edits the favorite */
@@ -63,21 +139,44 @@ enum { BP_DUAL = 11, BP_CAB = 14, BP_LOOPER = 18 };     /* categories: Amp+Cab, 
 #define BP_RESHOW_VIEW F(0x28092998u, void (*)(void))
 #define BP_RESHOW_LAYER F(0x280929f8u, void (*)(void))
 
+#define BP_VIEW_BYTE R8(0x28185241u)
+#define BP_PANEL_BASE 0x28185254u
+#define BP_S_ENTER      "0x280ca008"
+#define BP_S_MODEL      "0x280caa04"
+#define BP_S_FAVORITE   "0x280cacec"
+#define BP_S_INPUT      "0x280caf3c"
+#define BP_S_OUTPUT     "0x280cb058"
+#define BP_S_NOTICE     "0x280c9d7c"
+#define BP_S_PANEL_KEY  "0x280b0000"
+#define BP_S_PANEL_KNOB "0x280ae6dc"
+#define BP_S_SHOW       "0x280cba10"
+#define BP_H_ASSIGN     "0x28148a84"
+#define BP_H_MODELS     "0x281388c8"
+#define BP_H_FAVORITE   "0x280c9190"
+#define BP_H_INPUT      "0x28139ac0"
+#define BP_H_OUTPUT     "0x28139c4c"
+#define BP_H_SPLIT      "0x28139f94"
+#define BP_OWN_BACK     "0x280cb39b"
+#define BP_PRESS_CLOSE  "0x280cb677"
+#define BP_PRESS_TYPES  "0x280cb3bd"
+#define BP_PRESS_END    "0x280cb24b"
+#endif
+
 /* The routines our hooks enter instead: their first 4 bytes, then the rest of them. */
 #define BP_REST(name, first, rest)                                                                                           \
     __attribute__((naked, used)) static void name(void)                                                                      \
     {                                                                                                                        \
         __asm__(first "\n ldr.w pc, 1f\n .p2align 2\n1: .word " rest " + 1\n");                                              \
     }
-BP_REST(bp_enter_rest, "push.w {r4-r11, lr}", "0x280ca008")
-BP_REST(bp_model_rest, "push.w {r4-r8, lr}", "0x280caa04")
-BP_REST(bp_favorite_rest, "push.w {r4-r10, lr}", "0x280cacec")
-BP_REST(bp_input_rest, "push.w {r4-r9, lr}", "0x280caf3c")
-BP_REST(bp_output_rest, "push.w {r4-r8, lr}", "0x280cb058")
-BP_REST(bp_notice_rest, "push {r4-r7, lr}\n sub sp, #12", "0x280c9d7c")
-BP_REST(bp_panel_key_rest, "push.w {r4-r11, lr}", "0x280b0000")
-BP_REST(bp_panel_knob_rest, "push.w {r4-r8, lr}", "0x280ae6dc")
-BP_REST(bp_show_rest, "push.w {r4-r11, lr}", "0x280cba10")
+BP_REST(bp_enter_rest, "push.w {r4-r11, lr}", BP_S_ENTER)
+BP_REST(bp_model_rest, "push.w {r4-r8, lr}", BP_S_MODEL)
+BP_REST(bp_favorite_rest, "push.w {r4-r10, lr}", BP_S_FAVORITE)
+BP_REST(bp_input_rest, "push.w {r4-r9, lr}", BP_S_INPUT)
+BP_REST(bp_output_rest, "push.w {r4-r8, lr}", BP_S_OUTPUT)
+BP_REST(bp_notice_rest, "push {r4-r7, lr}\n sub sp, #12", BP_S_NOTICE)
+BP_REST(bp_panel_key_rest, "push.w {r4-r11, lr}", BP_S_PANEL_KEY)
+BP_REST(bp_panel_knob_rest, "push.w {r4-r8, lr}", BP_S_PANEL_KNOB)
+BP_REST(bp_show_rest, "push.w {r4-r11, lr}", BP_S_SHOW)
 #define BP_SHOW ((void (*)(u32, u32, u32))bp_show_rest)
 #define BP_ENTER ((int (*)(u32, u32))bp_enter_rest)
 #define BP_STEP_MODEL ((int (*)(u32, int))bp_model_rest)
@@ -317,7 +416,7 @@ static u32 bp_cursor(u32 column)                        /* the highlight, as tha
 static int bp_shown(u32 column)
 {
     u32 item;
-    if (R8(0x28185241u) != 1 || !R8(BP + 0x40u) || BP_COLUMN != column) return 0;
+    if (BP_VIEW_BYTE != 1 || !R8(BP + 0x40u) || BP_COLUMN != column) return 0;
     if (!br_waiting(BR_BLOCKS, &item) || item == bp_cursor(column)) return 1;
     br_marks.model_faded = 0;
     BP_RENDER(1, 0);
@@ -447,7 +546,7 @@ static int bp_output_load(u32 n) { return bp_redrawn(br_output_load(bp_block(), 
 static void bp_home(void)
 {
     u32 column = BP_COLUMN, n;
-    if (R8(0x28185241u) != 1 || !R8(BP + 0x40u)) return;
+    if (BP_VIEW_BYTE != 1 || !R8(BP + 0x40u)) return;
     if (column == BP_SPLIT) {
         n = bp_split_loaded();
         if (n < 4) R32(BP + 0x54u) = n;
@@ -492,12 +591,12 @@ __attribute__((used)) static int bp_held(void) { return br_mode(BR_BLOCKS) != BR
         __asm__("push {r0-r4, lr}\n bl " ask "\n cmp r0, #0\n pop.w {r0-r4, lr}\n bne 1f\n ldr.w pc, 2f\n"                   \
                 "1: movs r0, #0\n bx lr\n .p2align 2\n2: .word " stock " + 1\n");                                            \
     }
-BP_HOLD(br_hold_assign, "bp_held", "0x28148a84")
-BP_HOLD(br_hold_models, "bp_held", "0x281388c8")
-BP_HOLD(br_hold_favorite, "bp_held", "0x280c9190")
-BP_HOLD(br_hold_input, "bp_held", "0x28139ac0")
-BP_HOLD(br_hold_output, "bp_held", "0x28139c4c")
-BP_HOLD(br_hold_split, "bp_split_held", "0x28139f94")   /* (the key routine steps the split types itself) */
+BP_HOLD(br_hold_assign, "bp_held", BP_H_ASSIGN)
+BP_HOLD(br_hold_models, "bp_held", BP_H_MODELS)
+BP_HOLD(br_hold_favorite, "bp_held", BP_H_FAVORITE)
+BP_HOLD(br_hold_input, "bp_held", BP_H_INPUT)
+BP_HOLD(br_hold_output, "bp_held", BP_H_OUTPUT)
+BP_HOLD(br_hold_split, "bp_split_held", BP_H_SPLIT)   /* (the key routine steps the split types itself) */
 
 static void bp_moved(u32 column)
 {
@@ -668,7 +767,7 @@ void br_pick_layout(u32 view)
 __attribute__((naked)) void br_pick_own(void)
 {
     __asm__("bl bp_held\n cbnz r0, 1f\n strb.w r4, [r6, #0x4a]\n1: mov r0, r6\n ldr.w pc, 2f\n"
-            " .p2align 2\n2: .word 0x280cb39b\n");
+            " .p2align 2\n2: .word " BP_OWN_BACK "\n");
 }
 
 __attribute__((used)) static int bp_pressed(void)
@@ -682,7 +781,7 @@ __attribute__((used)) static int bp_pressed(void)
 __attribute__((naked)) void br_pick_press(void)
 {
     __asm__("cmp r4, #1\n beq 1f\n bl bp_pressed\n cbnz r0, 2f\n ldr.w pc, 3f\n1: ldr.w pc, 4f\n2: ldr.w pc, 5f\n"
-            " .p2align 2\n3: .word 0x280cb677\n4: .word 0x280cb3bd\n5: .word 0x280cb24b\n");
+            " .p2align 2\n3: .word " BP_PRESS_CLOSE "\n4: .word " BP_PRESS_TYPES "\n5: .word " BP_PRESS_END "\n");
 }
 
 /* The core's notices (on another task). While something waits here the picker doesn't follow them: a change that matters is in
@@ -713,7 +812,7 @@ static int bp_favorite_other(void)
 
 /* The favorite's editing is over: the list has left Favorites under it (Clear Favorite took away the one the block came from), and
  * its keys and knobs would take the highlighted model's place for a favorite's. 1: it was on still. */
-#define BP_PANEL_MODE R8(0x28185254u + BP_INSPECTOR_MODE)
+#define BP_PANEL_MODE R8(BP_PANEL_BASE + BP_INSPECTOR_MODE)
 static int bp_edit_over(void)
 {
     if (BP_PANEL_MODE != 5 || VIEW != 1 || !R8(BP + 0x40u) || BP_COLUMN == BP_FAVORITES) return 0;

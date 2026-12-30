@@ -16,6 +16,7 @@ import os
 import struct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LT = os.environ.get("NAM_LT") == "1"
 BASE, END = 0x28050000, 0x28060000
 MARKS = BASE + 0x10                             # struct br_marks (m4/browse.h)
 MAGIC = 0x31575242                              # "BRW1"
@@ -35,6 +36,23 @@ SECTIONS {
 # Each part's own hooks, kept apart so that the parts can be written side by side
 CORE_HOOKS = ()
 PRESET_HOOKS = (
+    (0x2810b064, "b", "f0b587b0", "br_at_load", 1),
+    (0x2810b164, "b", "70b50546", "br_at_edit_load", 1),
+    (0x280d6356, "bl", "81f8a139", "br_home_move", 1),
+    (0x280d622e, "bl", "92f8a139", "br_home_pending", 1),
+    (0x280d624e, "bl", "92f8a139", "br_home_pending", 1),
+    (0x28092038, "bl", "cbf0e2f9", "br_home_press", 1),
+    (0x280d1654, "bl", "91f86c50", "br_list_press", 1),
+    (0x280d168a, "bl", "39f0ebfc", "br_list_enter", 1),
+    (0x280d16c0, "bl", "81f86d20", "br_list_move", 1),
+    (0x280d16e2, "bl", "81f86d20", "br_list_move", 1),
+    (0x280d174c, "bl", "fff7d2fd", "br_list_knob", 1),
+    (0x280d1752, "bl", "85f86d30", "br_list_count", 1),
+    (0x280d1538, "bl", "39f032fd", "br_list_marks", 1),
+    (0x280d1bae, "bl", "39f0f7f9", "br_list_marks", 1),
+    (0x280d0928, "b", "30b587b0", "br_move_preset", 1),
+    (0x280d0f2a, "bl", "c1f71dff", "br_rename_preset", 1),
+) if LT else (
     (0x28104484, "b", "f0b587b0", "br_at_load", 1),             # every preset load, whoever asks: counted
     (0x28104584, "b", "70b50546", "br_at_edit_load", 1),        # the editor's write of the whole edit buffer: likewise
     (0x280d5cc6, "bl", "81f8a139", "br_home_move", 1),          # home: the knob moved, the countdown starts
@@ -53,10 +71,44 @@ PRESET_HOOKS = (
     (0x280d08ae, "bl", "c1f7ddff", "br_rename_preset", 1),      # ... and Rename Preset
 )
 DRAW_HOOKS = (
+    (0x280d1948, "bl", "bdf7e8fa", "br_draw_presets", 1),
+    (0x280cbde2, "bl", "c3f79bf8", "br_draw_picker", 2),
+) if LT else (
     (0x280D12CC, "bl", "bdf7b4fd", "br_draw_presets", 1),       # the preset list's paint, as it takes the widgets' lock
     (0x280CB85A, "bl", "c3f7edfa", "br_draw_picker", 2),        # the block picker's
 )
 PICKER_HOOKS = (
+    (0x280caa02, "bl", "84f00bfd", "br_hold_assign", 2),
+    (0x280cb03a, "bl", "84f0eff9", "br_hold_assign", 2),
+    (0x280cb116, "bl", "84f081f9", "br_hold_assign", 2),
+    (0x280cb184, "bl", "74f06cf8", "br_hold_models", 2),
+    (0x280cb1e2, "bl", "74f03df8", "br_hold_models", 2),
+    (0x280ca8fc, "bl", "fef7f2fe", "br_hold_favorite", 2),
+    (0x280cb3d6, "bl", "fef785f9", "br_hold_favorite", 2),
+    (0x280cb3ea, "bl", "fef77bf9", "br_hold_favorite", 2),
+    (0x280cb440, "bl", "75f074fa", "br_hold_split", 2),
+    (0x280cb476, "bl", "75f059fa", "br_hold_split", 2),
+    (0x280cba2c, "bl", "74f07eff", "br_hold_split", 2),
+    (0x280cbae0, "bl", "74f024ff", "br_hold_split", 2),
+    (0x280cb596, "bl", "74f05fff", "br_hold_input", 2),
+    (0x280cb5d0, "bl", "74f042ff", "br_hold_input", 2),
+    (0x280cb66a, "bl", "74f0bbff", "br_hold_output", 2),
+    (0x280cb7a4, "bl", "74f01eff", "br_hold_output", 2),
+    (0x280ca580, "b", "2de9f04f", "br_pick_enter", 2),
+    (0x280caf8c, "b", "2de9f041", "br_pick_model", 2),
+    (0x280cb274, "b", "2de9f047", "br_pick_favorite", 2),
+    (0x280cb4c4, "b", "2de9f043", "br_pick_input", 2),
+    (0x280cb5e0, "b", "2de9f041", "br_pick_output", 2),
+    (0x280ca2cc, "b", "f0b583b0", "br_pick_notice", 2),
+    (0x280cbf94, "b", "2de9f04f", "br_pick_show", 2),
+    (0x280cc25e, "bl", "fdf7dffe", "br_pick_layout", 2),
+    (0x280cc032, "bl", "fdf7f5ff", "br_pick_layout", 2),
+    (0x280cb944, "b", "40f05d81", "br_pick_press", 2),
+    (0x280cb922, "b", "86f84a40", "br_pick_own", 2),
+    (0x280afeec, "b", "2de9f04f", "br_pick_panel_key", 2),
+    (0x280ae5c4, "b", "2de9f041", "br_pick_panel_knob", 2),
+    (0x280b16ac, "bl", "82f8a400", "br_pick_panel_again", 2),
+) if LT else (
     # the loads inside the picker's own routines (held while Blocks isn't Default)
     (0x280CA494, "bl", "7ef0f6fa", "br_hold_assign", 2),        # a column of models opens
     (0x280CAAAE, "bl", "7df0e9ff", "br_hold_assign", 2),        # a step up / down in it
@@ -93,6 +145,45 @@ PICKER_HOOKS = (
     (0x280B1818, "bl", "82f8a400", "br_pick_panel_again", 2),   # and the inspector shown again: none once the list has left Favorites
 )
 WHEEL_HOOKS = (
+    (0x280ae808, "bl", "e3f754fe", "br_wheel", 2),
+    (0x280d58a6, "bl", "bdf77ffa", "br_wheel_key", 2),
+    (0x280d59a2, "bl", "bdf7cffd", "br_wheel_press", 2),
+    (0x280abc60, "b", "2de9f04f", "br_wheel_title", 2),
+    (0x28092514, "bl", "adf052ff", "br_wheel_byte_in", 2),
+    (0x280928fc, "bl", "adf05efd", "br_wheel_byte_in", 2),
+    (0x28092740, "bl", "adf002ff", "br_wheel_byte_out", 2),
+    (0x28092894, "bl", "adf058fe", "br_wheel_byte_out", 2),
+    (0x280929d8, "bl", "adf072ff", "br_wheel_split_of", 2),
+    (0x28092a0a, "bl", "adf059ff", "br_wheel_split_of", 2),
+    (0x280925a8, "bl", "3ff0dafd", "br_wheel_full", 2),
+    (0x28092696, "bl", "3ff063fd", "br_wheel_full", 2),
+    (0x280925b8, "bl", "20f08af9", "br_wheel_favorite_of", 2),
+    (0x280926aa, "bl", "20f011f9", "br_wheel_favorite_of", 2),
+    (0x280927bc, "bl", "bcf052ff", "br_wheel_desc_of", 2),
+    (0x2814ff42, "bl", "eef707ff", "br_wheel_ids_of", 2),
+    (0x28150524, "bl", "f3f7a8f9", "br_wheel_element_of", 2),
+    (0x28092576, "bl", "adf06fff", "br_wheel_set_input", 2),
+    (0x280929ca, "bl", "adf00bfe", "br_wheel_set_output", 2),
+    (0x28092a30, "bl", "adf07cff", "br_wheel_set_split", 2),
+    (0x28092a4a, "bl", "aef03ff8", "br_wheel_split_on", 2),
+    (0x28092b74, "bl", "bbf0f4fd", "br_wheel_place", 2),
+    (0x28092b9a, "bl", "bbf0e1fd", "br_wheel_place", 2),
+    (0x28092968, "bl", "bbf060ff", "br_wheel_place_looper", 2),
+    (0x28092b46, "bl", "bbf071fe", "br_wheel_place_looper", 2),
+    (0x28092974, "bl", "acf050fe", "br_wheel_mark", 2),
+    (0x28092b52, "bl", "acf061fd", "br_wheel_mark", 2),
+    (0x28092b80, "bl", "acf04afd", "br_wheel_mark", 2),
+    (0x28092ba6, "bl", "acf037fd", "br_wheel_mark", 2),
+    (0x280927f6, "bl", "78f0e9fb", "br_wheel_select", 2),
+    (0x28092838, "bl", "78f0c8fb", "br_wheel_select", 2),
+    (0x2809297c, "bl", "78f026fb", "br_wheel_select", 2),
+    (0x28092b5a, "bl", "78f037fa", "br_wheel_select", 2),
+    (0x280927d0, "bl", "adf05cfa", "br_wheel_clear", 2),
+    (0x2809282e, "bl", "bcf0f9fd", "br_wheel_assign", 2),
+    (0x2809263e, "bl", "2bf02dfa", "br_wheel_unassign_switch", 2),
+    (0x28092646, "bl", "16f073fe", "br_wheel_unassign", 2),
+    (0x28092652, "bl", "16f0abfe", "br_wheel_unassign_bypass", 2),
+) if LT else (
     # the joystick's wheel on the home screen, its press, the knob panel's title
     (0x280AE91C, "bl", "e3f70cfb", "br_wheel", 2),
     (0x280D522E, "bl", "bdf739fb", "br_wheel_key", 2),  # a key on the home screen: is the joystick pressed while a model waits?
@@ -154,15 +245,35 @@ CHAIN_MOVES = (
     (0x280d3328, "31f060f8"), (0x280d333a, "31f057f8"), (0x280d339a, "31f027f8"), (0x280d33d0, "31f00cf8"),
     (0x280d33da, "31f007f8"), (0x280d3400, "30f0f4ff"), (0x280d3418, "30f0e8ff"),
 )
+def _bl_hex(at, to):
+    off = to - (at + 4)
+    s = off >> 24 & 1
+    j1, j2 = (off >> 23 & 1) ^ 1 ^ s, (off >> 22 & 1) ^ 1 ^ s
+    return struct.pack("<2H", 0xF000 | s << 10 | off >> 12 & 0x3FF,
+                       0xD000 | j1 << 13 | j2 << 11 | off >> 1 & 0x7FF).hex()
+
+if LT:
+    CHAIN_MOVES = tuple((at + 0x67C, _bl_hex(at + 0x67C, 0x2810AFCC)) for at, _ in CHAIN_MOVES)
 CHAIN_HOOKS = (
+    (0x280d589a, "bl", "35f095fb", "br_chain_key", 3),
+    (0x280d62fe, "bl", "34f063fe", "br_chain_at", 3),
+    (0x280d2ee8, "bl", "38f06ef8", "br_chain_at", 3),
+    (0x280d2ef0, "bl", "38f06af8", "br_chain_at", 3),
+    (0x280d330c, "bl", "37f05cfe", "br_chain_at", 3),
+    (0x280d5978, "bl", "bdf7fef9", "br_chain_press", 3),
+) if LT else (
     (0x280d5222, "bl", "2ff0e1f8", "br_chain_key", 3),          # the key listener reads the selection; the knob's
     (0x280d5c6e, "bl", "2ef0bbfb", "br_chain_at", 3),
     (0x280d286c, "bl", "31f0bcfd", "br_chain_at", 3),           # left / right: where a move starts
     (0x280d2874, "bl", "31f0b8fd", "br_chain_at", 3),
     (0x280d2c90, "bl", "31f0aafb", "br_chain_at", 3),           # up / down: likewise
     (0x280d5300, "bl", "bdf7b8fa", "br_chain_press", 3),        # the joystick is let go: a press
-) + tuple((at, "bl", stock, "br_chain_to", 3) for at, stock in CHAIN_MOVES)
+)
+CHAIN_HOOKS = CHAIN_HOOKS + tuple((at, "bl", stock, "br_chain_to", 3) for at, stock in CHAIN_MOVES)
 CHAIN_DRAW_HOOKS = (
+    (0x2808a31c, "bl", "d2f030ff", "br_chain_before", 3),
+    (0x2808a36e, "bl", "d2f0ebfe", "br_chain_after", 3),
+) if LT else (
     (0x28089EE0, "bl", "ccf04efd", "br_chain_before", 3),        # the render task, before a frame's paints
     (0x28089F32, "bl", "ccf03dfd", "br_chain_after", 3),         # and after them, before the frame is handed over
 )
@@ -242,7 +353,7 @@ def command(parts=ALL_PARTS, defs=(), names=()):
     return os.path.join(m4, "browse.c"), [
         "-mcpu=cortex_m4", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin", "-fno-unwind-tables",
         "-fno-asynchronous-unwind-tables", "-fno-vectorize", "-Wall", "-Werror", "-I" + m4, "-Wl,-e,br_head",
-        "-Wl,--no-gc-sections", "-fno-lto"] + with_parts + _defs() + list(defs), names
+        "-Wl,--no-gc-sections", "-fno-lto"] + (["-DLT_BROWSE=1"] if LT else []) + with_parts + _defs() + list(defs), names
 
 
 def compiled(parts=ALL_PARTS, at=BASE, defs=(), names=()):
@@ -257,7 +368,7 @@ def build(parts=None, at=BASE, defs=(), names=()):
     module where it is the one asked for (browse_prebuilt.py), else a compile."""
     import browse_prebuilt
     parts = PARTS if parts is None else parts_of(parts)
-    if (parts, at, tuple(defs), tuple(names)) == (ALL_PARTS, BASE, (), ()) and not browse_prebuilt.compiling():
+    if not LT and (parts, at, tuple(defs), tuple(names)) == (ALL_PARTS, BASE, (), ()) and not browse_prebuilt.compiling():
         code, syms = browse_prebuilt.module()
     else:
         code, syms = compiled(parts, at, defs, names)

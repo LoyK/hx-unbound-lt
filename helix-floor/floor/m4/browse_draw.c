@@ -4,9 +4,24 @@
  * list greys (no room for it) keeps its grey. Nothing waiting (and nothing left to undo): not a widget is touched. Look A
  * draws cards of its own from the same marks (look_panel.c): there only the style is set here, the letters stay white.
  * A change of the marks shows with the next paint: who changes them asks for one (0x2808a060). */
+#ifdef LT_BROWSE
+#define WIDGETS_LOCK F(0x2808ef1c, void (*)(void))      /* recursive */
+#define LABEL_STYLE F(0x2808e4d8, void (*)(u32, u32))
+#define LABEL_COLOUR F(0x2808e4a8, void (*)(u32, u32))
+#define PRESET_LIST 0x28192128u                         /* the preset list's view: +0x5c the first preset shown */
+static inline u32 br_paint_of(u32 ptr) { u32 n = R32(ptr); return n ? R32(n + 4u) : 0; }
+#define PRESET_PAINT_IS_STOCK() (br_paint_of(0x281934a4u) == 0x280d1935u)
+#define PICKER_PAINT_IS_STOCK() (br_paint_of(0x28190434u) == 0x280cbdd5u)
+#else
 #define WIDGETS_LOCK F(0x2808ee38, void (*)(void))      /* recursive */
 #define LABEL_STYLE F(0x2808e0b0, void (*)(u32, u32))
 #define LABEL_COLOUR F(0x2808e080, void (*)(u32, u32))
+#define PRESET_LIST 0x2818ad84u                         /* the preset list's view: +0x5c the first preset shown */
+#define PRESET_PAINT_SLOT 0x28175374u                   /* its layer node's paint: the stock's, or Look A's */
+#define PICKER_PAINT_SLOT 0x2817535cu                   /* the block picker's likewise */
+#define PRESET_PAINT_IS_STOCK() (R32(PRESET_PAINT_SLOT) == 0x280d12b9u)
+#define PICKER_PAINT_IS_STOCK() (R32(PICKER_PAINT_SLOT) == 0x280cb84du)
+#endif
 #define FADED_TEXT 0x999999u                            /* no stock text has this grey */
 
 struct rows {                                           /* the stock's text list: a label a row, 0x30 apart */
@@ -30,9 +45,6 @@ static void fade_rows(const struct rows *l, int loaded, int faded, int grey)
     }
 }
 
-#define PRESET_LIST 0x2818ad84u                         /* the preset list's view: +0x5c the first preset shown */
-#define PRESET_PAINT_SLOT 0x28175374u                   /* its layer node's paint: the stock's, or Look A's */
-
 __attribute__((used)) void br_draw_presets(void)
 {
     static u8 left;                                     /* rows in our styles */
@@ -41,7 +53,7 @@ __attribute__((used)) void br_draw_presets(void)
     if (!faded && !left)
         return;
     int loaded = br_marks.preset_row < 0 ? -1 : br_marks.preset_row - (int)R32(PRESET_LIST + 0x5c);
-    int grey = R32(PRESET_PAINT_SLOT) == 0x280d12b9u;
+    int grey = PRESET_PAINT_IS_STOCK();
     fade_rows((const struct rows *)(PRESET_LIST + 0xf5c), loaded, faded, grey);     /* the numbers, then the names */
     fade_rows((const struct rows *)(PRESET_LIST + 0x12f4), loaded, faded, grey);
     left = (u8)faded;
@@ -52,7 +64,6 @@ __attribute__((used)) void br_draw_presets(void)
 #endif
 #if BR_WITH_PICKER
 #include "browse_rows.h"
-#define PICKER_PAINT_SLOT 0x2817535cu                   /* the block picker's likewise */
 
 /* the picker's list in the joystick's column: models, Favorites, split types, inputs or outputs */
 __attribute__((used)) void br_draw_picker(void)
@@ -68,7 +79,7 @@ __attribute__((used)) void br_draw_picker(void)
             fade_rows((const struct rows *)PICKER_LIST(k == 1 ? COL_INPUT : COL_MODELS), -1, 0, 0);
     if (now)
         fade_rows((const struct rows *)list, br_shown_row(column, br_marks.model_row), 1,
-                  R32(PICKER_PAINT_SLOT) == 0x280cb84du);
+                  PICKER_PAINT_IS_STOCK());
     left = (u8)now;
 }
 #endif

@@ -14,6 +14,20 @@
  * and output (position 10 and 19 of its 20): with an input of its own, 1 is that input and 0 the split, and likewise the
  * output and the merge. In a block it is which cab of a dual one is selected, and no stop of its own. */
 
+#ifdef LT_BROWSE
+#define CHAIN_SELECT F(0x2810afccu, int (*)(u32, u32))
+#define CHAIN_SELECTED F(0x2810afc8u, u32 (*)(u8 *))
+#define CHAIN_POSITION R32(0x281fafc0u)
+#define CHAIN_HALF R8(0x281fafc4u)
+#define CHAIN_GRID 0x281934a8u
+#define CHAIN_REFRESH R8(CHAIN_GRID + 0x20u)
+#define CHAIN_MODE R8(0x2818b3a4u + 0x60u)
+#define CHAIN_HELD R8(0x2818eefcu)
+#define CHAIN_TURNED R8(0x2818eefdu)
+#define CHAIN_INPUT F(0x28140458u, int (*)(u32, u32, u32))
+#define BR_CPRESS_CALL "0x28092d79"
+#define BR_CPRESS_END  "0x280d58f3"
+#else
 #define CHAIN_SELECT F(0x281043ecu, int (*)(u32, u32))  /* (position, half): the engine lock may refuse path 2 */
 #define CHAIN_SELECTED F(0x281043e8u, u32 (*)(u8 *))    /* (out half or 0) -> position */
 #define CHAIN_POSITION R32(0x281f2030u)                 /* the selection, as that gives it without its lock: read on every */
@@ -24,6 +38,9 @@
 #define CHAIN_HELD R8(0x28188dacu)                      /* the joystick is held, and was turned while it was */
 #define CHAIN_TURNED R8(0x28188dadu)
 #define CHAIN_INPUT F(0x28139ac0u, int (*)(u32, u32, u32))      /* (core, position, source): sets a path's input */
+#define BR_CPRESS_CALL "0x28092875"
+#define BR_CPRESS_END  "0x280d527b"
+#endif
 
 void br_chain_redraw(void);                             /* browse_draw_chain.c */
 void br_chain_colour(u32 item);
@@ -182,5 +199,5 @@ __attribute__((used)) static int br_chain_pressed(void)
 __attribute__((naked)) void br_chain_press(void)
 {
     __asm__("push {r3, lr}\n bl br_chain_pressed\n pop.w {r3, lr}\n cbnz r0, 1f\n ldr.w pc, 2f\n"
-            "1: ldr.w pc, 3f\n .p2align 2\n2: .word 0x28092875\n3: .word 0x280d527b\n");     /* 3: the listener's end */
+            "1: ldr.w pc, 3f\n .p2align 2\n2: .word " BR_CPRESS_CALL "\n3: .word " BR_CPRESS_END "\n");     /* 3: the listener's end */
 }

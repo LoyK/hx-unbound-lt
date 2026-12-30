@@ -8,6 +8,27 @@
  *
  * The item is setlist << 8 | preset. */
 
+#ifdef LT_BROWSE
+#define HOME 0x281935c0u
+#define LIST 0x28192128u
+#define VIEW R8(0x2818b391u)
+#define PRESET_LOAD F(0x2810b064u, int (*)(u32, u32))
+#define LOADED_SETLIST R32(0x281f73f8u)
+#define LOADED_PRESET R32(0x281f73fcu)
+#define HOME_TITLE F(0x280d6150u, void (*)(u32))
+#define LIST_REFRESH F(0x280d149cu, void (*)(u32))
+#define LIST_ROWS F(0x280d12f4u, void (*)(u32))
+#define RENDER F(0x2808a49cu, void (*)(int, int))
+#define WIDGETS_UNLOCK F(0x2808ef28u, void (*)(void))
+#define BR_HPRESS_CALL "0x2815d401"
+#define BR_HPRESS_END  "0x28091e13"
+#define BR_LPRESS_END  "0x280d1611"
+#define BR_MOVE_BACK   "0x280d092d"
+#define BR_REN_CALL    "0x28092d69"
+#define BR_REN_END     "0x280d0eed"
+#define BR_LOAD_BACK   "0x2810b069"
+#define BR_ELOAD_BACK  "0x2810b169"
+#else
 #define HOME 0x2818c21cu                                /* the home view: +0 it is shown */
 #define LIST 0x2818ad84u                                /* the list view: +0x6c the column (0 setlists, 1 presets, 2 and 3
                                                          * presets while a snapshot is copied, 4 the question whether to
@@ -21,6 +42,15 @@
 #define LIST_ROWS F(0x280d0c78u, void (*)(u32))         /* (list view): the presets' column */
 #define RENDER F(0x2808a060u, void (*)(int, int))
 #define WIDGETS_UNLOCK F(0x2808ee44u, void (*)(void))   /* (WIDGETS_LOCK: browse_draw.c) */
+#define BR_HPRESS_CALL "0x28156b01"
+#define BR_HPRESS_END  "0x280919f7"
+#define BR_LPRESS_END  "0x280d0f95"
+#define BR_MOVE_BACK   "0x280d02b1"
+#define BR_REN_CALL    "0x2809286d"
+#define BR_REN_END     "0x280d0871"
+#define BR_LOAD_BACK   "0x28104489"
+#define BR_ELOAD_BACK  "0x28104589"
+#endif
 
 static u32 br_preset_loaded(void) { return LOADED_SETLIST << 8 | (LOADED_PRESET & 0xffu); }
 
@@ -68,7 +98,7 @@ __attribute__((used)) static int br_home_pressed(void) { return br_press(&br_hom
 __attribute__((naked)) void br_home_press(void)
 {
     __asm__("push {r3, lr}\n bl br_home_pressed\n pop.w {r3, lr}\n cbnz r0, 1f\n ldr.w pc, 2f\n"
-            "1: ldr.w pc, 3f\n .p2align 2\n2: .word 0x28156b01\n3: .word 0x280919f7\n");     /* 3: the listener's end */
+            "1: ldr.w pc, 3f\n .p2align 2\n2: .word " BR_HPRESS_CALL "\n3: .word " BR_HPRESS_END "\n");     /* 3: the listener's end */
 }
 
 /* ---- list ---- */
@@ -142,7 +172,7 @@ __attribute__((used)) static int br_list_pressed(void) { return !br_posted() && 
 __attribute__((naked)) void br_list_press(void)
 {
     __asm__("push {r1, lr}\n bl br_list_pressed\n pop.w {r1, lr}\n cbnz r0, 1f\n ldrb.w r5, [r1, #0x6c]\n bx lr\n"
-            "1: ldr.w pc, 2f\n .p2align 2\n2: .word 0x280d0f95\n");                          /* the listener's end */
+            "1: ldr.w pc, 2f\n .p2align 2\n2: .word " BR_LPRESS_END "\n");                          /* the listener's end */
 }
 
 /* 1: the highlighted preset is not the loaded one, so the side panel's Move Preset and Rename Preset don't act. Looked up
@@ -161,14 +191,14 @@ __attribute__((used)) static int br_move_held(u32 event)
 __attribute__((naked)) void br_move_preset(void)
 {
     __asm__("push {r0, r1, r2, lr}\n bl br_move_held\n mov ip, r0\n pop.w {r0, r1, r2, lr}\n cmp.w ip, #0\n it ne\n bxne lr\n"
-            " push {r4, r5, lr}\n sub sp, #0x1c\n ldr.w pc, 1f\n .p2align 2\n1: .word 0x280d02b1\n");
+            " push {r4, r5, lr}\n sub sp, #0x1c\n ldr.w pc, 1f\n .p2align 2\n1: .word " BR_MOVE_BACK "\n");
 }
 
 /* in place of Rename Preset's first call (the name editor's view) */
 __attribute__((naked)) void br_rename_preset(void)
 {
     __asm__("push {r3, lr}\n bl br_list_other\n pop.w {r3, lr}\n cbnz r0, 1f\n ldr.w pc, 2f\n"
-            "1: ldr.w pc, 3f\n .p2align 2\n2: .word 0x2809286d\n3: .word 0x280d0871\n");     /* 3: the case's end */
+            "1: ldr.w pc, 3f\n .p2align 2\n2: .word " BR_REN_CALL "\n3: .word " BR_REN_END "\n");     /* 3: the case's end */
 }
 
 /* ---- every load ---- (the count has returned and everything is popped before the firmware's own code goes on) */
@@ -176,11 +206,11 @@ __attribute__((naked)) void br_rename_preset(void)
 __attribute__((naked)) void br_at_load(void)
 {
     __asm__("push {r0, r1, r2, r3, r4, lr}\n bl br_count_preset_load\n pop.w {r0, r1, r2, r3, r4, lr}\n"
-            " push {r4, r5, r6, r7, lr}\n sub sp, #0x1c\n ldr.w pc, 1f\n .p2align 2\n1: .word 0x28104489\n");
+            " push {r4, r5, r6, r7, lr}\n sub sp, #0x1c\n ldr.w pc, 1f\n .p2align 2\n1: .word " BR_LOAD_BACK "\n");
 }
 
 __attribute__((naked)) void br_at_edit_load(void)
 {
     __asm__("push {r0, r1, r2, r3, r4, lr}\n bl br_count_preset_load\n pop.w {r0, r1, r2, r3, r4, lr}\n"
-            " push {r4, r5, r6, lr}\n mov r5, r0\n ldr.w pc, 1f\n .p2align 2\n1: .word 0x28104589\n");
+            " push {r4, r5, r6, lr}\n mov r5, r0\n ldr.w pc, 1f\n .p2align 2\n1: .word " BR_ELOAD_BACK "\n");
 }

@@ -12,6 +12,69 @@
  * The panel's title shows the waiting thing, dimmed; the knobs and the chain stay with what is loaded. Home puts the loaded
  * one back, also where it only switches Focus View. */
 
+#ifdef LT_BROWSE
+#define PANEL 0x2818b3a4u
+#define PANEL_PAINT F(0x280adb5cu, int (*)(u32, int))
+#define HOME_PAINT F(0x2808a49cu, void (*)(int, int))
+#define BW_STORE_AT F(0x280b21e0u, u32 (*)(u32, u32))
+#define BW_FAV_NAME F(0x280b1f90u, void (*)(u32, u32, char *, u32))
+#define BW_PLACE F(0x2814e760u, int (*)(u32, u32, u32))
+#define BW_PLACE_LOOPER F(0x2814e82cu, int (*)(u32, u32, u32))
+#define BW_MARK_FAVORITE F(0x2813f618u, int (*)(u32, u32, u32))
+#define BW_SELECT F(0x2810afccu, int (*)(u32, u32))
+#define BW_CLEAR F(0x2813fc8cu, int (*)(u32, u32))
+#define BW_ASSIGN F(0x2814f424u, int (*)(u32, u32, void *))
+#define BW_SPLIT_ON F(0x28140accu, int (*)(u32, u32, u32))
+#define BW_ROW_B F(0x280d2130u, int (*)(u32, u32))
+#define BW_DECODE F(0x28147a8cu, int (*)(const void *, void *))
+#define BW_UNASSIGN_SWITCH F(0x280bda9cu, void (*)(u32, u32))
+#define BW_UNASSIGN F(0x280a9330u, void (*)(u32, u32))
+#define BW_UNASSIGN_BYPASS F(0x280a93acu, void (*)(u32, u32))
+#define BW_SWITCHES 0x2818b70cu
+#define BW_CONTROLLERS 0x281868a0u
+#define BW_S_BYTE_IN      "0x281403bc"
+#define BW_S_BYTE_OUT     "0x28140548"
+#define BW_S_SPLIT_OF     "0x281408c0"
+#define BW_S_FULL         "0x280d2160"
+#define BW_S_FAV_OF       "0x280b28d0"
+#define BW_S_DESC_OF      "0x2814f664"
+#define BW_S_IDS_OF       "0x2813ed54"
+#define BW_S_ELEM_OF      "0x28143878"
+#define BW_S_SET_IN       "0x28140458"
+#define BW_S_SET_OUT      "0x281405e4"
+#define BW_S_SET_SPLIT    "0x2814092c"
+#define BW_S_SPLIT_ON     "0x28140acc"
+#define BW_S_PLACE        "0x2814e760"
+#define BW_S_PLACE_LOOP   "0x2814e82c"
+#define BW_S_MARK         "0x2813f618"
+#define BW_S_SELECT       "0x2810afcc"
+#define BW_S_CLEAR        "0x2813fc8c"
+#define BW_S_ASSIGN       "0x2814f424"
+#define BW_S_UN_SW        "0x280bda9c"
+#define BW_S_UN           "0x280a9330"
+#define BW_S_UN_BYP       "0x280a93ac"
+#define BW_STEP_FN        0x280924b4u
+#define BW_TURNED_FN      0x28093544u
+#define TITLE_PICTURE F(0x280cd3e8u, void (*)(u32))
+#define TITLE_HALF_ON F(0x280cd488u, void (*)(int))
+#define TITLE_HALF_PLACE F(0x280cd418u, void (*)(void))
+#define TITLE_TYPE_ON F(0x280cd4b8u, void (*)(int))
+#define TITLE_CATEGORY_ON F(0x280cd8c0u, void (*)(int))
+#define TITLE_CATEGORY F(0x280cd8e4u, void (*)(const char *))
+#define TITLE_CATEGORY_COLOUR F(0x280cd900u, void (*)(u32))
+#define TITLE_NAME F(0x280cd97cu, void (*)(const char *))
+#define TITLE_NAME_COLOUR F(0x280cd998u, void (*)(u32))
+#define TITLE_PLACE F(0x280cd9bcu, void (*)(void))
+#define TITLE_PLACE_HALF F(0x280cda08u, void (*)(void))
+#define CATEGORY_NAME F(0x2814e260u, int (*)(u32, char *, u32))
+#define CATEGORY_INFO F(0x280ff490u, int (*)(u32, void *))
+#define INPUT_NAMES 0x28082efcu
+#define OUTPUT_NAMES 0x2808333cu
+#define INPUT_PICTURES 0x2808367cu
+#define OUTPUT_PICTURES 0x28082ec8u
+#define TITLE_ICON R32(0x281bfd40u)
+#define BW_TITLE_BACK "0x280abc64"
+#else
 #define PANEL 0x28185254u                               /* the knob panel (block inspector): +0 shown, +0x60 its mode, 0 knobs */
 #define PANEL_PAINT F(0x280adca8u, int (*)(u32, int))   /* all of it, the title too; asks for a frame */
 
@@ -34,6 +97,49 @@
 #define BW_UNASSIGN_BYPASS F(0x280a9530u, void (*)(u32, u32))
 #define BW_SWITCHES 0x281855bcu
 #define BW_CONTROLLERS 0x28180750u
+#define BW_S_BYTE_IN      "0x28139a24"
+#define BW_S_BYTE_OUT     "0x28139bb0"
+#define BW_S_SPLIT_OF     "0x28139f28"
+#define BW_S_FULL         "0x280d1ae4"
+#define BW_S_FAV_OF       "0x280b2a38"
+#define BW_S_DESC_OF      "0x28148ccc"
+#define BW_S_IDS_OF       "0x281383bc"
+#define BW_S_ELEM_OF      "0x2813cee0"
+#define BW_S_SET_IN       "0x28139ac0"
+#define BW_S_SET_OUT      "0x28139c4c"
+#define BW_S_SET_SPLIT    "0x28139f94"
+#define BW_S_SPLIT_ON     "0x2813a134"
+#define BW_S_PLACE        "0x28147dc8"
+#define BW_S_PLACE_LOOP   "0x28147e94"
+#define BW_S_MARK         "0x28138c80"
+#define BW_S_SELECT       "0x281043ec"
+#define BW_S_CLEAR        "0x281392f4"
+#define BW_S_ASSIGN       "0x28148a8c"
+#define BW_S_UN_SW        "0x280bd660"
+#define BW_S_UN           "0x280a94b4"
+#define BW_S_UN_BYP       "0x280a9530"
+#define BW_STEP_FN        0x28091f38u
+#define BW_TURNED_FN      0x2809303cu
+#define TITLE_PICTURE F(0x280ccd78u, void (*)(u32))
+#define TITLE_HALF_ON F(0x280cce18u, void (*)(int))
+#define TITLE_HALF_PLACE F(0x280ccda8u, void (*)(void))
+#define TITLE_TYPE_ON F(0x280cce48u, void (*)(int))
+#define TITLE_CATEGORY_ON F(0x280cd250u, void (*)(int))
+#define TITLE_CATEGORY F(0x280cd274u, void (*)(const char *))
+#define TITLE_CATEGORY_COLOUR F(0x280cd290u, void (*)(u32))
+#define TITLE_NAME F(0x280cd30cu, void (*)(const char *))
+#define TITLE_NAME_COLOUR F(0x280cd328u, void (*)(u32))
+#define TITLE_PLACE F(0x280cd34cu, void (*)(void))      /* the name after the category, or after the half's picture */
+#define TITLE_PLACE_HALF F(0x280cd398u, void (*)(void))
+#define CATEGORY_NAME F(0x281478c8u, int (*)(u32, char *, u32))
+#define CATEGORY_INFO F(0x280f827cu, int (*)(u32, void *))      /* [7] its colour, [9] its picture */
+#define INPUT_NAMES 0x28082e00u                         /* 0x40 bytes each */
+#define OUTPUT_NAMES 0x28083240u
+#define INPUT_PICTURES 0x28083580u                      /* words */
+#define OUTPUT_PICTURES 0x28082dccu
+#define TITLE_ICON R32(0x281b899cu)                     /* the title's picture widget: its picture's id */
+#define BW_TITLE_BACK "0x280abe30"
+#endif
 
 /* something the wheel can be on */
 enum { BW_NOTHING, BW_NONE, BW_MODEL, BW_FAVORITE, BW_SPLIT, BW_INPUT, BW_OUTPUT };
@@ -115,14 +221,14 @@ BW_OURS int bw_element_of(u32 core, const void *element, void *out)
     return BW_DECODE(&bw_at.desc, out);
 }
 
-BW_SITE(br_wheel_byte_in, "bw_stands", "bw_byte_of", "0x28139a24")
-BW_SITE(br_wheel_byte_out, "bw_stands", "bw_byte_of", "0x28139bb0")
-BW_SITE(br_wheel_split_of, "bw_stands", "bw_split_of", "0x28139f28")
-BW_SITE(br_wheel_full, "bw_stands", "bw_full", "0x280d1ae4")
-BW_SITE(br_wheel_favorite_of, "bw_stands", "bw_favorite_of", "0x280b2a38")
-BW_SITE(br_wheel_desc_of, "bw_stands", "bw_desc_of", "0x28148ccc")
-BW_SITE(br_wheel_ids_of, "bw_stands", "bw_ids_of", "0x281383bc")
-BW_SITE(br_wheel_element_of, "bw_stands", "bw_element_of", "0x2813cee0")
+BW_SITE(br_wheel_byte_in, "bw_stands", "bw_byte_of", BW_S_BYTE_IN)
+BW_SITE(br_wheel_byte_out, "bw_stands", "bw_byte_of", BW_S_BYTE_OUT)
+BW_SITE(br_wheel_split_of, "bw_stands", "bw_split_of", BW_S_SPLIT_OF)
+BW_SITE(br_wheel_full, "bw_stands", "bw_full", BW_S_FULL)
+BW_SITE(br_wheel_favorite_of, "bw_stands", "bw_favorite_of", BW_S_FAV_OF)
+BW_SITE(br_wheel_desc_of, "bw_stands", "bw_desc_of", BW_S_DESC_OF)
+BW_SITE(br_wheel_ids_of, "bw_stands", "bw_ids_of", BW_S_IDS_OF)
+BW_SITE(br_wheel_element_of, "bw_stands", "bw_element_of", BW_S_ELEM_OF)
 
 static int bw_note(u32 kind, u32 n)
 {
@@ -169,19 +275,19 @@ BW_OURS int bw_note_half(u32 block, u32 half)           /* (the select call that
     return 0;
 }
 
-BW_SITE(br_wheel_set_input, "bw_takes", "bw_note_input", "0x28139ac0")
-BW_SITE(br_wheel_set_output, "bw_takes", "bw_note_output", "0x28139c4c")
-BW_SITE(br_wheel_set_split, "bw_takes", "bw_note_split", "0x28139f94")
-BW_SITE(br_wheel_split_on, "bw_takes", "bw_skip", "0x2813a134")
-BW_SITE(br_wheel_place, "bw_takes", "bw_skip", "0x28147dc8")
-BW_SITE(br_wheel_place_looper, "bw_takes", "bw_skip", "0x28147e94")
-BW_SITE(br_wheel_mark, "bw_takes", "bw_note_favorite", "0x28138c80")
-BW_SITE(br_wheel_select, "bw_takes", "bw_note_half", "0x281043ec")
-BW_SITE(br_wheel_clear, "bw_takes", "bw_note_none", "0x281392f4")
-BW_SITE(br_wheel_assign, "bw_takes", "bw_note_model", "0x28148a8c")
-BW_SITE(br_wheel_unassign_switch, "bw_takes", "bw_skip", "0x280bd660")
-BW_SITE(br_wheel_unassign, "bw_takes", "bw_skip", "0x280a94b4")
-BW_SITE(br_wheel_unassign_bypass, "bw_takes", "bw_skip", "0x280a9530")
+BW_SITE(br_wheel_set_input, "bw_takes", "bw_note_input", BW_S_SET_IN)
+BW_SITE(br_wheel_set_output, "bw_takes", "bw_note_output", BW_S_SET_OUT)
+BW_SITE(br_wheel_set_split, "bw_takes", "bw_note_split", BW_S_SET_SPLIT)
+BW_SITE(br_wheel_split_on, "bw_takes", "bw_skip", BW_S_SPLIT_ON)
+BW_SITE(br_wheel_place, "bw_takes", "bw_skip", BW_S_PLACE)
+BW_SITE(br_wheel_place_looper, "bw_takes", "bw_skip", BW_S_PLACE_LOOP)
+BW_SITE(br_wheel_mark, "bw_takes", "bw_note_favorite", BW_S_MARK)
+BW_SITE(br_wheel_select, "bw_takes", "bw_note_half", BW_S_SELECT)
+BW_SITE(br_wheel_clear, "bw_takes", "bw_note_none", BW_S_CLEAR)
+BW_SITE(br_wheel_assign, "bw_takes", "bw_note_model", BW_S_ASSIGN)
+BW_SITE(br_wheel_unassign_switch, "bw_takes", "bw_skip", BW_S_UN_SW)
+BW_SITE(br_wheel_unassign, "bw_takes", "bw_skip", BW_S_UN)
+BW_SITE(br_wheel_unassign_bypass, "bw_takes", "bw_skip", BW_S_UN_BYP)
 
 /* ---- the source ---- */
 
@@ -283,7 +389,7 @@ static const struct br_source bw_source = { BR_BLOCKS, 1, bw_loaded, bw_context,
 
 /* ---- the wheel and the press ---- */
 
-#define BW_STEP F(0x28091f38u, void (*)(int))
+#define BW_STEP F(BW_STEP_FN, void (*)(int))
 
 /* Is what the step came to the block's own kind? Past an input's last the step goes on to the split types, the favorites and the
  * models, and below None to 255: calls the core refuses, or takes for the split. */
@@ -343,7 +449,7 @@ __attribute__((naked)) void br_wheel_key(void)          /* (r6: the event) */
  * before this.) */
 int br_wheel_press(void)
 {
-    int turned = F(0x2809303cu, int (*)(void))(), down = bw_down;
+    int turned = F(BW_TURNED_FN, int (*)(void))(), down = bw_down;
     bw_down = 0;
     return turned || (!br_posted() && (br_press(&bw_source) || down));
 }
@@ -352,23 +458,6 @@ int br_wheel_press(void)
 
 /* Pictures: the category's (0x281b899c), a half's or a type's beside it (0x281b89c0), a type's (0x281b89e4). Texts: the
  * category (0x281b8acc), the name (0x281b8afc). All through the firmware's own setters, so its redraw areas stay right. */
-#define TITLE_PICTURE F(0x280ccd78u, void (*)(u32))
-#define TITLE_HALF_ON F(0x280cce18u, void (*)(int))
-#define TITLE_HALF_PLACE F(0x280ccda8u, void (*)(void))
-#define TITLE_TYPE_ON F(0x280cce48u, void (*)(int))
-#define TITLE_CATEGORY_ON F(0x280cd250u, void (*)(int))
-#define TITLE_CATEGORY F(0x280cd274u, void (*)(const char *))
-#define TITLE_CATEGORY_COLOUR F(0x280cd290u, void (*)(u32))
-#define TITLE_NAME F(0x280cd30cu, void (*)(const char *))
-#define TITLE_NAME_COLOUR F(0x280cd328u, void (*)(u32))
-#define TITLE_PLACE F(0x280cd34cu, void (*)(void))      /* the name after the category, or after the half's picture */
-#define TITLE_PLACE_HALF F(0x280cd398u, void (*)(void))
-#define CATEGORY_NAME F(0x281478c8u, int (*)(u32, char *, u32))
-#define CATEGORY_INFO F(0x280f827cu, int (*)(u32, void *))      /* [7] its colour, [9] its picture */
-#define INPUT_NAMES 0x28082e00u                         /* 0x40 bytes each */
-#define OUTPUT_NAMES 0x28083240u
-#define INPUT_PICTURES 0x28083580u                      /* words */
-#define OUTPUT_PICTURES 0x28082dccu
 #define PICTURE_NONE 0x1deu
 #define PICTURE_FAVORITE 0x1a4u
 
@@ -389,7 +478,6 @@ static const char *bw_split_name(u32 type)
 #define TITLE_ROW_PEDAL 2u
 #define TITLE_ROW_INPUT 8u                              /* an input or an output that waits, its number in bits 8..12: */
 #define TITLE_ROW_OUTPUT 16u                            /* Focus View's picture is its (focus_emmc.s fe_io) */
-#define TITLE_ICON R32(0x281b899cu)                     /* the title's picture widget: its picture's id */
 
 static int bw_nam_pedal(const u8 *id) { return (id[0] | id[1] << 8) == 768; }
 
@@ -444,7 +532,7 @@ static void bw_title(const struct bw_thing *t)
     TITLE_NAME_COLOUR(FADED_TEXT);
 }
 
-BP_REST(bw_title_rest, "push.w {r4-r11, lr}", "0x280abe30")
+BP_REST(bw_title_rest, "push.w {r4-r11, lr}", BW_TITLE_BACK)
 
 /* in place of the routine that puts a block's title in the panel's texts, whoever calls it. While nothing waits here the
  * firmware's routine runs alone, with the stack, the arguments and the way back as they came: it is on the deepest path of the

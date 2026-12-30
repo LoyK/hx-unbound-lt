@@ -15,6 +15,25 @@
  *   a block without a colour: as one with an outline; the stock's input or output: a ring round it; Look A's input or
  *     output tile: inside its edge line, which the level meter knows the tile by; a split or merge: its circle; an empty
  *     stop, where nothing else is drawn: the selected one's small box */
+#ifdef LT_BROWSE
+#define CH_FRAME_NOW R32(0x28179f64)
+#define CH_FRAME(n) ((volatile u16 *)(0x285acdb0 + 0xbb800 * (n)))
+#define CH_WIDE 800
+#define CH_HIGH 480
+#define CH_GIVE F(0x2815d180, u32 (*)(u32))
+#define CH_LCD F(0x2815d148, u32 (*)(void))
+#define CH_HOME 0x281935c0u
+#define CH_HOME_NODE R32(0x28194f7cu)
+#define CH_GRID 0x281934a8u
+#define CH_CATEGORY(path, k) R8(CH_GRID + 0x4d + 16 * (path) + (k))
+#define CH_SELECTED F(0x2810afc8, u32 (*)(u8 *))
+#define CH_LIFTED F(0x28093570, u32 (*)(void))
+#define CH_ONE_PATH F(0x28092424, u32 (*)(void))
+#define CH_PATH F(0x28092400, u32 (*)(void))
+#define CH_REDRAW F(0x2808a49c, void (*)(u32, u32))
+#define CH_PRESET F(0x2811b524, u32 (*)(void))
+#define CH_DESC F(0x2814f664, int (*)(u32, u32, void *))
+#else
 #define CH_FRAME_NOW R32(0x28173654)                    /* the frame being drawn, 0 or 1 */
 #define CH_FRAME(n) ((volatile u16 *)(0x285a3f50 + 0xbb800 * (n)))
 #define CH_WIDE 800
@@ -32,6 +51,7 @@
 #define CH_REDRAW F(0x2808a060, void (*)(u32, u32))
 #define CH_PRESET F(0x28114a1c, u32 (*)(void))
 #define CH_DESC F(0x28148ccc, int (*)(u32, u32, void *))   /* a block's model: + 1 its preset id, unaligned; 52 bytes */
+#endif
 #define CH_TILE_EDGE (8 << 10 | 9 << 5 | 11)            /* Look A's input and output tiles */
 #define CH_MOST 640                                     /* the most pixels an outline has: 54 x 54, 4 thick, with its gaps */
 
