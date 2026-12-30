@@ -78,10 +78,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+LT = os.environ.get("NAM_LT") == "1"
 EQ_TAB = 0x29B495          # image L's tables block in FN6b's Blob 0 (= the model table's end, FULL_END): EQ_TAB first
 EQ_TAB_WORDS = 2020
-TONE_PM = 0xE4464          # ep_tone: POKE's place in KCODE2 (PK_PK in FN6b)
-FN_DMA_ABORT_PM = 0xE44B6  # pinned (DSP 1's KCODE calls it)
+TONE_PM = 0xE445A if LT else 0xE4464          # ep_tone: POKE's place in KCODE2 (PK_PK in FN6b)
+FN_DMA_ABORT_PM = 0xE44AC if LT else 0xE44B6  # pinned (DSP 1's KCODE calls it)
 HOLE_N = FN_DMA_ABORT_PM - TONE_PM     # 82: POKE's instructions
 TONE_N = 82                # ep_tone's instructions (the hole's 82: no pad)
 KCODE2_PAD = HOLE_N - TONE_N           # 0
@@ -103,7 +104,8 @@ biquad state, CALL = the last call's C, COEF = 4 x [b0 b1 b2 -a1 -a2]."""
 P_BAND0, P_POLARITY = 8, 15                    # pids: Bass, Mid, Treble, Presence = 8..11; Polarity = 15
 PINS = ("FN_DMA_ABORT", "PK_TGT", "LK_LOOP", "EP_RX_CB", "EP_REARM", "UNHOOK", "UNHOOK_END", "EP0_ENTRY", "FN_PLAY",
         "FN_GUARD", "FN_EXIT", "FN_PEEK", "FN_PASS", "FN_ROLE", "LK1_PRE", "ISLAND", "EP0_MAIN_END")
-SECTIONS = (("KCODE", 0xE4C68, 1391), ("KCODE2", 0xE4464, 117), ("PATCH", 0x925D6, 99), ("LKA", 0x92640, 144),
+SECTIONS = (("KCODE", 0xE4C68, 1391), ("KCODE2", TONE_PM, 117),
+            ("PATCH", 0x925CE if LT else 0x925D6, 99), ("LKA", 0x92638 if LT else 0x92640, 144),
             ("EP0", 0xE51E0, 825), ("LKB", 0xE551C, 55))
 """FN6b's PM sections (name, PM address, instructions) [verified: the source build's sections are the FN6b kernel's]. Every transform keeps them."""
 FN6B_TABLES_BASE = 0x297FDE                    # FN6b's stage build (BLOB0_BASE + Blob 0's length before the kernel)
@@ -493,7 +495,7 @@ sys.stdout.write("KTEXT\n" + src)
 def fn6b_kernel_text(tables_base=FN6B_TABLES_BASE):
     """FN6b's kernel text (nam_full2_floor.build under FN6B_KERNEL_ENV, NAM_MAX_BLOCKS 16, at FN6b's tables base), built
     in a child process (the module binds its variant from the environment at import)."""
-    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY") or not k.startswith(("NAM_", "FN6B_", "FN6A_"))}
+    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LT") or not k.startswith(("NAM_", "FN6B_", "FN6A_"))}
     env.update(FN6B_KERNEL_ENV, NAM_MAX_BLOCKS="16")
     r = subprocess.run([sys.executable, "-c", _CHILD, HERE, hex(tables_base)], env=env, capture_output=True, text=True,
                        cwd=HERE)

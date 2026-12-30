@@ -425,7 +425,7 @@ def _lwf_pin(want, mlog):
         f"stage_main's FN6b line {lines}, want LITES_WITH_FULL {want}"
 
 
-STAGE_KEEP = ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LITE_POOL")   # what the images steps' clean stages keep
+STAGE_KEEP = ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LITE_POOL", "NAM_LT")   # what the images steps' clean stages keep
 # The FN images' Lite kernels (image L plain / insured, F0L 13 / 14): nam_floor5's PAIR + NOSENT layout (fn6_relink.PIN,
 # fn6b_f0l's REP / persistent-size pins), in the release and debug profiles; the Full-only fallback (fn_profile.full_only) keeps
 # the default layout, the Full-only's bytes (fn_lite_layout). Only the images steps' clean stages and fn6a_images.clean_env carry
@@ -901,14 +901,12 @@ def _main():
     stock = os.path.abspath(argv[0])
     lt = "--lt" in argv                      # the Helix LT target: the plain build with the LT's addresses (the docstring)
     if lt:
-        assert not set(argv) & {FULL_FLAG, "--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
-                                "--ch1", "--e555", "--check", "--fn6c"}, "--lt is the plain NAM A2 Lite LT build: no --mix/--full/test images"
-        bad = [k for k in ("NAM_CLK_STOP",
-                           "NAM_FULL", "NAM_ART",
-                           "NAM_FULL_NOTE") if os.environ.get(k) not in (None, "", "0")]
-        assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet (Phase 1/2 plain build)"
+        assert not set(argv) & {"--mix", "--meter", "--diag", "--probe", "--profile", "--profile2", "--cal",
+                                "--ch1", "--e555", "--check", "--fn6c"}, "--lt: unsupported flag"
+        bad = [k for k in ("NAM_CLK_STOP", "NAM_ART") if os.environ.get(k) not in (None, "", "0")]
+        assert not bad, f"--lt: {bad} are Floor-addressed and not retargeted yet"
         os.environ["NAM_LT"] = "1"
-        print("build_floor2: --lt (Helix LT target: NAM_LT=1; NAM A2 Lite + editor command 0x4f with manifest)")
+        print("build_floor2: --lt (Helix LT target: NAM_LT=1" + ("; --full (NAM A2 Full)" if FULL_FLAG in argv else "") + ")")
     mix = None                               # --mix: the web builder's mix (the docstring)
     if "--mix" in argv:
         val = argv[argv.index("--mix") + 1]

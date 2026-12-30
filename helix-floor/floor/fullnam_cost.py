@@ -86,7 +86,7 @@ the default) PRE is the budget pre-hook described above.
       read by 0x28091eac, the getter the UI's output stepper uses before it offers Path 2A).
       Not on C2: a saved NAM preset still loads with Spillover on (silent).
 """
-SPILL = 0x2818F624                          # rule S: Preset Spillover (byte)
+SPILL = 0x281969C8 if os.environ.get("NAM_LT") == "1" else 0x2818F624   # rule S: Preset Spillover (byte)
 
 
 def build(base, hook, full_symbol, grey=False):

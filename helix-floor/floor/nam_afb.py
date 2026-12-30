@@ -50,13 +50,17 @@ BIN_HOST_DEBUG = os.path.join(HERE, "m4", "nam_afb_host_debug.bin")      # its d
 SYMS_HOST_DEBUG = os.path.join(HERE, "m4", "nam_afb_host_debug.json")
 BIN_HOST_LT = os.path.join(HERE, "m4", "nam_afb_host_lt.bin")              # the LT feed host (Phase 3c)
 SYMS_HOST_LT = os.path.join(HERE, "m4", "nam_afb_host_lt.json")
+BIN_LT = os.path.join(HERE, "m4", "nam_afb_lt.bin")                        # LT AFB (FULL=1, LITE=0)
+SYMS_LT = os.path.join(HERE, "m4", "nam_afb_lt.json")
+BIN_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.bin")              # LT AFB + Lite feed (FULL=1, LITE=1)
+SYMS_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.json")
 VARIANTS = (dict(), dict(lite=True), dict(host=True), dict(host=True, debug=True))    # assemble / load keywords
 ENABLED = os.environ.get("NAM_AFB") == "1"
 NAM_FULL_DIR = os.environ.get("NAM_FULL_RAW_DIR") or HERE    # nam_full_raw's folder (a test override; the build removes it)
 M32 = 0xFFFFFFFF
 
 # ---- fixed values: the built-in table's place, size and magic
-TPL_SECTOR, TPL_OFF = 0x101AD, 0xA4         # the built-in table on the eMMC (Entry 5), little-endian words
+TPL_SECTOR, TPL_OFF = (0x101A8, 0x1B8) if os.environ.get("NAM_LT") == "1" else (0x101AD, 0xA4)   # Entry 5 eMMC sector + byte
 TABLE_WORDS, TABLE_COUNT, MAGIC = 13495, 13492, 0x464E4D31
 RAW_BYTES = 48428
 RESERVE_OFFSET, RESERVE_WORDS = 0x3FCB00, 0x3500
@@ -261,8 +265,8 @@ STOCK = (
     (0x28093510, "0c641828", "its literal 0x2818640c"),
     (0x28144FD4, "20b9044b18680830", "dsp_model_lock (the core mutex at [0x284ee4e0] + 8)"),
     (0x28144FE8, "e0e44e28", "its literal 0x284ee4e0"),
-    (0x2809352C, "014b1878", "the busy getter"),
-    (0x28093534, "70b41828", "its literal 0x2818b470"),
+    (0x28093520, "014b1878", "the busy getter"),
+    (0x28093528, "c9161928", "its literal 0x281916c9"),
     (0x2815D480, "5ff800f039920810", "the try-lock veneer (-> 0x10089239)"),
     (0x2815D2B8, "5ff800f049910810", "the mutex unlock veneer (-> 0x10089149)"),
     (0x10089148, "08b500f097f80020", "the unlock: bl 0x1008929c (the recursive mutex's release); movs r0, #0"),
@@ -411,14 +415,16 @@ def _variant(lite=False, host=False, debug=False, lt=None):
     """(bin, symbol map, LITE, FULL, HDBG) of a variant: the Full alone, the lite one, the feed host, the host's debug twin."""
     assert not (debug and not host), "the debug twin is the feed host's"
     if LT if lt is None else lt:
-        assert host and not debug, "only the LT feed host bin is built (NAM Full/AFB are refused under --lt)"
-        return (BIN_HOST_LT, SYMS_HOST_LT, 1, 0, 0)
+        assert not debug, "debug twin not built under --lt"
+        if host:
+            return (BIN_HOST_LT, SYMS_HOST_LT, 1, 0, 0)
+        return (BIN_LITE_LT, SYMS_LITE_LT, 1, 1, 0) if lite else (BIN_LT, SYMS_LT, 0, 1, 0)
     if host:
         return (BIN_HOST_DEBUG, SYMS_HOST_DEBUG, 1, 0, 1) if debug else (BIN_HOST, SYMS_HOST, 1, 0, 0)
     return (BIN_LITE, SYMS_LITE, 1, 1, 0) if lite else (BIN, SYMS, 0, 1, 0)
 
 
-LT_EQUS = (("APP_STARTED", 0x2818640C), ("CORE_PTR", 0x284EE4E0), ("BUSY", 0x2818B470), ("TRYLOCK", 0x2815D481),
+LT_EQUS = (("APP_STARTED", 0x2818640C), ("CORE_PTR", 0x284EE4E0), ("BUSY", 0x281916C9), ("TRYLOCK", 0x2815D481),
            ("MUNLOCK", 0x2815D2B9), ("RC_DSP1", 0x2816CF64), ("DSP_HOLD", 0x100100C5), ("MSG11", 0x1000DFDD),
            ("USEC", 0x10009BED), ("UI_ADD", 0x2808C229), ("PRESET_OBJ", 0x2811B525), ("BLOCK_DESC", 0x2814F665))
            # LT twins (Phase 3c; the .s guards let these pre-empt its Floor .equ lines)

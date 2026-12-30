@@ -71,13 +71,14 @@ DSP = {"no_poke": "NAM_NO_POKE", "tone": "NAM_TONE", "flood_ride": "NAM_FLOOD_RI
        "afb": "NAM_AFB"}
 # The store's place: rJFS at 0x3c0000, 129 files x 0x100 sectors, end 0x3c8100,
 # in the unreferenced range after the last partition (0x3b7607) and below floor_emmc's WRITE_LO (0x400000).
+LT = os.environ.get("NAM_LT") == "1"
 LAST_PART_END = 0x3B7607                # the last partition's end today (computed from the image, asserted equal)
 STORE_CLEARANCE = 0x8000                # sectors (16 MiB) kept free between that end and the store base (ruling, G)
 STORE_TOP = 0x400000                    # end <= this
-TEMPLATE = (0x101AD, 0xA4)              # Entry 5 sector + byte of the Full table (A6, unit)
-MODEL_BASE, RESERVE_END = 0x12E2FFC, 0x12E64FC   # DSP 1's DM reserve (the model table INIT reads under NAM_AFB)
-CACHE_OFFSET, RESERVE_WORDS, CAPACITY_WORD = 0x3FCB00, 0x3500, 0x28166658
-INFO_TRAMP = 0x280EE594                 # editor_register_all's trampoline (unbound_info.REGALL): unchanged by A5
+TEMPLATE = (0x101A8, 0x1B8) if LT else (0x101AD, 0xA4)          # Entry 5 sector + byte of the Full table
+MODEL_BASE, RESERVE_END = (0x12E2DC0, 0x12E62C0) if LT else (0x12E2FFC, 0x12E64FC)   # DSP 1's DM reserve
+CACHE_OFFSET, RESERVE_WORDS, CAPACITY_WORD = 0x3FCB00, 0x3500, (0x2816CF68 if LT else 0x28166658)
+INFO_TRAMP = 0x280EEB3C if LT else 0x280EE594                 # editor_register_all's trampoline (unbound_info.REGALL): unchanged by A5
 
 
 def _tools():
@@ -304,7 +305,7 @@ def build_env(on):
 
 
 def _clean_env():
-    return {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY") or
+    return {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LT") or
             not k.startswith(("NAM_", "FN6A_", "FN6B_", "FN6C_"))}
 
 
@@ -756,19 +757,20 @@ def check_json(fj, res, linfo, finfo, g2):
     rs = fc["RESERVE"]
     assert (i(rs["model_base"]), i(rs["cache_offset"]), i(rs["capacity_word"])) == (MODEL_BASE, CACHE_OFFSET,
                                                                                    CAPACITY_WORD)
-    assert [i(x) for x in rs["dm"]] == [0x12E2FFC, 0x12E64FB] and rs["in_use"] == sw["afb"]
+    assert [i(x) for x in rs["dm"]] == [MODEL_BASE, RESERVE_END - 1] and rs["in_use"] == sw["afb"]
     assert (i(fc["TEMPLATE"]["sector"]), i(fc["TEMPLATE"]["byte"])) == TEMPLATE
     assert i(fc["EQ_TAB"]["addr"]) == 0x29B495 and fc["EQ_TAB"]["words"] == 2020
     assert fc["FLOOD"]["FLOOD_HOLD"] == (0 if sw["flood_ride"] else 1500) and fc["FLOOD"]["FLOOD_MAX"] == 2
     assert fc["POKE"]["removed"] == sw["no_poke"] and i(fc["POKE"]["dispatch_pm"]) == 0xE4CEA
     if sw["tone"]:
+        import fn6c_tone as TN
         t = fc["EP_TONE"]
-        assert (i(t["pm"]), t["instructions"], t["kcode2_pad"], i(t["fn_dma_abort"])) == (0xE4464, 82, 0, 0xE44B6)
+        assert (i(t["pm"]), t["instructions"], t["kcode2_pad"], i(t["fn_dma_abort"])) == (TN.TONE_PM, 82, 0, TN.FN_DMA_ABORT_PM)
         ts = fc["TONE_STATE"]
         assert ts["i0_offset"] == 32 and ts["words"] == 37 and ts["last"] == "I0 + 68"
         assert sum(f["words"] for f in ts["fields"].values()) == 37
         if "lay" in g2:
-            assert g2["lay"]["tone_pm"] == 0xE4464 and g2["lay"]["kcode2_pad"] == 0
+            assert g2["lay"]["tone_pm"] == TN.TONE_PM and g2["lay"]["kcode2_pad"] == 0
     else:
         assert fc["EP_TONE"] is None and fc["TONE_STATE"] is None
     assert (fc["POLARITY"] is not None) == sw["polarity"]

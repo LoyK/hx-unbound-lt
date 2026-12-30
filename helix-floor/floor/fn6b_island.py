@@ -142,7 +142,7 @@ def poll_record_pm(syms):
     return syms["ISL_OFF"] + 8
 assert all(DADDR[n] == FI.DADDR[n] for n in FI.DATA + H4_DATA[:4]), "MODE / TCB0 / SEEN / SV moved from FN6a's addresses"
 assert DADDR["BZ"] == FI.DADDR["NSIL"] == 0xB73B4
-assert DADDR["GROWK"] == 0x9B958 and DADDR["MODE"] == 0x9B959 and TCB0_LAST == DADDR["TCB0_II"]
+assert DADDR["GROWK"] == SPAN[1] - 8 and DADDR["MODE"] == SPAN[1] - 7 and TCB0_LAST == DADDR["TCB0_II"]
 
 K_F0L14_FN6A = 0x29BFFB                       # FN6a's F0L reserve: K_F0L14 (B1)
 Kinds = collections.namedtuple("Kinds", "k_f k_l k_f0l13 k_f0l14")
@@ -163,7 +163,7 @@ assert K_F0L13_B1 & QMASK == QMASK == K_F0L14_FN6A & QMASK
 # build_variant asserts syms["F0L_DISP"] == the LK1_PRE run's first PM, which runs() asserts == LKA_PM). The default of
 # every function here and the value C1 composes. G2 checks it against the built F0L images with check_f0l_disp().
 F0L_DISP = L.LKA_PM
-assert F0L_DISP == 0x92640 and F0L_DISP != L.LKB_PM
+assert F0L_DISP == (0x92638 if L.LT else 0x92640) and F0L_DISP != L.LKB_PM
 # The island simulations' STUB dispatcher sat in LKB. LKB_PM holds Lite hot code (p_f) in a real F0L image,
 # so this address is for those sims only: compose() and check_f0l_disp() refuse it.
 SIM_STUB_DISP = L.LKB_PM
@@ -182,14 +182,19 @@ def __getattr__(name):
 # the grow chain's geometry: dead runs on DSP 0 + the tail + SENT. B owns the contents; these bounds are
 # what check_grow_chain() lets a grow write.
 TAIL = (0xB7038, H4D)                         # DSP 0's H4 tail below the island's H4 data (888 words)
-GROW_RUNS_PLAN = (("R1", 0xE73F8, 1752), ("LKB", L.LKB_NW, 84), ("W_LIST", 0x9B6C1, 63), ("IO_WRNG", 0x9B800, 192),
-                  ("R3B", SPAN[1], 255), ("TAIL", TAIL[0], 874), ("SENT", SENT, 1))
-GROW_ALLOWED = (("R1", 0xE73F8, L.EP0_NW), ("LKB", L.LKB_NW, L.LKB_NW_END), ("W_LIST", 0x9B6C1, 0x9B6C1 + 63),
-                ("IO_WRNG", 0x9B800, 0x9B800 + 192), ("R3B", SPAN[1], 0x9BA5F), ("TAIL", TAIL[0], TAIL[1]),
+_WL_LO, _WL_HI = L.REGIONS["R3"][0] + L.GUARD, L.FN_BASE
+_IO_LO = L.E_DATA_END
+_IO_N = min(192, SPAN[0] - _IO_LO)
+_R3_HI = L.REGIONS["R3"][1] - (1 if L.LT else 0)
+GROW_RUNS_PLAN = (("R1", 0xE73F8, 1752), ("LKB", L.LKB_NW, 84), ("W_LIST", _WL_LO, _WL_HI - _WL_LO),
+                  ("IO_WRNG", _IO_LO, _IO_N), ("R3B", SPAN[1], _R3_HI - SPAN[1]),
+                  ("TAIL", TAIL[0], 874), ("SENT", SENT, 1))
+GROW_ALLOWED = (("R1", 0xE73F8, L.EP0_NW), ("LKB", L.LKB_NW, L.LKB_NW_END), ("W_LIST", _WL_LO, _WL_HI),
+                ("IO_WRNG", _IO_LO, _IO_LO + _IO_N), ("R3B", SPAN[1], L.REGIONS["R3"][1]), ("TAIL", TAIL[0], TAIL[1]),
                 ("SENT", SENT, SENT + 1))
 assert len(GROW_RUNS_PLAN) == NT_MAX and all(any(lo <= d and d + n <= hi for _, lo, hi in GROW_ALLOWED)
                                               for _, d, n in GROW_RUNS_PLAN)
-assert 0x9B800 + 192 <= SPAN[0] and L.EP0_NW == 0xE7AD0 and L.LKB_NW_END == 0xE7FFE
+assert _IO_LO + _IO_N <= SPAN[0] and L.EP0_NW == 0xE7AD0 and L.LKB_NW_END == 0xE7FFE
 
 
 def tail_layout(n_persist=865):
@@ -227,7 +232,7 @@ def kind_f0l13(after):
 def check_k_f0l13_b1(timeout=600):
     """G2: K_F0L13_B1 (the kernel's / json's literal) == fn6b_images.K_F0L13 and KINDS_FN6B == fn6b_images.KINDS,
     read in a clean child (no NAM_* / FN6B_* env), so the caller never imports fn6b_images. Returns the child's kinds."""
-    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY") or not k.startswith(("NAM_", "FN6B_"))}
+    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LT") or not k.startswith(("NAM_", "FN6B_"))}
     # the child gets this process's slot-size row (fn6a_island.IMAGE_L_SLOT) by value (the child does not see the
     # profile); it also computes K_F0L13 for every row from sizes (fn6b_images.layout_row)
     code = (f"import json, fn6a_island as A; A.IMAGE_L_SLOT = {FI.IMAGE_L_SLOT}; import fn6b_images as I; k = I.KINDS; "
@@ -915,7 +920,7 @@ def check_f0l_disp(f0l_disp_built=None, patch_words=None, f0l_build=None, route=
                       the grow image's normal words equals the instruction at the F0L_DISP label of that variant's own
                       assembly ("asm"), i.e. the dispatcher's first instruction, and that label is F0L_DISP.
     Returns a summary dict."""
-    assert F0L_DISP == L.LKA_PM == 0x92640 and F0L_DISP % 2 == 0 and F0L_DISP != SIM_STUB_DISP
+    assert F0L_DISP == L.LKA_PM == (0x92638 if L.LT else 0x92640) and F0L_DISP % 2 == 0 and F0L_DISP != SIM_STUB_DISP
     out = dict(F0L_DISP=F0L_DISP)
     if f0l_disp_built is None and f0l_build is not None:
         f0l_disp_built = f0l_build["syms"]["F0L_DISP"]

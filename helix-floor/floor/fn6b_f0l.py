@@ -79,7 +79,7 @@ npd = n5.npd                                        # nam_pedal: REP_TRIM_PATCHE
 ROOT = os.path.dirname(HERE)
 
 # ------------------------------------------------------------------ constants asserted against derivations
-I0_UNIT = {13: 0x9A316, 14: 0x9AA72}               # PB A..F2 / G, G2 and FN6a's DSP 0 reads [unit]
+I0_UNIT = {13: 0x9A316 + L.L1._B0_SHIFT, 14: 0x9AA72 + L.L1._B0_SHIFT}               # PB A..F2 / G, G2 and FN6a's DSP 0 reads [unit]
 CHUNK_UNIT = {13: (0xB5F07, 0xB6518), 14: (0xB65A7, 0xB6BB8)}
 CHUNK_N = 1553
 H4_HEAD = 143                                       # a record's render entries; the chunk follows (pb_probe)
@@ -130,7 +130,7 @@ def kernel_syms():
     sections and LK1_POST's first lines. The stage's environment: no NAM_* of ours, the FN6a kernel env, NAM_MAX_BLOCKS
     16 (as FN6a's build)."""
     import build_floor2 as bf2
-    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY") or not k.startswith("NAM_")}
+    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LT") or not k.startswith("NAM_")}
     env.update(bf2.FN6A_KERNEL_ENV, NAM_MAX_BLOCKS="16")
     import fn_run
     out = fn_run.stage(["-c", _KSYMS_CHILD, HERE], env=env, cwd=HERE)
@@ -186,21 +186,21 @@ def runs(ks=None, shared=True):
             if x.split("//")[0].strip() and not x.startswith("LK1_POST:")][:LK1_POST_LIVE]
     assert head[1].replace(" ", "") == "R0=DM(ROLE)" and head[4].replace(" ", "") == "IFNERTS", head
     # W_LIST: from its first word; the odd instruction whose pair starts one word below (a guard word) is usable
-    wl = (0x9B6C1, 0x9B700)
+    wl = (L.REGIONS["R3"][0] + L.GUARD, L.FN_BASE)
     assert BI.GROW_RUNS_PLAN[2][1:] == (wl[0], wl[1] - wl[0])
     pm0 = L.PM0 + -(-(wl[0] - L.NW0) // 3) * 2                    # the first whole pair inside
     pm_lo = pm0 - 1 if instr_words(pm0 - 1)[0] >= wl[0] else pm0     # its predecessor's odd instruction, if in
     pm_hi = L.PM0 + (wl[1] - L.NW0) * 2 // 3
     while instr_words(pm_hi - 1)[-1] >= wl[1]:
         pm_hi -= 1
-    io = (0x9B800, 0x9B8C0)                                           # io + W_RNG (0x9B8C0: the pad word, not used)
+    io = (L.E_DATA_END, min(L.E_DATA_END + 192, BI.SPAN[0]))                    # io + W_RNG (fits below island span)
     io_lo = L.PM0 + -(-(io[0] - L.NW0) // 3) * 2
     while instr_words(io_lo)[0] < io[0]:
         io_lo += 1
     io_hi = io_lo
     while instr_words(io_hi)[-1] < io[1]:
         io_hi += 1
-    lka_end = L.LKA_PM + (0x9BA5F - L.nw0(L.LKA_PM)) * 2 // 3        # SEND_BUF + MIRROR end at R3B's end 0x9BA5F
+    lka_end = L.LKA_PM + (BI._R3_HI - L.nw0(L.LKA_PM)) * 2 // 3                 # SEND_BUF + MIRROR end at R3B's end
     rr = [("H1", 3, fn_play, fn_exit - fn_play - (0 if shared else 1)),
           ("H2", 3, fn_guard, ep0 - fn_guard),
           ("LKB", 3, lkb, L.LKB_MAX),
@@ -267,7 +267,8 @@ class _Regions:
     def __init__(self, chunk_lo):
         tail = [("H4", (TAIL0, FLAGREP_ADDR)), ("H4R", (FLAGREP_ADDR, TAIL0 + N_PERSIST))] if n5.PAIR else \
             [("H4", (TAIL0, BI.H4D))]
-        self.items = [("R3", (0x9B6C1 - 16, 0x9B6C1)), ("R1", n5.REGIONS3["R1"]), ("R2", (0xE6624, 0xE6634)),
+        self.items = [("R3", (L.REGIONS["R3"][0], L.REGIONS["R3"][0] + L.GUARD)), ("R1", (0xE729A, 0xE8000)),
+                      ("R2", (L.REGIONS["R2"][0], L.REGIONS["R2"][0] + L.GUARD)),
                       ("RX", n5.REGIONS3["RX"]), ("CH", (chunk_lo, chunk_lo + COPY_N))] + tail
 
     def __enter__(self):

@@ -167,7 +167,7 @@ SENT = R2P[1] - 1                             # A3: the last word the chain writ
 KCODE2_MAX_FN6A = (SENT - L.KCODE2_NW) // 3 * 2   # KCODE2 must end below SENT: 118 of fn2_layout's 120
 assert not (SCR <= SENT < SCR + 6 * NT_MAX), "the sentinel lies in the chain scratch"
 assert not (SPAN[0] <= SENT < SPAN[1]) and not any(a <= SENT < b for a, b in L.POKE_RANGES)
-assert L.KCODE2_NW <= SENT < L.R2_FREE[1] and KCODE2_MAX_FN6A < L.KCODE2_MAX
+assert L.KCODE2_NW <= SENT < L.R2_FREE[1] and KCODE2_MAX_FN6A <= L.KCODE2_MAX
 # The slot size of the image L the FN build stages: 192 words in the release and debug profiles (image L is built with
 # NAM_PEDAL + NAM_LAYERS: build_floor2.FN_IMAGE_L_FLAGS), 190 in the Full-only fallback (no switch: the default kernel).
 # Blob 0's layout follows it (fn6a_images.slot_span, fn6b_images.ROWS, fn6b_island.K_F0L13_ROWS).

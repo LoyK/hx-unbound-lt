@@ -17,11 +17,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-SRC, BIN = (os.path.join(HERE, "m4", "path_note" + x) for x in (".s", ".bin"))
-DRAW_TEXT = (0x2808C760, bytes.fromhex("82b02de9f04f"))   # the stock's text: sub sp, #8; push.w {r4-r11, lr}
+LT = os.environ.get("NAM_LT") == "1"
+SRC = os.path.join(HERE, "m4", "path_note.s")
+BIN = os.path.join(HERE, "m4", "path_note_lt.bin" if LT else "path_note.bin")
+DRAW_TEXT = (0x2808C780 if LT else 0x2808C760, bytes.fromhex("82b02de9f04f"))   # the stock's text: sub sp, #8; push.w {r4-r11, lr}
 
 PUSH = bytes.fromhex("2de9f04f")
-PAINT_HOOK = 0x2808E570     # the target of the stock picture paint's hook: the title row's, or Look A's once it has started
+PAINT_HOOK = 0x2808E654 if LT else 0x2808E570     # the target of the stock picture paint's hook: title row or Look A
 
 
 def assemble(check=False):
@@ -30,10 +32,12 @@ def assemble(check=False):
     import tempfile
     import zig_env
     with tempfile.TemporaryDirectory() as d:
-        obj, binary = os.path.join(d, "m.o"), os.path.join(d, "m.bin")
+        src, obj, binary = (os.path.join(d, n) for n in ("m.s", "m.o", "m.bin"))
+        pre = (f".equ DRAW_TEXT, {DRAW_TEXT[0] | 1:#x}\n.equ PAINT_HOOK, {PAINT_HOOK:#x}\n" if LT else "")
+        open(src, "wb").write(pre.encode("ascii") + open(SRC, "rb").read())
         env = zig_env.zig_env(os.path.join(d, "lc"))
         zig = [sys.executable, "-m", "ziglang"]
-        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", SRC, "-o", obj],
+        subprocess.run(zig + ["cc", "-target", "thumb-freestanding-eabi", "-mcpu=cortex_m4", "-c", src, "-o", obj],
                        check=True, timeout=300, env=env)
         subprocess.run(zig + ["objcopy", "-O", "binary", "-j", ".text", obj, binary], check=True, timeout=300, env=env)
         code = open(binary, "rb").read()

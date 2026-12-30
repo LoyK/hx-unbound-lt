@@ -134,8 +134,8 @@ FN6C_SWITCHES = (("no_poke", "NAM_NO_POKE", "fn6c"), ("tone", "NAM_TONE", "no_po
                  ("afb", "NAM_AFB", "fn6c"))
 """(switch, its environment variable, the switch it needs); fn6c_tone.apply's order."""
 FN6C_ENV_NAMES = ("NAM_FN6C",) + tuple(e for _, e, _ in FN6C_SWITCHES)
-MODEL_BASE = 0x12E2FFC                   # NAM_AFB: the model table INIT reads (DSP 1's cache reserve, 0x3500 words)
-MODEL_RESERVE_END = 0x12E64FC            # the reserve's end (cache offset 0x3FCB00 + 0x3500 words)
+MODEL_BASE = 0x12E2DC0 if L.LT else 0x12E2FFC                   # NAM_AFB: the model table INIT reads (DSP 1's cache reserve, 0x3500 words)
+MODEL_RESERVE_END = 0x12E62C0 if L.LT else 0x12E64FC            # the reserve's end (cache offset 0x3FCB00 + 0x3500 words)
 
 
 def check_needs(sw, fn6c=True):

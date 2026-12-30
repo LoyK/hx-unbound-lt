@@ -71,28 +71,29 @@ assert len(REM) == 24 and all(0 < d < L1.LIMIT for d in DL)
 # ---- code sections
 EP0_PM, EP0_MAX = 0xE51E0, 826
 LKB_PM, LKB_MAX = 0xE551C, 56
-LKA_PM, LKA_MAX = 0x92640, 144
+LKA_PM, LKA_MAX = 0x92640 + L1._PM0_SHIFT, 144
 EP0_NW, EP0_NW_END = L1.nw3(EP0_PM), 0xE7FA8
 LKB_NW, LKB_NW_END = L1.nw3(LKB_PM), 0xE7FFE
 LKA_NW = L1.nw0(LKA_PM)
 LKA_NW_END = LKA_NW + LKA_MAX * 3 // 2
 PATCH_MAX = 84
-PDATA, PDATA_N = 0x9B93F, 33
-PATCH_NW_END = PDATA + PDATA_N              # 0x9B960: the patch area's end in this image (LKA follows)
-SEND_BUF = 0x9BA38
+PDATA, PDATA_N = 0x9B93F + L1._NW0_SHIFT, 33
+PATCH_NW_END = PDATA + PDATA_N              # 0x9B960 (Floor) / 0x9B954 (LT): the patch area's end in this image (LKA follows)
+SEND_BUF = 0x9BA38 + L1._NW0_SHIFT
 SEND_WORDS = 23
-MIRROR = 0x9BA4F
+MIRROR = SEND_BUF + SEND_WORDS
 # this call's gate (0 closed, else the mode) and S_BLOCKS at the gate: two free words of the kernel's globals (R2',
 # glob words 20, 21: FULLNAM1 uses 0..16 and 24..31), outside the POKE ranges (a POKE can never make LK1_POST send)
 GLOB = L1.pack("fn1").addr["glob"]
 W_LINK, W_LK_B0 = GLOB + 20, GLOB + 21
-assert GLOB == 0xE6674 and L1.REGIONS["R2"][0] + L1.GUARD <= W_LINK and W_LK_B0 < L1.R2_FREE[0]
+assert GLOB == 0xE6674 + L1._B3_SHIFT and L1.REGIONS["R2"][0] + L1.GUARD <= W_LINK and W_LK_B0 < L1.R2_FREE[0]
 MIRROR_N = 16
 POKE_RANGES = ((L1.FN_BASE, L1.FN_BASE + 128), (L1.PATCH_NW, PATCH_NW_END))
 assert EP0_NW == 0xE7AD0 == L1.KCODE_NW_END and EP0_NW + EP0_MAX * 3 // 2 <= EP0_NW_END
 assert LKB_NW == 0xE7FAA and LKB_NW + LKB_MAX * 3 // 2 == LKB_NW_END == L1.R1_DATA[1]
-assert LKA_NW == PATCH_NW_END == 0x9B960 and LKA_NW_END == SEND_BUF and SEND_BUF + SEND_WORDS == MIRROR
-assert MIRROR + MIRROR_N == L1.REGIONS["R3"][1] and L1.PATCH_NW + PATCH_MAX * 3 // 2 == PDATA
+assert LKA_NW == PATCH_NW_END == 0x9B960 + L1._NW0_SHIFT and LKA_NW_END == SEND_BUF and SEND_BUF + SEND_WORDS == MIRROR
+assert MIRROR + MIRROR_N <= L1.REGIONS["R3"][1] and (L1.LT or MIRROR + MIRROR_N == L1.REGIONS["R3"][1])
+assert L1.PATCH_NW + PATCH_MAX * 3 // 2 == PDATA
 
 # ---- the links (t2_layout's stock addresses, proven on the unit)
 FWD_TX_PTR, FWD_RX_PTR = tl.FWD_TX_PTR, tl.FWD_RX_PTR
@@ -112,12 +113,14 @@ assert 16 * CH_MIRROR + 16 <= PAYLOAD_WORDS
 
 # the read window of the link DMA: (what, lo, hi, written by this image)
 BLOCK0 = tl.BLOCKS[0]
-HEAP_D = (0x9BB60, BLOCK0[1])               # H3 (member tables) and what follows it in Block 0: stock's
+HEAP_D = (0x9BB60 + L1._B0_SHIFT, BLOCK0[1])               # H3 (member tables) and what follows it in Block 0: stock's
 DMA_WINDOW = (("R3' (static: SEND_BUF, MIRROR)", SEND_BUF, L1.REGIONS["R3"][1], True),
               ("stock .bss", L1.REGIONS["R3"][1], HEAP_D[0], False),
               ("heap d (H3), read only", HEAP_D[0], SEND_BUF + FRAME_WORDS, False))
 # stock's heaps next to the static regions (nam_floor2.HEAP_A2 / HEAP_B2 after stage_slots2; heap d; H4 in Block 1)
-HEAPS = {"a (H0)": (0x96BA4, L1.REGIONS["R3"][0]), "b (H1)": (0xE4466, L1.REGIONS["R2"][0]), "d (H3)": HEAP_D,
+HEAPS = {"a (H0)": (0x96BA4 + L1._B0_SHIFT, L1.REGIONS["R3"][0]),
+         "b (H1)": (0xE4466 + L1._B3_SHIFT, L1.REGIONS["R2"][0]),
+         "d (H3)": HEAP_D,
          "H4": (0xB2000, L1.H4_TAIL[1])}
 
 # ---- DSP 1 link state: state words 52..63, work words
@@ -143,10 +146,10 @@ ES_OFF, ES_ARMING, ES_WAIT, ES_LINKED, ES_FOREIGN, ES_LATCHED = range(6)
 ES_NAMES = ("OFF", "ARMING", "WAIT", "LINKED", "FOREIGN", "LATCHED")
 ER_NONE, ER_UNDER, ER_FLOOD, ER_FOREIGN = range(4)
 ER_NAMES = ("NONE", "UNDER", "FLOOD", "FOREIGN")
-E_RING, RING_N, RING_W = 0x9B780, 4, 24     # an entry: {seq, echo, arr_count, arr_clk, flags, csum, -, -, 16 samples}
-E_HSCR = 0x9B7E0                            # the hook's scratch (2)
-E_LOOPBUF = 0x9B7E2                         # the endpoint's copy of the chosen entry: flags, arr_clk, 16 samples
-E_DATA_END = 0x9B800
+E_RING, RING_N, RING_W = 0x9B780 + L1._B0_SHIFT, 4, 24     # an entry: {seq, echo, arr_count, arr_clk, flags, csum, -, -, 16 samples}
+E_HSCR = 0x9B7E0 + L1._B0_SHIFT                            # the hook's scratch (2)
+E_LOOPBUF = 0x9B7E2 + L1._B0_SHIFT                         # the endpoint's copy of the chosen entry: flags, arr_clk, 16 samples
+E_DATA_END = 0x9B800 + L1._B0_SHIFT
 ARM_BLOCKS = 1500
 LATCH_UNDER = 8
 LATCH_WINDOW = 3000

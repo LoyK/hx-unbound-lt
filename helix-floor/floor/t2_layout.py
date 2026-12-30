@@ -33,6 +33,10 @@ long and never LIRPTL (P9I is link port 1).
 Cycles: 150,000 per block (450 MHz, the repo's meter scale).
 """
 
+import os
+
+LT = os.environ.get("NAM_LT") == "1"
+
 # internal RAM blocks, normal words [lo, hi): the boot data's extent; a link DMA stays inside one
 BLOCKS = ((0x92000, 0x9E000), (0xB2000, 0xBE000), (0xC0000, 0xC8000), (0xE0000, 0xE8000))
 
@@ -47,15 +51,28 @@ RING_N, RING_W = 4, 24      # the receive ring: entry = {seq, echo, arr_count, a
 # ---- forward link (DSP 0 -> DSP 1 audio frame)
 CH_AUDIO, CH_ECHO, CH_MARK = 44, 45, 46
 MARKER = 0x7E57A11E
-FWD_TX_PTR, FWD_RX_PTR = 0xC74D2, 0xC74D3
+FWD_TX_PTR, FWD_RX_PTR = (0xC74C4, 0xC74C5) if LT else (0xC74D2, 0xC74D3)
 
 # ---- stock addresses (DM normal words, sw: VISA code, IOP registers)
-ROLE = 0xC7360
-LP0_REARM_PTR, LP1_FN_PTR, LP0_CB_PTR, LP1_CB_PTR, LP0_ARG, LP1_ARG = 0xC7493, 0xC7494, 0xC7495, 0xC7496, 0xC7497, 0xC7498
-LINK_OBJ, TX_FREE, RX_BUF = 0xC5090, 0xC5094, 0xC549E
-BLOCK_CTR, REVPID, IDLE_WORD, SKIPPED = 0xC7EA1, 0x30026, 0xC3B9B, 0xC74C6
-STOCK_CB, STOCK_REARM, STOCK_TXDONE = 0x174BF6, 0x177AAC, 0x174B26
-STOCK_LP1START, STOCK_LP1FIRST = 0x177A68, 0x177A09     # DM LP1_FN_PTR: the first-start routine, then the re-start
+# LT twins verified against stock LT Entry 2 (Block 2 DM globals -0xE / -0x10; VISA code -0x11 / -0x19)
+ROLE = 0xC7352 if LT else 0xC7360
+LP0_REARM_PTR, LP1_FN_PTR, LP0_CB_PTR, LP1_CB_PTR, LP0_ARG, LP1_ARG = (
+    (0xC7485, 0xC7486, 0xC7487, 0xC7488, 0xC7489, 0xC748A) if LT else
+    (0xC7493, 0xC7494, 0xC7495, 0xC7496, 0xC7497, 0xC7498)
+)
+LINK_OBJ, TX_FREE, RX_BUF = (0xC5080, 0xC5084, 0xC548E) if LT else (0xC5090, 0xC5094, 0xC549E)
+BLOCK_CTR, REVPID, IDLE_WORD, SKIPPED = (
+    (0xC7E93, 0x30026, 0xC3B8D, 0xC74B8) if LT else
+    (0xC7EA1, 0x30026, 0xC3B9B, 0xC74C6)
+)
+STOCK_CB, STOCK_REARM, STOCK_TXDONE = (
+    (0x174BE5, 0x177A93, 0x174B15) if LT else
+    (0x174BF6, 0x177AAC, 0x174B26)
+)
+STOCK_LP1START, STOCK_LP1FIRST = (
+    (0x177A4F, 0x1779F0) if LT else
+    (0x177A68, 0x177A09)
+)     # DM LP1_FN_PTR: the first-start routine, then the re-start
 LCTL0, IILB0, IMLB0, CLB0 = 0x4C00, 0x4C18, 0x4C19, 0x4C1A
 LCTL1, IILB1, IMLB1, CLB1 = 0x4C20, 0x4C38, 0x4C39, 0x4C3A
 

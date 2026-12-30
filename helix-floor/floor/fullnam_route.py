@@ -27,18 +27,21 @@ import fn_hole as FH  # noqa: E402
 import fullnam_cost as C  # noqa: E402
 import fullnam_guard as G  # noqa: E402
 
-# ---- stock facts (FN3 Entry 0, firmware 3.80.0)
-SITE = 0x2809016C                       # app_coreNoticeFanout(record r0): 8 bytes, word aligned, no branch into +2..+7
+LT = os.environ.get("NAM_LT") == "1"
+_D_CORE = 0x6998 if LT else 0           # LT shift in HelixCore API 0x28138xxx..0x28149xxx (verified against stock LT Entry 0)
+
+# ---- stock facts (FN3 Entry 0, firmware 3.80.0; LT twins verified against stock LT Entry 0)
+SITE = 0x2809052C if LT else 0x2809016C                       # app_coreNoticeFanout(record r0): 8 bytes, word aligned
 SITE_STOCK = bytes.fromhex("f0b5044695b00020")   # push {r4-r7, lr}; mov r4, r0; sub sp, #0x54; movs r0, #0
-CONT = 0x28090174                       # the stock fan-out's 5th instruction (bl 0x281043e8)
-CONT_STOCK = bytes.fromhex("74f038f9")
-PRESET_RET = 0x28090F23                 # lr of the subscriber's bl for wrapped preset events (bus type 0)
-CORE = 0x284E03C0                       # HelixCore (static: the init 0x2813c4.. stores it into [0x284e5758])
-CORE_LIT, FLOW_LIT = 0x2813C53C, 0x2813C544     # the init's literals of CORE and FLOW0 (checked against the image)
-FLOW0 = 0x284C97C8                      # appDsp flow = DSP 0's struct ([CORE + 0x505c])
+CONT = SITE + 8                         # the stock fan-out's 5th instruction
+CONT_STOCK = bytes.fromhex("7af048fd" if LT else "74f038f9")
+PRESET_RET = 0x28091301 if LT else 0x28090F23                 # lr of the subscriber's bl for wrapped preset events (bus type 0)
+CORE = 0x284E9148 if LT else 0x284E03C0                       # HelixCore
+CORE_LIT, FLOW_LIT = (0x28142ED4, 0x28142EDC) if LT else (0x2813C53C, 0x2813C544)     # the init's literals of CORE and FLOW0
+FLOW0 = 0x284D2554 if LT else 0x284C97C8                      # appDsp flow = DSP 0's struct ([CORE + 0x505c])
 OUT1A = FLOW0 + 0x2CD                   # path 1A's output (setPathOutput's store; 0 None, 1 Multi, 2 Path 2A, ...)
-SPILL = 0x2818F624                      # Preset Spillover (byte; 0x28091eac)
-BUSY = 0x2818A325                       # the app's busy byte
+SPILL = 0x281969C8 if LT else 0x2818F624                      # Preset Spillover (byte)
+BUSY = 0x281916C9 if LT else 0x2818A325                       # the app's busy byte
 REC0, REC_SIZE, REC_PID = CORE + 0x14, 0x54, 0x10      # the core's 32 block records; preset id A (-1: empty)
 STATE_OFF = 0x10                        # core state byte (2 = ready)
 POS_ENGINE, POS_OUT1A = 21, 9           # path 2A column 0 (block 16); path 1A's output position
@@ -46,20 +49,17 @@ OUT_MULTI, OUT_2A = 1, 2
 MODELS_STANDBY = (1, 3, 6)              # path 2 standby values an insert adopts (2 FULLNAM1 play, 5 loop test: not)
 MODEL_LINK = 4                          # NAM Model 4 (link play); path 2 also links on 5 (loop test): the delete takes 4..5
 CODES = dict(add=0x2F05, changed=0x0A05, cleared=0x0E05, applied=0x0402, dsp_cleared=0x0301)
-FN = dict(ready=0x2813C454, lock=0x2813E63C, unlock=0x2813E654, set_model=0x281388C8, clear=0x281392F4,
-          set_out=0x28139C4C, set_param=0x2813ABDC, get_param=0x2813AAB8)
-# FULLNAM5 only (build(stereo=True)): path 2A's input (setPathInput 0x28139ac0(0, 20, v): 0 None, 1 Multi, 2 Guitar,
-# .. 16 USB 7/8, names at 0x28082e00 + v * 0x40; it stores DSP 1's struct +0x2d; the stock new-preset / Clear All
-# 0x280fe314 sets it to 0 None at 0x280fe3ac with Spillover off) and the getter-free byte read
-IN2A = FLOW0 + 0xB424 + 0x2D            # path 2A's input (DSP 1's struct = FLOW0 + 0xb424; 0x28141758's store)
-# the stored preset index (setlist x 128 + preset), word 0 of the preset object 0x281ee64c: 0x28103874(index, name,
-# obj) zeroes the object and stores the index (0x28103888) before the loader 0x280fe4e0(obj) runs (bl 0x28106d9a ->
-# 0x28106db2, 0x28106e12 -> 0x28106e2a); seg2's only literal of it is 0x28106e44, read only there
-PRESET_IDX = 0x281EE64C
+FN = dict(ready=0x2813C454 + _D_CORE, lock=0x2813E63C + _D_CORE, unlock=0x2813E654 + _D_CORE,
+          set_model=0x281388C8 + _D_CORE, clear=0x281392F4 + _D_CORE, set_out=0x28139C4C + _D_CORE,
+          set_param=0x2813ABDC + _D_CORE, get_param=0x2813AAB8 + _D_CORE)
+# FULLNAM5 only (build(stereo=True)): path 2A's input (setPathInput) and the getter-free byte read
+IN2A = FLOW0 + 0xB424 + 0x2D            # path 2A's input (DSP 1's struct = FLOW0 + 0xb424)
+PRESET_IDX = 0x281F75DC if LT else 0x281EE64C
 POS_IN2A, IN_NONE = 20, 0
-FN_ST = dict(set_in=0x28139AC0)
-FN_STOCK = {0x2813C454: "48b9064b", 0x2813E63C: "20b9044b", 0x2813E654: "20b9044b", 0x281388C8: "f0b599b0",
-            0x281392F4: "2de9f04f", 0x28139C4C: "2de9f047", 0x2813ABDC: "2de9f043", 0x2813AAB8: "2de9f041"}
+FN_ST = dict(set_in=0x28139AC0 + _D_CORE)
+FN_STOCK = {0x2813C454 + _D_CORE: "48b9064b", 0x2813E63C + _D_CORE: "20b9044b", 0x2813E654 + _D_CORE: "20b9044b",
+            0x281388C8 + _D_CORE: "f0b599b0", 0x281392F4 + _D_CORE: "2de9f04f", 0x28139C4C + _D_CORE: "2de9f047",
+            0x2813ABDC + _D_CORE: "2de9f043", 0x2813AAB8 + _D_CORE: "2de9f041"}
 NAM_PID = 380                           # the NAM row's preset id (FN3 log "preset ids [380]"; read from Table 1)
 SHADOW_TAG = 0xA55A
 # the wrapper's frame: push {r4-r7, lr} (20) + sub sp, #0x2c (44) = 64, 8-byte aligned
@@ -983,9 +983,9 @@ def apply_e0_fn6a(e0, syms, release=None):
     for va, want in FN_STOCK.items():
         assert im.rd(va, 4).hex() == want, f"{va:#x} is not the stock entry: {im.rd(va, 4).hex()}"
     assert im.rd(FN_ST["set_in"], 4).hex() == "2de9f047", "setPathInput is not the stock entry"
-    assert im.rd(0x28139B3E, 4) == bytes.fromhex("07f00bfe") and im.rd(0x28141784, 2) == bytes.fromhex("6b68"), \
+    assert im.rd(FN_ST["set_in"] + 0x7E, 4) == bytes.fromhex("07f00bfe") and im.rd(0x28141784 + _D_CORE, 2) == bytes.fromhex("6b68"), \
         "setPathInput's store call"
-    assert im.rd(0x280FE3AC, 4) == bytes.fromhex("86f00102"), "the new-preset path 2 input default (eor r2, r6, #1)"
+    assert im.rd(0x28104F8C if LT else 0x280FE3AC, 4) == bytes.fromhex("86f00102"), "the new-preset path 2 input default (eor r2, r6, #1)"
     own = pa_.labels["own"]
     rbase = place["route"]
     assert rbase == pva + ((len(pc) + 3) & ~3)

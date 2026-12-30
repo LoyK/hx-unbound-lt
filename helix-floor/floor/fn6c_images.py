@@ -68,7 +68,7 @@ EQ_TAB, EQ_TAB_WORDS = TN.EQ_TAB, TN.EQ_TAB_WORDS                   # 0x29B495 x
 assert EQ_TAB == B.FULL_END
 PART5_SECTOR = 0x9110      # Entry 5's eMMC partition: its first sector holds the payload's byte 0 (sharc_ramboot opens
                            # stream 0x282c57ec at 0x9110; A6 found FN6b's table at the sector this gives)
-TEMPLATE = (0x101AD, 0xA4)  # the built-in table's place: Entry 5 sector 0x101AD + 0xA4 [verified: unit]
+TEMPLATE = (0x101A8, 0x1B8) if L.LT else (0x101AD, 0xA4)  # the built-in table's place: Entry 5 sector + byte
 APPEND_WORDS = B.FN6B_END - B.FULL_END                             # 27,660 (FN6a's 12,670 + FN6b's 14,990);
 #                                                                    27,668 (12,678 + 14,990) with 192-word slots
 

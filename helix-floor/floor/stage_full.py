@@ -131,7 +131,7 @@ METER_AT = 0x1001F484
 # are in SDRAM). Each more model makes that span 200 B longer; six would put the IR title 256 B past METER_AT. The
 # hole does not need the room, so with FN_ALL_BLOCKS it ends here whatever the tables span (hole_end): the title, the
 # meter and the rooms at the hole's end stay at the three-model places.
-HOLE_END = 0x1001F2E4
+HOLE_END = 0x1001EF74 if os.environ.get("NAM_LT") == "1" else 0x1001F2E4
 
 
 def hole_end(span_end, every=None):
@@ -436,10 +436,12 @@ def table_slot(lite=False):
     """The 0x4f table's slot: TABLE_SLOT (208 B), or TABLE_SLOT_LITE (256 B) with NAM_STORE_LITE; the title module right after
     the slot, and so every module placed after it, moves with it."""
     return TABLE_SLOT_LITE if lite else TABLE_SLOT
-BOOT_CALL, BOOT_CALL_STOCK = 0x28114362, bytes.fromhex("7ff72bf80446")    # bl app_init2 (0x280933bc); mov r4, r0
-BOOT_SITE, BOOT_STOCK = 0x28114368, bytes.fromhex("20460df5027d10bd")     # mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}
-BOOT_FUNC, BOOT_FUNC_STOCK = 0x2811431C, bytes.fromhex("10b5adf5027d")     # push {r4, lr}; sub.w sp, sp, #0x208
-APP_INIT2 = 0x280933BC
+LT = os.environ.get("NAM_LT") == "1"
+BOOT_CALL, BOOT_CALL_STOCK = (0x2811AE6A, bytes.fromhex("78f72dfd0446")) if LT else \
+    (0x28114362, bytes.fromhex("7ff72bf80446"))    # bl app_init2; mov r4, r0
+BOOT_SITE, BOOT_STOCK = (0x2811AE70 if LT else 0x28114368), bytes.fromhex("20460df5027d10bd")     # mov r0, r4; add.w sp, sp, #0x208; pop {r4, pc}
+BOOT_FUNC, BOOT_FUNC_STOCK = (0x2811AE24 if LT else 0x2811431C), bytes.fromhex("10b5adf5027d")     # push {r4, lr}; sub.w sp, sp, #0x208
+APP_INIT2 = 0x280938C8 if LT else 0x280933BC
 # The engine's hiding. The core's start-up scan (0x2813e6f4, from the core init 0x28137b04 that 0x2811431c calls before
 # app_init2) reads every browser list up to its count and maps each item's preset id to the item (0x284e575c); the
 # set-model path takes a block's type from that map (0x2813e408: a preset id with no item there gets type 0), so the
@@ -872,8 +874,13 @@ def title_words(im, tva, lite=False):
     import ir_title
     import nam_title
     import fn1_arm_facts
-    ca, cb = im.u32(ir_title.SITE_A + 4) & ~1, im.u32(ir_title.RELAY + 4) & ~1
     pids = [] if lite else [fn1_arm_facts.FN6A_PIDS["lite"]]
+    cb = im.u32(ir_title.RELAY + 4) & ~1
+    if LT:
+        _, ca0, cb0 = ir_title.build(0x1000, pids)
+        ca = cb - (cb0 - ca0)
+    else:
+        ca = im.u32(ir_title.SITE_A + 4) & ~1
     code, ca2, cb2 = ir_title.build(ca, pids)
     assert (ca2, cb2) == (ca, cb) and im.rd(ca, len(code)) == code, \
         f"ir_title's caves are not ir_title.build(.., {pids}) at the sites' targets"

@@ -29,35 +29,39 @@ import fullnam_cost as C  # noqa: E402
 import fullnam_guard as G  # noqa: E402
 import fullnam_route as FR  # noqa: E402
 
-# ---- stock facts (firmware 3.80.0, the routed Entry 0)
+LT = FR.LT
+_D_CORE = FR._D_CORE
+_D_SEL = 0x6BE0 if LT else 0
+
+# ---- stock facts (firmware 3.80.0, the routed Entry 0; LT twins verified against stock LT Entry 0)
 BASE = 0x1008BB6C                       # the routed segment 1 ends here (0x10088a30 + 0x313c): the module's address
-SEG1 = (0x10088A30, 0x313C)             # the routed segment 1 (stock 0x3008 + the info module)
+SEG1 = (0x10088A10, 0x313C) if LT else (0x10088A30, 0x313C)             # the routed segment 1 (stock 0x3008 + the info module)
 TAIL_END = 0x10092000                   # local SRAM bank 2's end (canary 0x1008bc40..0x10092000: 0 words changed)
-SEL_NOTIFY, SEL_QUIET = 0x281043EC, 0x28104464      # the selection setters (99 / 4 call sites)
+SEL_NOTIFY, SEL_QUIET = 0x281043EC + _D_SEL, 0x28104464 + _D_SEL      # the selection setters (99 / 4 call sites)
 SEL_NOTIFY_STOCK = bytes.fromhex("2de9f04186b00646")  # push.w {r4-r8, lr}; sub sp, #0x18; mov r6, r0
-SEL_QUIET_STOCK = bytes.fromhex("022928bf002101f0")   # cmp r1, #2; it hs; movhs r1, #0; (b.w 0x28105694, 1st half)
-SEL_STORE = 0x28105694                  # the store (the quiet setter's b.w target)
-SEL_WORD, SEL_BASE_LIT = 0x281F2030, 0x281056B8     # the selection word (0x281f1f58 + 0xd8); the store's literal
-INFO = 0x28148CCC                       # block info (h, pos, info): the grid's source
-INFO_STOCK = bytes.fromhex("f0b5064697b00846")       # push {r4-r7, lr}; mov r6, r0; sub sp, #0x5c; mov r0, r1
-INFO_SITES = (0x280D1D9E, 0x280D20FE)   # its calls in the path rebuild 0x280d1d38 and the per-position update
-MOVE = 0x28138CD0                       # move (h, from, to): Floor move mode 0x280d3428, editor 0x280f39f0
-MOVE_STOCK = bytes.fromhex("2de9f043b3b00023")       # push.w {r4-r9, lr}; sub sp, #0xcc; movs r3, #0
-MOVE_NOP = -0x23                        # 0x28141df4's "nothing moved" (0x28138d68: cmn.w r0, #0x23)
-ENDS = 0x28139AC0                       # path ends (h, pos, value): editor 0x2A handler 0x280f2974 et al.
-ENDS_STOCK = bytes.fromhex("2de9f04782b00e46")       # push.w {r4-r10, lr}; sub sp, #8; mov r6, r1
-ENDS_EDITOR_CALL = 0x280F29BC           # the editor 0x2A handler's bl 0x28139ac0 (lr 0x280f29c1)
-OUTS = 0x28139C4C                       # setPathOutput (h, pos 9 / 19 / 29 / 39, value): the same prologue as ENDS
+SEL_QUIET_STOCK = bytes.fromhex("022928bf002101f0")   # cmp r1, #2; it hs; movhs r1, #0; (b.w SEL_STORE, 1st half)
+SEL_STORE = 0x28105694 + _D_SEL                       # the store (the quiet setter's b.w target)
+SEL_WORD, SEL_BASE_LIT = (0x281FAFC0, 0x2810C298) if LT else (0x281F2030, 0x281056B8)     # the selection word; the store's literal
+INFO = 0x28148CCC + _D_CORE                           # block info (h, pos, info): the grid's source
+INFO_STOCK = bytes.fromhex("f0b5064697b00846")        # push {r4-r7, lr}; mov r6, r0; sub sp, #0x5c; mov r0, r1
+INFO_SITES = (0x280D241A, 0x280D277A) if LT else (0x280D1D9E, 0x280D20FE)   # its calls in the path rebuild and per-pos update
+MOVE = 0x28138CD0 + _D_CORE                           # move (h, from, to)
+MOVE_STOCK = bytes.fromhex("2de9f043b3b00023")        # push.w {r4-r9, lr}; sub sp, #0xcc; movs r3, #0
+MOVE_NOP = -0x23                                      # "nothing moved"
+ENDS = 0x28139AC0 + _D_CORE                           # path ends (h, pos, value)
+ENDS_STOCK = bytes.fromhex("2de9f04782b00e46")        # push.w {r4-r10, lr}; sub sp, #8; mov r6, r1
+ENDS_EDITOR_CALL = 0x280F2FB4 if LT else 0x280F29BC   # the editor 0x2A handler's bl ENDS
+OUTS = 0x28139C4C + _D_CORE                           # setPathOutput (h, pos 9 / 19 / 29 / 39, value): same prologue as ENDS
 OUTS_STOCK = ENDS_STOCK
 POS_OUT2A = 29                          # path 2A's output (the engine's path end)
 POS_IN2A = FR.POS_IN2A                  # path 2A's input (20)
 IN_COUNT = 17                           # setPathInput takes 0..16 (17 and up: -3, nothing stored)
-ENDS_REFUSE = -0x12D                    # the stock answer for "not a path end" (0x28139b00)
-GRID, VIEW = 0x2818C104, 0x2818C21C     # the home grid model and the home view
-GRID_FREEZE = 0x113                     # grid byte: path rebuilds skipped while set (0x280d1f08)
-F_REBUILD, F_PATHVIEW, F_REDRAW = 0x280D1D38, 0x280D38A0, 0x2808A060   # rebuild(grid, path); view(view, path); (1, 0)
-VIEW_FLAG = 0x2818F58C                  # [0x280928c4() + 0x19b0]: the view callback's guard (0x280d66c6)
-VIEW_SEQ = 0x280D66EE                   # the view callback's path 2 refresh: bl 0x280d38a0 (0x280d66ee), bl 0x2808a060
+ENDS_REFUSE = -0x12D                    # the stock answer for "not a path end"
+GRID, VIEW = (0x281934A8, 0x281935C0) if LT else (0x2818C104, 0x2818C21C)     # the home grid model and the home view
+GRID_FREEZE = 0x113                     # grid byte: path rebuilds skipped while set
+F_REBUILD, F_PATHVIEW, F_REDRAW = (0x280D23B4, 0x280D3F1C, 0x2808A49C) if LT else (0x280D1D38, 0x280D38A0, 0x2808A060)
+VIEW_FLAG = 0x28196930 if LT else 0x2818F58C          # [getter() + 0x19b0]: the view callback's guard
+VIEW_SEQ = 0x280D6DD2 if LT else 0x280D66EE           # the view callback's path 2 refresh: bl F_PATHVIEW, bl F_REDRAW
 BUSY, SPILL, CORE = FR.BUSY, FR.SPILL, FR.CORE
 STATE_OFF = FR.STATE_OFF
 PID0 = FR.REC0 + FR.REC_PID             # block 0's preset id (DSP 0: blocks 0..15, DSP 1: 16..31)
@@ -1186,15 +1190,17 @@ def check_input(im, sym, fn6a=None, release=False):
     for s in INFO_SITES:
         assert focus_emmc.decode_bl(s, im.rd(s, 4)) == INFO, f"{s:#x} is not a call of {INFO:#x}"
     assert focus_emmc.decode_bl(ENDS_EDITOR_CALL, im.rd(ENDS_EDITOR_CALL, 4)) == ENDS
-    assert im.rd(0x28138D68, 4) == bytes.fromhex("10f1230f"), "move's 'nothing moved' compare"
-    assert im.rd(0x28139B00, 4) == bytes.fromhex("6ff49674"), "path ends' -0x12d"
-    assert im.rd(0x280D1F08, 4) == bytes.fromhex("95f81361"), "the grid's freeze byte test"
+    assert im.rd(MOVE + 0x98, 4) == bytes.fromhex("10f1230f"), "move's 'nothing moved' compare"
+    assert im.rd(ENDS + 0x40, 4) == bytes.fromhex("6ff49674"), "path ends' -0x12d"
+    assert im.rd(F_REBUILD + 0x1D0, 4) == bytes.fromhex("95f81361"), "the grid's freeze byte test"
     assert focus_emmc.decode_bl(VIEW_SEQ, im.rd(VIEW_SEQ, 4)) == F_PATHVIEW
     assert focus_emmc.decode_bl(VIEW_SEQ + 8, im.rd(VIEW_SEQ + 8, 4)) == F_REDRAW
     assert im.rd(VIEW_SEQ + 4, 4) == bytes.fromhex("00210120"), "movs r1, #0; movs r0, #1"
-    assert im.rd(0x280928C4, 2) == bytes.fromhex("0048") and im.u32(0x280928C8) + 0x19B0 == VIEW_FLAG
-    assert im.rd(0x280D66C2, 8) == bytes.fromhex("00f5805090f8b039"), "the view callback's flag at +0x19b0"
-    assert im.rd(0x28093018, 2) == bytes.fromhex("014b") and im.u32(0x28093020) == BUSY
+    assert im.rd(0x28092DC8 if LT else 0x280928C4, 2) == bytes.fromhex("0048") and \
+        im.u32(0x28092DCC if LT else 0x280928C8) + 0x19B0 == VIEW_FLAG
+    assert im.rd(VIEW_SEQ - 0x2C, 8) == bytes.fromhex("00f5805090f8b039"), "the view callback's flag at +0x19b0"
+    assert im.rd(0x28093520 if LT else 0x28093018, 2) == bytes.fromhex("014b") and \
+        im.u32(0x28093528 if LT else 0x28093020) == BUSY
     for va, want in FN_STOCK.items():
         if want:
             assert im.rd(va, 4).hex() == want, f"{va:#x} is not the stock entry: {im.rd(va, 4).hex()}"

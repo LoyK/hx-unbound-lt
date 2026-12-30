@@ -613,7 +613,8 @@ def fn6a_model_checks(img, ref=None):
         models[name] = dict(model=m['model_id'], blob=m['blob_index'], symbol=f"{m['words'][2]:#x}", display=disp,
                             tag=f"{tag:#010x}", island_kind=kind, blob_words=len(b),
                             model_knob=_raw_param(db, m['params'][0])[5:8])
-    assert syms[0] == 0x1094 and len(set(syms)) == nm, [hex(s) for s in syms]
+    lite_sym = 0x1093 if os.environ.get("NAM_LT") == "1" else 0x1094
+    assert syms[0] == lite_sym and len(set(syms)) == nm, [hex(s) for s in syms]
     w, l0, o0 = _blob0_tail(gl)
     b0 = w[o0: o0 + l0]
     ct = b0[0x10]

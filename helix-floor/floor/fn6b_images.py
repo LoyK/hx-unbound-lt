@@ -88,7 +88,7 @@ K_F, K_L = 0x29BFA0, 0x29BFD1                # FN6a's kinds (unchanged: B2)
 assert all(FULL_END < le <= K_F for le, _e in ROWS.values()), \
     "image L's tables reach past K_F: the kinds (the Full kernel's Entry 2 holds them) would move"
 K_F0L14 = BI.K_F0L14_FN6A                    # FN6a's F0L reserve 0x29BFFB
-F0L_DISP = 0x92640                           # LK1_PRE's first instruction, both variants (asserted)
+F0L_DISP = BI.F0L_DISP                           # LK1_PRE's first instruction, both variants (asserted)
 assert F0L_DISP == getattr(BI, "F0L_DISP", F0L_DISP), "F0L_DISP differs from fn6b_island's (one source of truth)"
 STALE_ADOPT = {13: 0x2A0000, 14: 0x2A0600}   # the stale snapshot's adopt sources (never to be used)
 VARIANTS = (13, 14)

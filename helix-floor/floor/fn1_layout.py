@@ -91,7 +91,15 @@ resume: LATCHED. INIT_WORDS 512 SDRAM words a call in INIT, WSUM_WORDS 128 weigh
 checksum, FADE_SAMPLES 512, PLAY_SLOT 2 (the Model knob value that plays). STOCK_BASE_PCT: DSP 1's stock load with
 one block on path 2 (79.2 % idle with the NAM Lite block, [unit]).
 """
+import os
 import struct
+
+LT = os.environ.get("NAM_LT") == "1"
+_B0_SHIFT = -0xA if LT else 0     # stock LT Block 0 ZERO_LDATA 0x96749 vs Floor 0x96753
+_B3_SHIFT = -0xE if LT else 0     # stock LT Block 3 ZERO_LDATA 0xE41D0 vs Floor 0xE41DE
+_PM0_SHIFT = -8 if LT else 0      # -8 PM insns = -12 normal words (3-word aligned in Block 0)
+_NW0_SHIFT = _PM0_SHIFT * 3 // 2  # -12 on LT, 0 on Floor
+_PM3_K2_SHIFT = -10 if LT else 0  # -10 PM insns = -0xF normal words (fits LT R2_FREE 0xE6686..0xE673C)
 
 # ---------------------------------------------------------------------------------------------- self-check, modes
 LIMIT = 118000
@@ -142,10 +150,10 @@ FAR_GROUPS = (FAR[0:3], FAR[3:6], FAR[6:9])                     # the DMA chains
 STAGE_OF = {l: i + 1 for g in FAR_GROUPS for i, l in enumerate(g)}
 
 # ---------------------------------------------------------------------------------------------- stock addresses
-ROLE = 0xC7360              # DM: 1 on DSP 1
-BLOCK_CTR = 0xC7EA1         # DM: stock block counter
-IDLE_WORD = 0xC3B9B         # DM: stock live idle %, float
-SKIPPED = 0xC74C6           # DM: stock skipped-block counter
+ROLE = 0xC7352 if LT else 0xC7360              # DM: 1 on DSP 1
+BLOCK_CTR = 0xC7E93 if LT else 0xC7EA1         # DM: stock block counter
+IDLE_WORD = 0xC3B8D if LT else 0xC3B9B         # DM: stock live idle %, float
+SKIPPED = 0xC74B8 if LT else 0xC74C6           # DM: stock skipped-block counter
 # EP DMA channels (nam_multi.py: channel 0; nam_floor5.py: channel 1, ADSP-214xx HRM rev 1.1 register table)
 DMAC0, EIEP0, EMEP0, ECEP0, IIEP0, IMEP0, ICEP0, CPEP0 = 0x180B, 0x1820, 0x1821, 0x1822, 0x1823, 0x1824, 0x1825, 0x1826
 DMAC1, EIEP1, EMEP1, ECEP1, IIEP1, IMEP1, ICEP1, CPEP1 = 0x180C, 0x1830, 0x1831, 0x1832, 0x1833, 0x1834, 0x1835, 0x1836
@@ -174,12 +182,13 @@ def _rec(h0, h0n, h1, h1n, h4, h4n, h3):
     return {"h0": (h0, h0 + h0n), "h1": (h1, h1 + h1n), "h4": (h4, h4 + h4n), "h3": (h3, h3 + 128)}
 
 
-# the slot layout rule, graph 0x600001 (H0 base 0x96BA4, H1 0xE4466, H4 0xB2000, H3 0x9BB60)
-REC = {n: _rec(0x96BA4 + 942 * n, 942, 0xE4466 + 486 * n, 486, 0xB2770 + 904 * n, 904, 0x9BB70 + 128 * n)
+# the slot layout rule, graph 0x600001 (H0 base 0x96BA4, H1 0xE4466, H4 0xB2000, H3 0x9BB60; LT: B0 -0xA, B3 -0xE, B1 0)
+REC = {n: _rec(0x96BA4 + _B0_SHIFT + 942 * n, 942, 0xE4466 + _B3_SHIFT + 486 * n, 486, 0xB2770 + 904 * n, 904,
+               0x9BB70 + _B0_SHIFT + 128 * n)
        for n in range(13)}
-REC[13] = _rec(0x99B7A, 1884, 0xE5D14, 780, 0xB5558, 1696, 0x9C1F0)
-REC[14] = _rec(0x9A2D6, 1884, 0xE6020, 780, 0xB5BF8, 1696, 0x9C270)
-REC[15] = _rec(0x9AA32, 942, 0xE632C, 486, 0xB6298, 904, 0x9C2F0)
+REC[13] = _rec(0x99B7A + _B0_SHIFT, 1884, 0xE5D14 + _B3_SHIFT, 780, 0xB5558, 1696, 0x9C1F0 + _B0_SHIFT)
+REC[14] = _rec(0x9A2D6 + _B0_SHIFT, 1884, 0xE6020 + _B3_SHIFT, 780, 0xB5BF8, 1696, 0x9C270 + _B0_SHIFT)
+REC[15] = _rec(0x9AA32 + _B0_SHIFT, 942, 0xE632C + _B3_SHIFT, 486, 0xB6298, 904, 0x9C2F0 + _B0_SHIFT)
 OWN_I0_RANGE = REC[OWN]["h0"]               # (0x99B7A, 0x9A2D6)
 OWN_I8_RANGE = REC[OWN]["h1"]               # (0xE5D14, 0xE6020)
 
@@ -211,9 +220,11 @@ BOOT_CLASS = {n: [(REC[n]["h3"][0] + 11, class_word(FX_HARNESS_MONO)),
                   (REC[n]["h3"][0] + 16 + 11, class_word(NULL_MODEL_MONO))] for n in range(16) if n != OWN}
 
 # ---------------------------------------------------------------------------------------------- regions
-REGIONS = {"R3": (0x9B6B1, 0x9BA5F), "R2": (0xE6624, 0xE674A), "R1": (0xE729A, 0xE8000)}
+REGIONS = {"R3": (0x9B6B1 + _B0_SHIFT, 0x9BA5F + _B0_SHIFT),
+           "R2": (0xE6624 + _B3_SHIFT, 0xE674A + _B3_SHIFT),
+           "R1": (0xE729A + _B3_SHIFT, 0xE8000)}
 GUARD = 16
-R2_FREE = (0xE6694, REGIONS["R2"][1])       # left empty (a later loader stub)
+R2_FREE = (0xE6694 + _B3_SHIFT, REGIONS["R2"][1])       # left empty (a later loader stub)
 R1_DATA = (KCODE_NW_END, 0xE7FFE)           # 0xE7FFE / F: left free
 H4_TAIL = (0xB7098, 0xB73B8)                # the H4 free tail (no record's)
 
@@ -224,10 +235,10 @@ H4_TAIL = (0xB7098, 0xB73B8)                # the H4 free tail (no record's)
 # PDATA_N normal words are the patch's data. Two instructions = three normal words, the six bytes of each instruction
 # little-endian in turn (the LDR INIT_L48 payload's packing, which a unit read of stock code matches word for word).
 NW0, PM0 = 0x92000, 0x8C000                 # Block 0: normal words / 48-bit words from
-KCODE2_PM = 0xE4464                         # nw 0xE6696 (R2_FREE[0] rounded up to a pair's start)
-KCODE2_MAX = 120                            # to nw 0xE674A = R2_FREE[1]
-PATCH_PM = 0x925D6                          # nw 0x9B8C1, past the range list (0x9B840 + 128)
-PATCH_NW_END = REGIONS["R3"][1]             # 0x9BA5F
+KCODE2_PM = 0xE4464 + _PM3_K2_SHIFT         # nw 0xE6696 (Floor) / 0xE6687 (LT)
+KCODE2_MAX = 120                            # to nw 0xE674A = R2_FREE[1] (Floor) / 0xE673B (LT)
+PATCH_PM = 0x925D6 + _PM0_SHIFT             # nw 0x9B8C1 (Floor) / 0x9B8B5 (LT), past the range list
+PATCH_NW_END = REGIONS["R3"][1]             # 0x9BA5F (Floor) / 0x9BA55 (LT)
 PDATA_N = 64                                # the patch's data words: PATCH_NW_END - 64 ..
 HV_N = 8                                    # hooks 0..5 used: entry, core start, layer, DMA failure, trip, PLAY end
 HOOK_NAMES = ("entry", "core", "layer", "fail", "trip", "end", "spare6", "spare7")
@@ -242,8 +253,8 @@ KCODE2_NW = nw3(KCODE2_PM)
 PATCH_NW = nw0(PATCH_PM)
 PDATA = PATCH_NW_END - PDATA_N
 PATCH_MAX = (PDATA - PATCH_NW) // 3 * 2     # instructions: vectors + a patch's code
-assert KCODE2_NW == 0xE6696 and KCODE2_NW >= R2_FREE[0] and nw3(KCODE2_PM + KCODE2_MAX) <= R2_FREE[1]
-assert PATCH_NW == 0x9B8C1 and PATCH_PM % 2 == 0 and KCODE2_PM % 2 == 0
+assert KCODE2_NW == (0xE6687 if LT else 0xE6696) and KCODE2_NW >= R2_FREE[0] and nw3(KCODE2_PM + KCODE2_MAX) <= R2_FREE[1]
+assert PATCH_NW == (0x9B8B5 if LT else 0x9B8C1) and PATCH_PM % 2 == 0 and KCODE2_PM % 2 == 0
 
 
 def pack48(ins):
@@ -285,7 +296,7 @@ B1_REGIONS = [("fx.13 H4 (own)", chunks(OWN)["h4"][0][0], chunks(OWN)["h4"][0][1
               ("H4 free tail", H4_TAIL[0], H4_TAIL[1], ())]
 
 # ---------------------------------------------------------------------------------------------- state words
-FN_BASE = 0x9B700
+FN_BASE = 0x9B700 + _B0_SHIFT
 STATE_WORDS = 64
 STATE_RESERVED = 128        # words kept for the state at FN_BASE (STATE_WORDS used)
 STATE_MAGIC = 0x464E3101    # "FN1", 01

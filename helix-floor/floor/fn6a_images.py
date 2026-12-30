@@ -767,8 +767,8 @@ H4_TAIL_DSP0 = (0xB7038, 0xB73B8)                         # never handed out or 
 F0L_PERSIST = (0xB7038, 0xB7038 + 865)                    # FN6b's persistent words in that tail
 BIG_CHUNKS_DSP0 = {"fx.13": (0xB5F07, 0xB6518), "fx.14": (0xB65A7, 0xB6BB8)}
 DEAD_RUNS_DSP0 = {"H1 + FN_EXIT + H2": (0xE73F8, 0xE7AD0), "LKB": (0xE7FAA, 0xE7FAA + 84),
-                  "W_LIST": (0x9B6C1, 0x9B700), "io + W_RNG": (0x9B800, 0x9B8C0),
-                  "LK1_PRE .. SEND_BUF + MIRROR": (0x9B960, 0x9BA5F)}
+                  "W_LIST": (L.REGIONS["R3"][0] + L.GUARD, L.FN_BASE), "io + W_RNG": (L.E_DATA_END, L.E_DATA_END + 192),
+                  "LK1_PRE .. SEND_BUF + MIRROR": (L.PATCH_NW_END, L.REGIONS["R3"][1])}
 
 
 def fn6b_keep_open(img_f, img_l, slots, boot_ref, boot_new=None, extra_f=(), extra_l=()):
@@ -841,7 +841,7 @@ def clean_env():
     FULLNAM kernel, NAM_FN6A / NAM_EP_* select it) but the A2 capture and the overlay, the images steps' Lite layout
     (build_floor2.fn_lite_layout: image L as the images step builds it) and NAM_MAX_BLOCKS 16 as relink sets it."""
     import build_floor2 as bf2
-    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY") or not k.startswith("NAM_")}
+    env = {k: v for k, v in os.environ.items() if k in ("NAM_FULL_A2", "NAM_FN_OVERLAY", "NAM_LT") or not k.startswith("NAM_")}
     env.update(bf2.fn_lite_layout(), NAM_MAX_BLOCKS="16")
     return env
 

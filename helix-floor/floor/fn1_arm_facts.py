@@ -103,20 +103,26 @@ site that sees every Full load is loadBlock 0x2811F2CC (appDsp, record, desc): i
 (reload in place), 0x28117CE8 (the allocator's eviction move), 0x28118936 (insert), 0x28120044 (replace).
 """
 
+import os
+
+LT = os.environ.get("NAM_LT") == "1"
+_D_ALLOC = 0x6B48 if LT else 0     # LT shift in appDsp / insertBlock / IF_* (verified against stock LT Entry 0)
+
 # ---------------------------------------------------------------------------------------------- allocator, call site
-INSERT_BLOCK = 0x281188EC
-ALLOC = 0x28117B2C
+INSERT_BLOCK = 0x281188EC + _D_ALLOC
+ALLOC = 0x28117B2C + _D_ALLOC
 ALLOC_ARGS = {"r0": "appDsp", "r1": "dsp_struct", "r2": "btype"}
-ALLOC_CALL_SITE = 0x28118924
-ALLOC_CALL_SITE_BYTES = bytes.fromhex("fff702f9")         # bl 0x28117B2C
-ALLOC_FAIL_TARGET = 0x28118A98                            # beq.w at ALLOC_CALL_SITE + 8 -> the -0x13 return
-OTHER_ALLOC_CALL_SITES = (0x28118B9A,)                     # in REPLACE_RERECORD; not the hooked site
-DESC_LOAD = 0x281188F4                                     # ldr r5, [sp, #0x38]: insertBlock's 5th argument
-DESC_REG_AT_SITE = 5                                       # r5 = the descriptor at ALLOC_CALL_SITE
-BTYPE_LOAD = 0x2811890E                                    # ldrb r2, [r5]
+ALLOC_CALL_SITE = 0x28118924 + _D_ALLOC
+ALLOC_CALL_SITE_BYTES = bytes.fromhex("fff702f9")         # bl ALLOC (same relative offset on Floor and LT)
+ALLOC_FAIL_TARGET = 0x28118A98 + _D_ALLOC                 # beq.w at ALLOC_CALL_SITE + 8 -> the -0x13 return
+OTHER_ALLOC_CALL_SITES = (0x28118B9A + _D_ALLOC,)         # in REPLACE_RERECORD; not the hooked site
+DESC_LOAD = 0x281188F4 + _D_ALLOC                         # ldr r5, [sp, #0x38]: insertBlock's 5th argument
+DESC_REG_AT_SITE = 5                                      # r5 = the descriptor at ALLOC_CALL_SITE
+BTYPE_LOAD = 0x2811890E + _D_ALLOC                        # ldrb r2, [r5]
 # [lo, hi): every instruction on the paths from insertBlock's entry to the bl (entry .. tbb; the four tbb targets;
 # the type range check for 0x17..0x21)
-INSERT_PATHS = ((0x281188EC, 0x28118906), (0x2811890A, 0x28118924), (0x28118A16, 0x28118A22), (0x28118A74, 0x28118A8A))
+INSERT_PATHS = tuple((a + _D_ALLOC, b + _D_ALLOC) for a, b in (
+    (0x281188EC, 0x28118906), (0x2811890A, 0x28118924), (0x28118A16, 0x28118A22), (0x28118A74, 0x28118A8A)))
 
 # ---------------------------------------------------------------------------------------------- the DSP struct
 DSP_STRUCT_SIZE = 0xB424
@@ -147,10 +153,10 @@ INIT_BIG_LOOP = (0x28119E78, 0x28119EAA)                   # records 13..15: fin
 
 # ---------------------------------------------------------------------------------------------- DSP interface
 APPDSP_IF_OFF, DSPIF_ADD = 0xC, 4                          # dspIf = [appDsp + 0xC] + 4
-IF_FIND_CHILD = 0x28116718                                 # (dspIf, node, name symbol, &node out)
-IF_FIND_CLASS_OPTION = 0x28116754                          # (dspIf, node, class symbol, &option out, 0)
-IF_FIND_PARAM = 0x28116768                                 # (dspIf, node, param symbol, &param id out)
-IF_LOAD_CLASS = 0x281167AC                                 # (dspIf, node, option)
+IF_FIND_CHILD = 0x28116718 + _D_ALLOC                      # (dspIf, node, name symbol, &node out)
+IF_FIND_CLASS_OPTION = 0x28116754 + _D_ALLOC               # (dspIf, node, class symbol, &option out, 0)
+IF_FIND_PARAM = 0x28116768 + _D_ALLOC                      # (dspIf, node, param symbol, &param id out)
+IF_LOAD_CLASS = 0x281167AC + _D_ALLOC                      # (dspIf, node, option)
 SYM_FX_HARNESS_MONO, SYM_MODEL_SLOT, SYM_BYPASS_MODE, SYM_NULL_MODEL_MONO, SYM_NONE = 0x913, 0x914, 0x917, 0xEA, 0x2F2
 CLASS_OF = {SYM_FX_HARNESS_MONO: 0x600007, SYM_NULL_MODEL_MONO: 0x6000C9}   # symbol -> DSP class (Entry 5)
 BOOT_14_15 = (0x600007, 0x6000C9)                          # fx.14 / fx.15 boot state on the DSP = fx.0..12's
@@ -187,7 +193,7 @@ DESC_BTYPE_OFF, FULL_SYMBOL_OFF, DESC_MODEL_B_OFF = 0, 4, 8
 FULL_BTYPE = 0x11
 FULL_SYMBOL_SOURCE = ("Entry 4", "stage_main.NAME", "words[2]")
 NAM_NAME = "HD2_AmpNAMLite"
-FULL_SYMBOL_T2 = 0x1094                                    # HD2_AmpNAMLite's string index when stage_model adds it first
+FULL_SYMBOL_T2 = 0x1093 if LT else 0x1094                  # HD2_AmpNAMLite's string index when stage_model adds it first
 BLOCK_COST, MODEL_COST = 0x28134FB4, 0x28134E30
 TWO_MODEL_BTYPES = (0x10, 0x12, 0x20, 0x21)
 
@@ -229,7 +235,7 @@ FN_ALL_PIDS = dict(FN6A_PIDS, pedal=768, l16=516, l14=572)
 FN6A_LITE_SYMBOL = FULL_SYMBOL_T2                          # 0x1094: HD2_AmpNAMLite's string index (stage_model adds it first)
 # The three symbols stage_model gives on stock 3.80.0 (build_floor2.py --full): the listing demos' symbols
 # (fullnam_route.demo_place). The builders read them from the image (fn6a_symbols); test_fn_release checks the build's.
-FN6A_SYMBOLS = dict(lite=FN6A_LITE_SYMBOL, full=0x1097, engine=0x1099)
+FN6A_SYMBOLS = dict(lite=FN6A_LITE_SYMBOL, full=0x1096 if LT else 0x1097, engine=0x1098 if LT else 0x1099)
 
 
 def fn_all_blocks(env=None):

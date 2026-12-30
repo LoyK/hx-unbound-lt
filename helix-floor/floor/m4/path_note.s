@@ -15,7 +15,9 @@
 .text
 .equ SLOTS2, 0x64 + 0x4c0           @ in the home view: path 2's 16 slot pictures of 0x4c bytes, +0x10 their centre y
 .equ ROW, 8 * 0x4c                  @ to the second row's
+.ifndef DRAW_TEXT
 .equ DRAW_TEXT, 0x2808c761          @ (frame, text, length, x, y, font, colour, anchor, keyed): the stock's
+.endif
 .equ W, 800
 .equ WIDE, 168                      @ the text is 155
 .equ HIGH, 24                       @ the font's glyphs are 23 high
@@ -23,7 +25,9 @@
 .equ FONT, 0                        @ the stock's small one
 .equ VIOLET, 0x7f66ff               @ NAM's
 .equ CENTRE, 4
+.ifndef PAINT_HOOK
 .equ PAINT_HOOK, 0x2808e570         @ where the stock picture paint's hook goes: the title row (0x28030000..), or Look A
+.endif
 .equ TITLE_ROW, 0x28                @ (local SRAM) once it has started
 
 pn_paint:                           @ r0 the frame, r1 the home view, as the stock's paint -> its result

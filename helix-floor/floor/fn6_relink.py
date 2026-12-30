@@ -37,7 +37,10 @@ FULL_TABLE_WORDS = 13495                      # Full's model table: the last wor
 
 ISL = IS.SPAN                                 # 0x9B8C1..0x9B960
 H4 = (0xB7098, 0xB73B7)                       # the H4 tail common to both DSPs (DSP 0's starts at 0xB7038)
-RUNS = {"R3": (0x9B6C1, ISL[0]), "R3B": (ISL[1], 0x9BA5F), "R2": (0xE6634, 0xE674A), "R1": (0xE729A, 0xE8000)}
+RUNS = {"R3": (L.REGIONS["R3"][0] + L.GUARD, ISL[0]),
+        "R3B": (ISL[1], L.REGIONS["R3"][1]),
+        "R2": (L.REGIONS["R2"][0] + L.GUARD, L.REGIONS["R2"][1]),
+        "R1": (0xE729A, 0xE8000)}
 SCR = RUNS["R2"][0]                           # the chain's copy lands here: inside the LAST run (R2')
 NT = 5                                        # TCBs per chain (image F's R1 is split in two to match image L's H4 run)
 
@@ -124,7 +127,7 @@ def relinked(tables_base, inst_bounds=None):
     R = n5.REGIONS3                                    # (the same dict as nam_floor2.REGIONS2)
     saved_r, saved_p, saved_s = dict(R), dict(n5.PLACE), n5.SLOTS
     try:
-        items = [("R3", (R["R3"][0], ISL[0])), ("R1", R["R1"]), ("R2", R["R2"]), ("RX", R["RX"]),
+        items = [("R3", (R["R3"][0], ISL[0])), ("R1", (0xE729A, 0xE8000)), ("R2", R["R2"]), ("RX", R["RX"]),
                  ("R3B", (ISL[1], R["R3"][1])), ("H4", H4)]
         R.clear()
         R.update(items)
@@ -174,8 +177,8 @@ class Rig6(n5.Rig):
 
     def __init__(self, asm, lay, seed=1, **dma):
         super().__init__(asm, lay, seed, **dma)
-        self.allowed = [lay.claims()[0], (0x9B6B1, ISL[0]), (ISL[1], 0x9BA5F), (0xE729A, 0xE8000),
-                        (0xE6624, 0xE674A), H4]
+        self.allowed = [lay.claims()[0], (L.REGIONS["R3"][0], ISL[0]), (ISL[1], L.REGIONS["R3"][1]),
+                        (0xE729A, 0xE8000), L.REGIONS["R2"], H4]
 
 
 def kernel_check(tables_base):
