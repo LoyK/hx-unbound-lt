@@ -8,7 +8,7 @@ table's copy is written itself, as a look does: its module keeps its word elsewh
 The words are written only where the module on the Floor is this repo's: the code that reads them is compared first, and any
 other firmware is left alone. Everything is compared by the Floor's own check (floor_check.py): a few milliseconds, no peek
 window, nothing read from the card. Without that check nothing is done, and the Floor needs its restart as before.
-What the NAM list knows (its names and tabs, m4/amp_list.s) still comes at a start.
+The NAM list (its names and tabs, m4/amp_list.s) is floor_list.py's.
 """
 import struct
 import zlib

@@ -1054,7 +1054,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:67-70,121-130; helix-floor/floor/m4/focus_emmc.s:20,551-598",
+   "source": "helix-floor/floor/auto/floor_look.py:70-73,125-134; helix-floor/floor/m4/focus_emmc.s:20,551-598",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_floor_look.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1214,7 +1214,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:67-70,129-130; helix-floor/floor/m4/focus_emmc.s:56,551-598",
+   "source": "helix-floor/floor/auto/floor_look.py:70-73,133-134; helix-floor/floor/m4/focus_emmc.s:56,551-598",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_block_icons.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1417,7 +1417,7 @@
    "kind": "fixed",
    "when": "auto/floor_look.py live --paint layer, floor_look.py paint --paint layer",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:1299-1303",
+   "source": "helix-floor/floor/auto/floor_look.py:1317-1321",
    "evidence": "CODE",
    "within": "sdram-top",
    "code_check": {
@@ -1466,6 +1466,24 @@
    "source": "helix-floor/floor/auto/clk_fix.py:49",
    "evidence": "CODE",
    "within": "sdram-top"
+  },
+  {
+   "id": "list-again-stub",
+   "space": "arm",
+   "start": "0x29f02c00",
+   "end": "0x29f02cb8",
+   "owner": "live-tools",
+   "what": "m4/list_again.bin (184 B): puts back the NAM list's words so that its module reads the kinds from the card and writes the list again, during a call; its result word is 0x29f02078.",
+   "kind": "fixed",
+   "when": "auto/floor_list.py (floor_look.py send, look and live, after the capture kinds were written)",
+   "persist": "runtime",
+   "source": "helix-floor/floor/auto/floor_list.py",
+   "evidence": "EMU",
+   "within": "sdram-top",
+   "code_check": {
+    "file": "helix-floor/floor/auto/floor_list.py",
+    "regex": "^AT = (0x[0-9A-Fa-f]+)"
+   }
   },
   {
    "id": "sharc-stub",

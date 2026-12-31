@@ -237,7 +237,8 @@ everything the send is about to write.
    written itself. With Focus View on, the icon store is read into its place in RAM too, for the title's small picture. Only when the module's code on the Floor is the one these tools know, by the
    check on the Floor (below); without it, nothing is done. `done` says how it went, in `ram` and
    `icons_ram`: `live`, `next-open` (read when Focus View or the chain is next drawn) or `restart` (the Floor has to be
-   restarted; another firmware, or it did not work). The NAM list's names and tabs still come at a start.
+   restarted; another firmware, or it did not work).
+7. The NAM list takes the kinds (`auto/floor_list.py`, "The capture kinds" below); `done` says how in `list_ram`.
 
 **How each piece is checked.** A piece is at most 512 sectors. It goes to the Floor's RAM with a stub that writes it, and the
 stub is called only when both are known to be there intact; its result counts only beside the stub that gave it.
@@ -455,7 +456,13 @@ A value above 4 counts as 0.
   store's names are ready. Sectors 0..4 of the icon store go to free SDRAM at `0x29905000` with the firmware's own read,
   under the card's mutex taken by a try (busy: the next UI tick; busy 500 ticks, about 5 s: no kinds).
 - The kinds are trusted only with `"HXPI"` at 0 and a NAM marker (1912) other than 0.
-- **A kind changed by a look shows after the next restart.** The list is written once a boot.
+- The list is written once a boot. After the tools wrote other kinds they have the Floor write it once more, without a restart
+  (`auto/floor_list.py`, `m4/list_again.s`): a routine in RAM puts back the words that say the list is written, and the
+  module's next tick reads the kinds from the card and writes the list, with the captures' names as the name cache has them
+  then. Only when the module's code on the Floor is the one these tools know, by the check on the Floor; the routine itself
+  changes nothing unless the home screen is shown, the model list is closed and no model waits for a press (it is asked
+  for up to 3 s). `list_ram` in `done`, `look` and `saved` says how it went: `live`, `same` (the list had these kinds),
+  `next-open` (when the home screen is shown next) or `restart` (the kinds show after the next restart).
 - Order: by group, then by capture number. Amps (1), Amp+Cab (2), Pedals (3, and a NAM Pedal file of kind 0), Other (4 and 0,
   then the NAM block types). A tab with nothing in it is not shown.
 - **No table:** no icon store, a wrong magic, the marker 0, a failed read, or every byte 0 (after values above 4 count as 0).
