@@ -26,7 +26,7 @@ HOST_SCRIPTS = [
 
 # These files contain pytest tests rather than a script entry point. Run them in a child process so their imports use
 # helix-floor/floor as the working directory, just like the standalone checks above.
-PYTEST_MODULES = ["test_draft_names", "test_pre_pedal", "test_screen_mirror_host", "test_snapshot_store", "test_title_row", "test_io_pictures",
+PYTEST_MODULES = ["test_drawn", "test_draft_names", "test_pre_pedal", "test_screen_mirror_host", "test_snapshot_store", "test_title_row", "test_io_pictures",
                   "test_dsp_meter_notice"]
 SLOW_PYTEST_MODULES = ["test_nam_layers", "test_nam_pedal"]
 
