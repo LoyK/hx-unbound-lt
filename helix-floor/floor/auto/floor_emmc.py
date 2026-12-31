@@ -30,6 +30,17 @@ def stub(sector, count):
     return code + struct.pack("<5I", BUF, sector, count, READ, RESULT)
 
 
+COPY = STUB + 0x180             # read_many's second stub: SDRAM to SDRAM
+
+
+def copy_stub(addr, length):
+    """ldr r0-r2 (buffer, addr, its end); 1: ldmia r1!, {r3}; stmia r0!, {r3}; cmp r1, r2; blo 1b; movs r0, #1; ldr r1, =RESULT;
+    str r0, [r1]; bx lr. As stub(): 24 bytes, then the buffer and, 16 on, the result's address."""
+    assert addr % 4 == 0 and length % 4 == 0 and length > 0 and floor_peek.LO <= addr and addr + length <= floor_peek.HI
+    code = struct.pack("<12H", 0x4805, 0x4906, 0x4A06, 0xC908, 0xC008, 0x4291, 0xD3FB, 0x2001, 0x4905, 0x6008, 0x4770, 0xBF00)
+    return code + struct.pack("<5I", BUF, addr, addr + length, 0, RESULT)
+
+
 WRITE = 0x10005195              # (buffer, sector, count) -> >= 0 (perhaps not 0, as READ) or < 0
 WRITE_LO = 0x400000             # writes only here and above: past every partition (the last ends at 0x3b7607)
 STORE_RESERVED = (0x3C0000, 0x3F0200)   # sectors, end exclusive: the captures store (nam_store BASE_SEC..END_SEC: rJFS,
@@ -367,33 +378,39 @@ def _read(p, sector, count):
     return w[BUF - 0x29F00000:][:count * 512]
 
 
-def read_many(p, spans, seen=None):
+def read_many(p, spans, seen=None, ram=()):
     """[bytes] for each (sector, count) in spans, with one peek window for all of them (a window is ~2 s; read() takes two
     a call). Works without the fast transfer, so without the developer file: the stub goes in by the poke's single-byte
     writes (the whole stub once, then 20 bytes of literals a span), each span to its own place in BUF and its own result
     word. The window then shows the stub (checked: a build without the poke writes nothing), every result and the data.
     seen: {address: length} of other bytes in that window (0x29F00000 on), filled in with what it shows: a check of
-    something else the caller wrote there, at no extra window."""
-    assert 0 < len(spans) <= 16
+    something else the caller wrote there, at no extra window. ram: [(address, length)] of SDRAM anywhere, words: the Floor
+    copies them next to the sectors as they are when the last sector is read, and they follow in the answer."""
+    assert 0 < len(spans) and len(spans) + len(ram) <= 16
     offs, at = [], 0
     for sector, count in spans:
         assert 0 < count and sector >= 0
         offs.append(at)
         at += count * 512
+    for _, length in ram:
+        offs.append(at)
+        at += length
     assert BUF + at <= LOOK_A and BUF - 0x29F00000 + at <= floor_peek.FRAME, "the spans do not fit one window"
     put = p.write_bulk if getattr(p, "bulk", False) else p.write
-    code = None
-    for k, ((sector, count), off) in enumerate(zip(spans, offs)):
-        new = bytearray(stub(sector, count))
+    parts = [(STUB, stub(*span), count * 512, f"read {sector:#x} x {count}") for span in spans for sector, count in [span]]
+    parts += [(COPY, copy_stub(addr, length), length, f"copy {addr:#x} + {length}") for addr, length in ram]
+    codes = {}
+    for k, ((place, code, _, _), off) in enumerate(zip(parts, offs)):
+        new = bytearray(code)
         struct.pack_into("<I", new, 24, BUF + off)
         struct.pack_into("<I", new, 40, RESULT + 4 * k)
-        if code is None:
-            put(STUB, bytes(new))
+        if place not in codes:
+            put(place, bytes(new))
         else:
-            put(STUB + 24, bytes(new[24:]))
-        code = bytes(new)
+            put(place + 24, bytes(new[24:]))
+        codes[place] = bytes(new)
         put(RESULT + 4 * k, struct.pack("<I", PENDING))
-        p.call(STUB)
+        p.call(place)
     pk = floor_peek.Peek(p.ctl)
     try:
         w = pk.window(0x29F00000)
@@ -402,16 +419,16 @@ def read_many(p, spans, seen=None):
     for addr in list(seen or ()):
         assert 0x29F00000 <= addr and addr + seen[addr] <= 0x29F00000 + len(w)
         seen[addr] = bytes(w[addr - 0x29F00000:addr - 0x29F00000 + seen[addr]])
-    if w[STUB - 0x29F00000:][:len(code)] != code:
+    if any(w[place - 0x29F00000:][:len(code)] != code for place, code in codes.items()):
         raise SystemExit("the read stub did not arrive (a build without the poke?): nothing read")
     out = []
-    for k, ((sector, count), off) in enumerate(zip(spans, offs)):
+    for k, ((_, _, length, what), off) in enumerate(zip(parts, offs)):
         res = struct.unpack_from("<i", w, RESULT + 4 * k - 0x29F00000)[0]
         if res == PENDING:
-            raise SystemExit(f"read {sector:#x} x {count}: the stub did not run (no result)")
+            raise SystemExit(f"{what}: the stub did not run (no result)")
         if res < 0:
-            raise SystemExit(f"read {sector:#x} x {count}: error {res}")
-        out.append(bytes(w[BUF - 0x29F00000 + off:BUF - 0x29F00000 + off + count * 512]))
+            raise SystemExit(f"{what}: error {res}")
+        out.append(bytes(w[BUF - 0x29F00000 + off:BUF - 0x29F00000 + off + length]))
     return out
 
 

@@ -95,6 +95,22 @@ def run_paint(state, addr):
     return True
 
 
+COPY, COPY_CODE = 0x29F02180, bytes.fromhex("05480649064a08c908c09142fbd3012005490860704700bf")
+
+
+def run_copy(state, addr):
+    """floor_emmc.read_many's copy of SDRAM into its buffer (copy_stub), which must be in place byte for byte. -> handled."""
+    if addr != COPY:
+        return False
+    mem = state.mem
+    assert bytes(mem[addr - LO:addr - LO + 24]) == COPY_CODE, "a call into a copy stub not there"
+    buf, start, end, _, result = struct.unpack_from("<5I", mem, addr - LO + 24)
+    assert 0x29F20000 <= buf and buf + end - start <= LOOK_A[0] and start < end, "a copy over Look A"
+    mem[buf - LO:buf - LO + end - start] = mem[start - LO:end - LO]
+    struct.pack_into("<i", mem, result - LO, 1)
+    return True
+
+
 def is_link(mem, addr):
     return bytes(mem[addr - LO:addr - LO + len(CHAIN)]) == CHAIN
 
@@ -382,7 +398,7 @@ class SimFloor:
                 or floor_cpu.CHIP <= addr < floor_cpu.CHIP_END:
             floor_cpu.of(self.state).run(addr, self.arg)
             return
-        if run_paint(self.state, addr):
+        if run_paint(self.state, addr) or run_copy(self.state, addr):
             return
         if bytes(mem[addr - LO:addr - LO + len(CHAIN)]) == CHAIN:
             return run_link(self.state, addr)

@@ -491,7 +491,7 @@ def test_a_whole_send(world, floor):                        # noqa: F811
     assert code == 0, events[-1]
     finished_like_one_send(world, SLOTS)
     assert events[-1]["check"] == "floor"
-    assert floor.counts["windows"] == 1 + 1 + 1             # what is there; the command; the manifest read back
+    assert floor.counts["windows"] == 1                     # what is there, and the upload of the command
     floor.counts.clear()
     speed.plug(world)
     code, events = world.send(SLOTS)

@@ -33,7 +33,7 @@
         `missing_captures` (send again for those).
   floor_look.py live --input store.json --record FILE [--once] [--json]
         the live look, through HX Edit Unbound's link bridge (hx-edit-unbound docs/LIVE_LOOK.md): reads the Floor's look
-        once (three peek windows, LIVE_GAP apart: the eMMC headers, Focus View's RAM copies, the chain icons'), then takes
+        once (one peek window: the eMMC headers, Focus View's RAM copies, the chain icons'), then takes
         lines on stdin, {"do": "look"} (the file's look as it is now), "save", "forget" (read the Floor again), "quit".
         A look goes to the RAM copies at once (a few poke requests: event "live") and to the eMMC a moment later, several
         quick looks in one save (write_many: two peek windows; event "saved"). The link is held only for each read,
@@ -107,6 +107,7 @@ import floor_emmc_art as fea  # noqa: E402
 import floor_check  # noqa: E402
 import floor_unpack  # noqa: E402
 import floor_info  # noqa: E402
+import drawn  # noqa: E402
 import floor_index  # noqa: E402
 import floor_manifest as fm  # noqa: E402
 import store_input  # noqa: E402
@@ -249,6 +250,17 @@ def build_store(inp, look_a):
                                 **({"kinds": inp["nam_kinds"]} if inp.get("nam_kinds") else {}))
     return {"size": size, "look_a": bool(look_a), "names": names, "hdr": bytes(hdr), "pics": pics, "spp": spp, "bgs": bgs,
             "icons": icons, "captures": captures, "nam_pics": len(nam_pics[0]), "nam_icons": len(nam_icons[0])}
+
+
+def store_drawn(inp, look_a, path):
+    """build_store(), with the pictures the last send drew taken from path and this one's kept there."""
+    fea.DRAWN = drawn.Drawn(path)
+    try:
+        store = build_store(inp, look_a)
+        fea.DRAWN.keep()
+        return store
+    finally:
+        fea.DRAWN = None
 
 
 def _placed(units, nam, base, count, known, hdr, slots_at):
@@ -430,6 +442,10 @@ class Card:
 
 def partial_path(record):
     return record + ".partial"
+
+
+def drawn_path(record):
+    return record + ".drawn"
 
 
 def cancel_path(record):
@@ -621,7 +637,7 @@ def send(inp, record_path, look_a, full=False):
         if look_a is None:
             look_a = fea.look_a_in(seen[fea.LOOK_A_AT])
         with concurrent.futures.ThreadPoolExecutor(1) as beside:        # (the Floor's side needs none of it)
-            coming = beside.submit(build_store, inp, look_a)
+            coming = beside.submit(store_drawn, inp, look_a, drawn_path(record_path))
             floor_check.start(p, seen)
             floor_unpack.start(p)
             store = coming.result()
@@ -966,6 +982,14 @@ def ram_state(p):
         w = pk.window(HDR)
     finally:
         pk.close()
+    return ram_copies(w)
+
+
+RAM_COPIES = (HDR, BLT - HDR + BLT_SIZE)        # (floor_emmc.read_many's ram: the three next to each other)
+
+
+def ram_copies(w):
+    """ram_state()'s answer, of the bytes from HDR on."""
     hdr = w[:fea.HDR_SECTORS * 512]
     stb = w[STB - HDR:STB - HDR + 1024]
     blt = w[BLT - HDR:BLT - HDR + BLT_SIZE]
@@ -1318,34 +1342,24 @@ def _ram_kind(ram, emmc, sections, clear):
     return "restart" if any(ram[lo:hi] != emmc[lo:hi] for lo, hi in sections) else "live"
 
 
-def read_state(p, gap=None, seen=None):
-    """The Floor's look state (LiveState): one peek window for the eMMC (read_many: the picture store header, the icon store
-    header's first sectors, and the 16 sectors from the manifest to the scene table), one for Focus View's RAM copies (the
-    header and the scene table, one window apart), one for the chain icons' (only with an icon store). `gap` seconds
-    between the windows. With the developer file, the fast transfer is enabled too (the save needs it). seen: as
+def read_state(p, seen=None):
+    """The Floor's look state (LiveState), from one peek window: the eMMC (read_many: the picture store header, the icon store
+    header's first sectors, and the 16 sectors from the manifest to the scene table), Focus View's RAM copies (the header
+    and the tables) and the chain icons'. With the developer file, the fast transfer is enabled too (the save needs it). seen: as
     read_many's (the first window's other bytes: the paint stub's check)."""
     import bg_store
-    gap = LIVE_GAP if gap is None else gap
-    hdr, icons, tail = fea.floor_emmc.read_many(p, [(fea.STORE, fea.HDR_SECTORS), (fea.ICON_STORE, ICON_SECTORS),
-                                                     (fm.SECTOR, 16)], seen=seen)
+    hdr, icons, tail, ram_copy, icon_copy = fea.floor_emmc.read_many(p, [(fea.STORE, fea.HDR_SECTORS), (fea.ICON_STORE, ICON_SECTORS),
+                                                     (fm.SECTOR, 16)], seen=seen, ram=[RAM_COPIES, (ICON_RAM, ICON_SLOTS + 256)])
     if hdr[:4] != fea.MAGIC or hdr[bg_store.BG_HDR:bg_store.BG_HDR + 4] != bg_store.MAGIC:
         raise Stop(4, "No pictures for live looks on the Floor yet: Update your Floor first.", why="no-store")
     stb = tail[(bg_store.STORED_SEC - fm.SECTOR) * 512:][:1024]
     blt = tail[(block_look.BL_SEC - fm.SECTOR) * 512:][:BLT_SIZE]
     manifest = tail[:fm.SIZE]
-    _pause(p, gap)
-    ram_hdr, ram_stb, ram_blt = ram_state(p)
+    ram_hdr, ram_stb, ram_blt = ram_copies(ram_copy)
     ram = _ram_kind(ram_hdr, hdr, [(0, SLOTS), (bg_store.BG_HDR, bg_store.BG_HDR + 12)], clear_nam_maps)
     icon_ram, icons_ram = None, None
     if icons[:4] == b"HXPI":
-        import floor_peek
-        _pause(p, gap)
-        pk = floor_peek.Peek(p.ctl)
-        try:
-            w = pk.window(ICON_RAM)[:ICON_SLOTS + 256]
-        finally:
-            pk.close()
-        icon_ram = w if w[:4] == b"HXPI" else None
+        icon_ram = icon_copy if icon_copy[:4] == b"HXPI" else None
         icons_ram = _ram_kind(icon_ram, icons, [(0, ICON_SLOTS)], clear_icon_nam_map)
     bulk = bool(getattr(p, "bulk", False))
     if not bulk:
@@ -2236,9 +2250,9 @@ def scenes(record_path=None):
     try:
         # (the block table's sectors and the scene table's are next to each other: one read; on a firmware without the
         # block table its sectors are only read)
-        tail = fea.floor_emmc.read_many(p, [(block_look.BL_SEC, block_look.BL_SECS + 2)])[0]
-        _pause(p, LIVE_GAP)
-        _, ram_stb, ram_blt = ram_state(p)
+        # (and Focus View's copies of both, in the same window)
+        tail, ram = fea.floor_emmc.read_many(p, [(block_look.BL_SEC, block_look.BL_SECS + 2)], ram=[RAM_COPIES])
+        _, ram_stb, ram_blt = ram_copies(ram)
     finally:
         p.close()
     card, ram = entries(tail[BLT_SIZE:]), entries(ram_stb)

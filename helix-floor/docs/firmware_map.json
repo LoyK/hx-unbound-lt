@@ -1316,7 +1316,7 @@
    "kind": "fixed",
    "when": "auto/floor_emmc.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_emmc.py:54",
+   "source": "helix-floor/floor/auto/floor_emmc.py:65",
    "evidence": "CODE",
    "within": "ram-floor-emmc-stub"
   },
@@ -1332,6 +1332,21 @@
    "persist": "runtime",
    "source": "helix-floor/floor/auto/floor_poke.py:126",
    "evidence": "CODE",
+   "within": "sdram-top"
+  },
+  {
+   "id": "emmc-copy-stub",
+   "space": "arm",
+   "start": "0x29f02180",
+   "end": "0x29f021ac",
+   "owner": "live-tools",
+   "what": "floor_emmc.py read_many's second stub (44 B): copies a span of SDRAM next to the sectors read, during a call.",
+   "kind": "fixed",
+   "when": "auto/floor_emmc.py",
+   "persist": "runtime",
+   "source": "helix-floor/floor/auto/floor_emmc.py:44",
+   "evidence": "EMU",
+   "evidence_note": "tests/test_floor_emmc_chain.py",
    "within": "sdram-top"
   },
   {
@@ -1387,7 +1402,7 @@
    "kind": "fixed",
    "when": "auto/floor_look.py live --paint layer, floor_look.py paint --paint layer",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:1230-1234",
+   "source": "helix-floor/floor/auto/floor_look.py:1238-1242",
    "evidence": "CODE",
    "within": "sdram-top",
    "code_check": {
@@ -2174,7 +2189,7 @@
    "within": "emmc-card",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/FINDINGS.md:959; helix-floor/floor/auto/floor_emmc.py:34",
+   "source": "helix-floor/docs/FINDINGS.md:959; helix-floor/floor/auto/floor_emmc.py:45",
    "evidence": "FLOOR",
    "evidence_note": "scan of ~80 points past 0x3b7607, 2026-11-14",
    "code_check": {
@@ -2194,7 +2209,7 @@
    "within": "emmc-gap-before-store",
    "when": "NAM_STORE_EMMC=1 (builder mixes with the store, C; NAM Full's --full)",
    "persist": "store",
-   "source": "helix-floor/floor/nam_store.py:90-102; helix-floor/floor/auto/floor_emmc.py:35-37",
+   "source": "helix-floor/floor/nam_store.py:90-102; helix-floor/floor/auto/floor_emmc.py:46-48",
    "evidence": "CODE",
    "evidence_note": "the range is read from nam_store (BASE_SEC and the END_SEC assert); stock reads and writes of other sectors on a Floor are not checked against it",
    "code_check": [
@@ -2221,7 +2236,7 @@
    "within": "emmc-gap-before-store",
    "when": "NAM_STORE_EMMC=1 with NAM_STORE_LITE (builder mixes with the store, C)",
    "persist": "store",
-   "source": "helix-floor/floor/nam_store.py:307-318; helix-floor/floor/auto/floor_emmc.py:35-37; helix-floor/floor/partition_guard.py:26-27",
+   "source": "helix-floor/floor/nam_store.py:307-318; helix-floor/floor/auto/floor_emmc.py:46-48; helix-floor/floor/partition_guard.py:26-27",
    "evidence": "CODE",
    "evidence_note": "the range is read from nam_store (VBASE_SEC and the VEND_SEC assert); emulator tests only (test_store_versions.py), not yet written on a Floor",
    "code_check": [
@@ -2248,7 +2263,7 @@
    "within": "emmc-card",
    "when": "auto/floor_emmc_art.py, auto/floor_look.py (written from the PC over USB)",
    "persist": "store",
-   "source": "helix-floor/floor/auto/floor_emmc.py:34-194; helix-floor/docs/PICTURE_STORE.md:11-22",
+   "source": "helix-floor/floor/auto/floor_emmc.py:45-205; helix-floor/docs/PICTURE_STORE.md:11-22",
    "evidence": "CODE",
    "code_check": {
     "file": "helix-floor/floor/auto/floor_emmc.py",
@@ -2462,7 +2477,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/floor/m4/focus_emmc.s:787-791; helix-floor/floor/auto/floor_emmc.py:91",
+   "source": "helix-floor/floor/m4/focus_emmc.s:787-791; helix-floor/floor/auto/floor_emmc.py:102",
    "evidence": "CODE"
   },
   {
@@ -2495,7 +2510,7 @@
    "kind": "fixed",
    "when": "auto/floor_emmc.py at run time",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_emmc.py:17,20-30,370-415",
+   "source": "helix-floor/floor/auto/floor_emmc.py:17,20-30,381-432",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_emmc_buffer.py",
    "code_check": {
@@ -12246,7 +12261,7 @@
     "live-tools",
     "picture-store"
    ],
-   "source": "helix-floor/docs/FINDINGS.md:444, 959; helix-floor/floor/auto/floor_emmc.py:33-34",
+   "source": "helix-floor/docs/FINDINGS.md:444, 959; helix-floor/floor/auto/floor_emmc.py:44-45",
    "evidence": "FLOOR",
    "also_called": [
     "EMMC_WRITE",
@@ -20228,7 +20243,7 @@
    "needs": [],
    "excludes": [],
    "group": "tool",
-   "read_at": "helix-floor/floor/auto/floor_check.py:201",
+   "read_at": "helix-floor/floor/auto/floor_check.py:214",
    "offline_evidence": "tests/test_floor_check.py",
    "floor_evidence": ""
   },

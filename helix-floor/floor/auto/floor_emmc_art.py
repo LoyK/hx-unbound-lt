@@ -85,6 +85,20 @@ def clear_nam_map(blob, at, n, value=0xFFFF):
     return bytes(out)
 
 
+DRAWN = None                    # a drawn.Drawn: pictures an earlier send has drawn are taken from there (floor_look.py)
+
+
+def drawn_once(file, how, make):
+    """make(), or what it gave for this very file and how (all that it goes by besides) before."""
+    return DRAWN.get(file, how, make) if DRAWN else make()
+
+
+def art_once(rel, how, make):
+    """make(the picture as open_art gives it), as drawn_once(). (Its name says which frame of a sheet is taken.)"""
+    import art_map
+    return drawn_once(art_map.picture_file(rel), [*how, os.path.basename(rel)], lambda: make(open_art(rel)))
+
+
 def open_art(rel):
     """A picture of art_map.build()'s list (res-relative, art_map.open_picture)."""
     import art_map
@@ -117,8 +131,10 @@ def build(size, scenes=None, assign=None, theme=None, cutout=False, nam=None):
         assert n <= bg_store.MAX_IDS, f"{n} preset ids: the header holds {bg_store.MAX_IDS}"
         cats, syms = bg_store.categories()
         names = list(assign["scenes"]) + [x for x in (theme or {}).get("scenes", []) if x not in assign["scenes"]]
-        scn = each(lambda nm: bg_store.scene_rgb(os.path.join(scenes, nm + ".png")), names)
-        bgs = each(bg_store.background_bytes, scn)
+        file = lambda nm: os.path.join(scenes, nm + ".png")
+        scn = None if cutout else each(lambda nm: bg_store.scene_rgb(file(nm)), names)      # (gear alone needs none)
+        rows = ["background", bg_store.W, bg_store.H, bg_store.Y0, bg_store.ROWS, bg_store.sectors_per_bg()]
+        bgs = each(lambda nm: drawn_once(file(nm), rows, lambda: bg_store.background_bytes(bg_store.scene_rgb(file(nm)))), names)
 
         def compose(asg):
             _, slots = bg_store.resolve(dict(asg, scenes=names), n, cats, syms)
@@ -132,9 +148,10 @@ def build(size, scenes=None, assign=None, theme=None, cutout=False, nam=None):
                 mp[pid] = done[key]
 
             def picture(key):
+                if cutout:
+                    return art_once(m["pictures"][key[0]], ["cutout", size], lambda img: bg_store.cutout(img, size))
                 img = open_art(m["pictures"][key[0]])
-                return bg_store.cutout(img, size) if cutout else \
-                    rgb555(img, size) if key[1] is None else bg_store.composite(scn[key[1]], img, size)
+                return rgb555(img, size) if key[1] is None else bg_store.composite(scn[key[1]], img, size)
             pics.extend(each(picture, done))
             return mp, slots
         mp, slots_a = compose(assign)
@@ -162,8 +179,9 @@ def build(size, scenes=None, assign=None, theme=None, cutout=False, nam=None):
 
         def capture(png):
             with Image.open(png) as img:
-                return bg_store.cutout(img, size) if cutout else \
-                    rgb555(img, size) if slot is None else bg_store.composite(scn[slot], img, size)
+                if cutout:
+                    return drawn_once(png, ["cutout", size], lambda: bg_store.cutout(img, size))
+                return rgb555(img, size) if slot is None else bg_store.composite(scn[slot], img, size)
         pics += each(capture, order)
         tab = [0xFFFF] * 128
         for sl, k in tab_of.items():
@@ -349,7 +367,7 @@ def icons_build(size=ICON_SIZE, nam=None, kinds=None):
     mp = [ICON_NAM_NONE if pid in NAM_PIDS else m["ids"].get(pid, 0xFFFF) for pid in range(n)]
     spp = (size * size * 2 + 511) // 512
     first = ICON_STORE + ICON_HDR
-    pics = each(lambda pth: rgb555(open_art(pth), size), m["pictures"])
+    pics = each(lambda pth: art_once(pth, ["icon", size], lambda img: rgb555(img, size)), m["pictures"])
     if nam is None:
         by_slot = nam_images("icon", always=True)
         ids = sorted(set(by_slot.values()))
@@ -360,7 +378,7 @@ def icons_build(size=ICON_SIZE, nam=None, kinds=None):
 
     def capture(png):
         with Image.open(png) as img:
-            return rgb555(img, size)
+            return drawn_once(png, ["icon", size], lambda: rgb555(img, size))
     pics += each(capture, ids)
     for slot, k in tab_of.items():
         nam_table[slot - 1] = len(m["pictures"]) + k

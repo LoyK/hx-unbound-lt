@@ -52,6 +52,8 @@ MAGIC, UNPACK, COPY, WRITE = b"HXFC", b"HXFU", b"HXFR", b"HXFW"
 DONE, DIFFERS, NO_UNPACKER = 1, 2, 3                       # what the last three give (below 0: the firmware's error)
 TIMEOUT = 5                             # s
 SLOTS_AT, SLOTS_LEN = floor_emmc.SLOTS_AT, floor_emmc.SLOTS_LEN
+BUF = floor_emmc.BUF
+SEEN = {BUF: CHUNK, SLOTS_AT: SLOTS_LEN}        # what its first answers are compared with, besides the module itself
 ANSWER = 16 + SLOTS_LEN + 4
 GROUP, ENTRIES = 32, 1024               # fc_read: sectors spans a call; the most a list holds here
 # m4/floor_check.s assembled (tests/test_floor_check.py compares)
@@ -124,16 +126,27 @@ class Check:
         return code
 
     def arm(self, seen=None):
-        """Upload, verify, switch on, and compare its first answers with a window. Odd: not to be used."""
-        code = self.put(seen)
+        """Upload, verify, switch on, and compare its first answers with a window: with the one that showed the upload
+        (seen: ahead()'s, filled in), else, or when they differ, with one more. Odd: not to be used."""
+        seen = seen or {}
+        code = self.put(seen.get(AT))
         self.p.call(AT + ARM)
+        if all(seen.get(at) for at in SEEN):
+            try:
+                self._answers(lambda addr, n: code[:n] if addr == AT else seen[BUF][addr - BUF:][:n], seen[SLOTS_AT])
+                return
+            except Odd:                 # (its verdict says why, or something wrote there since)
+                pass
         w = self._window()
         verdict = struct.unpack_from("<i", w, VERDICT - WINDOW)[0]
         if w[AT - WINDOW:][:MODULE] != code[:MODULE] or verdict != 1:
             raise Odd(VERDICTS.get(verdict, "it changed"))
-        for addr, n in ((AT, 0), (AT, MODULE), (floor_emmc.BUF + 1, 4094), (floor_emmc.BUF, CHUNK)):
-            crc, slots = self.ask(addr, n)
-            if crc != zlib.crc32(w[addr - WINDOW:][:n]) or slots != w[SLOTS_AT - WINDOW:][:SLOTS_LEN]:
+        self._answers(lambda addr, n: w[addr - WINDOW:][:n], w[SLOTS_AT - WINDOW:][:SLOTS_LEN])
+
+    def _answers(self, there, slots):
+        """Odd when an answer is not there(address, length)'s CRC-32 with the bytes slots at SLOTS_AT."""
+        for addr, n in ((AT, 0), (AT, MODULE), (BUF + 1, 4094), (BUF, CHUNK)):
+            if self.ask(addr, n) != (zlib.crc32(there(addr, n)), slots):
                 raise Odd("its answer is not what a window shows")
 
     def ask(self, addr, n, crc=0):
@@ -191,7 +204,7 @@ def ahead(p):
         return {}
     code = module()
     p.write_bulk(AT, code)
-    return {AT: len(code)}
+    return {AT: len(code), **SEEN}
 
 
 def start(p, seen=None):
@@ -202,7 +215,7 @@ def start(p, seen=None):
         return False
     check = Check(p)
     try:
-        check.arm((seen or {}).get(AT))
+        check.arm(seen)
     except Odd as error:
         drop(p, str(error))
         return False

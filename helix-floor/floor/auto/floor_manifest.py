@@ -230,7 +230,9 @@ def write(p, floor_emmc, obj, first=()):
     for sector, data in [*first, (SECTOR, blob)]:
         w.write(sector, data)
     w.finish()
-    got = floor_emmc.read(p, SECTOR, SECTORS)
+    import floor_check
+    # (compared by the Floor itself, where it can: floor_check.py; what differs, or an error of the card, a read says)
+    got = blob if floor_check.same(p, [(SECTOR, blob)]) else floor_emmc.read(p, SECTOR, SECTORS)
     state, manifest, why = parse(got)
     if got != blob or state != "ok":
         raise SystemExit(f"the manifest read back differs ({why or 'bytes'})")

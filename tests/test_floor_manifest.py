@@ -122,7 +122,7 @@ class Poke:
         if floor_cpu.AT <= addr < floor_cpu.MODULE_END:
             floor_cpu.of(self.f).run(addr, arg)
             return
-        if floor_link_sim.run_paint(self.f, addr):            # (floor_look.py's paint request)
+        if floor_link_sim.run_paint(self.f, addr) or floor_link_sim.run_copy(self.f, addr):     # (floor_look.py's paint request)
             return
         if floor_link_sim.is_link(self.f.mem, addr):          # (floor_emmc.write_many's chain)
             return floor_link_sim.run_link(self.f, addr)
@@ -529,6 +529,9 @@ def test_read_many(floor):
     p = Poke(floor)
     a, b = floor_emmc.read_many(p, [(0x400000, 12), (0x45FFF0, 16)])
     assert a == b"A" * 512 * 12 and b == b"B" * 512 * 16 and floor.windows == 1
+    floor.mem[0x29900000 - LO:0x29900000 - LO + 8] = b"in RAM.."
+    a, c, d = floor_emmc.read_many(p, [(0x400000, 12)], ram=[(0x29900000, 8), (0x29900004, 4)])
+    assert a == b"A" * 512 * 12 and c == b"in RAM.." and d == b"AM.." and floor.windows == 2
     floor.poke = False
     floor.mem[:] = bytes(len(floor.mem))
     with pytest.raises(SystemExit, match="did not arrive"):
