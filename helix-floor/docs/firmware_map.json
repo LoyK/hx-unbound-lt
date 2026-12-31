@@ -1355,11 +1355,11 @@
    "start": "0x29f02500",
    "end": "0x29f02b00",
    "owner": "live-tools",
-   "what": "m4/preset_sums.bin (248 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. Its list and the preset it reads lie in 0x29f20000..0x29f43000 meanwhile.",
+   "what": "m4/preset_sums.bin (252 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. Its list and the preset it reads lie in 0x29f20000..0x29f43000 meanwhile.",
    "kind": "fixed",
    "when": "auto/floor_presets.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_presets.py:23",
+   "source": "helix-floor/floor/auto/floor_presets.py:24",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_presets.py",
    "within": "sdram-top"

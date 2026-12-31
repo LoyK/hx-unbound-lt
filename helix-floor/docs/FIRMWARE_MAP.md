@@ -721,7 +721,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `look-header-live-stub` | `0x29f02200..0x29f02220` | 32 B | live-tools | auto/look_header_live.py | look_header_live.py local-SRAM copy stub, during a call. | code |
 | · · `look-panel-live-relay` | `0x29f02300..0x29f02320` | 32 B | live-tools | auto/look_panel_live.py | look_panel_live.py widget-setter relay stub, during a call. | code |
 | · · `live-paint-stub` | `0x29f02400..0x29f0240c` | 12 B | live-tools | auto/floor_look.py live --paint layer, floor_look.py paint … | floor_look.py live --paint layer / paint: 12-byte stub calling REPAINT 0x2808a061(1, 0); put by single-byte pokes, checked in a peek window before any call. | code |
-| · · `preset-sums-stub` | `0x29f02500..0x29f02b00` | 1,536 B | live-tools | auto/floor_presets.py | m4/preset_sums.bin (248 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. | emulator |
+| · · `preset-sums-stub` | `0x29f02500..0x29f02b00` | 1,536 B | live-tools | auto/floor_presets.py | m4/preset_sums.bin (252 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. | emulator |
 | · · `sharc-stub` | `0x29f03000..0x29f03234` | 564 B | live-tools | auto/floor_sharc.py | sharc_ramboot.bin (564 B); after `spawn` a task sleeps forever inside it until power cycle. Overlaps clk_fix: hazard. | code |
 | · · `clk-fix-w1` | `0x29f03000..0x29f03080` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 1; stock tempo sites jump here until off/power cycle. Overlaps floor_sharc's stub: hazard. | code |
 | · · `clk-fix-w2` | `0x29f03080..0x29f03100` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 2, as W1. | code |

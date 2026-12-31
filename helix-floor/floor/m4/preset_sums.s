@@ -1,8 +1,8 @@
 @ preset_sums.s: what the Floor's stored presets are, by a 64-bit sum of each one's content, uploaded at run time
 @ (auto/floor_presets.py). Reads the card, writes only to its own places in SDRAM.
 @
-@ Called through the poke command, r0 = group: GROUP presets, {length, saves, the sum's low and high word} of each at OUT, then 1
-@ (or READ's error, or TOO_LONG) at RESULTS + 4 * group.
+@ Called through the poke command, r0 = group: GROUP presets, {length, saves, the sum's low and high word} of each at OUT, then the
+@ run's own number (the last word here, host-filled; or READ's error, or TOO_LONG, below 0) at RESULTS + 4 * group.
 @ A preset's file: STEP sectors apart from FIRST on, two copies COPY sectors apart. Its first 24 bytes: {length, saves, checksum of
 @ those two} of either copy; the one with more saves is the preset. Its bytes begin at 24 in the first copy, at 12 in the second.
 @ The sum: of the content's words (zeros after its end) times MUL, MUL^2, MUL^3 ... (32 bits of each), as 64 bits. It needs no
@@ -72,7 +72,7 @@ next:
     add r5, r5, #0x200
     subs r6, #1
     bne each
-    movs r0, #1
+    ldr r0, run
 over:
     ldr r1, =RESULTS
     str r0, [r1, r11, lsl #2]
@@ -109,3 +109,5 @@ sum:
     mov r1, r11
     pop {r4-r7, r11, pc}
 .ltorg
+.balign 4
+run: .word 0

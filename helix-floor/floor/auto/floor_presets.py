@@ -12,6 +12,7 @@ One peek window brings all of them. Needs a firmware with the poke command (HX U
 """
 import json
 import os
+import random
 import struct
 import sys
 import time
@@ -21,7 +22,7 @@ import floor_peek
 
 COUNT, GROUP = 1024, 16                 # places, and how many the Floor does in one call
 AT = 0x29F02500                         # preset_sums.s, during a call
-RESULTS = 0x29F02700                    # a word a call: PENDING, 1, or below 0 an error
+RESULTS = 0x29F02700                    # a word a call: this run's number, or below 0 an error; anything else: it did not run
 OUT = floor_emmc.BUF                    # {length, saves, the sum's low and high word} of each
 MUL = 0x915F77F5
 WINDOW = 0x29F00000
@@ -34,8 +35,9 @@ def sums(p):
     """[None or (length, saves, sum)] by the file's number. SystemExit when the Floor did not do it."""
     groups = range(COUNT // GROUP)
     put = p.write_bulk if getattr(p, "bulk", False) else p.write
-    put(RESULTS, struct.pack("<I", floor_emmc.PENDING) * len(groups))
-    put(AT, CODE)
+    run = random.randrange(1, 1 << 31)                  # (no earlier run's results are taken for this one's)
+    code = CODE[:-4] + struct.pack("<I", run)
+    put(AT, code)
     for group in groups:
         p.call(AT, group)
     peek = floor_peek.Peek(p.ctl)
@@ -43,12 +45,12 @@ def sums(p):
         w = peek.window(WINDOW)
     finally:
         peek.close()
-    if w[AT - WINDOW:][:len(CODE)] != CODE:
+    if w[AT - WINDOW:][:len(code)] != code:
         raise SystemExit("the code did not arrive (a build without the poke?): nothing read")
     for group in groups:
         said = struct.unpack_from("<i", w, RESULTS - WINDOW + 4 * group)[0]
-        if said != 1:
-            raise SystemExit(f"group {group} of the presets: " + ("the code did not run" if said == floor_emmc.PENDING else f"error {said}"))
+        if said != run:
+            raise SystemExit(f"group {group} of the presets: " + (f"error {said}" if -1000 <= said < 0 else "the code did not run"))
     found = struct.iter_unpack("<IIQ", w[OUT - WINDOW:][:16 * COUNT])
     return [one if one[0] else None for one in found]
 

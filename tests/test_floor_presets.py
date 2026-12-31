@@ -92,6 +92,14 @@ def test_code_that_did_not_run_or_arrive(monkeypatch):
         fp.sums(floor)
 
 
+def test_the_results_of_an_earlier_run_are_not_taken(monkeypatch):
+    floor = Floor(monkeypatch, files())
+    fp.sums(floor)
+    floor.call = lambda addr, arg: None
+    with pytest.raises(SystemExit, match="did not run"):
+        fp.sums(floor)
+
+
 def test_the_places_named_in_both_files():
     source = (Path(fp.__file__).parent / ".." / "m4" / "preset_sums.s").read_text(encoding="utf-8")
     for name, value in (("RESULTS", fp.RESULTS), ("MUL", fp.MUL), ("OUT", fp.OUT), ("GROUP", fp.GROUP), ("READ", floor_emmc.READ), ("FIRST", FIRST)):
