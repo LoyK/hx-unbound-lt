@@ -55,7 +55,7 @@ SYMS_LT = os.path.join(HERE, "m4", "nam_afb_lt.json")
 BIN_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.bin")              # LT AFB + Lite feed (FULL=1, LITE=1)
 SYMS_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.json")
 VARIANTS = (dict(), dict(lite=True), dict(host=True), dict(host=True, debug=True))    # assemble / load keywords
-VARIANTS_LT = (dict(), dict(lite=True))      # LT Full AFB (Full / + Lite feed); the host bin is unchanged
+VARIANTS_LT = (dict(), dict(lite=True), dict(host=True))    # LT variants: Full, + Lite feed, feed host
 ENABLED = os.environ.get("NAM_AFB") == "1"
 NAM_FULL_DIR = os.environ.get("NAM_FULL_RAW_DIR") or HERE    # nam_full_raw's folder (a test override; the build removes it)
 M32 = 0xFFFFFFFF
