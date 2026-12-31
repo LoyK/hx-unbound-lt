@@ -1054,7 +1054,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:65-68,117-126; helix-floor/floor/m4/focus_emmc.s:20,551-598",
+   "source": "helix-floor/floor/auto/floor_look.py:67-70,120-129; helix-floor/floor/m4/focus_emmc.s:20,551-598",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_floor_look.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1214,7 +1214,7 @@
    "kind": "fixed",
    "when": "NAM_EMMC_ART=1; written by auto/floor_look.py",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:65-68,125-126; helix-floor/floor/m4/focus_emmc.s:56,551-598",
+   "source": "helix-floor/floor/auto/floor_look.py:67-70,128-129; helix-floor/floor/m4/focus_emmc.s:56,551-598",
    "evidence": "EMU",
    "evidence_note": "tests/test_capture_set.py, helix-floor/floor/test_block_icons.py (PR #48, #50); not run on a Floor",
    "code_check": [
@@ -1355,11 +1355,11 @@
    "start": "0x29f02500",
    "end": "0x29f02b00",
    "owner": "live-tools",
-   "what": "m4/preset_sums.bin (252 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. Its list and the preset it reads lie in 0x29f20000..0x29f43000 meanwhile.",
+   "what": "m4/preset_sums.bin (252 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. Its list and the preset it reads lie in 0x29f20000..0x29f43200 meanwhile; floor_look.py status --presets reads its sectors to 0x29f44000 on, for the same window.",
    "kind": "fixed",
-   "when": "auto/floor_presets.py",
+   "when": "auto/floor_presets.py, floor_look.py status --presets",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_presets.py:24",
+   "source": "helix-floor/floor/auto/floor_presets.py:25",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_presets.py",
    "within": "sdram-top"
@@ -1417,7 +1417,7 @@
    "kind": "fixed",
    "when": "auto/floor_look.py live --paint layer, floor_look.py paint --paint layer",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:1238-1242",
+   "source": "helix-floor/floor/auto/floor_look.py:1241-1245",
    "evidence": "CODE",
    "within": "sdram-top",
    "code_check": {
@@ -2540,7 +2540,7 @@
    "kind": "fixed",
    "when": "auto/floor_emmc.py at run time",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_emmc.py:17,20-30,381-432",
+   "source": "helix-floor/floor/auto/floor_emmc.py:17,20-30,381-433",
    "evidence": "EMU",
    "evidence_note": "tests/test_floor_emmc_buffer.py",
    "code_check": {

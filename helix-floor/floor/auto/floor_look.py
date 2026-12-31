@@ -53,12 +53,14 @@
         the screen shows), two peek windows, nothing written. Look sync's check that a preset's look not saved in HX Edit
         (a draft) is on the screen and not on the card. With RECORD the scenes are named. The block looks too ("blocks":
         card, ram, differ), from the block table (block_look.py; its RAM copy only on a firmware that has it).
-  floor_look.py status [--record FILE] [--backfill] [--full] [--json]
+  floor_look.py status [--record FILE] [--backfill] [--full] [--presets OUT.json] [--json]
         what the Floor holds: its manifest (what the last finished send put there: auto/floor_manifest.py), the picture
         store, icons, scene table, whether they are the ones RECORD says were sent, and what the firmware says of itself.
         Fast, for HX Edit Unbound's every start: a firmware with the identify query (unbound_info.py, editor command 0x4f
         with the "mf" key) answers in one request; otherwise the eMMC is read through the poke with one peek window (a few
-        seconds; no developer file needed). --full: always the eMMC, and Focus View's RAM copy too.
+        seconds; no developer file needed). --full: always the eMMC, and Focus View's RAM copy too, in the same window.
+        --presets: also what floor_presets.py says of the stored presets, into OUT.json, in the same window (one of its own
+        where status needs none). Without an answer there is no OUT.json, and the line says why; status is as without it.
         --backfill: a Floor with pictures but no manifest (sent before manifests) gets one, from RECORD when its
         pictures_sha is the store's, else from the store's header alone (an eMMC write of 8 sectors; needs the developer file).
 
@@ -110,6 +112,7 @@ import floor_info  # noqa: E402
 import drawn  # noqa: E402
 import floor_index  # noqa: E402
 import floor_manifest as fm  # noqa: E402
+import floor_presets  # noqa: E402
 import store_input  # noqa: E402
 import block_look  # noqa: E402
 import hx_link  # noqa: E402  (auto/hx: floor_poke puts it on the path)
@@ -2167,11 +2170,56 @@ def _stdin_commands():
     return q
 
 
-def status(record_path, backfill=False, full=False):
+class PresetSums:
+    """floor_presets.py's answer beside another reader's. begin(), then end() with the window's bytes at `seen`, or alone(). What
+    fails here is said in `why` and stops nothing else; only a lost bridge is the caller's too. path None: nothing is asked."""
+
+    def __init__(self, path):
+        self.path, self.code, self.count, self.why = path, None, None, ""
+        self.seen = {}
+        if path and os.path.exists(path):
+            os.remove(path)
+
+    def _try(self, do, *given):
+        try:
+            return do(*given)
+        except hx_link.BridgeError:
+            raise
+        except (Exception, SystemExit) as e:    # noqa: BLE001
+            self.why = str(e.code if isinstance(e, SystemExit) else e) or type(e).__name__
+
+    def begin(self, p):
+        """Before the sectors are read: the Floor reads its presets to below floor_presets.FREE."""
+        if self.path:
+            self.code = self._try(floor_presets.work_out, p)
+            self.seen = floor_presets.places(self.code) if self.code else {}
+
+    def end(self):
+        if self.code:
+            code, self.code = self.code, None
+            if all(isinstance(there, bytes) for there in self.seen.values()):
+                self._keep(self._try(floor_presets.taken, code, self.seen))
+            else:
+                self.why = "the window was not read"
+
+    def alone(self, p):
+        if self.path:
+            self._keep(self._try(floor_presets.sums, p))
+
+    def _keep(self, got):
+        if got is not None:
+            self._try(floor_presets.save, self.path, got)
+            self.count = None if self.why else sum(one is not None for one in got)
+
+    def said(self):
+        return {"presets": self.count, "presets_why": self.why} if self.path else {}
+
+
+def status(record_path, backfill=False, full=False, presets=None):
     """One "status" event (the shape is in docs/PICTURE_STORE.md "status --json"). The ways in, fastest first: the
     firmware's identify query (its manifest, one request); the eMMC through the poke (one peek window; also says whether
-    there is a store when there is no manifest). A Floor that answers neither: firmware.artPacks false."""
-    rec = None
+    there is a store when there is no manifest). A Floor that answers neither: firmware.artPacks false. presets: --presets' file."""
+    rec, sums = None, PresetSums(presets)
     if record_path:
         try:
             rec = load_record(record_path)
@@ -2192,7 +2240,8 @@ def status(record_path, backfill=False, full=False):
         out["firmware"] = dict(floor_info.firmware(reply), artPacks=False)
         if out["firmware"]["feat"] is not None and "art" not in out["firmware"]["feat"]:
             out["manifest_why"] = "this firmware has no Floor pictures (built without the DSP meter and Focus View)"
-            return _report(out)
+            sums.alone(p)
+            return _report(out, sums)
         if out["firmware"]["identify"]:
             out["firmware"]["artPacks"] = True
             state, man, why = fm.parse(reply.get("mf"))
@@ -2200,10 +2249,16 @@ def status(record_path, backfill=False, full=False):
             if state == "ok":
                 _from_manifest(out, man, rec)
                 if not (full or backfill):
-                    return _report(out)
+                    sums.alone(p)
+                    return _report(out, sums)
+        sums.begin(p)
         try:
-            hdr, ihdr, tail = fea.floor_emmc.read_many(p, [(fea.STORE, fea.HDR_SECTORS), (fea.ICON_STORE, 1),
-                                                           (fm.SECTOR, 16)])
+            try:
+                hdr, ihdr, tail, *ram = fea.floor_emmc.read_many(
+                    p, [(fea.STORE, fea.HDR_SECTORS), (fea.ICON_STORE, 1), (fm.SECTOR, 16)], seen=sums.seen,
+                    ram=[(HDR, 8)] if full else (), **({"start": floor_presets.FREE} if presets else {}))
+            finally:
+                sums.end()
         except (SystemExit, fea.floor_poke.hx_ctl.HxError) as e:
             text = str(e.code if isinstance(e, SystemExit) else e)
             if isinstance(e, fea.floor_poke.hx_ctl.HxError) and not any(w in text for w in ("refused", "unexpected reply")):
@@ -2212,16 +2267,15 @@ def status(record_path, backfill=False, full=False):
                 raise Stop(1, f"Can't read the Floor's eMMC for a back-fill ({text}).", why="unsupported") from None
             if not out["firmware"]["identify"]:
                 out["manifest_why"] = f"this firmware cannot be read: no identify query, and the eMMC read failed ({text})"
-            return _report(out)
+            return _report(out, sums)
         _from_emmc(out, rec, hdr, ihdr, tail)
         if full:
-            ram_hdr = ram_state(p)[0]
-            out["focus_read"] = ram_hdr is not None
+            out["focus_read"] = ram[0][:4] == fea.MAGIC          # (the store header Focus View drew from)
         if backfill:
             _backfill(p, out, rec, hdr, ihdr)
     finally:
         p.close()
-    return _report(out)
+    return _report(out, sums)
 
 
 def scenes(record_path=None):
@@ -2339,7 +2393,8 @@ def _backfill(p, out, rec, hdr, ihdr):
     out.update(manifest=man, manifest_state="ok", manifest_why="", backfilled=man["backfill"])
 
 
-def _report(out):
+def _report(out, sums):
+    out.update(sums.said())
     if out["via"] is None:
         words = "Can't read what is on this Floor: its firmware has no Art packs (" + (out["manifest_why"] or "no answer") + ")"
     elif out["store"] is False:
@@ -2397,8 +2452,10 @@ def _main(argv):
             if "--pace" in a and PACE is None:
                 raise Stop(1, "--pace takes a duty above 0 and at most 1", why="error")
             duty()
+        if "--presets" in a and (flag("--presets") or "--").startswith("--"):
+            raise Stop(1, "--presets takes a file", why="error")
         if a[0] == "status":
-            status(record, backfill="--backfill" in a, full="--full" in a)
+            status(record, backfill="--backfill" in a, full="--full" in a, presets=flag("--presets"))
             return 0
         if a[0] == "paint":
             paint_once(how)

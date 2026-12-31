@@ -338,7 +338,10 @@ def test_backfill_then_identify(floor, tmp_path):
                                "names": "helix", "feat": ["mirror", "meter", "focus", "art"]}
     assert floor.windows == 0 and floor.requests == 1
     floor.windows = 0
-    assert fl.status(path, full=True)["verified"] is True and floor.windows == 2, "--full: the eMMC and Focus View's RAM"
+    said = fl.status(path, full=True)
+    assert said["verified"] is True and said["focus_read"] is False and floor.windows == 1, "--full: the eMMC and Focus View's RAM"
+    floor.mem[fl.HDR - LO:fl.HDR - LO + 4] = b"HXPC"
+    assert fl.status(path, full=True)["focus_read"] is True and floor.windows == 2
     assert fl.status(path, backfill=True)["backfilled"] is None and floor.writes == [(fm.SECTOR, fm.SECTORS)], "only once"
 
 

@@ -296,7 +296,7 @@ tries the eMMC way next. A reply whose `feat` lacks `"art"` is firmware without 
 
 ### `floor_look.py status --json`
 
-One JSON line. Every key is always there:
+One JSON line. Every key is always there (`presets` and `presets_why` apart):
 
 ```json
 {"event": "status", "message": "429 pictures of 240 px, 25 backgrounds; manifest written 2026-12-03T14:02:11+01:00, sent from here (live looks work)",
@@ -315,7 +315,7 @@ One JSON line. Every key is always there:
 | `via` | `"identify"`: the firmware's query (one request, well under a second). `"emmc"`: read through the poke (one peek window, about 3 s; no developer file needed). `null`: neither worked. |
 | `store`, `pictures`, `size`, `backgrounds`, `icons` | The picture store. From the header via `emmc`; from the manifest's `store` via `identify`. `null` = not known. |
 | `mode`, `table` | Only via `emmc` (set A / B, scene table present); else `null`. |
-| `focus_read` | Only with `--full` (Focus View has read the store since the restart); else `null`. |
+| `focus_read` | Only with `--full` (Focus View has read the store since the restart; read in the same window); else `null`. |
 | `matches_record` | The store, or the manifest's `pictures_sha`, is the one `--record` says this PC sent. |
 | `partial` | A send from this PC stopped part way (`RECORD.partial`). |
 | `manifest` | The manifest object when `manifest_state` is `"ok"`, else `null`. |
@@ -326,6 +326,7 @@ One JSON line. Every key is always there:
 | `firmware.artPacks` | `false`: firmware without Art packs. Either its `feat` has no `"art"` (no Floor pictures), or it cannot say what art it has (no identify query, and the eMMC read did not work). |
 | `firmware.answers` | The firmware answered 0x4f at all. |
 | `firmware.identify` | It answered with the `mf` key (the manifest readable with no developer file, one request). |
+| `presets`, `presets_why` | Only with `--presets OUT.json`: how many presets the Floor stores, and `""`; or `null` and why it did not say. OUT.json is `floor_presets.py`'s (length, saves and a sum of each preset file), written before the line, and not there without an answer. It comes in the window the eMMC is read with, or in one of its own where none is needed. A failure of either part leaves the other. |
 | `link` | The link the run used: `"usb"` (the Floor's own USB link, HX Edit closed) or `"bridge"` (through HX Edit, below). Every `--json` line of `send`, `look` and `status` has it. |
 | `firmware.version`, `names`, `feat` | From 0x4f (`null` when it does not say). `version` is `ver`, an integer. `names` is what the Floor shows now: `"real"` (`"real"` in `feat`: Model Names is Real) or `"helix"`; `null` from a build older than `ver` 1. |
 

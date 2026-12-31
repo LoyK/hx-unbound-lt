@@ -378,15 +378,16 @@ def _read(p, sector, count):
     return w[BUF - 0x29F00000:][:count * 512]
 
 
-def read_many(p, spans, seen=None, ram=()):
+def read_many(p, spans, seen=None, ram=(), start=BUF):
     """[bytes] for each (sector, count) in spans, with one peek window for all of them (a window is ~2 s; read() takes two
     a call). Works without the fast transfer, so without the developer file: the stub goes in by the poke's single-byte
     writes (the whole stub once, then 20 bytes of literals a span), each span to its own place in BUF and its own result
     word. The window then shows the stub (checked: a build without the poke writes nothing), every result and the data.
     seen: {address: length} of other bytes in that window (0x29F00000 on), filled in with what it shows: a check of
     something else the caller wrote there, at no extra window. ram: [(address, length)] of SDRAM anywhere, words: the Floor
-    copies them next to the sectors as they are when the last sector is read, and they follow in the answer."""
-    assert 0 < len(spans) and len(spans) + len(ram) <= 16
+    copies them next to the sectors as they are when the last sector is read, and they follow in the answer.
+    start: where in BUF their places begin, behind what the caller has there for the same window."""
+    assert 0 < len(spans) and len(spans) + len(ram) <= 16 and BUF <= start and start % 4 == 0
     offs, at = [], 0
     for sector, count in spans:
         assert 0 < count and sector >= 0
@@ -395,14 +396,14 @@ def read_many(p, spans, seen=None, ram=()):
     for _, length in ram:
         offs.append(at)
         at += length
-    assert BUF + at <= LOOK_A and BUF - 0x29F00000 + at <= floor_peek.FRAME, "the spans do not fit one window"
+    assert start + at <= LOOK_A and start - 0x29F00000 + at <= floor_peek.FRAME, "the spans do not fit one window"
     put = p.write_bulk if getattr(p, "bulk", False) else p.write
     parts = [(STUB, stub(*span), count * 512, f"read {sector:#x} x {count}") for span in spans for sector, count in [span]]
     parts += [(COPY, copy_stub(addr, length), length, f"copy {addr:#x} + {length}") for addr, length in ram]
     codes = {}
     for k, ((place, code, _, _), off) in enumerate(zip(parts, offs)):
         new = bytearray(code)
-        struct.pack_into("<I", new, 24, BUF + off)
+        struct.pack_into("<I", new, 24, start + off)
         struct.pack_into("<I", new, 40, RESULT + 4 * k)
         if place not in codes:
             put(place, bytes(new))
@@ -428,7 +429,7 @@ def read_many(p, spans, seen=None, ram=()):
             raise SystemExit(f"{what}: the stub did not run (no result)")
         if res < 0:
             raise SystemExit(f"{what}: error {res}")
-        out.append(bytes(w[BUF - 0x29F00000 + off:BUF - 0x29F00000 + off + length]))
+        out.append(bytes(w[start - 0x29F00000 + off:][:length]))
     return out
 
 
