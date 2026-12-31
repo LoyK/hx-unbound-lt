@@ -217,7 +217,7 @@ def test_overlay_partial_refused():
 
 # ------------------------------------------------------------------ the blank Full table (no built-in capture)
 BLANK_W2 = 0x5BFB3633                        # the blank table's W[2] (the structure words' sum)
-BLANK_TPL_HASH = 0xDEE4266E                  # nam_afb.tpl_hash of the blank table (the AFB template check)
+BLANK_TPL_HASH = 0x020B3A3F                  # nam_afb.tpl_hash of the blank table (the AFB template check)
 _TABLE = r"""
 import json, os, struct, sys
 sys.path.insert(0, sys.argv[1])

@@ -494,7 +494,8 @@ def check_template(template, tab=None):
     assert (sum(t[3:]) & M32) == t[2], "the template's W[2]"
     for p, n, r in tab["roll"]:
         assert (sum(t[p:p + n]) & M32) == t[r], "the template's rolling runs"
-    assert R.layout_id(t) == R.layout_id(tab["builtin"]), "the template's layout differs from the generator's"
+    assert R.layout_id(t) == R.layout_id(tab["builtin"]) and t[R.SUM_WORD] == tab["builtin"][R.SUM_WORD], \
+        "the template's layout differs from the generator's"
     return tpl_hash(t)
 
 
