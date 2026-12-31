@@ -164,11 +164,13 @@ def test_one_source_for_the_base():
 # bit, and #76 part 3's version region: the 0x13 version ops, SUMMARY, INFO 39 / 40, store_read_version and the Lite
 # feed's per-DSP version picks (VT), the refused plain BEGIN that keeps a version session, and the version store's fix-ups: the version LIST's own start
 # limit, a card error failing the version LIST / SUMMARY, LDIRTY after a failed version DELETE and a repaired version file,
-# and the name cache reading the version places (the places mask in an entry's last byte: no new SDRAM); nam_store.py /
+# the name cache reading the version places (the places mask in an entry's last byte: no new SDRAM), and AFB's rest_fill
+# (a capture's history starts at what it holds in silence: the merge buffer only) and engine watch (eng_watch: its notice after
+# the merge buffer's table, WATCH in the state block); nam_store.py /
 # nam_afb.py --check.)
 SOURCE_SHA256 = {"nam_store_cmd.s": "606d800082c77babd9b0ab128631361bc635967a24d56ad538345ce6f4e1c95c",
                  "nam_store_emmc.s": "45f167721f910fcafbe2b333a5fc29642c335bd4c7f3a0bcf36d29911723eee3",
-                 "nam_afb.s": "f8377b77f259171dabe3cb6e49716669f12fa40a6b92fe22af815d50092150c4"}
+                 "nam_afb.s": "70fb21dd6366dea3da996719087321dea9b7dda626495b982cc43dfbcc47456e"}
 SDRAM_EQU = re.compile(r"\.equ (SB|CAPBUF|TPLBUF|MRGBUF),")
 
 

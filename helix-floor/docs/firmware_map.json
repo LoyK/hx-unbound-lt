@@ -2251,7 +2251,7 @@
    "within": "emmc-gap-before-store",
    "when": "NAM_STORE_EMMC=1 with NAM_STORE_LITE (builder mixes with the store, C)",
    "persist": "store",
-   "source": "helix-floor/floor/nam_store.py:307-318; helix-floor/floor/auto/floor_emmc.py:46-48; helix-floor/floor/partition_guard.py:26-27",
+   "source": "helix-floor/floor/nam_store.py:309-320; helix-floor/floor/auto/floor_emmc.py:46-48; helix-floor/floor/partition_guard.py:26-27",
    "evidence": "CODE",
    "evidence_note": "the range is read from nam_store (VBASE_SEC and the VEND_SEC assert); emulator tests only (test_store_versions.py), not yet written on a Floor",
    "code_check": [
@@ -20770,7 +20770,7 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/nam_full2_floor.py:130",
+   "read_at": "helix-floor/floor/nam_full2_floor.py:131",
    "offline_evidence": "test_fn6c_main.py, fn6c_checks.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor"
   },
@@ -20783,10 +20783,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/nam_full2_floor.py:150",
+   "read_at": "helix-floor/floor/nam_full2_floor.py:151",
    "offline_evidence": "test_fn6c_main.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor",
-   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:150, so the flag scan does not see it"
+   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:151, so the flag scan does not see it"
   },
   {
    "name": "NAM_TONE",
@@ -20797,10 +20797,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/nam_full2_floor.py:150",
+   "read_at": "helix-floor/floor/nam_full2_floor.py:151",
    "offline_evidence": "test_fn6c_main.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor",
-   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:150, so the flag scan does not see it"
+   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:151, so the flag scan does not see it"
   },
   {
    "name": "NAM_FLOOD_RIDE",
@@ -20811,10 +20811,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/nam_full2_floor.py:150",
+   "read_at": "helix-floor/floor/nam_full2_floor.py:151",
    "offline_evidence": "test_fn6c_main.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor",
-   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:150, so the flag scan does not see it"
+   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:151, so the flag scan does not see it"
   },
   {
    "name": "NAM_POLARITY",
@@ -20825,10 +20825,10 @@
    ],
    "excludes": [],
    "group": "experimental",
-   "read_at": "helix-floor/floor/nam_full2_floor.py:150",
+   "read_at": "helix-floor/floor/nam_full2_floor.py:151",
    "offline_evidence": "test_fn6c_main.py",
    "floor_evidence": "the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release profile has not run on a Floor; the SDRAM / hole layout has not run on a Floor",
-   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:150, so the flag scan does not see it"
+   "set_by": "read as os.environ.get(env) over nam_full2_floor.FN6C_SWITCHES at nam_full2_floor.py:151, so the flag scan does not see it"
   },
   {
    "name": "NAM_AFB",
@@ -21737,7 +21737,7 @@
   },
   {
    "mix": "SMNLFIV",
-   "reference_md5": "42dee58a1029a9b099d0d31ff14bd9b1",
+   "reference_md5": "69497a22fc07ada8efb280fb05f6fc60",
    "tested_mark": false
   }
  ],
