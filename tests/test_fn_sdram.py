@@ -113,7 +113,9 @@ def test_sdram_ranges_disjoint(which):
     assert hi <= CHIP_END and lo % 0x1000 == 0 and lo < hi
     assert lo + nam_store.FN_SPAN <= hi, (which, hex(lo + nam_store.FN_SPAN), hex(hi))
     assert clashes((lo, hi), users_from_sources()) == []
-    assert clashes((lo, hi), users_from_map()) == []
+    # a picture send keeps packed blocks in the range the store does not use (auto/floor_unpack.py STAGES)
+    lent = [] if (lo, hi) == nam_store.SDRAM_USE else ["floor-unpack-stage-2 0x29fa8000..0x29fb2000", "floor-unpack-stage-3 0x29fb2000..0x29fbc000"]
+    assert clashes((lo, hi), users_from_map()) == lent
 
 
 def test_ranges_are_the_two_candidates():

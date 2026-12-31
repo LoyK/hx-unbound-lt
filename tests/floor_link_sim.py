@@ -25,13 +25,15 @@ import uuid
 
 import msgpack
 
+import floor_cpu
+
 LO = 0x28000000
 BRIDGE_PORT = 0x03F1
 BRIDGE_HOSTS = range(0x10F0, 0x10F4)
 F_SYN, F_FIN, F_DATA, F_WIN, F_HB = 0x01, 0x02, 0x04, 0x08, 0x10
 MTU = 512
-CMD_CURRENT, CMD_IDENTIFY, CMD_PEEK, CMD_FRAME = 0x17, 0x4F, 0x50, 0x52
-BULK_AT, BULK_SET = 0x29F00800, 68          # floor_poke.BULK_AT, BULK_SET
+CMD_CURRENT, CMD_IDENTIFY, CMD_PEEK, CMD_FRAME, CMD_CHECK = 0x17, 0x4F, 0x50, 0x52, 0x1D
+BULK_AT, BULK_SET = 0x29F00D00, 132         # floor_poke.BULK_AT, BULK_SET
 READ, WRITE = 0x1000504D, 0x10005195        # floor_emmc.READ, WRITE
 PENDING = 0x7FFFFFFF                        # floor_emmc.PENDING
 # floor_emmc.CHAIN (a link of write_many's chain: literals buffer, sector, count, fn, result, gate, PENDING from byte
@@ -90,6 +92,22 @@ def run_paint(state, addr):
     if not hasattr(state, "paints"):
         state.paints = []
     state.paints.append(how)
+    return True
+
+
+COPY, COPY_CODE = 0x29F02180, bytes.fromhex("05480649064a08c908c09142fbd3012005490860704700bf")
+
+
+def run_copy(state, addr):
+    """floor_emmc.read_many's copy of SDRAM into its buffer (copy_stub), which must be in place byte for byte. -> handled."""
+    if addr != COPY:
+        return False
+    mem = state.mem
+    assert bytes(mem[addr - LO:addr - LO + 24]) == COPY_CODE, "a call into a copy stub not there"
+    buf, start, end, _, result = struct.unpack_from("<5I", mem, addr - LO + 24)
+    assert 0x29F20000 <= buf and buf + end - start <= LOOK_A[0] and start < end, "a copy over Look A"
+    mem[buf - LO:buf - LO + end - start] = mem[start - LO:end - LO]
+    struct.pack_into("<i", mem, result - LO, 1)
     return True
 
 
@@ -159,6 +177,7 @@ class SimFloor:
         from multiprocessing.connection import Listener
         self.state = state or State()
         self.bridge_port, self.noise, self.write_delay = bridge_port, noise, write_delay
+        self.die_pieces = None                  # (the same after this many writes to the card)
         self.die_after = die_after              # close the pipe after this many poke writes (HX Edit closed mid-run)
         # the first reply to this command goes out without its last byte, which follows only when the client sends a
         # window update (session A's step 5, 2026-12-07: 16 of 17 bytes, and the 17th never came)
@@ -312,6 +331,8 @@ class SimFloor:
             rows = bytes(self.state.mem[off:off + FRAME_ROWS * FRAME_W * 2])
             result = struct.pack("<4H2I", 0xF100, FRAME_W, FRAME_ROWS, FRAME_ROWS, self.peek, 0x82C) \
                 + struct.pack("<30H", *[0xFFFF] * 30) + rows + bytes(12)
+        elif cmd == CMD_CHECK:                  # (floor_check.py's, run as uploaded: floor_cpu)
+            status, result = self.check(rid, msgpack.packb(params, use_bin_type=False))
         else:
             result, status = {0x6F: 1}, 255
         if kind == "write" and self.write_delay:
@@ -328,13 +349,22 @@ class SimFloor:
             self.write_count += 1
             if self.die_after is not None and self.write_count >= self.die_after:
                 return "die"
+        if self.die_pieces is not None and len(self.state.writes) >= self.die_pieces:
+            return "die"
 
     def poke(self, seq, params):
         """m4/floor_mirror.s fm_peekset, with m4/live_bulk.s as 0x50's params check once set_check ran."""
         copied = self.bulk and isinstance(params, bytes)
+        call = 0
         if copied:
+            if seq == 1:                                # (a head: the address, and what to call then)
+                (self.ptr, call), params = struct.unpack_from("<2I", params), params[8:]
             self.store(self.ptr, params)
             self.ptr += len(params)
+        if call:
+            assert call & 1
+            self.arg = 0
+            self.call(call & ~1)
         if not seq & 0x8000:
             self.peek = (seq & 0x7FFF) << 17            # (seq 0, as a bulk chunk has it: the window back to the screen)
             return "write" if copied else "peek"
@@ -344,10 +374,17 @@ class SimFloor:
             self.store(self.ptr, bytes([seq & 0xFF]))
             self.ptr += 1
         else:
+            self.arg = seq & 0xFF
             self.call(self.ptr)
         return "write"
 
+    def check(self, rid, params):
+        return floor_cpu.of(self.state).command(rid, params)
+
     def store(self, addr, data):
+        if floor_cpu.CHIP <= addr and addr + len(data) <= floor_cpu.CHIP_END:
+            floor_cpu.of(self.state).mu.mem_write(addr, bytes(data))
+            return
         assert LO <= addr and addr + len(data) <= LO + 0x2000000, hex(addr)
         assert addr + len(data) <= LOOK_A[0] or addr >= LOOK_A[1], "a write over Look A at %#x" % addr
         self.state.mem[addr - LO:addr - LO + len(data)] = data
@@ -357,7 +394,11 @@ class SimFloor:
             self.bulk = True
             return
         mem = self.state.mem
-        if run_paint(self.state, addr):
+        if floor_cpu.AT <= addr < floor_cpu.MODULE_END or floor_cpu.UNPACK <= addr < floor_cpu.UNPACK_END \
+                or floor_cpu.CHIP <= addr < floor_cpu.CHIP_END:
+            floor_cpu.of(self.state).run(addr, self.arg)
+            return
+        if run_paint(self.state, addr) or run_copy(self.state, addr):
             return
         if bytes(mem[addr - LO:addr - LO + len(CHAIN)]) == CHAIN:
             return run_link(self.state, addr)
@@ -367,6 +408,10 @@ class SimFloor:
             mem[buf - LO:buf - LO + count * 512] = self.state.sectors(sector, count)
         else:
             assert fn == WRITE and sector >= 0x400000
+            error = getattr(self.state, "fail", {}).get(sector)
+            if error is not None:
+                struct.pack_into("<i", mem, result - LO, error)
+                return
             self.state.put(sector, mem[buf - LO:buf - LO + count * 512])
             self.state.writes.append((sector, count))
         struct.pack_into("<i", mem, result - LO, done(count))

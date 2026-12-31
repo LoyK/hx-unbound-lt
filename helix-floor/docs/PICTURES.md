@@ -26,7 +26,8 @@ Favorites' colour.
 
 ## Send everything once, then change the look in seconds (`auto/floor_look.py`)
 
-`floor_look.py send` writes the whole store in one go, about 30 minutes:
+`floor_look.py send` writes the whole store in one go (about 12 minutes: 204 of its 299 pieces took 8 min 17 s on a Floor).
+Sending again leaves out what the Floor has already, about half a minute when nothing changed ([PICTURE_STORE.md](PICTURE_STORE.md#picture-index-2-slots-of-64-sectors-from-0x45ff70)); `--full` sends everything:
 
 - every gear picture once, **see-through**, so it sits on any background (hard edges for now);
 - every background in the scenes folder;
