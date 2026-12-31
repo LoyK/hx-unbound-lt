@@ -1350,6 +1350,21 @@
    "within": "sdram-top"
   },
   {
+   "id": "preset-sums-stub",
+   "space": "arm",
+   "start": "0x29f02500",
+   "end": "0x29f02b00",
+   "owner": "live-tools",
+   "what": "m4/preset_sums.bin (248 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. Its list and the preset it reads lie in 0x29f20000..0x29f43000 meanwhile.",
+   "kind": "fixed",
+   "when": "auto/floor_presets.py",
+   "persist": "runtime",
+   "source": "helix-floor/floor/auto/floor_presets.py:23",
+   "evidence": "EMU",
+   "evidence_note": "tests/test_floor_presets.py",
+   "within": "sdram-top"
+  },
+  {
    "id": "metro-sounds-sdram",
    "space": "arm",
    "start": "0x29830000",
@@ -2425,6 +2440,21 @@
     "regex": "^\\.equ BL_SEC, (0x[0-9A-Fa-f]+)",
     "field": "start"
    }
+  },
+  {
+   "id": "emmc-preset-store",
+   "space": "emmc",
+   "start": "0x1edc6",
+   "end": "0x9edc6",
+   "owner": "stock",
+   "what": "The stored presets: 1024 files of 0x200 sectors, by the number command 0x01 gives with each name (setlist x 128 + it; not the place once a setlist was reordered). A file has two copies 0x100 sectors apart, written in turn; its first 24 bytes: {u32 length, u32 count of saves, u32 checksum} of each, the higher count is the preset, length 0 an empty place. That checksum is a CRC-32 of length and count only, not of the content. The bytes command 0x04 gives begin at 24 in the first copy, at 12 in the second.",
+   "within": "emmc-gap-after-part7",
+   "kind": "fixed",
+   "when": "",
+   "persist": "store",
+   "source": "helix-floor/floor/m4/preset_sums.s:4-8",
+   "evidence": "FLOOR",
+   "evidence_note": "2026-12-31: length and a CRC-32 of 485 places (62 of them reordered) are those of the bytes command 0x04 gave; one place stored again changed that file only"
   },
   {
    "id": "emmc-scene-table",

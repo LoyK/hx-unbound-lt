@@ -88,7 +88,7 @@ and `NAM_TABLES_SDRAM` are headnoodle's.
    - **Needs:** Offline reading; a Floor, and a person (the owner) to run the reset.
    - **Source:** FINDINGS.md:954, :953; PICTURE_STORE.md; FINDINGS.md has no factory reset recorded.
 
-10. **Where exactly are the user IR store, the preset store and the global settings on the eMMC?**
+10. **Where exactly are the user IR store and the global settings on the eMMC?** (The presets: `emmc-preset-store`.)
     - **Why it matters / what it unlocks:** Would let a guard or backup protect user data, and settles what FOCUS11
       overwrote on 2026-11-15 (including whether Sample Rate was also reset).
     - **How to answer:** Trace the IR import and preset save paths in the stock main program to their sector

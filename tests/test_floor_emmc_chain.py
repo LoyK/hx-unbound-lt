@@ -68,10 +68,11 @@ class Cpu:
     def word(self, addr):
         return struct.unpack("<i", self.u.mem_read(addr, 4))[0]
 
-    def call(self, addr):
+    def call(self, addr, arg=0):
+        self.u.reg_write(A.UC_ARM_REG_R0, arg)
         self.u.reg_write(A.UC_ARM_REG_SP, STACK)
         self.u.reg_write(A.UC_ARM_REG_LR, RET | 1)
-        self.u.emu_start(addr | 1, RET, count=10000)
+        self.u.emu_start(addr | 1, RET, count=20000000)
 
 
 def test_a_link_calls_fn_with_its_literals_and_stores_the_result():
