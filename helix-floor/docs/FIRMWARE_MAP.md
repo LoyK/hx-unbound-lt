@@ -129,13 +129,13 @@ every builder mix with the store (C, or F) reuses the hole with the captures sto
 (`build_floor2.py --full`) uses it through one allocator (`fullnam_route.fn_hole`, an `fn_hole.Hole`) that every step
 replays. The metronome's module starts on a 4 KB boundary there, so a part before it can grow without moving it
 (`fn_hole.ALIGN`). From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and the route
-block), then the engine lock (1,680 bytes) and the FN6c ARM tail. In the release (and the debug twin: both profiles take
+block), then the engine lock (1,728 bytes) and the FN6c ARM tail. In the release (and the debug twin: both profiles take
 the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_ALL_BLOCKS`) the seg0 block is 2,320 bytes
 at `0x100119a4..0x100122b4` (PRE is 956 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 / 14 blocks), the
-lock is at `0x100122b4..0x10012944`, and the tail holds the 0x13 command module and the store core in their lite
+lock is at `0x100122b4..0x10012974`, and the tail holds the 0x13 command module and the store core in their lite
 variants, AFB with the Lite feed, the boot stub (which also hides the engine's item: `stage_full.hide_engine`), the FN6c
-0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 416 bytes; 20,252
-bytes at `0x10012944..0x10017860` [emulator]. From the end down, the IR filter's and the editor info module's rooms are
+0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 416 bytes; 21,040
+bytes at `0x10012974..0x1001b4c4`, around the metronome [emulator]. From the end down, the IR filter's and the editor info module's rooms are
 reserved in every FN mix, and below them the settings module's in a mix that has it: the filter's last 940 bytes
 (`0x1001ef38..0x1001f2e4`: the lite filter's size) and, below them, the editor info module's 508 bytes
 (`0x1001ed3c..0x1001ef38`: the largest info module beside NAM Full with its six blocks, `fullnam_route.info_room`; the
@@ -182,11 +182,12 @@ the store leaves the hole as zeros and every other module where it was (the `PMN
 The release and the debug twin (`NAM_FN_OVERLAY`) place every module at the same address [emulator]. Their Entry 0
 differs in the profile's store words (`nc_feat`, the info module's `ui_len` and its 0x4f table) and in four Model =
 slot words, each the same length in both: AFB's `C_SELM`, the lock's MAP and H1 halfwords and the route block's insert
-halfword (the `NAM_RELEASE` row below) [emulator]. Their Entry 2 differs, outside the debug twin's reader runs, in two
-words: EP0's first decode (`COMP(R15, R14);` in the twin, `COMP(R14, R14);` in the release, which plays every Model as
-4: `fn6c_tone.apply_release_decode`), and the island flush's slot `fn6b_island.poll_record_pm` (a NOP in the release;
+halfword (the `NAM_RELEASE` row below) [emulator]. Their Entry 2 differs, outside the debug twin's reader runs, in
+EP0's main text: its first decode (`COMP(R15, R14);` in the twin, `COMP(R14, R14);` in the release, which plays every
+Model as 4: `fn6c_tone.apply_release_decode`) and the restarts without a pop, in the room of the code no release Model
+reaches (`fn6c_tone.apply_restart`); and in the island flush's slot `fn6b_island.poll_record_pm` (a NOP in the release;
 in the twin `DM(0xB73B6) = R2;`, the poll count of the last grow or swap); Entry 5 differs in image F's copy of the
-EP0 word [emulator]. A build with `C_SELM` and without the EP0 word, or the other way round, stops
+EP0 words [emulator]. A build with `C_SELM` and without the EP0 word, or the other way round, stops
 (`build_floor2.release_decode_check`) [code].
 
 **The page's NAM Full build** (`SMNLFIV`) places its modules as in the table below; `test_fn_release.py`'s
@@ -208,11 +209,11 @@ image of its own: the page does not build it.
 | FN guard | `0x100119a4..0x10011ae8` | 324 |
 | FN PRE | `0x10011ae8..0x10011ea4` | 956 |
 | FN route block | `0x10011ea4..0x100122b4` | 1,040 |
-| engine lock | `0x100122b4..0x10012944` | 1,680 |
-| 0x13 command module | `0x10012944..0x1001490c` | 8,136 |
-| store core | `0x1001490c..0x10015858` | 3,916 |
-| AFB | `0x10015858..0x10017594` | 7,484 |
-| free (before the metronome) | `0x10017594..0x10018000` | 2,668 |
+| engine lock | `0x100122b4..0x10012974` | 1,728 |
+| 0x13 command module | `0x10012974..0x1001493c` | 8,136 |
+| store core | `0x1001493c..0x10015888` | 3,916 |
+| AFB | `0x10015888..0x100178cc` | 8,260 |
+| free (before the metronome) | `0x100178cc..0x10018000` | 1,844 |
 | metronome | `0x10018000..0x1001b1ec` | 12,780 |
 | boot stub | `0x1001b1ec..0x1001b224` | 56 |
 | FN6c 0x4f table | `0x1001b224..0x1001b324` | 256 |
@@ -2817,11 +2818,11 @@ Memory section's table of measured sizes. Groups:
 | `NAM_FN6A` | experimental | off; --full sets it | NAM Full's models on one host composite and the island dispatcher: the NAM A2 Lite, the Full and the engine, and with every NAM block (FN_ALL_BLOCKS, the release) also … | NAM_FULL, NAM_FULL_COST | helix-floor/floor/stage_full.py:68 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `FN_ALL_BLOCKS` | experimental | True: a module constant (fn1_arm_facts.FN_ALL_BLOCKS), not an environment variable | NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the … | NAM_FULL, NAM_LITE_POOL | helix-floor/floor/fn1_arm_facts.py:226 | test_fn_all_blocks.py, test_fn_six_models.py, tests/test_fn6c_table_room.py | the six-model build has not run on a Floor |
 | `NAM_FN6B` | experimental | off; --full sets it, every other build removes it | Lite and Full in one preset: PRE's Lite-count compares allow one Lite beside a Full (LITES_WITH_FULL = 1) | NAM_FN6A | helix-floor/floor/stage_full.py:69 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_FN6C` | experimental | off; --full sets it | FN6c: the DSP switches below on FN6b's kernel, and the ARM modules (in the tables' cave hole, after FN's seg0 block and the engine lock) | NAM_FN6B | helix-floor/floor/nam_full2_floor.py:130 | test_fn6c_main.py, fn6c_checks.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_NO_POKE` | experimental | off; --full sets it | The kernel's POKE handler removed (the reader dispatch to pk_no) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_TONE` | experimental | off; --full sets it | The Full block's tone stack (ep_tone: Bass / Mid / Treble / Presence) | NAM_NO_POKE | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_FLOOD_RIDE` | experimental | off; --full sets it | The F1 flood ride-out (the hold out) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_POLARITY` | experimental | off; --full sets it | The Full block's Polarity knob | NAM_FLOOD_RIDE | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_FN6C` | experimental | off; --full sets it | FN6c: the DSP switches below on FN6b's kernel, and the ARM modules (in the tables' cave hole, after FN's seg0 block and the engine lock) | NAM_FN6B | helix-floor/floor/nam_full2_floor.py:131 | test_fn6c_main.py, fn6c_checks.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_NO_POKE` | experimental | off; --full sets it | The kernel's POKE handler removed (the reader dispatch to pk_no) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_TONE` | experimental | off; --full sets it | The Full block's tone stack (ep_tone: Bass / Mid / Treble / Presence) | NAM_NO_POKE | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_FLOOD_RIDE` | experimental | off; --full sets it | The F1 flood ride-out (the hold out) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_POLARITY` | experimental | off; --full sets it | The Full block's Polarity knob | NAM_FLOOD_RIDE | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_AFB` | experimental | off; --full sets it | AFB: the ARM merges a stored capture into the built-in Full table and pushes it to DSP 1; its IDLE and OFF ticks call the store's store_idle (the read-only mount with no … | NAM_FN6C | helix-floor/floor/nam_afb.py:52 | test_afb.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_STORE_CMD` | experimental | on in builder mixes with the store (C: MIX_STORE); --full sets it | The 0x13 command module and the store core (nam_store); store_idle (SB_FN_IDLE): the read-only mount with no host. | NAM_TABLES_SDRAM | helix-floor/floor/stage_main.py:145 (without NAM Full); helix-floor/floor/stage_full.py:474 | test_store_cmd.py, test_store_tick.py, tests/test_floor_store_builds.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_STORE_EMMC` | experimental | on in builder mixes with the store (C: MIX_STORE); --full sets it | The store on the Floor's eMMC (nam_store_emmc module) | NAM_STORE_CMD | helix-floor/floor/stage_full.py:474 | test_store_emmc.py, test_store_tick.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
@@ -2931,7 +2932,7 @@ carries a tested mark [code] (the Floor builds table below).
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
 | SPMNLV | `c81841b53f4a230d5ccd060485ed49a0` | no |
-| SMNLFIV | `42dee58a1029a9b099d0d31ff14bd9b1` | no |
+| SMNLFIV | `69497a22fc07ada8efb280fb05f6fc60` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor
