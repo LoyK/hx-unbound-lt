@@ -9,6 +9,7 @@ import json
 import os
 import struct
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -98,6 +99,20 @@ def test_a_longer_chunk_waits_for_room(floor, poke):
     poke.write_bulk(em.BUF, data, fp.BULK_MAX)
     assert floor.bulk_frames[2] == 10 and floor.counts["waits"] == 10
     assert bytes(floor.state.mem[em.BUF - sim.LO:][:len(data)]) == data
+
+
+def test_the_link_stays_alive_while_the_pictures_are_drawn(world, floor):
+    """The Floor drops a stream it has not heard for 4 s, and a first send's drawing can take longer (2026-12-30: 5.5 s)."""
+    said, write, draw = [], floor.write, fl.store_drawn
+    world.mp.setattr(floor, "write", lambda *a, **k: said.append(time.monotonic()) or write(*a, **k))
+
+    def slowly(*a):
+        time.sleep(3)
+        return draw(*a)
+    world.mp.setattr(fl, "store_drawn", slowly)
+    code, events = world.send(SLOTS)
+    assert code == 0, events[-1]
+    assert max(b - a for a, b in zip(said, said[1:])) < 2
 
 
 def test_a_whole_send_takes_a_window_a_piece(world, floor):

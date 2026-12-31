@@ -1417,7 +1417,7 @@
    "kind": "fixed",
    "when": "auto/floor_look.py live --paint layer, floor_look.py paint --paint layer",
    "persist": "runtime",
-   "source": "helix-floor/floor/auto/floor_look.py:1241-1245",
+   "source": "helix-floor/floor/auto/floor_look.py:1243-1247",
    "evidence": "CODE",
    "within": "sdram-top",
    "code_check": {
@@ -2377,7 +2377,7 @@
    "within": "emmc-store",
    "when": "",
    "persist": "store",
-   "source": "helix-floor/docs/PICTURE_STORE.md:164-168; tests/test_floor_manifest.py:224-232",
+   "source": "helix-floor/docs/PICTURE_STORE.md:164-168; tests/test_floor_manifest.py:228-236",
    "evidence": "EMU",
    "evidence_note": "test_place_is_free"
   },

@@ -9,6 +9,7 @@ import hashlib
 import json
 import struct
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -75,6 +76,9 @@ class Floor:
 class Ed:
     def __init__(self, floor):
         self.floor = floor
+
+    def idle(self, seconds):
+        time.sleep(seconds)
 
     def request(self, cmd, params=None, timeout=None):
         self.floor.requests += 1

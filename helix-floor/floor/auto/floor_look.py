@@ -643,6 +643,8 @@ def send(inp, record_path, look_a, full=False):
             coming = beside.submit(store_drawn, inp, look_a, drawn_path(record_path))
             floor_check.start(p, seen)
             floor_unpack.start(p)
+            while not coming.done():                    # (the Floor drops a link that is silent for 4 s: heartbeats)
+                p.ctl.ed.idle(0.1)
             store = coming.result()
         todo = Todo(p, inp, store, card, part, full)
         del store
