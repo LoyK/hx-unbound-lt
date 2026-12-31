@@ -92,6 +92,58 @@ def run_paint(state, addr):
     if not hasattr(state, "paints"):
         state.paints = []
     state.paints.append(how)
+    if getattr(state, "focus", None):
+        state.focus.paint(state)
+    return True
+
+
+class Focus:
+    """The Focus module of a firmware (state.focus; without it the RAM where it would be is zeros): its bytes, and what its
+    words make it do at a paint. m4/focus_emmc.s itself runs in helix-floor/floor/test_focus_emmc.py."""
+
+    def __init__(self, view=True):
+        import floor_refresh
+        import focus_emmc
+        self.w, self.view = floor_refresh, view            # view: Focus View is on, else the chain with its icons
+        self.code = bytearray(focus_emmc.load())
+        self.code[0x62C:0x630] = b"\1\2\3\4"            # (a build changes it from here on)
+
+    def paint(self, state):
+        import bg_store
+        ram = lambda at, sector, n: state.mem.__setitem__(slice(at - LO, at - LO + n * 512), state.sectors(sector, n))
+        at, store, magic, n, base = ((self.w.FE_STATE, 0x400000, b"HXPC", 12, 0x29900000) if self.view else
+                                     (self.w.FI_STATE, 0x440000, b"HXPI", 10, 0x29A00000))
+        if not struct.unpack_from("<I", self.code, at)[0]:
+            ram(base, store, n)
+            struct.pack_into("<I", self.code, at, 1 if state.sectors(store, 1)[:4] == magic else 2)
+        if self.view and not struct.unpack_from("<I", self.code, self.w.FE_STATE + 12)[0]:
+            ram(0x29902000, bg_store.STORED_SEC, 2)
+            struct.pack_into("<I", self.code, self.w.FE_STATE + 12, 1)
+
+
+def on_chip(state, addr, n):
+    """(the bytes of the Focus module's RAM, where addr is in them)"""
+    import focus_emmc
+    focus = getattr(state, "focus", None)
+    code = focus.code if focus else bytearray(len(focus_emmc.load()))
+    assert focus_emmc.VA <= addr and addr + n <= focus_emmc.VA + len(code), hex(addr)
+    return code, addr - focus_emmc.VA
+
+
+PATCH = 0x29F02100
+
+
+def run_patch(state, addr):
+    """floor_poke.patch_atomic's stub: cpsid i, a store a word, cpsie i, bx lr, then the address and the words. -> handled."""
+    if addr != PATCH:
+        return False
+    half = struct.unpack_from("<16H", state.mem, addr - LO)
+    n = (half.index(0xB662) - 2) // 2
+    assert half[0] == 0xB672 and half[2 * n + 3] == 0x4770
+    pool = (2 * (2 * n + 4) + 3) & ~3
+    to, *words = struct.unpack_from(f"<{n + 1}I", state.mem, addr - LO + pool)
+    code, at = on_chip(state, to, 4 * n)
+    struct.pack_into(f"<{n}I", code, at, *words)
     return True
 
 
@@ -105,8 +157,14 @@ def run_copy(state, addr):
     mem = state.mem
     assert bytes(mem[addr - LO:addr - LO + 24]) == COPY_CODE, "a call into a copy stub not there"
     buf, start, end, _, result = struct.unpack_from("<5I", mem, addr - LO + 24)
-    assert 0x29F20000 <= buf and buf + end - start <= LOOK_A[0] and start < end, "a copy over Look A"
-    mem[buf - LO:buf - LO + end - start] = mem[start - LO:end - LO]
+    assert start < end and (0x29F20000 <= buf and buf + end - start <= LOOK_A[0] or 0x29F02040 <= buf and buf + end - start
+                            <= 0x29F02080), "a copy over Look A"          # (floor_emmc.BUF; its result words)
+    if start >= LO:
+        got = mem[start - LO:end - LO]
+    else:
+        code, at = on_chip(state, start, end - start)
+        got = code[at:at + end - start]
+    mem[buf - LO:buf - LO + end - start] = got
     struct.pack_into("<i", mem, result - LO, 1)
     return True
 
@@ -398,12 +456,16 @@ class SimFloor:
                 or floor_cpu.CHIP <= addr < floor_cpu.CHIP_END:
             floor_cpu.of(self.state).run(addr, self.arg)
             return
-        if run_paint(self.state, addr) or run_copy(self.state, addr):
+        if run_paint(self.state, addr) or run_copy(self.state, addr) or run_patch(self.state, addr):
             return
         if bytes(mem[addr - LO:addr - LO + len(CHAIN)]) == CHAIN:
             return run_link(self.state, addr)
         buf, sector, count, fn, result = struct.unpack_from("<5I", mem, addr - LO + 24)
-        assert 0x29F20000 <= buf and buf + count * 512 <= LOOK_A[0], "a transfer over Look A"
+        assert 0x29F20000 <= buf and buf + count * 512 <= LOOK_A[0] or \
+            fn == READ and 0x29A00000 <= buf and buf + count * 512 <= 0x29F00000, "a transfer over Look A"          # (the icons' place)
+        if fn == READ and sector in getattr(self.state, "fail", {}):
+            struct.pack_into("<i", mem, result - LO, self.state.fail[sector])
+            return
         if fn == READ:
             mem[buf - LO:buf - LO + count * 512] = self.state.sectors(sector, count)
         else:
