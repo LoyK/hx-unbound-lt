@@ -670,7 +670,8 @@ def test_full_mix_is_the_store_mix():
             if k in mix_store and k != "NAM_NAMES":
                 assert v == mix_store[k], (mix, k)
     page_only = {"NAM_KERNEL", "NAM_MAX_BLOCKS", "NAM_DIAG", "NAM_TABLES_SDRAM", "NAM_STORE_CMD", "NAM_STORE_EMMC",
-                 "METRONOME", "METRO_MIX", "BROWSE", "NAM_PC_VOLUME", "NAM_3BAND_FIX", *b.NAM_FEATURES}
+                 "METRONOME", "METRO_MIX", "BROWSE", "NAM_PC_VOLUME", "NAM_3BAND_FIX", "NAM_HDRIVE_FIX",
+                 *b.NAM_FEATURES}
     assert ({k: v for k, v in b.mix_env("MNLFI").items() if k not in page_only} == mix_store)
     assert ({k: v for k, v in b.mix_env("MNLF").items() if k not in page_only}
             == {k: v for k, v in mix_store.items() if k != "NAM_IR_FILTER"})
@@ -699,6 +700,14 @@ def test_every_mix_has_the_3band_fix():
     for mix in page_mixes():
         assert b.mix_env(mix)["NAM_3BAND_FIX"] == worker_env(mix)["NAM_3BAND_FIX"] == "1", mix
     assert "helix-floor/floor/stage_3band_fix.py" in listed()
+
+
+def test_every_mix_has_the_hdrive_fix():
+    """The stereo Horizon Drive's fix (NAM_HDRIVE_FIX=1, stage_hdrive_fix.py) is in every build, with no box and no letter."""
+    b = build_floor2()
+    for mix in page_mixes():
+        assert b.mix_env(mix)["NAM_HDRIVE_FIX"] == worker_env(mix)["NAM_HDRIVE_FIX"] == "1", mix
+    assert "helix-floor/floor/stage_hdrive_fix.py" in listed()
 
 
 FULL_HAS_PEDAL = "NAM Full already includes NAM Pedal and Lite blocks: switch NAM Pedal and Lite blocks off."
@@ -998,10 +1007,11 @@ def test_worker_runs_each_mix():
             assert len(steps) == 2
         else:
             names = [Path(a[0]).name for a in b["runs"]]
-            assert names == ["hxf.py", "stage_slots2.py", "stage_model.py", "stage_kernel.py", "stage_3band_fix.py", "stage_main.py",
+            assert names == ["hxf.py", "stage_slots2.py", "stage_model.py", "stage_kernel.py", "stage_3band_fix.py",
+                             "stage_hdrive_fix.py", "stage_main.py",
                              "l6ia_verify.py", "stage_dsp_opt.py"] + ["stage_splash.py"] * ("S" in mix) + \
                 ["stage_look.py"] * ("L" in mix) + ["stage_metro.py", "stage_browse.py", "floor_hxf.py"], (mix, names)
-            assert len(steps) == 11 + ("S" in mix) + ("L" in mix)
+            assert len(steps) == 12 + ("S" in mix) + ("L" in mix)
         assert env == worker_env(mix), mix
         assert set(b["left"]) <= {"/work/names.csv"}, (mix, b["left"])
     assert sum(m not in short for m in mixes) == 194 - len(short)
@@ -1032,7 +1042,8 @@ for item in plan:                                    # floor-worker.js build(), 
         cur, k = os.path.join(w, "s0.l6ia"), 0
         g["run"](["tools/hxf.py", "unpack", stock, cur])
         steps = [[s] for s in ("stage_slots2.py", "stage_model.py", "stage_kernel.py",
-                                 *["stage_3band_fix.py"] * (env["NAM_3BAND_FIX"] == "1"), "stage_main.py")] + ["verify",
+                                 *["stage_3band_fix.py"] * (env["NAM_3BAND_FIX"] == "1"),
+                                 *["stage_hdrive_fix.py"] * (env["NAM_HDRIVE_FIX"] == "1"), "stage_main.py")] + ["verify",
                  ["stage_dsp_opt.py", F + "dsp_opt_floor.json"]] + [["stage_splash.py", F + "splash/unbound_boot.png"]] * ("S" in mix)
         for step in steps:
             if step == "verify":
