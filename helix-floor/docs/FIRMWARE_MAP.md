@@ -129,13 +129,13 @@ every builder mix with the store (C, or F) reuses the hole with the captures sto
 (`build_floor2.py --full`) uses it through one allocator (`fullnam_route.fn_hole`, an `fn_hole.Hole`) that every step
 replays. The metronome's module starts on a 4 KB boundary there, so a part before it can grow without moving it
 (`fn_hole.ALIGN`). From the start up, back to back (`fullnam_route.fn6a_place`): its seg0 block (the guard, PRE and the route
-block), then the engine lock (1,680 bytes) and the FN6c ARM tail. In the release (and the debug twin: both profiles take
+block), then the engine lock (1,728 bytes) and the FN6c ARM tail. In the release (and the debug twin: both profiles take
 the Lite store, `NAM_STORE_LITE`, and have every NAM block, `fn1_arm_facts.FN_ALL_BLOCKS`) the seg0 block is 2,320 bytes
 at `0x100119a4..0x100122b4` (PRE is 956 bytes: its Lite kind also takes the NAM Pedal and NAM Lite 16 / 14 blocks), the
-lock is at `0x100122b4..0x10012944`, and the tail holds the 0x13 command module and the store core in their lite
+lock is at `0x100122b4..0x10012974`, and the tail holds the 0x13 command module and the store core in their lite
 variants, AFB with the Lite feed, the boot stub (which also hides the engine's item: `stage_full.hide_engine`), the FN6c
-0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 416 bytes; 20,252
-bytes at `0x10012944..0x10017860` [emulator]. From the end down, the IR filter's and the editor info module's rooms are
+0x4f table in its 256-byte slot (`stage_full.TABLE_SLOT_LITE`), then the lite store title module, 416 bytes; 21,040
+bytes at `0x10012974..0x1001b4c4`, around the metronome [emulator]. From the end down, the IR filter's and the editor info module's rooms are
 reserved in every FN mix, and below them the settings module's in a mix that has it: the filter's last 940 bytes
 (`0x1001ef38..0x1001f2e4`: the lite filter's size) and, below them, the editor info module's 508 bytes
 (`0x1001ed3c..0x1001ef38`: the largest info module beside NAM Full with its six blocks, `fullnam_route.info_room`; the
@@ -182,11 +182,12 @@ the store leaves the hole as zeros and every other module where it was (the `PMN
 The release and the debug twin (`NAM_FN_OVERLAY`) place every module at the same address [emulator]. Their Entry 0
 differs in the profile's store words (`nc_feat`, the info module's `ui_len` and its 0x4f table) and in four Model =
 slot words, each the same length in both: AFB's `C_SELM`, the lock's MAP and H1 halfwords and the route block's insert
-halfword (the `NAM_RELEASE` row below) [emulator]. Their Entry 2 differs, outside the debug twin's reader runs, in two
-words: EP0's first decode (`COMP(R15, R14);` in the twin, `COMP(R14, R14);` in the release, which plays every Model as
-4: `fn6c_tone.apply_release_decode`), and the island flush's slot `fn6b_island.poll_record_pm` (a NOP in the release;
+halfword (the `NAM_RELEASE` row below) [emulator]. Their Entry 2 differs, outside the debug twin's reader runs, in
+EP0's main text: its first decode (`COMP(R15, R14);` in the twin, `COMP(R14, R14);` in the release, which plays every
+Model as 4: `fn6c_tone.apply_release_decode`) and the restarts without a pop, in the room of the code no release Model
+reaches (`fn6c_tone.apply_restart`); and in the island flush's slot `fn6b_island.poll_record_pm` (a NOP in the release;
 in the twin `DM(0xB73B6) = R2;`, the poll count of the last grow or swap); Entry 5 differs in image F's copy of the
-EP0 word [emulator]. A build with `C_SELM` and without the EP0 word, or the other way round, stops
+EP0 words [emulator]. A build with `C_SELM` and without the EP0 word, or the other way round, stops
 (`build_floor2.release_decode_check`) [code].
 
 **The page's NAM Full build** (`SMNLFIV`) places its modules as in the table below; `test_fn_release.py`'s
@@ -208,11 +209,11 @@ image of its own: the page does not build it.
 | FN guard | `0x100119a4..0x10011ae8` | 324 |
 | FN PRE | `0x10011ae8..0x10011ea4` | 956 |
 | FN route block | `0x10011ea4..0x100122b4` | 1,040 |
-| engine lock | `0x100122b4..0x10012944` | 1,680 |
-| 0x13 command module | `0x10012944..0x1001490c` | 8,136 |
-| store core | `0x1001490c..0x10015858` | 3,916 |
-| AFB | `0x10015858..0x10017594` | 7,484 |
-| free (before the metronome) | `0x10017594..0x10018000` | 2,668 |
+| engine lock | `0x100122b4..0x10012974` | 1,728 |
+| 0x13 command module | `0x10012974..0x1001493c` | 8,136 |
+| store core | `0x1001493c..0x10015888` | 3,916 |
+| AFB | `0x10015888..0x100178cc` | 8,260 |
+| free (before the metronome) | `0x100178cc..0x10018000` | 1,844 |
 | metronome | `0x10018000..0x1001b1ec` | 12,780 |
 | boot stub | `0x1001b1ec..0x1001b224` | 56 |
 | FN6c 0x4f table | `0x1001b224..0x1001b324` | 256 |
@@ -597,6 +598,7 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · `seg0-cave` | `0x10011870..0x10020000` | 57 KB | nam-core |  | The seg0 cave: the unused rest of bank 1 (59,280 bytes). stage_main.py grows segment 0 into it, in a fixed order: guard hook, model tables, IR-name title, then (while … | Floor |
 | · · `nam-guard-hook` | `0x10011870..0x100119a4` | 308 B | nam-core |  | Guard HOOK (arm_guards.build), 308 B, first thing in the cave at a fixed address: DSP budget (9000 units), block cap, big-slot cap; labels hook 0x10011870, avail … | emulator |
 | · · · `arm-cave-hook-guards` | `0x10011870..0x10011950` | 224 B | nam-core | NAM main-program builds | HOOK: block-count / big-slot guard code (224 B) reached from the trampoline at 0x28135070. | emulator |
+| · · `floor-unpack-fast` | `0x1001bc30..0x1001c430` | 2,048 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | floor_unpack.bin and its tables in on-chip RAM, about three times as fast there. Only on a build whose code around the place is known (SMNLFIV: PLACES in the tool), only … | Floor |
 | `local-sram-2` | `0x10080000..0x10092000` | 72 KB | hardware |  | Local SRAM bank 2 (72 KB). Stock keeps data, a stack and segment 1 in it; the last 26 KB are not used by stock and hold our appended modules and Look A. | code |
 | · `bank2-stock-data` | `0x10080000..0x10088a30` | 34 KB | stock |  | Stock data: the eMMC card struct at 0x10080000, data the reset code zeroes (0x10080280..0x10086a30), then 0x2000 bytes handed to segment 1's entry … | stock |
 | · · `stock-bank2-sdmmc-state` | `0x10080000..0x10080280` | 640 B | stock |  | Not zeroed by reset: sdmmc driver state at 0x10080000 and the main-task id at 0x1008025c. | stock |
@@ -707,16 +709,20 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · · `focus-icon-capture-slots` | `0x29a00780..0x29a00880` | 256 B | focus-view | NAM_EMMC_ART=1; written by auto/floor_look.py | Capture slot table in the chain-icon store header copy: u16 picture[128] by a NAM block's Model number (header +1920; +1912 holds the NAM marker: a NAM preset id, 0 … | emulator |
 | · · `io-meter-live-stub` | `0x29e00000..0x29e00020` | 32 B | live-tools | auto/io_meter_live.py | io_meter_live.py word-copy stub (pattern-checked), during a call; inside TBL's maximum range. | code |
 | · · `io-meter-live-dst` | `0x29e10000..0x29e20000` | 64 KB | live-tools | auto/io_meter_live.py | io_meter_live.py copy target (<= 0x10000, not pattern-checked), during a call; inside TBL's maximum range. | code |
-| · · `live-bulk` | `0x29f00800..0x29f00868` | 104 B | live-tools | auto/floor_poke.py enable_bulk (every write tool) | live_bulk.bin (104 B), command 0x50's params check until power cycle once any tool calls enable_bulk. | Floor |
+| · · `live-bulk-earlier` | `0x29f00800..0x29f00bb4` | 948 B | live-tools | auto/floor_poke.py enable_bulk (every write tool) | Where earlier versions of the tools put live_bulk.bin (0x29f00800, 0x29f00900, 0x29f00b00): on a Floor that has not been restarted since, one of them may still be … | Floor |
+| · · `live-bulk` | `0x29f00d00..0x29f00dcc` | 204 B | live-tools | auto/floor_poke.py enable_bulk (every write tool) | live_bulk.bin (204 B), command 0x50's params check until power cycle once any tool calls enable_bulk. | Floor |
 | · · `dev-emmc-art` | `0x29f01000..0x29f010ec` | 236 B | live-tools | dev mode: uploaded / used through the mirror's 0x50 poke | emmc_art module (pre-built-in Focus View picture from eMMC); alternative to dev-ram-art at the same address | Floor |
 | · · `dev-ram-art` | `0x29f01000..0x29f010ac` | 172 B | live-tools | dev mode: uploaded / used through the mirror's 0x50 poke | ram_art module (Focus View picture from SDRAM table); alternative to dev-emmc-art at the same address | Floor |
-| · · `ram-floor-emmc-stub` | `0x29f02000..0x29f02080` | 128 B | live-tools | auto/floor_emmc.py at run time | floor_emmc.py's stub calling the stock sector read/write (code + literals 44 B) and its result words at STUB + 0x40 (up to 16, read_many); STUB + 0x100 <= BUF is … | emulator |
+| · · `ram-floor-emmc-stub` | `0x29f02000..0x29f020c4` | 196 B | live-tools | auto/floor_emmc.py at run time | floor_emmc.py's stub calling the stock sector read/write (code + literals 44 B) and its result words at STUB + 0x40 (up to 16, read_many); STUB + 0x100 <= BUF is … | emulator |
 | · · · `emmc-stub` | `0x29f02000..0x29f0202c` | 44 B | live-tools | auto/floor_emmc.py (and every tool using it) | floor_emmc.py sector read/write stub (44 B), during a call. | code |
 | · · · `emmc-result` | `0x29f02040..0x29f02080` | 64 B | live-tools | auto/floor_emmc.py | floor_emmc.py result words (up to 16), during a call. | code |
+| · · · `emmc-stub-2` | `0x29f02080..0x29f020c4` | 68 B | live-tools | auto/floor_emmc.py | floor_emmc.py Writer: the second write stub and its result word (68 B; the first has the stub and result words above), during a write of several pieces. | code |
 | · · `patch-atomic-stub` | `0x29f02100..0x29f0212c` | 44 B | live-tools | auto/floor_poke.py patch_atomic (most tools) | patch_atomic's interrupt-masked store stub (44 B for 4 words), during a call. | code |
+| · · `emmc-copy-stub` | `0x29f02180..0x29f021ac` | 44 B | live-tools | auto/floor_emmc.py | floor_emmc.py read_many's second stub (44 B): copies a span of SDRAM next to the sectors read, during a call. | emulator |
 | · · `look-header-live-stub` | `0x29f02200..0x29f02220` | 32 B | live-tools | auto/look_header_live.py | look_header_live.py local-SRAM copy stub, during a call. | code |
 | · · `look-panel-live-relay` | `0x29f02300..0x29f02320` | 32 B | live-tools | auto/look_panel_live.py | look_panel_live.py widget-setter relay stub, during a call. | code |
 | · · `live-paint-stub` | `0x29f02400..0x29f0240c` | 12 B | live-tools | auto/floor_look.py live --paint layer, floor_look.py paint … | floor_look.py live --paint layer / paint: 12-byte stub calling REPAINT 0x2808a061(1, 0); put by single-byte pokes, checked in a peek window before any call. | code |
+| · · `preset-sums-stub` | `0x29f02500..0x29f02b00` | 1,536 B | live-tools | auto/floor_presets.py, floor_look.py status --presets | m4/preset_sums.bin (252 B) and, from 0x29f02700, its result words: a 64-bit sum of each stored preset, during a call. | emulator |
 | · · `sharc-stub` | `0x29f03000..0x29f03234` | 564 B | live-tools | auto/floor_sharc.py | sharc_ramboot.bin (564 B); after `spawn` a task sleeps forever inside it until power cycle. Overlaps clk_fix: hazard. | code |
 | · · `clk-fix-w1` | `0x29f03000..0x29f03080` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 1; stock tempo sites jump here until off/power cycle. Overlaps floor_sharc's stub: hazard. | code |
 | · · `clk-fix-w2` | `0x29f03080..0x29f03100` | 128 B | live-tools | auto/clk_fix.py on | clk_fix.py wrapper 2, as W1. | code |
@@ -732,7 +738,14 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `homefix-rt` | `0x29f07400..0x29f0745c` | 92 B | live-tools | auto/floor_homefix.py delay\\|knob\\|inval\\|refresh on | One of rt_delay/rt_knob/rt_inval/rt_refresh (max 92 B), hooked until off. | code |
 | · · `homefix-swallow` | `0x29f07c00..0x29f07ccc` | 204 B | live-tools | auto/floor_homefix.py swallow on | dm_event2.bin, hooked until off. | code |
 | · · `homefix-pre` | `0x29f08000..0x29f08058` | 88 B | live-tools | auto/floor_homefix.py pre on | fe_pre.bin, hooked until off. | code |
+| · · `floor-check` | `0x29f0a000..0x29f0a920` | 2,336 B | live-tools | auto/floor_check.py start (floor_look.py send) | floor_check.bin (952 B of code, CRC table 0x400..0x800, then its data: the verdict and the table entry as found, the request's copy at 0x820, the reply at 0x842), editor … | Floor |
+| · · `floor-unpack` | `0x29f0b000..0x29f0b4f8` | 1,272 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | floor_unpack.bin (1272 B): unpacks a block of deflate data from a floor-unpack-stage into the eMMC tools' buffer, and sums a piece. | Floor |
+| · · `floor-unpack-tables` | `0x29f0b4f8..0x29f0b800` | 776 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | The tables of the code before it: a packed block's codes, new with every block. | Floor |
+| · · `floor-unpack-go` | `0x29f0b800..0x29f0b840` | 64 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | floor_go.bin (64 B): the way into the on-chip copy. Compares its code with floor-unpack's bytes, word by word, and runs nothing that differs. | Floor |
+| · · `floor-unpack-look` | `0x29f0b900..0x29f0b920` | 32 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | floor_fast_look.bin: copies 2 KB of on-chip RAM to floor-unpack-stage, so that the PC can ask for its CRC-32. | Floor |
+| · · `floor-unpack-lens` | `0x29f0ba00..0x29f0bb40` | 320 B | live-tools | auto/floor_unpack.py start (floor_look.py send) | The code lengths of a packed block (320 B) while its tables are made. | Floor |
 | · · `sharc-task-stack` | `0x29f10000..0x29f12000` | 8,192 B | live-tools | auto/floor_sharc.py spawn | Stack of the task floor_sharc.py spawn creates; the task never ends. | code |
+| · · `floor-unpack-stage` | `0x29f12000..0x29f1c000` | 40 KB | live-tools | auto/floor_unpack.py (floor_look.py send) | One packed block of a picture send (a head of 16 bytes, then its data), until it is unpacked. | Floor |
 | · · `focus-live-va` | `0x29f1c000..0x29f1cab0` | 2,736 B | live-tools | NAM_EMMC_ART=1 + auto/floor_emmc_art.py bg-live | Dev-mode copy of the focus module (2736 B), veneered from the installed one until power cycle. | code |
 | · · `emmc-tool-buffer` | `0x29f20000..0x29f60000` | 256 KB | live-tools | auto/floor_emmc.py at run time (developer tools, Send to … | The eMMC tools' transfer buffer (512 sectors = 256 KB): auto/floor_emmc.py copies sectors through it. It must end below Look A's boot module. | Floor |
 | · · `look-header-live-copy` | `0x29f40000..0x29f42000` | 8,192 B | live-tools | auto/look_header_live.py | look_header_live.py read-back buffer (n <= 0x2000), during a call; never coexists with the eMMC buffer. | code |
@@ -746,6 +759,8 @@ Indentation (·) shows a region that lies inside the one above it. "When" says w
 | · · `look-a-geq-state` | `0x29fa0000..0x29fa17e0` | 6,112 B | look-a | Look A | Global EQ column state GEQ_STATE: seen[i] key per plot column per frame buffer (2 frames x 764 columns x 4 B = 6112 B); outside the 0x29F60000..0x29FA0000 range other … | code |
 | · · `amp-list-veneers` | `0x29fa1800..0x29fa1820` | 32 B | amp-list | NAM_AMP_LIST=1 with Look A (L) | NAM amp list with Look A: four `ldr.w pc` veneers (al_pic_r4, al_pic_r3, al_row, al_pname), a fifth part of Look A's reset copy. | emulator |
 | · · `nam-store-sdram-fallback` | `0x29fa8000..0x29fe0000` | 224 KB | nam-store | nam_store.SDRAM_USE = SDRAM_FALLBACK | The alternative range for FN's SDRAM block (224 KB window 0x29fa8000..0x29fe0000, all of it used): used only if the top range proves not free on a unit; one constant in … | code |
+| · · `floor-unpack-stage-2` | `0x29fa8000..0x29fb2000` | 40 KB | live-tools | auto/floor_unpack.py (floor_look.py send) | A second place for a packed block: the next ones arrive while the Floor unpacks one. | Floor |
+| · · `floor-unpack-stage-3` | `0x29fb2000..0x29fbc000` | 40 KB | live-tools | auto/floor_unpack.py (floor_look.py send) | A third place for a packed block. | Floor |
 | · · `nam-store-sdram` | `0x29fc0000..0x29ff8000` | 224 KB | nam-store | NAM_STORE_CMD=1 (builder mixes with the store, C; NAM … | FN's SDRAM block (224 KB, nam_store.FN_SPAN): the shared state block, the captures store's 4 KB, the RAM staging, AFB's capture / template / merge buffers (NAM Full … | code |
 | · · · `nam-store-sdram-sb` | `0x29fc0000..0x29fc0100` | 256 B | nam-store | NAM_STORE_CMD=1 (builder mixes with the store, C; NAM … | shared state block (nam_store.SB, 256 B): MAGIC FN6C, the store's words (the write gate, the one mount every op, AFB and store_idle share, GEN, the idle mount's state, … | code |
 | · · · `nam-store-sdram-store` | `0x29fc1000..0x29fc2000` | 4,096 B | nam-store | NAM_STORE_CMD=1 (builder mixes with the store, C; NAM … | the captures store's own 4 KB (nam_store.ST): rJFS cache, sector, file system, locks, handles, session, reply; the layout from the range's base (the fallback range has … | code |
@@ -811,6 +826,8 @@ one is fixed, the check fails until it is taken off the list in `firmware_map.js
 | `ram-art-pics` | `focus-hdr-capture-slots` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `ram-art-pics` | `focus-icon-capture-slots` | auto/floor_ram_art.py, the pictures-in-RAM tool of 2026-11-14, fills 0x29900000..0x29eff800 with its pictures. | make floor_ram_art.py refuse on a build that has the Focus View module (the build's .live.json says so), or retire the tool: the eMMC picture store replaced it |
 | `focus-icon-capture-slots` | `sharc-img` | auto/floor_sharc.py stages a DSP image at 0x29a00000, the address where an NAM_EMMC_ART=1 build keeps its copy of the chain-icon store. | move IMG to RAM nobody claims, or make floor_sharc.py refuse while the icon store copy is loaded |
+| `nam-store-sdram-fallback` | `floor-unpack-stage-2` | A picture send puts packed blocks in the range the NAM store's fallback area has. No build uses that area (nam_store.SDRAM_USE is the top range), and it was as the start … | none needed while SDRAM_USE is the top range (tests/test_fn_sdram.py); a build that uses the fallback needs other stages (m4/floor_check.s, STAGES in … |
+| `nam-store-sdram-fallback` | `floor-unpack-stage-3` | A picture send puts packed blocks in the range the NAM store's fallback area has. No build uses that area (nam_store.SDRAM_USE is the top range), and it was as the start … | none needed while SDRAM_USE is the top range (tests/test_fn_sdram.py); a build that uses the fallback needs other stages (m4/floor_check.s, STAGES in … |
 <!-- END TABLE -->
 
 The audio core's AHB SRAM: stock's segment 3 ends at `0x200066c4` and its data starts at `0x20006800`; Look A puts a
@@ -1189,7 +1206,8 @@ Some sites carry two features on purpose, each named in the other's `shares_site
 | `0x2818d93c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
 | `0x2818d96c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
 | `0x2819737c` |  | look-a | title text widget as stock builds it: x 4, y 4, height 50, style 4 | height 30, style 1, at (44, 12) | runtime | code | — |
-| `0x281c98c4` | 4 | live-tools | command 0x50's params check pointer (NO_PARAMS 0x280f77fd) | pointer to live_bulk at 0x29f00800 | runtime | Floor | — |
+| `0x281c94c0` | 16 | live-tools | command 0x1d's place in the editor's command table (zeros: free, the dispatcher answers -45) | {0x1d, NO_PARAMS 0x280f77fd, floor_check at 0x29f0a001, 0} | runtime | Floor | — |
+| `0x281c98c4` | 4 | live-tools | command 0x50's params check pointer (NO_PARAMS 0x280f77fd) | pointer to live_bulk at 0x29f00d00 | runtime | Floor | — |
 | `0x2990080c` | 4 | look-a | HXBG background header word +12 in RAM: y0 52 \| rows 288<<16 (focus_emmc's copy, not stock) | 52 \| 248<<16 (every 100 ms while on, only when it still reads 52 \| 288<<16); sets lb_background = 1 | runtime | emulator | — |
 | *0x2818DBD8 + 4 | 4 | look-a | home layer node +4 (node = *0x2818DBD8): home view paint, stock 0x280D6BE9; in builds already the DSP meter's dm_paint (HOME_PAINT); check 3 refuses unless it equals … | first the header entry 0x1008CD01, then lp_home 0x1008E5D1 (chain lp_home -> header -> dm_paint -> stock paint) | runtime | emulator | — |
 | *0x2818DBD8 + 8 | 4 | look-a | home layer node +8: home show/hide handler 0x280D735D (check 2) | lp_handler (0x1008E540+40 = 0x1008E568, thumb) | runtime | emulator | — |
@@ -2086,8 +2104,9 @@ direction, a receive window, heartbeats); a gap in the counter drops the stream 
 
 On the editor service a request is a MessagePack map (a compact binary form of JSON): `{0x66: seq, 0x64: command,
 0x65: params}`. The answer is `{0x66: seq, 0x67: status, 0x68: result}`, status 0 for success and 255 for an error. A
-request is at most 512 bytes; a longer one is cut without an error [Floor, 2026-11-14]. Our tools therefore send at
-most 496 bytes of data a request.
+request is at most 512 bytes; a longer one is cut without an error [Floor, 2026-11-14], so it holds at most 496 bytes of
+data. Our tools send 479: with the 17 bytes around them that is one frame, and it fits the stream's 512 byte receive
+window; a longer message takes two frames, and at 496 bytes of data the second waits for a window update [code].
 
 Inside the firmware, the editor's command table sits at `0x281c927c`, 20 bytes a command (`{cmd, handler, params
 check, 0}`), filled by the registrar `0x280ee19c` (commands 0..`0x7b`) from one registrations routine `0x280ee594`
@@ -2105,11 +2124,16 @@ commands; free in stock are `0x13`, `0x1d`, `0x1f`, `0x20`, `0x26`, `0x2c`, `0x3
 | `0x51` remote input | the **seq** carries the event: bit 15 set, class bits 14..12, code 11..6, signed value 5..0 | `{0x67: 0, 0x68: 0}` after posting the event through `0x2808b668` | `NAM_SCREEN_MIRROR=1` | `auto/floor_input.py` (tap / hold / turn) | [Floor] 2026-11-13; [emulator] |
 | `0x50` peek / poke | seq bit 15 clear: peek window `(seq & 0x7fff) << 17`, 0 = screen. Bit 15 set: bit 14 builds a 32-bit pointer 14 bits at a time; neither 14 nor 13: write byte bits 7..0 at the pointer, pointer + 1; bit 13: **call Thumb code at the pointer** with r0 = bits 7..0 | as `0x51`; following `0x52` frames read 768,000 B from the window | `NAM_SCREEN_MIRROR=1` | `auto/floor_poke.py`, `floor_peek.py`, `floor_emmc.py`, `floor_look.py`, `floor_art.py`, `look_panel_live.py` and others | [Floor] FOCUS15_LIVE 2026-11-14 ("called with 41 -> stored 42", ~31 ms a request) |
 | `0x50` bulk write | bin8/16 or str8/16 param, up to 496 B, copied to the poke pointer | as `0x50` | run time only: `m4/live_bulk.s` is uploaded to `0x29f00800` and swapped into `0x50`'s check slot `0x281c98c4`; gone at restart | `floor_poke.py bulk`, eMMC and picture tools | [Floor] ~157 KB/s, read back exact, 2026-11-14 |
+| `0x1d` CRC-32 | a 32-byte str or bin: `"HXFC"`, nonce, address, length (0..`0x8000`), CRC-32 so far, the module's CRC-32, 0, CRC-32 of those | bin8, 216 bytes: `"HXFC"`, nonce, CRC-32, the module's CRC-32, the 196 bytes at `0x29f02000`, CRC-32 of those | run time only: `m4/floor_check.s` is uploaded to `0x29f0a000` and enters itself in the command table; gone at restart | `floor_look.py send` (`auto/floor_check.py`) | [emulator] |
+
+The dispatcher `0x280ee2a8` calls an entry's word at +4 with (stream, `{buffer, length, offset of the params, u16 seq}`), then
+the word at +8 with the same; a zero at +4 is the error reply -45, a negative result an error reply with that number. The
+start-up code clears the table with the rest of `0x28156d20..0x285a3210` (its loop is at `0x10000144`) [stock].
 
 Requests 0x51 and 0x50 pass through the stock "no parameters" check, so their data rides in the request's sequence
 number: the tools set the sequence to the wanted value minus one, send, then restore it
 (`auto/floor_input.py:46-53`) [code]. eMMC reads and writes use no new command: the tools upload a stub, call the
-firmware's read `0x1000504d` or write `0x10005195` through the poke, and fetch the data by peek; the host only writes
+firmware's read `0x1000504d` or write `0x10005195` through the poke, and fetch the data by peek (or its CRC-32 by 0x1d); the host only writes
 sectors `0x400000`..`0x760000`, and the buffer `0x29f20000`..`0x29f60000` ends below Look A, whose code an older,
 larger buffer overwrote and froze a Floor [Floor, 2026-12-02].
 
@@ -2135,7 +2159,8 @@ first version used 0x53, but a stock handler wins that slot at boot and it never
 | `0x52` | editor link, service 6 'editor' (MessagePack) | screen frame | screen-mirror | main | no params; a seq that does not follow the last one (or seq 1) asks for every row | {0x66, 0x67: 0, 0x68: bin32}; bin32 LE: u16 0xF100, u16 width 800, u16 height 480, u16 rows n, u32 frame address (LCD UPBASE), u32 LCD CTRL, u16[30] row bitmap, n rows x … | Floor |
 | `0x51` | editor link, service 6 'editor' (MessagePack) | remote input | screen-mirror | main | no params; seq carries the event: bit 15 set, class bits 14..12, code 11..6, value 5..0 (signed). | {0x66: seq, 0x67: 0, 0x68: 0} after posting {class, code, 0, 0, value} through the UI event post 0x2808b668 | Floor |
 | `0x50` | editor link, service 6 'editor' (MessagePack) | peek window | screen-mirror | main | no params; seq bit 15 clear: (seq & 0x7fff) << 17 = window address (128 KB steps), 0 = back to the screen | as 0x51; following 0x52 frames are 480 rows of 1600 B (768,000 B) read from that address | emulator |
-| `0x50` | editor link, service 6 'editor' (MessagePack) | bulk write (0x50 with bin/str params) | live-tools | runtime | after live_bulk is uploaded (0x29f00800, BULK_AT) and swapped into 0x50's params-check slot 0x281c98c4 (0x281c927c + 20*0x50 + 8): param msgpack bin8/16 or str8/16 … | as 0x51 (runs on as a normal 0x50; seq set to 0xffff so the peek window returns to the screen) | Floor |
+| `0x50` | editor link, service 6 'editor' (MessagePack) | bulk write (0x50 with bin/str params) | live-tools | runtime | after live_bulk is uploaded (0x29f00d00, BULK_AT) and swapped into 0x50's params-check slot 0x281c98c4 (0x281c927c + 20*0x50 + 8): param msgpack bin8/16 or str8/16 … | as 0x51 (runs on as a normal 0x50; seq set to 0xffff so the peek window returns to the screen) | Floor |
+| `0x1d` | editor link, service 6 'editor' (MessagePack) | CRC-32 of a range of SDRAM | live-tools | runtime | after floor_check is uploaded (0x29f0a000) and in the command table: a 32-byte str or bin param, LE words: 'HXFC', nonce, address, length (0..0x8000), CRC-32 so far, the … | bin8, 216 B: 'HXFC', nonce, the CRC-32 (zlib's, chained), the module's CRC-32 as it is now, the 196 B at 0x29f02000 (floor_emmc.py's stubs and result words), CRC-32 of … | Floor |
 | `HXMF` | eMMC store, 8 sectors at 0x45fff0; carried in 0x4f 'mf', read/written by poke | Art packs manifest | picture-store | main | 'HXMF', u16 format 1, u16 n, n B UTF-8 JSON, u32 CRC-32 (zlib) of bytes 0..8+n, zeros; JSON <= 4084 B; keys v, written, by, pictures_sha, store{...}, packs{gear, … | - | emulator |
 | `capture-set` | no new command; eMMC picture store + HXMF manifest (via poke / bulk) | Capture set (PR #48, merged) | picture-store | main | no firmware change. Store-input nam.set {ident: png}; nam.slots entries may be {'ident'}; look rewrites the capture slot tables at picture header offset 1792 (u16[128]) … | - | emulator |
 | `0x57` | editor link, service 6 'editor' (MessagePack) | restart / update mode (stock) | stock | stock | {0x3f: v} (u16), parser 0x280f75dc, handler 0x280f3480 -> reset 0x28114d88(v); v stored as boot flag, boot state = v << 8; bits 8..14, 16, 18, 19 factory-restore parts, … | accepted, completes later | Floor |
@@ -2169,7 +2194,7 @@ first version used 0x53, but a stock handler wins that slot at boot and it never
 | `0x50/pointer` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | set poke pointer | screen-mirror |  | bit15+bit14: pointer = pointer << 14 \| bits 13..0 (three requests set an address) | as 0x50 | Floor |
 | `0x50/poke-byte` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | write one byte | screen-mirror |  | bit15 only: byte bits 7..0 written at pointer, pointer++ (firmware does not restrict the address; host refuses non-RAM) | as 0x50 | Floor |
 | `0x50/call` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | call code at pointer | screen-mirror |  | bit15+bit13: call Thumb code at pointer with r0 = bits 7..0, in the editor task | as 0x50 | Floor |
-| `0x50/bulk` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | bulk write (after live_bulk is installed) | live-tools |  | 0x50 with a bin8/16/str8/16 param: copied to fm_ptr (live_bulk replaces 0x50's check pointer at 0x281c98c4); 496-B chunks (editor request max 512 B) | as 0x50 | Floor |
+| `0x50/bulk` | USB, HX Edit editor service 6 (framing {u16 0, u16 6, u32 len} + prefix + body) | bulk write (after live_bulk is installed) | live-tools |  | 0x50 with a bin8/16/str8/16 param: copied to fm_ptr (live_bulk replaces 0x50's check pointer at 0x281c98c4); up to 496 B a chunk (editor request max 512 B; the tools … | as 0x50 | Floor |
 | `0xf0` | ARM->SHARC DSP message (sniffed by if_send, not a USB command) | User IR load | ir-filter |  | {u8 tag 6 (blob), -, -, -, u32 buffer}; buffer {n*ch+3, slot (0-based), n, ch, samples from +16}; capture header words 0.5, -0.5, 3.0; word 4 = 627/1024 = NAM Pedal model | - | emulator |
 | `0xf1` | ARM->SHARC DSP message (sniffed by if_send, not a USB command) | User IR clear | ir-filter |  | {u8 tag 2 (int), u32 slot} | - | emulator |
 <!-- END TABLE -->
@@ -2302,6 +2327,7 @@ readable names [stock].
 | · `emmc-gap-after-part7` | `0x1d03e..0x11f5c8` | 1,058,186 sectors | stock |  | Sectors after partition 7 and before partition 10's header (516.69 MiB) that no partition record covers; Line 6's system data and (by inference) the user IR store sit … | stock |
 | · · `emmc-system-data-1d27e` | `0x1d27e..0x1d27f` | 1 sectors | stock |  | System data the boot opens at sector 0x1d27e (sysEcom.c, from 0x2811592a). Only the first sector is known; its length is not found, so this range is one sector. | code |
 | · · `emmc-user-ir-store-suspected` | `0x1d27f..0x1eb21` | 6,306 sectors | stock |  | Suspected start of the user IR store (IRs and NAM captures, 128 slots): FOCUS11's overflow, which ended near 0x1eb21 (FINDINGS: about 0x1eb0f), lost slots 1-119 and kept … | guess |
+| · · `emmc-preset-store` | `0x1edc6..0x9edc6` | 524,288 sectors | stock |  | The stored presets: 1024 files of 0x200 sectors, by the number command 0x01 gives with each name (setlist x 128 + it; not the place once a setlist was reordered). | Floor |
 | · `emmc-part-10` | `0x11f5c8..0x1207cb` | 4,611 sectors | stock |  | Partition 10: Entry 10 (contents not identified). Range = header sector 0x11f5c8 + data from 0x11f5c9, 0x1202 sectors as the stock table has it ({header sector, data … | stock |
 | · `emmc-part-13` | `0x1207cb..0x12086c` | 161 sectors | stock |  | Partition 13: Entry 13 (contents not identified). Range = header sector 0x1207cb + data from 0x1207cc, 0xa0 sectors as the stock table has it ({header sector, data … | stock |
 | · `emmc-part-12` | `0x12086c..0x12090d` | 161 sectors | stock |  | Partition 12: Entry 12 (contents not identified). Range = header sector 0x12086c + data from 0x12086d, 0xa0 sectors as the stock table has it ({header sector, data … | stock |
@@ -2316,7 +2342,8 @@ readable names [stock].
 | · · `emmc-pictures` | `0x40000c..0x440000` | 262,132 sectors | picture-store |  | Focus View pictures, S x S RGB555 (bit 15 see-through), each on whole sectors (225 sectors at 240 px, 256 at 256 px); room for 262,132 sectors. | Floor |
 | · · `emmc-icon-header` | `0x440000..0x44000a` | 10 sectors | picture-store |  | Icon store header "HXPI" (10 sectors): S, N, first picture sector, count, sectors a picture, Off-frame bitmap at 16, map at 144 (0xfffe at the NAM blocks' ids: … | Floor |
 | · · `emmc-icons` | `0x44000a..0x442800` | 10,230 sectors | picture-store |  | Chain (block) icons, S x S RGB555 (S 1..44, 6 sectors at 36 px); at most 10,230 sectors, the firmware's MAXSEC (its RAM copy ends at 0x29f00000). | Floor |
-| · · `emmc-unused-after-icons` | `0x442800..0x45fff0` | 120,816 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the manifest. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
+| · · `emmc-unused-after-icons` | `0x442800..0x45ff70` | 120,688 sectors | picture-store |  | Unused: past the icon store's furthest firmware read, below the picture index. tests/test_floor_manifest.py test_place_is_free asserts the order. | emulator |
+| · · `emmc-picture-index` | `0x45ff70..0x45fff0` | 128 sectors | picture-store |  | Picture index "HXPH", 2 slots of 64 sectors: a 12 byte hash of every picture, background and icon on the Floor. The slot whose digest the manifest names counts. | emulator |
 | · · `emmc-manifest` | `0x45fff0..0x45fff8` | 8 sectors | picture-store |  | Art packs manifest "HXMF": u16 format, u16 JSON length (<= 4,084), UTF-8 JSON, CRC-32; 8 sectors. | Floor |
 | · · `emmc-block-table` | `0x45fff8..0x45fffe` | 6 sectors | picture-store |  | Block table "HXBL": u16 count (<= 383), u16 format 1, then {u32 key = stored preset << 16 \| who (the model's preset id, or 0x8000 \| Model number 1..128 for any NAM … | emulator |
 | · · `emmc-scene-table` | `0x45fffe..0x460000` | 2 sectors | picture-store |  | Per-preset scene table "HXSB": u16 N (<= 1016), u8 scene[setlist x 128 + preset]; 2 sectors. | emulator |
@@ -2380,7 +2407,8 @@ manifest, with test vectors in `test_picture_store_doc.py` [emulator].
 | `0x40000c..0x43ffff` | 262,132 sectors: 1,165 pictures of 240 px | Focus View pictures | same | `fe_img`, one picture per selection change |
 | `0x440000..0x440009` | 10 sectors | icon header `HXPI` | same | `fh_icons`, once, at the first home-view paint |
 | `0x44000a..0x4427ff` | at most 10,230 sectors: 1,705 icons of 36 px | block icons | same | same, with the header, in reads of up to 1,024 sectors |
-| `0x442800..0x45ffef` | about 121,840 sectors | unused | - | - |
+| `0x442800..0x45ff6f` | 120,688 sectors | unused | - | - |
+| `0x45ff70..0x45ffef` | 2 x 64 sectors | picture index `HXPH` | `floor_look.py send` | not read by the firmware |
 | `0x45fff0..0x45fff7` | 8 sectors | Art packs manifest `HXMF` | `floor_look.py`; cleared by the others | `unbound_info` (command `0x4f`), on request |
 | `0x45fff8..0x45fffd` | 6 sectors: 383 entries | block table `HXBL` (per-block looks) | `floor_look.py` (contract 7, on a firmware with it) | `block_look` (`bl_load`), once |
 | `0x45fffe..0x45ffff` | 2 sectors | per-preset scene table `HXSB` | `floor_emmc_art.py stored`, `floor_look.py` | `fe_stored`, once |
@@ -2598,7 +2626,7 @@ All rows [stock] for sizes, [code] for the stage mapping. Entries 3, 6, 7 and 10
 | 9 | Image store pixels (splash image 372 in it) |  | 0xa30d3c | stage_art / stage_splash only (not core); FOCUS11 (2026-11-14) overran it (FLOOR, partition_guard.py:5-7) |
 | 10 | not found |  | 0x84 | nothing |
 | 11 | not found |  | 0x25a518 | nothing |
-| 12 | Stock factory presets (helix-floor/floor/auto/hx/hx_ctl.py:218) |  | 0x6d54 | nothing |
+| 12 | Stock factory presets (helix-floor/floor/auto/hx/hx_ctl.py:219) |  | 0x6d54 | nothing |
 | 13 | not found |  | 0x5b4 | nothing |
 | 14 | not found |  | 0x57da60 | nothing |
 | 15 | cabpkg, stock cabs |  | 0x33c0200 | nothing |
@@ -2644,7 +2672,7 @@ KernelCheck takes about 4-5 minutes, the browser's first load about a minute.
 | 8 | tools/l6ia_verify.py |  | All checksums | must print ALL OK | yes |
 | 9 | build_floor.py slots() |  | Entries 0-5 against PART_SECTORS | assert (build_floor.py:42-53) | no |
 | 10 | test_arm_guards.py, test_ir_title.py |  | Guard rule and IR-title tests | exit code | no |
-| 11 | helix-floor/floor/stage_art.py (NAM_ART) | 8, 9 | Add pictures to the image store (map mode: Entry 9 only) | 1093 items in map mode (stage_art.py:100) | no |
+| 11 | helix-floor/floor/stage_art.py (NAM_ART) | 8, 9 | Add pictures to the image store (map mode: Entry 9 only) | 1093 items in map mode (stage_art.py:97) | no |
 | 12 | helix-floor/floor/stage_dsp_opt.py (NAM_DSP_OPT=1; builder: every mix) | 2 | nocaseguy's 24 DSP rewrite groups | stock bytes hashed per group; Entry 2 length unchanged | yes |
 | 13 | helix-floor/floor/stage_splash.py (NAM_SPLASH; builder S) | 9 | Overwrite boot image 372 | stock pixel MD5, read-back (stage_splash.py:51-54, 65-69) | yes |
 | 14 | helix-floor/floor/stage_look.py (builder L; build_floor2.py --mix ...L) | 0 | Look A: grows seg1 header module, SDRAM parts in seg2, hooks in seg3; needs M | other entries unchanged (stage_look.py:290-291); seg1 end <= 0x1008cd00 (:157-159); live.json hxf_md5 (:240-243) | yes |
@@ -2712,10 +2740,10 @@ Memory section's table of measured sizes. Groups:
 | `NAM_TABLES_SDRAM` | everyday | on in every builder mix (build_floor2.py --mix's MIX_BASE_ENV, floor-worker.js's BASE_ENV); --full sets it (NAM Full needs it); off in other PC builds | NAM tables to 0x28001000 in seg2's unused Entry 2 copy; the cave keeps their range as zeros (the tables' hole), which NAM Full's modules (stage_full) or, without NAM … |  | helix-floor/floor/stage_main.py:74 | tests/test_floor_tables_sdram.py | checked on the unit 2026-12-03, without Look A (git c204993) |
 | `NAM_ART` | experimental | unset | Folder of PNGs (or 'map') added to the image store |  | helix-floor/floor/build_floor2.py:1161 |  | FOCUS6-14 (FINDINGS.md:924-931), FOCUS17 map 44 px (FINDINGS.md:979), FOCUS26/27 |
 | `NAM_ART_SIZE` | experimental | 128 | Picture size for stage_art | NAM_ART | helix-floor/floor/build_floor2.py:1168 |  | 44 in FOCUS26/27 |
-| `NAM_ART_SIZES` | experimental | unset | Comma list of sizes per picture (folder mode) | NAM_ART | helix-floor/floor/stage_art.py:154 |  |  |
-| `NAM_ART_STORE` | experimental | unset | 'splash': pixels into unused LT/Rack splash images | NAM_ART | helix-floor/floor/stage_art.py:74 |  | FOCUS12/14/20/26/27 (FINDINGS.md:929-931,995) |
-| `NAM_ART_NORECORDS` | experimental | unset | Entry 8 untouched; picture index = item index | NAM_ART | helix-floor/floor/stage_art.py:189 |  |  |
-| `NAM_ART_INPLACE` | experimental | unset | Repoint stock image records from an index on | NAM_ART | helix-floor/floor/stage_art.py:188 |  |  |
+| `NAM_ART_SIZES` | experimental | unset | Comma list of sizes per picture (folder mode) | NAM_ART | helix-floor/floor/stage_art.py:151 |  |  |
+| `NAM_ART_STORE` | experimental | unset | 'splash': pixels into unused LT/Rack splash images | NAM_ART | helix-floor/floor/stage_art.py:71 |  | FOCUS12/14/20/26/27 (FINDINGS.md:929-931,995) |
+| `NAM_ART_NORECORDS` | experimental | unset | Entry 8 untouched; picture index = item index | NAM_ART | helix-floor/floor/stage_art.py:186 |  |  |
+| `NAM_ART_INPLACE` | experimental | unset | Repoint stock image records from an index on | NAM_ART | helix-floor/floor/stage_art.py:185 |  |  |
 | `NAM_GATHER` | experimental | off | Scatter/gather TCB per far layer's taps |  | helix-floor/floor/nam_floor5.py:710 | KernelCheck PASS (FINDINGS.md:695) | NAM2_GATHER zeroed audio; NAM2_GATHER2 26aa826a works 2026-11-07 (FINDINGS.md:699,703) |
 | `NAM_GATHER_W` | experimental | 1 when NAM_GATHER | Scatter write-back | NAM_GATHER | helix-floor/floor/nam_floor5.py:773 | sim PASS (FINDINGS.md:698) | in NAM2_GATHER2 (FINDINGS.md:703) |
 | `NAM_LB3` | experimental | off | Three layer buffers | NAM_PAIR | helix-floor/floor/nam_floor5.py:915 | sim, no gain (FINDINGS.md:823) |  |
@@ -2748,6 +2776,10 @@ Memory section's table of measured sizes. Groups:
 | `--keep-preopt` | tool | off | build_floor2 --full with NAM_DSP_OPT=1: keep the s4 the DSP rewrites went on beside the output as <s4>.preopt (the tests read it; without it no second copy of s4 is … | NAM_DSP_OPT | helix-floor/floor/build_floor2.py:1173 | test_fn_release.py (test_store_dsp_opt) |  |
 | `LOOK_COMPILE` | tool | off | Compile Look A parts fresh (zig, LOOK_FONT) | LOOK_FONT | helix-floor/floor/stage_look.py:197 |  |  |
 | `LOOK_FONT` | tool | %LOCALAPPDATA% Roboto-Bold.ttf (look_header) | Font for Look A prebuild |  | helix-floor/floor/stage_look.py:110 | test_floor_web_build.py::test_look_a_parts_not_stale |  |
+| `HX_FLOOR_CHECK` | tool | 1 | 0: a picture send checks its pieces with peek windows, not with command 0x1d (auto/floor_check.py) |  | helix-floor/floor/auto/floor_check.py:214 | tests/test_floor_check.py |  |
+| `HX_FLOOR_PACK` | tool | 1 | 0: a picture send's pieces go to the Floor as they are, not packed (auto/floor_unpack.py) |  | helix-floor/floor/auto/floor_unpack.py:377 | tests/test_floor_unpack.py |  |
+| `HX_FLOOR_FAST` | tool | 1 | 0: a picture send's unpacker runs in SDRAM, not in the on-chip RAM a build leaves free (auto/floor_unpack.py) |  | helix-floor/floor/auto/floor_unpack.py:387 | tests/test_floor_fast.py |  |
+| `HX_FLOOR_DOORS` | tool | 2 | 1: a picture send's unpack, check and write requests go over the editor's first port, in turn with the blocks, not over its second (auto/floor_unpack.py) |  | helix-floor/floor/auto/floor_unpack.py:261 | tests/test_floor_fast.py |  |
 | `HX_LIVE_JSON` | tool | <base>.live.json | The build's live.json for stage_look and the live tools |  | helix-floor/floor/stage_look.py:310 | test_look_boot.py |  |
 | `HX_EDIT_RES` | tool | C:\Program Files (x86)\Line6\HX Edit\res | HX Edit pictures for NAM_ART=map |  | helix-floor/floor/art_map.py:18 |  |  |
 | `HX_ART_DIR` | tool | unset | Replacement picture set for art_map |  | helix-floor/floor/art_map.py:28 |  |  |
@@ -2768,30 +2800,30 @@ Memory section's table of measured sizes. Groups:
 | `HX_STORE_LITE` | tool | unset | The store unit tests (test_store_emmc.Floor) run every Floor on the NAM_STORE_LITE variant |  | helix-floor/floor/test_store_emmc.py:45 |  |  |
 | `HX_AUDIT_LOG` | tool | unset | File-open audit log of the page images' builds (fn_release_image.py) |  | helix-floor/floor/fn_release_image.py:60 |  |  |
 | `NAM_FLOOR_DIR` | tool | the parent of auto/ (helix-floor/floor) | Folder the auto/ live tools import the build modules from |  | helix-floor/floor/auto/floor_emmc_art.py:46 |  |  |
-| `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:220 |  |  |
-| `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:265 |  |  |
-| `NAM_ICON_PIX` | tool | <NAM_CAPTURE_ICONS>/.../nam_capture_icons | Folder of NAM capture pictures; with NAM_CAPTURE_ICONS turns the big pictures on when no editor file is given | NAM_CAPTURE_ICONS | helix-floor/floor/auto/floor_emmc_art.py:291 |  |  |
+| `NAM_STOCK_L6IA` | tool | helix-floor/build/floor2_stock.l6ia | Stock L6IA the picture-store tool reads stock pictures from |  | helix-floor/floor/auto/floor_emmc_art.py:231 |  |  |
+| `NAM_CAPTURE_ICONS` | tool | '' | Path to a clone of the editor repo, source of NAM capture icons for the picture store |  | helix-floor/floor/auto/floor_emmc_art.py:276 |  |  |
+| `NAM_ICON_PIX` | tool | <NAM_CAPTURE_ICONS>/.../nam_capture_icons | Folder of NAM capture pictures; with NAM_CAPTURE_ICONS turns the big pictures on when no editor file is given | NAM_CAPTURE_ICONS | helix-floor/floor/auto/floor_emmc_art.py:302 |  |  |
 | `NAM_FROM_06C` | diagnostic | off | namtest: take the NAM block from preset 06C on the unit instead of the saved 06C_editbuf.bin |  | helix-floor/floor/auto/namtest.py:14 |  |  |
 | `NAM_06D_FILE` | diagnostic | off | namtest: use the saved 06D_editbuf.bin instead of selecting preset 06D |  | helix-floor/floor/auto/namtest.py:27 |  |  |
 | `NAM_COUNT` | diagnostic | 1 | namtest / namtest555: how many NAM blocks to place in a row on path 0 |  | helix-floor/floor/auto/namtest.py:37 |  |  |
 | `NAM_MODEL_SLOT` | diagnostic | 50 | namtest555: model slot value of the 555 test block | NAM_555 | helix-floor/floor/auto/namtest555.py:10 |  |  |
 | `NAM_KIND` | diagnostic | 1 | namtest555: block kind of the 555 test block (17 = the amp variant) | NAM_555 | helix-floor/floor/auto/namtest555.py:11 |  |  |
-| `HX_STOMP_HXF` | tool | the Stomp 3.80.0 .hxf in the repo root | Stomp stock file hx_ctl reads factory presets from |  | helix-floor/floor/auto/hx/hx_ctl.py:221 |  |  |
-| `HX_NO_NOTIFY` | tool | off | hx_ctl: do not open the notify channel |  | helix-floor/floor/auto/hx/hx_ctl.py:710 |  |  |
-| `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:738 |  |  |
+| `HX_STOMP_HXF` | tool | the Stomp 3.80.0 .hxf in the repo root | Stomp stock file hx_ctl reads factory presets from |  | helix-floor/floor/auto/hx/hx_ctl.py:222 |  |  |
+| `HX_NO_NOTIFY` | tool | off | hx_ctl: do not open the notify channel |  | helix-floor/floor/auto/hx/hx_ctl.py:733 |  |  |
+| `HX_SHOW_NOTIFY` | tool | off | hx_ctl: print the notify messages at close |  | helix-floor/floor/auto/hx/hx_ctl.py:761 |  |  |
 | `NAM_BLOCK_LOOK` | experimental | off unless '1' (with NAM_EMMC_ART) | Per-block looks on Focus View: the block table (block_look.py); identify reply "blk" in feat. Part of live look (V), with NAM_BRIDGE_PORT | NAM_EMMC_ART | helix-floor/floor/block_look.py:34 | test_block_look.py | block-look-20261212-SPMNL.hxf (027b603, before fe_pick's range check) on the owner's Floor 2026-12-12 |
 | `NAM_BRIDGE_PORT` | experimental | off | Second editor port 0x03F1 for HX Edit Unbound's link bridge (docs/BRIDGE_PORT.md). Live look (preview; V: both of the web builder's builds), with NAM_BLOCK_LOOK |  | helix-floor/floor/bridge_port.py:27 | helix-floor/floor/test_bridge_port.py; tests/test_bridge_port_firmware.py | passed live 2026-12-07 on the owner's Floor (SPMNL + the flag): state words 1 0 0x15, step 1 PASS plain and pipelined |
-| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:468 | test_floor_link.py |  |
+| `HX_LINK_NUDGE` | tool | 0.25 | hx_ctl on the link bridge: seconds a reply may stall part way before one window update goes out; 0 turns it off (bridge_stress.py --no-nudge) |  | helix-floor/floor/auto/hx/hx_ctl.py:469 | test_floor_link.py |  |
 | `NAM_FULL` | experimental | off; build_floor2.py --full sets it | NAM Full's part of stage_main (loads stage_full.py): the Full block on both paths; its seg0 block (the record-reset guard, PRE, the route block) at the start of the … | NAM_TABLES_SDRAM | helix-floor/floor/stage_main.py:85 | test_fn6c_main.py, test_fn_release.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_FULL_COST` | experimental | off; --full sets it | The budget pre-hook PRE in the cave (fullnam_cost.py): the Full block's real cost of 100; on the browser and the editor insert (never on preset load, move or paste … | NAM_FULL | helix-floor/floor/stage_full.py:67 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_FN6A` | experimental | off; --full sets it | NAM Full's models on one host composite and the island dispatcher: the NAM A2 Lite, the Full and the engine, and with every NAM block (FN_ALL_BLOCKS, the release) also … | NAM_FULL, NAM_FULL_COST | helix-floor/floor/stage_full.py:68 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `FN_ALL_BLOCKS` | experimental | True: a module constant (fn1_arm_facts.FN_ALL_BLOCKS), not an environment variable | NAM Full with every NAM block: NAM Pedal (preset id 768), NAM Lite 16 (516) and NAM Lite 14 (572) on NAM Full's composite beside the NAM A2 Lite, the Full and the … | NAM_FULL, NAM_LITE_POOL | helix-floor/floor/fn1_arm_facts.py:226 | test_fn_all_blocks.py, test_fn_six_models.py, tests/test_fn6c_table_room.py | the six-model build has not run on a Floor |
 | `NAM_FN6B` | experimental | off; --full sets it, every other build removes it | Lite and Full in one preset: PRE's Lite-count compares allow one Lite beside a Full (LITES_WITH_FULL = 1) | NAM_FN6A | helix-floor/floor/stage_full.py:69 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_FN6C` | experimental | off; --full sets it | FN6c: the DSP switches below on FN6b's kernel, and the ARM modules (in the tables' cave hole, after FN's seg0 block and the engine lock) | NAM_FN6B | helix-floor/floor/nam_full2_floor.py:130 | test_fn6c_main.py, fn6c_checks.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_NO_POKE` | experimental | off; --full sets it | The kernel's POKE handler removed (the reader dispatch to pk_no) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_TONE` | experimental | off; --full sets it | The Full block's tone stack (ep_tone: Bass / Mid / Treble / Presence) | NAM_NO_POKE | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_FLOOD_RIDE` | experimental | off; --full sets it | The F1 flood ride-out (the hold out) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
-| `NAM_POLARITY` | experimental | off; --full sets it | The Full block's Polarity knob | NAM_FLOOD_RIDE | helix-floor/floor/nam_full2_floor.py:150 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_FN6C` | experimental | off; --full sets it | FN6c: the DSP switches below on FN6b's kernel, and the ARM modules (in the tables' cave hole, after FN's seg0 block and the engine lock) | NAM_FN6B | helix-floor/floor/nam_full2_floor.py:131 | test_fn6c_main.py, fn6c_checks.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_NO_POKE` | experimental | off; --full sets it | The kernel's POKE handler removed (the reader dispatch to pk_no) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_TONE` | experimental | off; --full sets it | The Full block's tone stack (ep_tone: Bass / Mid / Treble / Presence) | NAM_NO_POKE | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_FLOOD_RIDE` | experimental | off; --full sets it | The F1 flood ride-out (the hold out) | NAM_FN6C | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
+| `NAM_POLARITY` | experimental | off; --full sets it | The Full block's Polarity knob | NAM_FLOOD_RIDE | helix-floor/floor/nam_full2_floor.py:151 | test_fn6c_main.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_AFB` | experimental | off; --full sets it | AFB: the ARM merges a stored capture into the built-in Full table and pushes it to DSP 1; its IDLE and OFF ticks call the store's store_idle (the read-only mount with no … | NAM_FN6C | helix-floor/floor/nam_afb.py:52 | test_afb.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_STORE_CMD` | experimental | on in builder mixes with the store (C: MIX_STORE); --full sets it | The 0x13 command module and the store core (nam_store); store_idle (SB_FN_IDLE): the read-only mount with no host. | NAM_TABLES_SDRAM | helix-floor/floor/stage_main.py:145 (without NAM Full); helix-floor/floor/stage_full.py:474 | test_store_cmd.py, test_store_tick.py, tests/test_floor_store_builds.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
 | `NAM_STORE_EMMC` | experimental | on in builder mixes with the store (C: MIX_STORE); --full sets it | The store on the Floor's eMMC (nam_store_emmc module) | NAM_STORE_CMD | helix-floor/floor/stage_full.py:474 | test_store_emmc.py, test_store_tick.py | the FN6c image with the store debug ops on (before the release profile; its modules in the seg0 cave and after segment 1) run on a Floor, passed 2026-12-09; the release … |
@@ -2801,7 +2833,7 @@ Memory section's table of measured sizes. Groups:
 | `NAM_STORE_TITLE` | experimental | on in builder mixes with the store (with C: build_floor2.py store_mix_env, floor-worker.js's store toggle); --full sets it | The store title module (nam_title): a NAM block's inspector title shows the name of the store number its Model selects (the stock empty-slot text for an empty one), as a … | NAM_STORE_EMMC | helix-floor/floor/stage_full.py:474 | test_nam_title.py, test_store_cmd.py | the store title ran on a Floor on 2026-12-12: the names in the titles and the knob filter on the NAM store release, the lite title module on the lite release and the … |
 | `NAM_RELEASE` | tool | build_floor2.py --full sets it in the release profile (fn_profile: NAM_FN_OVERLAY unset), and --mix with C (store_mix_env: every builder store mix without NAM Full; … | The release profile: a build with NAM_STORE_DEBUG=1 is refused (stage_full.fn6c_switches, nam_store), and so is a 0x4f table that names store_debug … |  | helix-floor/floor/stage_full.py:477 | test_fn6c_main.py, test_fn_release.py |  |
 | `NAM_FN_TEST_MODELS` | diagnostic | off; build_floor2.py --full sets it in the debug twin only (fn_profile: NAM_FN_OVERLAY set) | The debug twin's test Model values (FN6c's Model semantics on the Full block); no build step of this tree reads it yet | NAM_FN6C | helix-floor/floor/fn_profile.py:35 | test_fn6c_main.py, test_fn_release.py |  |
-| `NAM_FULL_A2` | diagnostic | unset (the release's blank Full table) | Absolute path of an A2 8-channel Full .nam capture built in as the Full's table (debug and comparison builds only; the capture is not in the repository) |  | helix-floor/floor/nam_full_floor.py:871 | test_fn_release.py |  |
+| `NAM_FULL_A2` | diagnostic | unset (the release's blank Full table) | Absolute path of an A2 8-channel Full .nam capture built in as the Full's table (debug and comparison builds only; the capture is not in the repository) |  | helix-floor/floor/nam_full_floor.py:873 | test_fn_release.py |  |
 | `NAM_FN_OVERLAY` | diagnostic | unset (the release build) | The debug twin's selector, a local folder: set, --full and a single --mix with C build the debug twin (fn_profile; such a --mix refuses an -o name without _DEBUG), unset … |  | helix-floor/floor/fn_overlay.py:27 | test_fn_release.py |  |
 | `NAM_FN_FULL_ONLY` | tool | unset (the release and the debug twin take the Lite store) | Set to 1: NAM Full builds the Full-only fallback, its profile without fn_profile.LITE (no NAM_STORE_LITE, no NAM_LITE_POOL): the NAM store with Lite captures in the User … |  | helix-floor/floor/fn_profile.py:38 | test_lite_build.py, test_fn_release.py |  |
 | `FN_IMAGE_L_SLOT` | tool | unset (a process takes its own profile's: 192 words, 190 with NAM_FN_FULL_ONLY=1); build_floor2.py --full sets it | Image L's slot size in words, which selects Blob 0's layout row (fn6a_island.IMAGE_L_SLOT; fn6a_images.slot_span, fn6b_images.ROWS, fn6b_island.K_F0L13_ROWS): 192 in the … |  | helix-floor/floor/fn6a_island.py:180 | test_fn_slot192.py, test_fn_pair_layout.py |  |
@@ -2902,7 +2934,7 @@ carries a tested mark [code] (the Floor builds table below).
 | Letters | Reference MD5 | Marked tested |
 |---|---|---|
 | SPMNLV | `b6e8a8d4cc4e925ecc29bd9ca05cf2fc` | no |
-| SMNLFIV | `6c9e31c677afb4c69c27498c1260c3cb` | no |
+| SMNLFIV | `2ef4573e1d30d1dde1c9cb4e043a8393` | no |
 <!-- END TABLE -->
 
 ### Which builds have run on a Floor

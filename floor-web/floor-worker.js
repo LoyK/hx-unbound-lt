@@ -25,7 +25,7 @@ var SPLASH = "helix-floor/floor/splash/unbound_boot.png";
 // any other mix reports reference "none" (not checked against a PC build).
 var REFERENCE = {        // mix -> MD5 of its PC build (build_floor2.py <stock> --mix <mix>): builder_references.py writes it
   "SPMNLV": "b6e8a8d4cc4e925ecc29bd9ca05cf2fc",
-  "SMNLFIV": "6c9e31c677afb4c69c27498c1260c3cb",
+  "SMNLFIV": "2ef4573e1d30d1dde1c9cb4e043a8393",
 };
 var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor (the page's two only; none of the current builds yet)
 };
@@ -33,7 +33,7 @@ var TESTED = {          // mix -> MD5 of the build that was run on a Helix Floor
 // when REFERENCE was made.
 // tests/test_floor_web_build.py fails when they change: rebuild the table with helix-floor/scripts/builder_references.py
 // <stock .hxf> (about 3 minutes).
-var INPUTS_SHA256 = "b331932303e268561a1b3a7c429dd0e346422ee40cc3eb73031f2f9208fa8807";
+var INPUTS_SHA256 = "da4c34526351b821d2719486276a40d0297cbf29d2d1440aec3ce4f783d832cf";
 
 // Every build: the faster two-NAM kernel layout, the DSP rewrites, the editor's screen mirror, the stopped-clock fix,
 // the model tables in SDRAM, the metronome (helix-floor/floor/stage_metro.py; Off until it is switched on in Global

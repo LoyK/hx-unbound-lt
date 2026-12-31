@@ -899,6 +899,7 @@ def test_full_sources_apart():
             ("helix-floor/floor/stage_kernel.py", "fn6c_tone"),       # fn6c_line: NAM_FN6C=1 only
             ("helix-floor/floor/nam_afb.py", "nam_full_raw"),         # AFB's tables (NAM Full); the feed host
             ("helix-floor/floor/nam_afb.py", "nam_full_floor"),       # (build_host) uses none of them
+            ("helix-floor/floor/nam_afb.py", "a2_ref"),               # rest_table, one of AFB's tables
             ("helix-floor/floor/fullnam_guard.py", "fullnam_route"),  # the metronome's stubs use its assembler only
             ("helix-floor/floor/fn1_arm_facts.py", "fn_profile")}
     lazy = set()
