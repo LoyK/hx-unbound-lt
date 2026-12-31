@@ -55,12 +55,14 @@ SYMS_LT = os.path.join(HERE, "m4", "nam_afb_lt.json")
 BIN_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.bin")              # LT AFB + Lite feed (FULL=1, LITE=1)
 SYMS_LITE_LT = os.path.join(HERE, "m4", "nam_afb_lite_lt.json")
 VARIANTS = (dict(), dict(lite=True), dict(host=True), dict(host=True, debug=True))    # assemble / load keywords
+VARIANTS_LT = (dict(), dict(lite=True))      # LT Full AFB (Full / + Lite feed); the host bin is unchanged
 ENABLED = os.environ.get("NAM_AFB") == "1"
 NAM_FULL_DIR = os.environ.get("NAM_FULL_RAW_DIR") or HERE    # nam_full_raw's folder (a test override; the build removes it)
 M32 = 0xFFFFFFFF
 
 # ---- fixed values: the built-in table's place, size and magic
 TPL_SECTOR, TPL_OFF = (0x101A8, 0x1B8) if os.environ.get("NAM_LT") == "1" else (0x101AD, 0xA4)   # Entry 5 eMMC sector + byte
+W2_DELTA_LT = 0x968                  # Floor - LT table sum: the editor's Floor raw W[2] is the LT sum + this (LT only)
 TABLE_WORDS, TABLE_COUNT, MAGIC = 13495, 13492, 0x464E4D31
 RAW_BYTES = 48428
 RESERVE_OFFSET, RESERVE_WORDS = 0x3FCB00, 0x3500
@@ -445,7 +447,7 @@ def preamble(lite=False, host=False, debug=False, lt=None):
           ("T_SHIFT", NS.TITLE_ENTRY.bit_length() - 1), ("T_TAG", NS.TITLE_TAG), ("T_VER", NS.TITLE_VER), ("IR_MUTEX_A", NS.IR_MUTEX_A),
           ("KIND_LITE", NS.KIND_LITE), ("KIND_PEDAL", NS.KIND_PEDAL), ("VT", VT))
     if LT if lt is None else lt:
-        eq = eq + LT_EQUS
+        eq = eq + LT_EQUS + (("W2_DELTA", W2_DELTA_LT),)
     return "".join(f".equ {k}, {v:#x}" + "\n" for k, v in eq)
 
 
@@ -619,17 +621,12 @@ def entries_host(base, debug=False):
 
 if __name__ == "__main__":
     if "--assemble" in sys.argv or "--check" in sys.argv:
-        for v in (() if LT else VARIANTS):    # under NAM_LT=1 only the LT host (below): assemble asserts the env matches
+        for v in (VARIANTS_LT if LT else VARIANTS):
             code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv, **v)
             name = "host debug twin: " if v.get("debug") else "host: " if v.get("host") else "lite: " if v.get("lite") else ""
             tail = f"boot {syms['afb_boot']:#x}, ncinit {syms['afb_ncinit']:#x}" if v.get("host") else \
                 f"cfg {syms['afb_cfg']:#x}, tables {syms['afb_tables']:#x}"
             print(f"{name}{len(code)} bytes; init {syms['afb_init']:#x}, tick {syms['afb_tick']:#x}, "
                   f"data {syms['afb_data']:#x}, {tail}")
-        if LT:                                 # the LT feed host (assembled under NAM_LT=1)
-            code, syms = assemble(check="--check" in sys.argv, update_symbols="--update-symbols" in sys.argv,
-                                  host=True, lt=True)
-            print(f"host LT: {len(code)} bytes; init {syms['afb_init']:#x}, tick {syms['afb_tick']:#x}, "
-                  f"data {syms['afb_data']:#x}, boot {syms['afb_boot']:#x}, ncinit {syms['afb_ncinit']:#x}")
     else:
         print(__doc__)
