@@ -14,6 +14,7 @@ TABLE, CMD = 0x281C927C, 0x1D
 ENTRY = TABLE + 20 * CMD
 AT, MODULE_END = 0x29F0A000, 0x29F0A800
 UNPACK, UNPACK_END = 0x29F0B000, 0x29F0B920              # (floor_unpack's code, the way into it, and its look at the fast place)
+LIST, LIST_END = 0x29F02C00, 0x29F02D00                  # (floor_list's routine)
 CHIP, CHIP_END = 0x10011870, 0x10020000                  # (the on-chip RAM our builds use; the fast place is in it)
 STOCK, STOCK_N = 0x388, 4
 REPLY, READ, WRITE, NO_PARAMS = 0x280ED960, 0x1000504C, 0x10005194, 0x280F77FC
@@ -53,10 +54,12 @@ class Cpu:
         mu.mem_map(0x10000000, 0x100000)
         mu.mem_map(0x20000000, 0x10000)
         mu.hook_add(UC_HOOK_CODE, self.outside, begin=0, end=CHIP - 1)
-        mu.hook_add(UC_HOOK_CODE, self.outside, begin=CHIP_END, end=AT - 1)
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=CHIP_END, end=LIST - 1)
+        mu.hook_add(UC_HOOK_CODE, self.outside, begin=LIST_END, end=AT - 1)
         mu.hook_add(UC_HOOK_CODE, self.outside, begin=MODULE_END, end=UNPACK - 1)
         mu.hook_add(UC_HOOK_CODE, self.outside, begin=UNPACK_END, end=0xFFFFFFFF)
         self.stock, self.reads, self.asked = False, [], b""
+        self.more = {}                                                  # {address: what a call there does (r0, r1, r2) -> r0, or None: as below}
 
     def _stock(self):
         """The stock code the uploaded module names, as far as its CRC-32 goes (state.firmware False: another firmware's)."""
@@ -75,7 +78,10 @@ class Cpu:
         if pc == RET:
             return
         assert sp % 8 == 0, "a call with the stack not 8-byte aligned"
-        if pc == REPLY:
+        ret = self.more[pc](r0, r1, r2) if pc in self.more else None
+        if ret is not None:
+            pass
+        elif pc == REPLY:
             assert self.reply is None, "two replies to a request"
             n = struct.unpack("<I", mu.mem_read(sp, 4))[0]
             self.reply = (r0, r1, r2, bytes(mu.mem_read(r3, n)))
@@ -113,6 +119,7 @@ class Cpu:
         self.wrong = None
         mu.ctl_remove_cache(AT, MODULE_END)                             # (the modules may have been uploaded again)
         mu.ctl_remove_cache(UNPACK, UNPACK_END)
+        mu.ctl_remove_cache(LIST, LIST_END)
         mu.ctl_remove_cache(CHIP, CHIP_END)
         mu.emu_start(addr | 1, RET, count=20_000_000)
         assert self.wrong is None, self.wrong

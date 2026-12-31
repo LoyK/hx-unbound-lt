@@ -31,6 +31,9 @@
         A scene that is not on the Floor yet: nothing is written, exit 3 (send again), with `missing`. A capture picture
         that is not: that slot keeps what it shows, the rest of the look goes on, and the look event says
         `missing_captures` (send again for those).
+        The capture slots' kinds (nam.kinds, the NAM list's tabs) are read by the Floor once a start; after they are
+        written, "list_ram" (the events "done", "look" and "saved") says whether it has read them again (floor_list.py):
+        "live" (just now), "same" (it has them), "next-open" (when the home screen is shown next), "restart".
   floor_look.py live --input store.json --record FILE [--once] [--json]
         the live look, through HX Edit Unbound's link bridge (hx-edit-unbound docs/LIVE_LOOK.md): reads the Floor's look
         once (one peek window: the eMMC headers, Focus View's RAM copies, the chain icons'), then takes
@@ -39,7 +42,7 @@
         quick looks in one save (write_many: two peek windows; event "saved"). The link is held only for each read,
         change and save. A pipe that goes away ends it (event "gone"). --once: read, one look, save, end.
         Events: "state", "live" (ram, writes, bytes, requests, ms, saving, missing_captures), "saved" (emmc, manifest,
-        late, saving and waiting: a newer look asked during the save that still waits for its own), "error" (why
+        late, list_ram, saving and waiting: a newer look asked during the save that still waits for its own), "error" (why
         "stale": the Floor restarted since it was read; it is read again), "gone".
         --paint layer|all: a paint asked after each change that wrote RAM (a RAM write alone never repaints the screen;
         PAINT_STUB above; "live" says "painted"). Default off. --hold SECONDS: the bridge stream kept that long after a
@@ -108,6 +111,7 @@ sys.path.insert(0, FLOOR)
 import floor_emmc_art as fea  # noqa: E402
 import floor_check  # noqa: E402
 import floor_unpack  # noqa: E402
+import floor_list  # noqa: E402
 import floor_refresh  # noqa: E402
 import floor_info  # noqa: E402
 import drawn  # noqa: E402
@@ -709,7 +713,9 @@ def send(inp, record_path, look_a, full=False):
             manifest = fm.write(p, fea.floor_emmc, manifest, first)
         else:
             manifest = old
-        ram = shown(p, {what: blob for what, _, blob in jobs if what in TABLES})
+        now = {what: blob for what, _, blob in jobs if what in TABLES}
+        ram = shown(p, now)
+        listed = list_again(p, now["icon header"]) if "icon header" in now else None
     finally:
         p.close()
     record["packs"] = dict(manifest["packs"], names=manifest["names"], by=manifest["by"])
@@ -724,7 +730,7 @@ def send(inp, record_path, look_a, full=False):
     say("done", (f"Sent and checked in {record['seconds']} s: {what}. " if pieces else
                  f"Nothing to send: the Floor has all of it already ({what}; checked in {record['seconds']} s). ")
         + ("Restart the Floor to see them." if "restart" in ram else "They show without a restart."),
-        ram=ram[0], icons_ram=ram[1], **{k: record[k] for k in (
+        ram=ram[0], icons_ram=ram[1], list_ram=listed, **{k: record[k] for k in (
             "pictures", "size", "look_a", "icons", "seconds")}, backgrounds=len(record["scenes"]), manifest=manifest,
         kinds=record.get("kinds"), sent=sent, **there,
         pace=pacer.duty if pacer else duty(), paused=round(pacer.paused, 1) if pacer else 0,
@@ -739,6 +745,16 @@ def shown(p, tables):
     except (Exception, SystemExit) as error:            # noqa: BLE001
         sys.stderr.write(f"the pictures wait for a restart: {error}\n")
         return "restart", "restart"
+
+
+def list_again(p, header):
+    """floor_list.again(): the NAM list with the kinds in the card's icon store header, without a restart. The kinds are on
+    the card: whatever goes wrong here only means that the list has them after the Floor's restart."""
+    try:
+        return floor_list.again(p, header)
+    except (Exception, SystemExit) as error:            # noqa: BLE001
+        sys.stderr.write(f"the NAM list waits for a restart: {error}\n")
+        return "restart"
 
 
 def check(p, jobs, pieces, todo):
@@ -1070,8 +1086,8 @@ def icons_target(ihdr, icon_tab=None, kinds=None):
     """The icon store header's first sectors (ihdr) as every look leaves them (look and live): no picture at the NAM ids
     in its map, the capture slot table icon_tab (None: the header's own), and no slot pointing at a picture that map had
     at a NAM id (_old_nam_icons); kinds ({slot: kind}, nam.kinds): those slots' kind bytes (ICON_KINDS), the others as
-    they are (None: all as they are). The Floor reads the kinds from the card once a boot (m4/amp_list.s): no RAM copy
-    is written."""
+    they are (None: all as they are). The Floor reads the kinds from the card itself, once a boot (m4/amp_list.s) and
+    when list_again() has it read them once more: no RAM copy is written."""
     new = bytearray(clear_icon_nam_map(ihdr))
     tab = icon_tab if icon_tab is not None else bytes(ihdr[ICON_SLOTS:ICON_SLOTS + 256])
     new[ICON_SLOTS:ICON_SLOTS + 256] = _no_old_fill(tab, _old_nam_icons(ihdr))
@@ -1144,7 +1160,7 @@ def look(inp, record_path):
     slots_a, slots_b, mode, table = look_bytes(inp, rec)
     nam_tab, icon_tab, nam_slots, caps = capture_slots(inp, rec)
     p = connect()
-    icons_ram = None
+    icons_ram = listed = None
     blocks, bmiss = None, []
     try:
         card = LookedAt(p)
@@ -1231,6 +1247,8 @@ def look(inp, record_path):
                 else:
                     p.write(addr, blob)
             ram = "live" if ram_stb is not None else "live-no-table"
+        if icons is not None and inp.get("nam_kinds"):
+            listed = list_again(p, icons[0])
     finally:
         p.close()
     text = {"live": "On the Floor now: Focus View shows it when it next draws (another block, or Home twice).",
@@ -1241,7 +1259,7 @@ def look(inp, record_path):
         text += f" Not on the Floor yet, so those slots show what they did: {', '.join(caps)}. Send to Floor first for them."
     if blocks == "no-firmware":
         text += " Block looks are not on the Floor: its firmware can't show a look for one block."
-    say("look", text, ram=ram, emmc=emmc, mode=mode, icons_ram=icons_ram, manifest=manifest, missing_captures=caps,
+    say("look", text, ram=ram, emmc=emmc, mode=mode, icons_ram=icons_ram, list_ram=listed, manifest=manifest, missing_captures=caps,
         blocks=blocks, missing_pictures=bmiss,
         slots={k: v["ident"] or v["picture"] for k, v in (nam_slots or {}).items()} if nam_slots is not None else None,
         kinds=kinds_said(inp.get("nam_kinds")) if icons is not None else None)
@@ -1645,6 +1663,8 @@ def live_save(p, st, record_path, rec, between=None, commit=None, gap=None):
         except fea.floor_emmc.WriteFailed as e:
             e.names = ([what[k] for k in e.written], [what[k] for k in e.not_written])
             raise
+    kinds = slice(ICON_KINDS, ICON_KINDS + 128)
+    relist = plan["icons"][kinds] != st.emmc_icons[kinds]
     st.emmc_hdr, st.emmc_icons, st.emmc_stb = plan["hdr"], plan["icons"], plan["stb"]
     if plan.get("blt") is not None:
         st.emmc_blt = plan["blt"]
@@ -1659,7 +1679,16 @@ def live_save(p, st, record_path, rec, between=None, commit=None, gap=None):
     if "next-open" in (st.ram, st.icons_ram) or blocks_waiting(st, (plan.get("shown") or {}).get("blt")):
         _pause(p, LIVE_GAP)
         late = _catch_up(p, st, plan)
-    return {"emmc": what, "manifest": manifest, "late": late, "ram": st.ram, "icons_ram": st.icons_ram}
+    listed = None
+    if relist:                                          # (kinds seldom change: the Floor's own check only then, a window or two)
+        (gap or (lambda: _pause(p, LIVE_GAP)))()
+        try:
+            floor_check.start(p)
+        except Exception as error:                      # noqa: BLE001  (the save is done: list_again says "restart")
+            floor_check.drop(p, str(error))
+        listed = list_again(p, plan["icons"])
+        p.checker = None
+    return {"emmc": what, "manifest": manifest, "late": late, "ram": st.ram, "icons_ram": st.icons_ram, "list_ram": listed}
 
 
 def saved_as(st, spans):

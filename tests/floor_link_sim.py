@@ -125,9 +125,88 @@ def on_chip(state, addr, n):
     """(the bytes of the Focus module's RAM, where addr is in them)"""
     import focus_emmc
     focus = getattr(state, "focus", None)
+    if getattr(state, "namlist", None) and floor_cpu.CHIP <= addr and addr + n <= floor_cpu.CHIP_END:
+        state.namlist.tick()
+        return floor_cpu.of(state).mu.mem_read(addr, n), 0
     code = focus.code if focus else bytearray(len(focus_emmc.load()))
     assert focus_emmc.VA <= addr and addr + n <= focus_emmc.VA + len(code), hex(addr)
     return code, addr - focus_emmc.VA
+
+
+class NamList:
+    """The NAM list of a firmware (state.namlist; without it zeros are where its module would be): m4/amp_list.bin itself, run
+    by floor_cpu over the name cache and the folder in the stand-in's RAM and the kinds on its card. tick(): its next UI tick."""
+    BASE, ANCHORS, ITEMS, NAMES = 0x10014000, 0x28020000, 0x28040000, 0x28040000 + 133 * 48
+    PIDS = (380, 383, 768, 516, 572)
+    STARTED, HOME, MODELS = 0x28185321, 0x2818C21C, 0x28175358
+    TITLE, SB = 0x29FF6000, 0x29FC0000
+
+    def __init__(self, state, names):
+        import amp_list
+        self.al, self.state, self.busy, self.reads, self.on_tick, self.fails = amp_list, state, 0, 0, None, False
+        code, syms = amp_list.load()
+        at = {pid: self.ANCHORS + 48 * k for k, pid in enumerate(self.PIDS)}
+        code = amp_list.with_data(code, syms, self.BASE, self.ITEMS, self.ANCHORS, len(at), 0, 0, 0,
+                                  [at[pid] for pid in amp_list.ANCHOR_PIDS], self.NAMES)
+        self.data, self.syms, self.cpu = self.BASE + syms["al_data"], syms, floor_cpu.of(state)
+        self.cpu.mu.mem_write(self.BASE, code)
+        for pid, a in at.items():
+            state.mem[a - LO:a - LO + 48] = struct.pack("<12xH34x", pid)
+        self.put(amp_list.ASSIGN_WORD, self.BASE + syms["al_assign"] | 1)
+        self.put(amp_list.FOLDER_PTR, self.ANCHORS)
+        self.put(amp_list.FOLDER_CNT, len(at))
+        self.put(self.SB, 0x43364E46)
+        self.put(self.SB + 0x5C, 1)
+        self.put(self.HOME, 1)
+        state.mem[self.STARTED - LO] = 1
+        for n in range(1, 129):
+            self.name(n, names.get(n))
+        self.cpu.more.update({0x28156C90: self._try, 0x281569F8: lambda *r: 0})
+        self.cpu.more[floor_cpu.READ] = self._read
+
+    def put(self, addr, value):
+        struct.pack_into("<I", self.state.mem, addr - LO, value)
+
+    def get(self, addr):
+        return struct.unpack_from("<I", self.state.mem, addr - LO)[0]
+
+    def word(self, name):
+        return struct.unpack("<I", self.cpu.mu.mem_read(self.data + self.al.D[name], 4))[0]
+
+    def name(self, n, name):
+        """The name cache's entry: an A2 Lite capture, or an empty number (None)."""
+        w = 0x4E << 24 | 1 << 8 | (1 | 1 << 2 if name else 0)
+        at = self.TITLE - LO + 64 * (n - 1)
+        self.state.mem[at:at + 64] = struct.pack("<I60s", w, (name or "").encode())
+
+    def _try(self, *_):
+        self.busy -= self.busy > 0
+        return -1 if self.busy else 0
+
+    def _read(self, to, sector, n):
+        if to != self.al.KBUF:                          # (not the list's: floor_check's)
+            return None
+        assert (sector, n) == (self.al.ICON_STORE, self.al.KSECS)
+        self.reads += 1
+        if self.fails:
+            return -5
+        self.put_bytes(to, self.state.sectors(sector, n))
+        return 512 * n
+
+    def put_bytes(self, addr, data):
+        self.state.mem[addr - LO:addr - LO + len(data)] = data
+
+    def tick(self):
+        if self.on_tick:
+            self.on_tick(self)
+        self.cpu.run(self.BASE + self.syms["al_tick"])
+
+    def listed(self):
+        """[(store number, group)] of the folder's captures, then how many block types come after them."""
+        ptr, n = self.get(self.al.FOLDER_PTR), self.get(self.al.FOLDER_CNT)
+        items = [bytes(self.state.mem[ptr - LO + 48 * k:][:48]) for k in range(n)]
+        mine = [(i[0x29], i[self.al.KIND_AT]) for i in items if tuple(i[0x2A:0x2C]) == self.al.TAG]
+        return mine, len(items) - len(mine)
 
 
 PATCH = 0x29F02100
@@ -452,7 +531,7 @@ class SimFloor:
             self.bulk = True
             return
         mem = self.state.mem
-        if floor_cpu.AT <= addr < floor_cpu.MODULE_END or floor_cpu.UNPACK <= addr < floor_cpu.UNPACK_END \
+        if floor_cpu.LIST <= addr < floor_cpu.LIST_END or floor_cpu.AT <= addr < floor_cpu.MODULE_END or floor_cpu.UNPACK <= addr < floor_cpu.UNPACK_END \
                 or floor_cpu.CHIP <= addr < floor_cpu.CHIP_END:
             floor_cpu.of(self.state).run(addr, self.arg)
             return
