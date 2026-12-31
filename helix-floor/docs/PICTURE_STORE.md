@@ -231,6 +231,13 @@ everything the send is about to write.
 4. Nothing differs: nothing is written. Only headers or tables differ: the mark, those, then the manifest.
 5. Otherwise: the index with zeros, the picture header cleared, the mark, the icon header cleared (when icons change),
    the units, the tables, the icon header, the picture header, the check, the full index, the manifest.
+6. The Floor shows it (`auto/floor_refresh.py`). The firmware reads the headers and the scene table once a start and notes
+   that in words of the Focus module: `fe_state`, `fe_cached`, `fe_bgcached`, `fe_sbstate`, and `fi_state` for the chain icons.
+   They are put back as they are after a start and a paint is asked, which reads them again; the block table's RAM copy is
+   written itself. With Focus View on, the icon store is read into its place in RAM too, for the title's small picture. Only when the module's code on the Floor is the one these tools know, by the
+   check on the Floor (below); without it, nothing is done. `done` says how it went, in `ram` and
+   `icons_ram`: `live`, `next-open` (read when Focus View or the chain is next drawn) or `restart` (the Floor has to be
+   restarted; another firmware, or it did not work). The NAM list's names and tabs still come at a start.
 
 **How each piece is checked.** A piece is at most 512 sectors. It goes to the Floor's RAM with a stub that writes it, and the
 stub is called only when both are known to be there intact; its result counts only beside the stub that gave it.

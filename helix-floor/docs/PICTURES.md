@@ -35,7 +35,7 @@ Sending again leaves out what the Floor has already, about half a minute when no
 - every NAM capture picture: each NAM block (Full and its engine, A2 Lite, Light 16, Lighter 14, Pedal) shows the picture of its Model number, or the stock frame without one; there are no pictures per NAM type, and the look file's `nam.type_pictures` is ignored ([PICTURE_STORE.md](PICTURE_STORE.md#the-nam-blocks-pictures));
 - a scene table with room for every stored preset.
 
-It goes on where it stopped after a Cancel or a lost USB link. It checks what it wrote, and leaves a record of what is on the Floor. Restart the Floor once afterwards.
+It goes on where it stopped after a Cancel or a lost USB link. It checks what it wrote, and leaves a record of what is on the Floor. The Floor shows the new pictures at once; only when the tool says so, restart it once.
 
 After that, `floor_look.py look` changes only the look:
 

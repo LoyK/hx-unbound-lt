@@ -108,6 +108,7 @@ sys.path.insert(0, FLOOR)
 import floor_emmc_art as fea  # noqa: E402
 import floor_check  # noqa: E402
 import floor_unpack  # noqa: E402
+import floor_refresh  # noqa: E402
 import floor_info  # noqa: E402
 import drawn  # noqa: E402
 import floor_index  # noqa: E402
@@ -708,6 +709,7 @@ def send(inp, record_path, look_a, full=False):
             manifest = fm.write(p, fea.floor_emmc, manifest, first)
         else:
             manifest = old
+        ram = shown(p, {what: blob for what, _, blob in jobs if what in TABLES})
     finally:
         p.close()
     record["packs"] = dict(manifest["packs"], names=manifest["names"], by=manifest["by"])
@@ -721,11 +723,22 @@ def send(inp, record_path, look_a, full=False):
     what = f"{record['pictures']} pictures, {len(record['scenes'])} backgrounds{', icons' if record['icons'] else ''}"
     say("done", (f"Sent and checked in {record['seconds']} s: {what}. " if pieces else
                  f"Nothing to send: the Floor has all of it already ({what}; checked in {record['seconds']} s). ")
-        + "Restart the Floor to see them.", **{k: record[k] for k in (
+        + ("Restart the Floor to see them." if "restart" in ram else "They show without a restart."),
+        ram=ram[0], icons_ram=ram[1], **{k: record[k] for k in (
             "pictures", "size", "look_a", "icons", "seconds")}, backgrounds=len(record["scenes"]), manifest=manifest,
         kinds=record.get("kinds"), sent=sent, **there,
         pace=pacer.duty if pacer else duty(), paused=round(pacer.paused, 1) if pacer else 0,
         check="windows" if getattr(p, "check_note", None) else "floor")
+
+
+def shown(p, tables):
+    """floor_refresh.show(). The send is finished: whatever goes wrong here only means that the Floor needs its restart."""
+    say("progress", "Showing the new pictures ...", phase="show")
+    try:
+        return floor_refresh.show(p, sys.modules[__name__], tables)
+    except (Exception, SystemExit) as error:            # noqa: BLE001
+        sys.stderr.write(f"the pictures wait for a restart: {error}\n")
+        return "restart", "restart"
 
 
 def check(p, jobs, pieces, todo):
