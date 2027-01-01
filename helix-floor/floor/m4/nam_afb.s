@@ -3063,10 +3063,23 @@ verify_merge:                       @ r5 = the merge buffer -> r0 = 0, or the re
     subs r2, #1
     bne 1b
     ldr r3, [r5, #8]
+.ifdef W2_DELTA
+    cmp r3, r0
+    beq 2f                          @ LT-structured raw: already the LT table's sum
+    ldr r1, =W2_DELTA               @ LT: the editor's Floor raw carries the Floor table's W[2]
+    add r1, r0, r1
+    cmp r3, r1
+    bne 7f
+    str r0, [r5, #8]                @ store the LT table's own sum
+    b 2f
+7:  movw r0, #R_W2
+    b 6f
+.else
     cmp r0, r3
     beq 2f
     movw r0, #R_W2
     b 6f
+.endif
 2:  ldr r7, [r11, #C_NRUNS]
     add r6, r11, #C_TABLES
     add r6, r6, r7, lsl #2          @ the rolling runs

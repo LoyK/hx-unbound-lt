@@ -166,7 +166,7 @@ def test_one_source_for_the_base():
 # nam_afb.py --check.)
 SOURCE_SHA256 = {"nam_store_cmd.s": "606d800082c77babd9b0ab128631361bc635967a24d56ad538345ce6f4e1c95c",
                  "nam_store_emmc.s": "45f167721f910fcafbe2b333a5fc29642c335bd4c7f3a0bcf36d29911723eee3",
-                 "nam_afb.s": "f8377b77f259171dabe3cb6e49716669f12fa40a6b92fe22af815d50092150c4"}
+                 "nam_afb.s": "f6cba4d00412ee65006a0ccb432f4f1327a9c23896ead22245a82e61868c4048"}
 SDRAM_EQU = re.compile(r"\.equ (SB|CAPBUF|TPLBUF|MRGBUF),")
 
 
