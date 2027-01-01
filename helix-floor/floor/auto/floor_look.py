@@ -1795,7 +1795,7 @@ LIVE_TEXT = {"live": "On the Floor now.",
              "restart": "Saved for the Floor: it shows after a restart (the Floor still holds the pictures it had before the last update)."}
 
 
-LIST_AGAIN = 5, 5, 10, 10, 20, 30, 60, 120       # s between two tries of the NAM list (the last one from then on)
+LIST_AGAIN = 5, 5, 10, 10, 20, 30, 60, 120, 300  # s between two tries of the NAM list (the last one from then on)
 LIST_TEXT = {"live": "The NAM list shows the captures' new kinds.", "same": "The NAM list shows the captures' kinds.",
              "next-open": "The NAM list shows the captures' new kinds when the home screen is shown.",
              "restart": "The NAM list shows the captures' new kinds after a restart."}
@@ -1991,7 +1991,7 @@ class Live:
     def watch_list(self):
         """The NAM list was in use when its kinds came ("list_ram": "waits"): it is asked again, once each time, with
         LIST_AGAIN's pauses, until it takes them (event "list", with "list_ram") or can't without a restart. Each try
-        is a check window and a few short calls, so never before a save that waits."""
+        is two check windows and some short calls, so never before a save that waits."""
         if self.relist is None or self.clock() < self.relist[1] or self.st is None or self.st.waiting is not None:
             return
         tries = self.relist[0] + 1

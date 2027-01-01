@@ -355,7 +355,7 @@ def test_the_pauses_grow(on, monkeypatch):
         pauses.append(w.relist[1] - now[0])
         w.watch_list()                                      # (not before its time)
         now[0] = w.relist[1]
-    assert pauses == [5, 5, 10, 10, 20, 30, 60, 120, 120, 120]
+    assert pauses == [5, 5, 10, 10, 20, 30, 60, 120, 300, 300]
     w.st.waiting = {}                                       # (a save goes first)
     w.watch_list()
     assert w.relist[0] == 10
