@@ -111,6 +111,6 @@ def test_diag_reads(monkeypatch):
     assert "APP_STARTED=1" in text and "capacity=0x400000" in text and "valid=1" in text
     assert f"handler={(host_va + hsyms['afb_tick']) | 1:#x}" in text and "class=3" in text and "b'nam_afb'" in text
     assert "owner=0x0 count=0" in text and "first words" in text
-    assert "LCNT=7 LFAIL=2" in text and "state(+0x10)=2" in text and "BUSY470 samples=[0, 0, 0]" in text
+    assert "LCNT=7 LFAIL=2" in text and "state(+0x10)=2" in text and "BUSY samples=[0, 0, 0]" in text
     assert text.count("kind=2") == 2 and "plen=8192" in text and "0x3f000000" in text
     assert not poke.ever_wrote_emmc

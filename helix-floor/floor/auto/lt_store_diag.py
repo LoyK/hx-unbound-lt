@@ -30,7 +30,7 @@ import floor_emmc_lt as le  # noqa: E402
 import nam_store as ns  # noqa: E402
 
 APP_STARTED = 0x2818640C
-BUSY = 0x2818B470
+BUSY = 0x281916C9            # LT LOADING byte (Floor 0x2818A325); not 0x2818B470, a separate busy guard
 LATCH471 = 0x2818B471        # the neighbour byte mistaken for BUSY in the first LT host bin (never cleared)
 IR_MUTEX_A_LT = 0x28196C5C
 RC_DSP_LT = (0x28162ABC, 0x2816CF64)
@@ -119,7 +119,7 @@ class Diag:
             log(f"[feed] {name}={[hex(w) for w in words]}")
         core = self.u32(0x284EE4E0)
         state = self.peek(core + 0x10, 1)[0] if core else -1
-        log(f"[core] CORE_PTR word={core:#x} state(+0x10)={state} (core_enter wants 2; BUSY470 samples="
+        log(f"[core] CORE_PTR word={core:#x} state(+0x10)={state} (core_enter wants 2; BUSY samples="
             f"{[self.peek(BUSY, 1)[0] for _ in range(3)]})")
 
     def slot_headers(self, sec, slot, log):

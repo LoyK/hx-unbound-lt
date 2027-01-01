@@ -125,6 +125,12 @@ def test_lt_afb_accepts_editor_floor_raw(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_lt_afb_bins_match_sources():
+    r = subprocess.run([sys.executable, str(FLOOR / "nam_afb.py"), "--check"],
+                       capture_output=True, text=True, env=dict(os.environ, NAM_LT="1", PYTHONUTF8="1"))
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "floor":
         _floor_raw(sys.argv[2])

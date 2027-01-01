@@ -1757,3 +1757,18 @@ Retargeted the NAM UI modules and enabled the full Phase 4 DSP model set (`NAM A
      - `scratch/Helix_LT_v3.80.0_NAM2_V10_LOOKA.hxf` — MD5 **`42e705b9acb79d1ff137b55d9782b776`** (`48,396,157 B`, payload `e762da8eb60517136f5be2c15882c2ed`, Entry 0 `2,310,868 B`, Entry 2 `4,736 B` spare, `KernelCheck` PASS `33,220` insns, `l6ia_verify` ALL OK).
      - **Device bug & fix (`V10b_LOOKA`, 2026-12-30):** On hardware, `V10_LOOKA` froze immediately when switching into the Preset Menu with Browse `Presets / Load = 0.5 s`. Root cause (reproduced in Unicorn M4 as `UC_ERR_READ_UNMAPPED` @ `0x2808e19c`): in `m4/browse_draw.c` (`#ifdef LT_BROWSE`), `LABEL_STYLE` (`0x2808e4d8`) and `LABEL_COLOUR` (`0x2808e4a8`) pointed to the `text_list` wrappers (`text_list_set_picked` / `text_list_set_row_colour`) instead of the text-label setters `0x2808e190` / `0x2808e160` — so on the first faded paint (`preset_faded=1`), `fade_rows()` passed a label widget to `text_list_set_picked`, which dereferenced `[label + 0x20]` + `picked * 0x30` → HardFault. Full LT Browse address audit caught two more `#ifdef LT_BROWSE` bugs: `m4/browse_wheel.c` `CATEGORY_INFO` pointed to the category table data (`0x280ff490`) instead of the lookup function (`0x280fef38`), and `m4/browse_draw_chain.c` `CH_FRAME(n)` base was `0x285acdb0` instead of LT `FB0 = 0x285accd8` (+`0xd8`). Fixed all three, rebuilt **`scratch/Helix_LT_v3.80.0_NAM2_V10b_LOOKA.hxf`** — MD5 **`b7ad278aa23aadfab9c0079ef319dc52`** (`48,395,603 B`, payload `f067c8a8f5205fb6741a53d63850c179`), and verified in Unicorn M4 (`V10_LOOKA` reproduces crash @ `0x2808e19c`; `V10b_LOOKA` executes real `LABEL_STYLE`/`LABEL_COLOUR`, `br_draw_presets`, 0.5 s `br_ticked` → `PRESET_LOAD(0, 1)`, and `CATEGORY_INFO(2)` cleanly).
      - **Verified:** Floor `m4/browse.bin` 100% byte-identical (`21,672 B`), Floor `amp_list.py --check` & `test_tuner_trails.py` (627/627) PASS; LT `browse` module (`21,684 B`, `BRW1` @ `0x28050000`, all 143 hooks patched, `branch_targets` & `hxf_ram.app_segments` PASS); Unicorn M4 on `V10_LOOKA.hxf`: `look_reset` unpacking all 6 SDRAM parts (`nam_note_violet_browse_lt` + `AL_VENEER` + `SNDB`), Look A `switch_on()` (`lb_status=2`, `DELAY_SLOT=0x29f70009`), `mc_init()`, and `br_at_load` (`0x2810b064` → `br_count_preset_load` → `0x2810b068`) ALL PASS.
+
+### NAM A2 Full AFB: BUSY byte correction (2027-01-01)
+
+The Floor's busy byte is `0x2818A325`, and `m4/metro_core.c` / `m4/metro_preset.c` confirm it is the preset-loading
+byte (`LOADING`). Its LT twin is `0x281916C9` (same files under `LT_METRO`), so Phase 8's retarget of `LT_EQUS`/`STOCK`
+(`nam_afb.py`) and `fullnam_route.BUSY` to `0x281916C9` is the semantically correct one. The Phase 3c LT host binary still
+embedded `0x2818B470`: that byte is a different busy guard (getter `0x2809352C` + setter `0x28093550`, one caller at
+`0x280B2F9E`), not the preset-loading byte; `0x2818B471` is a never-cleared init latch. After commit `a33bef4` put the host
+back into the `NAM_LT=1` `nam_afb.py --check`/`--assemble` variant set, `--check` failed on that stale literal
+(`0x2818B470` in the bin vs `0x281916C9` from current source). Fix: rebuilt `m4/nam_afb_host_lt.bin` with
+`NAM_LT=1 python nam_afb.py --assemble --update-symbols` (only the 3-byte literal changed; `nam_afb_lt.bin` /
+`nam_afb_lite_lt.bin` unchanged, `--check` passes for all three LT variants). `auto/lt_store_diag.py` now reads
+`BUSY = 0x281916C9`; `LATCH471` stays as the old latch reading. Device note: the earlier V10b store feed ran the host with
+`0x2818B470`; the rebuilt host uses `0x281916C9` (correct LOADING meaning, untested on hardware so far): recheck
+`LDSP=0x505`, growing `LCNT`/no `LFAIL`, preset load and capture playback on the LT.
