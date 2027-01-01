@@ -1769,6 +1769,5 @@ back into the `NAM_LT=1` `nam_afb.py --check`/`--assemble` variant set, `--check
 (`0x2818B470` in the bin vs `0x281916C9` from current source). Fix: rebuilt `m4/nam_afb_host_lt.bin` with
 `NAM_LT=1 python nam_afb.py --assemble --update-symbols` (only the 3-byte literal changed; `nam_afb_lt.bin` /
 `nam_afb_lite_lt.bin` unchanged, `--check` passes for all three LT variants). `auto/lt_store_diag.py` now reads
-`BUSY = 0x281916C9`; `LATCH471` stays as the old latch reading. Device note: the earlier V10b store feed ran the host with
-`0x2818B470`; the rebuilt host uses `0x281916C9` (correct LOADING meaning, untested on hardware so far): recheck
-`LDSP=0x505`, growing `LCNT`/no `LFAIL`, preset load and capture playback on the LT.
+`BUSY = 0x281916C9`; `LATCH471` stays as the old latch reading.
+- **Device validation (`V10c_LOOKA`, 2027-01-01): PASS.** Built `scratch/Helix_LT_v3.80.0_NAM2_V10c_LOOKA.hxf` via `build_lt.py` (`48,395,604 B`, payload MD5 `9529b572820ef6124a86dc6fcb2e74c3`, file MD5 `f91c51d07baa9a496867553fd985e4ed`, `KernelCheck` PASS `33,220` insns, `l6ia_verify` ALL OK). Read-only SDRAM peek probe on live Helix LT confirmed `APP_STARTED=1`, `BUSY(0x281916c9)=[0, 0, 0]`, `CORE_PTR=0x284e9148 (state=2)`, `RC_DSP0`/`RC_DSP1` capped to `0x3bca80` (`valid=1`, `cnt=855/854`), `SB_MAGIC=FN6C`, `mount=1`, `TREADY=1`, `LDSP=0x505`, `LCNT=154`, `LFAIL=0`, `LMIR0=38` / `LMIR1=38`; preset switching and NAM A2 Lite capture playback confirmed working on hardware.
